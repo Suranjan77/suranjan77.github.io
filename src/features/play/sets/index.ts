@@ -50,8 +50,8 @@ export const courses: readonly Course[] = [
     id: "l3-dsd",
     level: 3,
     qualification: "T Level Digital Production, Design and Development",
-    unit: "Core · Data models",
-    scope: "Entity–relationship diagrams: entities, keys, relationships and link entities",
+    unit: "Core · Data",
+    scope: "Entity–relationship diagrams, and controlling access to data: RBAC, RuBAC and least privilege",
     load: () => import("./l3-dsd").then((m) => m.sections),
   },
   {
