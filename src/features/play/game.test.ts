@@ -3,6 +3,8 @@ import {
   ANSWER_GRACE_MS,
   CATCH_UP_MAX,
   LEARNED_BONUS,
+  MAX_NAME_CHANGES,
+  MAX_REFUSED_NAMES,
   MAX_REROLLS,
   MIN_REPEAT_GAP,
   SEEN_GRACE_MS,
@@ -29,7 +31,11 @@ import {
   pointsFor,
   questionOrder,
   removePlayer,
+  pickName,
   rerollName,
+  resetName,
+  setTypedNames,
+  typeName,
   revealAnswer,
   risers,
   shownQuestion,
@@ -162,6 +168,61 @@ describe("joining", () => {
 
     const started = advance(lobbyWith("p2"), set, 0);
     expect(rerollName(started, "p2")).toBe(started);
+  });
+
+  it("lets a student pick a colour and an animal, but only from the lists and not a classmate's", () => {
+    let state = lobbyWith("p1", "p2");
+    state = pickName(state, "p1", "Mint", "Otter");
+    expect(state.players.p1).toMatchObject({ name: "Mint Otter", typed: false, nameChanges: 1 });
+    expect(pickName(state, "p1", "Neon", "Otter")).toBe(state);
+    expect(pickName(state, "p1", "Mint", "Dragon")).toBe(state);
+    const clash = pickName(state, "p2", "Mint", "Otter");
+    expect(clash.players.p2.name).not.toBe("Mint Otter");
+    expect(viewFor(clash, set, "p2", 0)).toMatchObject({ note: "Someone is already Mint Otter. Pick another." });
+  });
+
+  it("checks a typed name on the teacher's screen, whatever the phone sent", () => {
+    let state = lobbyWith("p1", "p2");
+    state = typeName(state, "p1", "  quiz   wizard ");
+    expect(state.players.p1).toMatchObject({ name: "Quiz Wizard", typed: true });
+    const rude = typeName(state, "p2", "F u c k");
+    expect(rude.players.p2.name).toBe(state.players.p2.name);
+    expect(rude.players.p2.refused).toBe(1);
+    expect(viewFor(rude, set, "p2", 0)).toMatchObject({ note: "That name isn't allowed. Try another." });
+    expect(typeName(state, "p2", "Quiz Wizzard").players.p2.nameNote).toBe("Someone already has that name.");
+  });
+
+  it("stops a student typing after too many refused names, and limits name changes", () => {
+    let state = lobbyWith("p1");
+    for (let i = 0; i < MAX_REFUSED_NAMES; i += 1) state = typeName(state, "p1", "Sh1t");
+    expect(viewFor(state, set, "p1", 0)).toMatchObject({ canType: false, note: "Too many names refused. Pick one from the lists." });
+    expect(typeName(state, "p1", "Quiz Wizard").players.p1.typed).toBeFalsy();
+
+    let busy = lobbyWith("p2");
+    for (let i = 0; i < MAX_NAME_CHANGES + 2; i += 1) busy = typeName(busy, "p2", `Name ${"abcdefg"[i]}`);
+    expect(busy.players.p2.nameChanges).toBe(MAX_NAME_CHANGES);
+    expect(viewFor(busy, set, "p2", 0)).toMatchObject({ changesLeft: 0 });
+  });
+
+  it("only changes names in the lobby", () => {
+    const started = advance(lobbyWith("p1"), set, 0);
+    expect(typeName(started, "p1", "Quiz Wizard")).toBe(started);
+    expect(pickName(started, "p1", "Mint", "Otter")).toBe(started);
+  });
+
+  it("lets the teacher swap a typed name, and stop the room typing", () => {
+    let state = typeName(typeName(lobbyWith("p1", "p2", "p3"), "p1", "Quiz Wizard"), "p2", "Night Owl");
+    state = resetName(state, "p1", seeded(4));
+    expect(state.players.p1).toMatchObject({ typed: false, typingOff: true });
+    expect(state.players.p1.name).not.toBe("Quiz Wizard");
+    expect(viewFor(state, set, "p1", 0)).toMatchObject({ canType: false, note: "Your teacher changed your name." });
+    expect(resetName(state, "p3")).toBe(state);
+
+    state = setTypedNames(state, false, seeded(5));
+    expect(state.players.p2.typed).toBe(false);
+    expect(state.players.p2.name).not.toBe("Night Owl");
+    expect(viewFor(state, set, "p3", 0)).toMatchObject({ canType: false });
+    expect(viewFor(setTypedNames(state, true), set, "p3", 0)).toMatchObject({ canType: true });
   });
 
   it("marks exactly the listed students connected after the teacher reconnects", () => {

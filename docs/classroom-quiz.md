@@ -55,8 +55,24 @@ the passcode; v1 does not.
   poster (`MountDeluluPoster.tsx`), built in HTML and SVG so it stays sharp
   and can be read by a screen reader; it is laid out at a fixed width and
   scaled to fit. On a phone the lobby scrolls as one column.
-- Nicknames are generated from a colour and an animal. Students cannot type a
-  name; they can ask for a different one up to three times in the lobby. Every
+- Nicknames are generated from a colour and an animal. In the lobby a student
+  can ask for a different random one (three times), pick a colour and an
+  animal from the lists, or type their own (five picked or typed names in
+  all). A typed name goes through `nameCheck.ts` on the phone, for a quick
+  answer, and again on the teacher's screen, which decides. It allows letters,
+  digits, spaces, hyphens and apostrophes only, 2 to 16 characters, and sees
+  through accents, digits for letters, spaced-out or stretched letters,
+  sound-alike spellings, words written backwards and vowels left out. It
+  refuses swearing, sexual words, slurs, violence, drugs, bullying ("Sam
+  Smells", "Ur Mum"), staff titles ("Mr", "Miss", "Teacher") and near-copies of
+  a classmate's name, and lets through innocent words that hold a rude one
+  (Scunthorpe, peacock, Raccoon). `nameCheck.test.ts` lists what it must refuse
+  and what it must allow; the lists were tuned against an English dictionary
+  and a few hundred first names. After five refused names a student can only
+  pick from the lists. On the teacher's lobby a typed name is marked
+  **Typed · swap**: swapping gives a random name and stops that student typing
+  again, and unticking **Students can type their own names** swaps every typed
+  name. Every
   nickname has a drawn avatar: the animal on a background of the colour
   ("Coral Otter" is an otter on coral). The 24 animals are drawn in
   `avatars.tsx`, in one style, as flat shapes; every animal in
@@ -157,10 +173,13 @@ questions, saved results or exports, accounts.
 Students may be under 18. The design keeps no personal data beyond the live
 session:
 
-- No names: nicknames come from fixed word lists, chosen by the teacher's
-  screen. A modified phone cannot send a name, because the teacher's screen
-  accepts only three kinds of message from a phone (`reroll`, `seen`,
-  `answer`), none of which carries text.
+- Nicknames, not names: a nickname comes from fixed word lists unless the
+  student types one. A phone can send five kinds of message (`reroll`, `pick`,
+  `name`, `seen`, `answer`); only `name` carries text, at most 64 characters,
+  and the teacher's screen checks it with `nameCheck.ts` whatever the phone
+  did. A refused name is not kept. The phone asks for a nickname, not a real
+  name, but cannot stop a student typing their first name; the teacher can
+  swap it, or turn typing off.
 - The game state (nicknames, answers, scores) lives only in the teacher's
   browser tab (sessionStorage, so a reload does not lose it). The browser
   discards it when the tab closes, and **End session** deletes it immediately.

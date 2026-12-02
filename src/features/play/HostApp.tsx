@@ -17,13 +17,17 @@ import {
   leavePlayer,
   markSeen,
   newGame,
+  pickName,
   removePlayer,
   rerollName,
+  resetName,
   restoreGame,
+  setTypedNames,
   risers,
   shownQuestion,
   submitAnswer,
   syncConnected,
+  typeName,
   topPlaces,
   viewFor,
   type GameState,
@@ -202,6 +206,8 @@ export default function HostApp() {
     else if (m.t === "from") {
       const request = parsePlayerMessage(m.m);
       if (request?.t === "reroll") commit(rerollName(current, m.pid), [m.pid]);
+      if (request?.t === "pick") commit(pickName(current, m.pid, request.colour, request.animal), [m.pid]);
+      if (request?.t === "name") commit(typeName(current, m.pid, request.name), [m.pid]);
       if (request?.t === "seen") {
         const next = markSeen(current, m.pid, request.index);
         if (next !== current) commit(next, "none");
@@ -369,6 +375,16 @@ export default function HostApp() {
     commit(removePlayer(current, pid), "none");
   }
 
+  function swapName(pid: string) {
+    const current = live.current.game;
+    if (current) commit(resetName(current, pid), [pid]);
+  }
+
+  function allowTyping(allowed: boolean) {
+    const current = live.current.game;
+    if (current) commit(setTypedNames(current, allowed), "all");
+  }
+
   function next() {
     const current = live.current.game;
     const set = current && findSet(current.setId);
@@ -428,7 +444,7 @@ export default function HostApp() {
   return (
     <Frame fit={game.phase === "lobby"}>
       <TopBar set={set} code={room.code} status={status} onEnd={endSession} />
-      {game.phase === "lobby" && <Lobby code={room.code} game={game} onStart={next} onRemove={removeStudent} />}
+      {game.phase === "lobby" && <Lobby code={room.code} game={game} onStart={next} onRemove={removeStudent} onSwap={swapName} onAllowTyping={allowTyping} />}
       {game.phase === "question" && <QuestionScreen set={set} game={game} now={now} onReveal={revealNow} />}
       {game.phase === "reveal" && <RevealScreen set={set} game={game} onNext={next} onFinish={finishNow} />}
       {game.phase === "final" && <FinalScreen set={set} game={game} onEnd={endSession} />}
@@ -485,7 +501,7 @@ function Setup(props: {
       <p className={`${label} mt-6`}>Classroom quiz · teacher</p>
       <h1 className="mt-2 font-headline text-4xl font-medium leading-tight sm:text-5xl">Start a quiz session</h1>
       <p className="mt-4 max-w-2xl leading-7 text-[color:var(--quiz-muted)]">
-        Students join on their phones with a code or QR code and get a random animal nickname. No accounts, no real names. When you end the session, the room, the nicknames and the scores are deleted.{" "}
+        Students join on their phones with a code or QR code and get a random animal nickname, which they can change to another from the lists or to one they type. Typed names are checked for rude words, and you can swap any of them. No accounts. When you end the session, the room, the nicknames and the scores are deleted.{" "}
         <Link href="/play/privacy" className={textLink}>What is kept, and for how long</Link>
       </p>
 
@@ -595,7 +611,14 @@ function TopBar({ set, code, status, onEnd }: { set: QuestionSet; code: string; 
   );
 }
 
-function Lobby({ code, game, onStart, onRemove }: { code: string; game: GameState; onStart: () => void; onRemove: (pid: string) => void }) {
+function Lobby({ code, game, onStart, onRemove, onSwap, onAllowTyping }: {
+  code: string;
+  game: GameState;
+  onStart: () => void;
+  onRemove: (pid: string) => void;
+  onSwap: (pid: string) => void;
+  onAllowTyping: (allowed: boolean) => void;
+}) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   const joinUrl = `${origin}/play?c=${code}`;
@@ -638,6 +661,15 @@ function Lobby({ code, game, onStart, onRemove }: { code: string; game: GameStat
               Start the quiz
             </button>
           </div>
+          <label className="flex items-center gap-2 text-sm text-[color:var(--quiz-muted)]">
+            <input
+              type="checkbox"
+              checked={game.typedNames !== false}
+              onChange={(e) => onAllowTyping(e.target.checked)}
+              className="h-4 w-4 shrink-0 accent-[#2F6B4A]"
+            />
+            Students can type their own names (checked for rude words; turning this off swaps typed names for random ones)
+          </label>
           {players.length === 0 ? (
             <p className="flex items-center gap-3 text-lg text-[color:var(--quiz-muted)]">
               <span className="quiz-bob"><Avatar name="Golden Owl" size={40} /></span>
@@ -650,6 +682,17 @@ function Lobby({ code, game, onStart, onRemove }: { code: string; game: GameStat
                   <Avatar name={player.name} size={32} />
                   <span className="text-base font-semibold leading-tight">{player.name}</span>
                   {!player.connected && <span className="text-xs text-[color:var(--quiz-muted)]">(away)</span>}
+                  {player.typed && (
+                    <button
+                      type="button"
+                      onClick={() => onSwap(player.pid)}
+                      className="rounded-[999px] px-2 py-1 text-xs font-medium text-[color:var(--quiz-muted)] ring-1 ring-[color:var(--quiz-line)] hover:bg-[#F6E3DC] hover:text-[color:var(--quiz-hot)]"
+                      aria-label={`Swap ${player.name} for a random name`}
+                      title="Typed by the student. Swap it for a random name, and stop them typing another."
+                    >
+                      Typed · swap
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onRemove(player.pid)}

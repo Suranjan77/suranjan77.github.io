@@ -17,7 +17,18 @@ export type AwardSummary = {
 
 /** What one student's phone shows. Sent by the teacher's screen whenever it changes. */
 export type PlayerView =
-  | { phase: "lobby"; name: string; rerollsLeft: number; setTitle: string }
+  | {
+      phase: "lobby";
+      name: string;
+      rerollsLeft: number;
+      /** Names left to pick from the lists or type. */
+      changesLeft: number;
+      /** The student may type a name. */
+      canType: boolean;
+      /** Why the last name asked for was not given. */
+      note?: string;
+      setTitle: string;
+    }
   | {
       phase: "question";
       name: string;
@@ -72,6 +83,8 @@ export type HostToPlayer =
 
 export type PlayerToHost =
   | { t: "reroll" }
+  | { t: "pick"; colour: string; animal: string }
+  | { t: "name"; name: string }
   | { t: "seen"; index: number }
   | { t: "answer"; index: number; choice: number };
 
@@ -82,6 +95,11 @@ export function parsePlayerMessage(value: unknown): PlayerToHost | null {
   if (typeof value !== "object" || value === null) return null;
   const message = value as Record<string, unknown>;
   if (message.t === "reroll") return { t: "reroll" };
+  if (message.t === "pick" && typeof message.colour === "string" && typeof message.animal === "string" && message.colour.length <= 20 && message.animal.length <= 20) {
+    return { t: "pick", colour: message.colour, animal: message.animal };
+  }
+  // Longer than any name the checker allows, with room for spaces it tidies away.
+  if (message.t === "name" && typeof message.name === "string" && message.name.length <= 64) return { t: "name", name: message.name };
   if (message.t === "seen" && Number.isInteger(message.index)) return { t: "seen", index: message.index as number };
   if (
     message.t === "answer" &&

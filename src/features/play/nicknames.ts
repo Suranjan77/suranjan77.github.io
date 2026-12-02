@@ -1,6 +1,7 @@
 /**
- * Nicknames are picked by the teacher's screen from these lists, never typed by
- * a student, so no real name or unkind word can reach the projector. Every
+ * Nicknames are made from these lists, by the teacher's screen at random or by
+ * the student picking a colour and an animal. A student may also type one,
+ * which nameCheck.ts checks first. Every
  * combination of a colour and an animal reads as a harmless name, and every
  * animal has a drawn avatar (avatars.tsx) on a background of its colour.
  */

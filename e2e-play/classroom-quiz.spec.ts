@@ -65,15 +65,37 @@ test("a teacher runs a session, students play on phones, and ending it deletes t
   expect(code).toMatch(/^[1-9]\d{5}$/);
   await expect(teacher.getByRole("img", { name: new RegExp(`QR code to join with code ${code}`) })).toBeVisible();
 
-  // Two students join and get generated names; one asks for a different name.
+  // Two students join and get generated names, then change them.
   const ana = await joinAsStudent(browser, code);
   const ben = await joinAsStudent(browser, code);
   await expect(teacher.getByRole("heading", { name: "2 students joined" })).toBeVisible();
 
   const firstName = await nickname(ana);
-  await ana.getByRole("button", { name: /Give me a different name/ }).click();
+  await ana.getByRole("button", { name: /Random name/ }).click();
   await expect(ana.getByTestId("nickname")).not.toHaveText(firstName);
+
+  // Ana picks a colour and an animal.
+  await ana.getByRole("button", { name: "Pick one" }).click();
+  await ana.getByLabel("Colour").selectOption("Mint");
+  await ana.getByLabel("Animal").selectOption("Narwhal");
+  await ana.getByRole("button", { name: "Use this name" }).click();
+  await expect(ana.getByTestId("nickname")).toHaveText("Mint Narwhal");
   const anaName = await nickname(ana);
+
+  // Ben types a name: a rude one is refused on the phone, an ordinary one goes through.
+  await ben.getByRole("button", { name: "Type one" }).click();
+  await ben.getByLabel("Your nickname").fill("Sh1 T");
+  await expect(ben.getByText("That name isn't allowed. Try another.")).toBeVisible();
+  await expect(ben.getByRole("button", { name: "Use this name" })).toBeDisabled();
+  await ben.getByLabel("Your nickname").fill("quiz wizard");
+  await ben.getByRole("button", { name: "Use this name" }).click();
+  await expect(ben.getByTestId("nickname")).toHaveText("Quiz Wizard");
+
+  // The teacher swaps the typed name for a random one; Ben can no longer type.
+  await teacher.getByRole("button", { name: "Swap Quiz Wizard for a random name" }).click();
+  await expect(ben.getByText("Your teacher changed your name.")).toBeVisible();
+  await expect(ben.getByTestId("nickname")).not.toHaveText("Quiz Wizard");
+  await expect(ben.getByRole("button", { name: "Type one" })).toHaveCount(0);
   const benName = await nickname(ben);
   await expect(teacher.getByText(anaName, { exact: true })).toBeVisible();
   await expect(teacher.getByText(benName, { exact: true })).toBeVisible();

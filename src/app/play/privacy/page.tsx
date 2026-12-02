@@ -11,7 +11,7 @@ const sections = [
   {
     title: "Your name is never asked for",
     body: [
-      "You join with the code on your teacher's screen. The quiz gives you a random nickname made of a colour and an animal, such as \"Blue Otter\". You cannot type your own, so no real name goes into the game.",
+      "You join with the code on your teacher's screen. The quiz gives you a random nickname made of a colour and an animal, such as \"Blue Otter\". You can pick a different colour and animal, or type a nickname of your own. Please do not use your real name. A typed nickname is checked for rude words, and your teacher can change it.",
       "There are no accounts, no sign-in, no cookies, no adverts and no tracking.",
     ],
   },

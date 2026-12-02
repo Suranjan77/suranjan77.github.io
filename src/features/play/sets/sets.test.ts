@@ -171,7 +171,11 @@ describe("nicknames", () => {
 });
 
 describe("messages from phones", () => {
-  it("accept only the three things a phone can say", () => {
+  it("accept only the things a phone can say", () => {
+    expect(parsePlayerMessage({ t: "pick", colour: "Mint", animal: "Otter" })).toEqual({ t: "pick", colour: "Mint", animal: "Otter" });
+    expect(parsePlayerMessage({ t: "pick", colour: 3, animal: "Otter" })).toBeNull();
+    expect(parsePlayerMessage({ t: "name", name: "Quiz Wizard" })).toEqual({ t: "name", name: "Quiz Wizard" });
+    expect(parsePlayerMessage({ t: "name", name: "x".repeat(65) })).toBeNull();
     expect(parsePlayerMessage({ t: "answer", index: 2, choice: 1 })).toEqual({ t: "answer", index: 2, choice: 1 });
     expect(parsePlayerMessage({ t: "seen", index: 2 })).toEqual({ t: "seen", index: 2 });
     expect(parsePlayerMessage({ t: "reroll", name: "Something rude" })).toEqual({ t: "reroll" });

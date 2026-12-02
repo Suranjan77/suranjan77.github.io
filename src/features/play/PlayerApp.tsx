@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Avatar, AvatarParade } from "./avatars";
+import { AVATAR_COLOURS, Avatar, AvatarParade } from "./avatars";
+import { NAME_MAX, checkName } from "./nameCheck";
+import { NICKNAME_ANIMALS, NICKNAME_COLOURS, nicknameParts } from "./nicknames";
 import { RelayClose, parseHostMessage, type AwardSummary, type PlayerView } from "./protocol";
 import { RelaySocket, relayBaseUrl, type SocketStatus } from "./relaySocket";
 import { CHOICE_STYLES, ChoiceMark, CountUp, FlameMark, Loading, StarMark, WaitingDots, formatCode, formatPoints } from "./ui";
@@ -187,7 +189,7 @@ export default function PlayerApp() {
           </form>
         </div>
         <p className="mt-6 px-1 text-sm leading-6 text-[color:var(--quiz-muted)]">
-          You will get a random animal nickname. No real names, no accounts. Everything from the game is deleted when your teacher ends the session.{" "}
+          You will get a random animal nickname, and can pick another or make one up. No real names, no accounts. Everything from the game is deleted when your teacher ends the session.{" "}
           <Link href="/play/privacy" className="text-[color:var(--quiz-green)] underline decoration-2 underline-offset-4">Privacy</Link>
         </p>
       </Shell>
@@ -212,7 +214,7 @@ export default function PlayerApp() {
       </div>
       {banner && <p role="status" className="mb-5 rounded-[16px] bg-[color:var(--quiz-star-soft)] px-4 py-3 text-sm text-[#4A3305]">{banner}</p>}
       {view ? (
-        <PhoneView view={view} pending={pending} secondsLeft={Math.max(0, Math.ceil((deadline - now) / 1000))} onAnswer={answer} onReroll={() => socket.current?.send({ t: "reroll" })} />
+        <PhoneView view={view} pending={pending} secondsLeft={Math.max(0, Math.ceil((deadline - now) / 1000))} onAnswer={answer} onReroll={() => socket.current?.send({ t: "reroll" })} onPick={(colour, animal) => socket.current?.send({ t: "pick", colour, animal })} onType={(name) => socket.current?.send({ t: "name", name })} />
       ) : (
         <p className="flex items-center gap-2 text-lg">Connecting to the room <WaitingDots /></p>
       )}
@@ -265,12 +267,123 @@ function Breakdown({ award }: { award: AwardSummary }) {
   );
 }
 
-function PhoneView({ view, pending, secondsLeft, onAnswer, onReroll }: {
+type NameMode = "random" | "pick" | "type";
+
+/** Three ways to change a nickname in the lobby: a random one, one picked from the lists, or one typed and checked. */
+function NameChanger({ view, onReroll, onPick, onType }: {
+  view: Extract<PlayerView, { phase: "lobby" }>;
+  onReroll: () => void;
+  onPick: (colour: string, animal: string) => void;
+  onType: (name: string) => void;
+}) {
+  const [mode, setMode] = useState<NameMode | null>(null);
+  const current = nicknameParts(view.name);
+  const [colour, setColour] = useState<string>(current?.colour ?? NICKNAME_COLOURS[0]);
+  const [animal, setAnimal] = useState<string>(current?.animal ?? NICKNAME_ANIMALS[0]);
+  const [typed, setTyped] = useState("");
+  const check = typed.trim() ? checkName(typed) : null;
+  const canChange = view.changesLeft > 0;
+  const modes: { id: NameMode; label: string; shown: boolean }[] = [
+    { id: "random", label: "Random", shown: view.rerollsLeft > 0 },
+    { id: "pick", label: "Pick one", shown: canChange },
+    { id: "type", label: "Type one", shown: canChange && view.canType },
+  ];
+  const shown = modes.filter((m) => m.shown);
+
+  return (
+    <div className="mt-4 flex w-full flex-col items-center gap-3">
+      {view.note && <p role="status" className="rounded-[16px] bg-[color:var(--quiz-star-soft)] px-4 py-2 text-sm text-[#4A3305]">{view.note}</p>}
+      {shown.length > 0 && (
+        <div role="group" aria-label="Change your name" className="flex flex-wrap justify-center gap-2">
+          {shown.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={mode === m.id}
+              onClick={() => (m.id === "random" ? (setMode(null), onReroll()) : setMode(mode === m.id ? null : m.id))}
+              className={`quiz-button-quiet ${mode === m.id ? "border-[color:var(--quiz-ink)] bg-[color:var(--quiz-ink)] text-[#FFFDF8] hover:bg-[#3A342C]" : ""}`}
+            >
+              {m.id === "random" ? `${m.label} name (${view.rerollsLeft} left)` : m.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mode === "pick" && canChange && (
+        <form
+          className="quiz-card flex w-full flex-col gap-3 px-4 py-4 text-left"
+          onSubmit={(e) => { e.preventDefault(); onPick(colour, animal); setMode(null); }}
+        >
+          <div className="flex items-center gap-3">
+            <Avatar name={`${colour} ${animal}`} size={56} />
+            <p className="text-lg font-semibold">{colour} {animal}</p>
+          </div>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Colour
+            <select value={colour} onChange={(e) => setColour(e.target.value)} className="quiz-input min-h-12 text-base">
+              {NICKNAME_COLOURS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-1" aria-hidden="true">
+            {NICKNAME_COLOURS.map((c) => (
+              <button key={c} type="button" tabIndex={-1} onClick={() => setColour(c)} className={`h-6 w-6 rounded-[999px] ${colour === c ? "ring-2 ring-[color:var(--quiz-ink)] ring-offset-2" : ""}`} style={{ background: AVATAR_COLOURS[c] }} />
+            ))}
+          </div>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Animal
+            <select value={animal} onChange={(e) => setAnimal(e.target.value)} className="quiz-input min-h-12 text-base">
+              {NICKNAME_ANIMALS.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="quiz-button min-h-12">Use this name</button>
+          <p className="text-xs text-[color:var(--quiz-muted)]">{view.changesLeft} {view.changesLeft === 1 ? "change" : "changes"} left</p>
+        </form>
+      )}
+
+      {mode === "type" && canChange && view.canType && (
+        <form
+          className="quiz-card flex w-full flex-col gap-3 px-4 py-4 text-left"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!check?.ok) return;
+            onType(check.name);
+            setTyped("");
+            setMode(null);
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Your nickname
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              maxLength={NAME_MAX + 8}
+              autoComplete="off"
+              autoCapitalize="words"
+              spellCheck={false}
+              className="quiz-input min-h-12 text-lg"
+              aria-describedby="name-help"
+              aria-invalid={check ? !check.ok : undefined}
+            />
+          </label>
+          <p id="name-help" aria-live="polite" className={`text-sm ${check && !check.ok ? "text-[color:var(--quiz-hot)]" : "text-[color:var(--quiz-muted)]"}`}>
+            {check && !check.ok ? check.reason : `Up to ${NAME_MAX} letters. Not your real name, and nothing rude: your teacher sees every name.`}
+          </p>
+          <button type="submit" disabled={!check?.ok} className="quiz-button min-h-12">Use this name</button>
+          <p className="text-xs text-[color:var(--quiz-muted)]">{view.changesLeft} {view.changesLeft === 1 ? "change" : "changes"} left</p>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function PhoneView({ view, pending, secondsLeft, onAnswer, onReroll, onPick, onType }: {
   view: PlayerView;
   pending: number | null;
   secondsLeft: number;
   onAnswer: (choice: number) => void;
   onReroll: () => void;
+  onPick: (colour: string, animal: string) => void;
+  onType: (name: string) => void;
 }) {
   switch (view.phase) {
     case "lobby":
@@ -279,11 +392,7 @@ function PhoneView({ view, pending, secondsLeft, onAnswer, onReroll }: {
           <span key={view.name} className="quiz-pop mt-4"><span className="quiz-bob inline-block"><Avatar name={view.name} size={150} /></span></span>
           <h1 className="mt-5 font-headline text-4xl font-medium">You&apos;re in</h1>
           <p className="mt-3 text-lg">Your nickname is <span className="font-semibold">{view.name}</span>.</p>
-          {view.rerollsLeft > 0 && (
-            <button type="button" onClick={onReroll} className="quiz-button-quiet mt-4">
-              Give me a different name ({view.rerollsLeft} left)
-            </button>
-          )}
+          <NameChanger view={view} onReroll={onReroll} onPick={onPick} onType={onType} />
           <div className="quiz-card mt-8 flex w-full flex-col items-center gap-2 px-5 py-5 text-[color:var(--quiz-muted)]">
             <p>Waiting for your teacher to start</p>
             <p className="font-semibold text-[color:var(--quiz-ink)]">{view.setTitle}</p>

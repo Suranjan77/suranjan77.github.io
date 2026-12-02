@@ -1,4 +1,5 @@
-import { pickNickname } from "./nicknames";
+import { checkName } from "./nameCheck";
+import { NICKNAME_ANIMALS, NICKNAME_COLOURS, pickNickname } from "./nicknames";
 import type { PlayerView } from "./protocol";
 import { CHOICE_LABELS, asksTwice, questionSeconds, type Choice, type Question, type QuestionSet, type QuizImage, type QuizStyle } from "./types";
 
@@ -22,6 +23,10 @@ import { CHOICE_LABELS, asksTwice, questionSeconds, type Choice, type Question, 
  */
 
 export const MAX_REROLLS = 3;
+/** Names a student may pick or type in the lobby, on top of the rerolls. */
+export const MAX_NAME_CHANGES = 5;
+/** Typed names the checker may refuse before the student can only pick from the lists. */
+export const MAX_REFUSED_NAMES = 5;
 /** Answers that arrive just after the deadline still count: phones lag. */
 export const ANSWER_GRACE_MS = 1000;
 /**
@@ -86,6 +91,16 @@ export type Player = {
   connected: boolean;
   joinOrder: number;
   rerolls: number;
+  /** Names picked from the lists or typed, in the lobby. Missing in an older game: 0. */
+  nameChanges?: number;
+  /** The name was typed by the student, not picked from the lists. */
+  typed?: boolean;
+  /** Typed names the checker refused. */
+  refused?: number;
+  /** Why the last name the student asked for was not given, shown on their phone. */
+  nameNote?: string;
+  /** The teacher swapped this student's typed name: they can no longer type one. */
+  typingOff?: boolean;
   lastGained: number;
   lastOutcome: Outcome;
   lastAward: Award | null;
@@ -144,6 +159,8 @@ export type GameState = {
   results: RoundResult[];
   stars: StarDrop[];
   nextJoinOrder: number;
+  /** Students may type their own names. Missing in an older game: they may. */
+  typedNames?: boolean;
 };
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
@@ -323,11 +340,65 @@ export function removePlayer(state: GameState, pid: string): GameState {
   return { ...state, players, answers, seen: state.seen.filter((p) => p !== pid) };
 }
 
+function withPlayer(state: GameState, player: Player): GameState {
+  return { ...state, players: { ...state.players, [player.pid]: player } };
+}
+
 export function rerollName(state: GameState, pid: string, random: () => number = Math.random): GameState {
   const player = state.players[pid];
   if (!player || state.phase !== "lobby" || player.rerolls >= MAX_REROLLS) return state;
   const name = pickNickname(new Set([...takenNames(state, pid), player.name]), random);
-  return { ...state, players: { ...state.players, [pid]: { ...player, name, rerolls: player.rerolls + 1 } } };
+  return withPlayer(state, { ...player, name, rerolls: player.rerolls + 1, typed: false, nameNote: undefined });
+}
+
+export const typingAllowed = (state: GameState, player: Player) =>
+  state.typedNames !== false && !player.typingOff && (player.refused ?? 0) < MAX_REFUSED_NAMES;
+
+/** A student picks a colour and an animal from the lists. */
+export function pickName(state: GameState, pid: string, colour: string, animal: string): GameState {
+  const player = state.players[pid];
+  if (!player || state.phase !== "lobby" || (player.nameChanges ?? 0) >= MAX_NAME_CHANGES) return state;
+  if (!(NICKNAME_COLOURS as readonly string[]).includes(colour) || !(NICKNAME_ANIMALS as readonly string[]).includes(animal)) return state;
+  const name = `${colour} ${animal}`;
+  if (name === player.name) return state;
+  if (takenNames(state, pid).has(name)) return withPlayer(state, { ...player, nameNote: `Someone is already ${name}. Pick another.` });
+  return withPlayer(state, { ...player, name, typed: false, nameChanges: (player.nameChanges ?? 0) + 1, nameNote: undefined });
+}
+
+/**
+ * A student types a name. The teacher's screen checks it again, whatever the
+ * phone said: a phone can be changed. A refused name is not kept anywhere.
+ */
+export function typeName(state: GameState, pid: string, input: string): GameState {
+  const player = state.players[pid];
+  if (!player || state.phase !== "lobby" || (player.nameChanges ?? 0) >= MAX_NAME_CHANGES) return state;
+  if (!typingAllowed(state, player)) return withPlayer(state, { ...player, nameNote: "Typing names is off. Pick one from the lists." });
+  const check = checkName(input, takenNames(state, pid));
+  if (!check.ok) {
+    const refused = (player.refused ?? 0) + 1;
+    const nameNote = refused >= MAX_REFUSED_NAMES ? "Too many names refused. Pick one from the lists." : check.reason;
+    return withPlayer(state, { ...player, refused, nameNote });
+  }
+  if (check.name === player.name) return state;
+  return withPlayer(state, { ...player, name: check.name, typed: true, nameChanges: (player.nameChanges ?? 0) + 1, nameNote: undefined });
+}
+
+/** The teacher swaps a student's typed name for a random one, and stops them typing another. */
+export function resetName(state: GameState, pid: string, random: () => number = Math.random): GameState {
+  const player = state.players[pid];
+  if (!player || !player.typed) return state;
+  const name = pickNickname(new Set([...takenNames(state, pid), player.name]), random);
+  return withPlayer(state, { ...player, name, typed: false, typingOff: true, nameNote: "Your teacher changed your name." });
+}
+
+/** The teacher lets the room type names, or stops it; stopping swaps every typed name for a random one. */
+export function setTypedNames(state: GameState, allowed: boolean, random: () => number = Math.random): GameState {
+  if (allowed) return { ...state, typedNames: true };
+  let next: GameState = { ...state, typedNames: false };
+  for (const player of Object.values(state.players)) {
+    if (player.typed) next = { ...resetName(next, player.pid, random), typedNames: false };
+  }
+  return next;
 }
 
 export function startRound(state: GameState, set: QuestionSet, round: number, now: number): GameState {
@@ -623,7 +694,15 @@ export function viewFor(state: GameState, set: QuestionSet, pid: string, now: nu
 
   switch (state.phase) {
     case "lobby":
-      return { phase: "lobby", name, rerollsLeft: MAX_REROLLS - player.rerolls, setTitle: set.title };
+      return {
+        phase: "lobby",
+        name,
+        rerollsLeft: MAX_REROLLS - player.rerolls,
+        changesLeft: MAX_NAME_CHANGES - (player.nameChanges ?? 0),
+        canType: typingAllowed(state, player),
+        ...(player.nameNote ? { note: player.nameNote } : {}),
+        setTitle: set.title,
+      };
     case "question":
       if (!shown) return null;
       return {
