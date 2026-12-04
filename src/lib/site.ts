@@ -1,20 +1,22 @@
 export const siteConfig = {
-  name: "Machine Learning Visualisations",
-  title: "Interactive Machine Learning Visualisations",
+  name: "Noise to Meaning",
+  title: "From noise to meaning: an atlas of the maths behind AI",
   description:
-    "Change model inputs and inspect gradient paths, fitted curves, partitions, projections, and token probabilities.",
-  shortDescription: "Interactive machine learning visualisations",
+    "Interactive visualisations of the probability, linear algebra and calculus behind AI, and the models built on them: classical machine learning, deep learning, diffusion models and large language models.",
+  shortDescription: "An atlas of the maths behind AI",
+  author: "Suranjan Poudel",
   locale: "en_GB",
   keywords: [
     "machine learning",
     "deep learning",
-    "neural networks",
-    "artificial intelligence",
-    "data science",
-    "interactive learning",
-    "algorithm visualisations",
-    "ML education",
-    "deep learning visualisations",
+    "probability",
+    "linear algebra",
+    "calculus",
+    "diffusion models",
+    "large language models",
+    "transformers",
+    "interactive visualisations",
+    "AI education",
   ],
 } as const;
 

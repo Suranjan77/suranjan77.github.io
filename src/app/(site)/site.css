@@ -1,0 +1,345 @@
+/*
+ * Night observatory: the design system for every page except the classroom
+ * quiz (which has its own frozen stylesheet in src/app/(quiz)/quiz.css).
+ *
+ * Colours are OKLCH. The eight track accents share a lightness band so no
+ * track shouts louder than another; each track page sets --accent and
+ * --counter through [data-track], and visualisations read those.
+ */
+@import "tailwindcss" source(none);
+@source "./";
+@source "../global-not-found.tsx";
+@source "../../components";
+@source "../../content";
+@source "../../features";
+@source "../../viz";
+@source not "../../features/play";
+
+@theme {
+  /* Ground and ink */
+  --color-void: oklch(0.13 0.03 265);
+  --color-ground: oklch(0.16 0.035 262);
+  --color-surface: oklch(0.2 0.04 262);
+  --color-raised: oklch(0.24 0.045 262);
+  --color-line: oklch(0.85 0.03 262 / 0.12);
+  --color-line-strong: oklch(0.85 0.03 262 / 0.24);
+  --color-ink: oklch(0.95 0.01 262);
+  --color-ink-muted: oklch(0.79 0.03 262);
+  --color-ink-faint: oklch(0.62 0.035 262);
+
+  /* Track accents (equal lightness band, hues roughly 45 degrees apart) */
+  --color-track-classical-ml: oklch(0.77 0.15 20);
+  --color-track-probability: oklch(0.84 0.14 70);
+  --color-track-calculus: oklch(0.86 0.17 115);
+  --color-track-optimisation: oklch(0.83 0.13 155);
+  --color-track-linear-algebra: oklch(0.82 0.12 200);
+  --color-track-llms: oklch(0.78 0.13 245);
+  --color-track-deep-learning: oklch(0.75 0.15 290);
+  --color-track-diffusion: oklch(0.76 0.17 335);
+
+  /* Type scale */
+  --text-hero: clamp(3rem, 8vw, 7.5rem);
+  --text-hero--line-height: 0.92;
+  --text-display: clamp(2.25rem, 5vw, 4.5rem);
+  --text-display--line-height: 1;
+  --text-title: clamp(1.75rem, 3vw, 2.5rem);
+  --text-title--line-height: 1.08;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1.2;
+
+  /* Shape */
+  --radius-card: 6px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --container-page: 76rem;
+  --container-prose: 40rem;
+  --spacing-header: 3.75rem;
+}
+
+/* Values that point at runtime variables (fonts from next/font, the track accent). */
+@theme inline {
+  --font-display: var(--font-instrument), "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  --color-accent: var(--accent);
+  --color-accent-dim: var(--accent-dim);
+  --color-counter: var(--counter);
+}
+
+/* Track scoping. --counter is the accent of the opposite hue, used for a second series. */
+:root {
+  --accent: oklch(0.86 0.08 220);
+  --counter: oklch(0.84 0.14 70);
+}
+[data-track="classical-ml"] { --accent: var(--color-track-classical-ml); --counter: var(--color-track-linear-algebra); }
+[data-track="linear-algebra"] { --accent: var(--color-track-linear-algebra); --counter: var(--color-track-classical-ml); }
+[data-track="probability"] { --accent: var(--color-track-probability); --counter: var(--color-track-llms); }
+[data-track="llms"] { --accent: var(--color-track-llms); --counter: var(--color-track-probability); }
+[data-track="calculus"] { --accent: var(--color-track-calculus); --counter: var(--color-track-deep-learning); }
+[data-track="deep-learning"] { --accent: var(--color-track-deep-learning); --counter: var(--color-track-calculus); }
+[data-track="optimisation"] { --accent: var(--color-track-optimisation); --counter: var(--color-track-diffusion); }
+[data-track="diffusion"] { --accent: var(--color-track-diffusion); --counter: var(--color-track-optimisation); }
+
+:root,
+[data-track] {
+  --accent-dim: color-mix(in oklch, var(--accent) 18%, transparent);
+  --accent-glow: color-mix(in oklch, var(--accent) 42%, transparent);
+  --viz-grid: oklch(0.85 0.03 262 / 0.08);
+  --viz-axis: var(--color-ink-faint);
+  --viz-pos: var(--accent);
+  --viz-neg: var(--counter);
+  --viz-noise: oklch(0.72 0.03 262 / 0.55);
+}
+
+/* Base */
+html {
+  background: var(--color-void);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-padding-top: calc(var(--spacing-header) + 1rem);
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+button,
+[role="button"],
+summary {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--color-void);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+/* Embed mode: ?embed=1 hides the site chrome (set by a script in the head before paint). */
+[data-embed] .site-chrome {
+  display: none !important;
+}
+
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@utility hairline {
+  border: 1px solid var(--color-line);
+}
+
+@utility glow {
+  box-shadow: 0 0 0 1px var(--accent-dim), 0 0 32px -8px var(--accent-glow);
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+/* Range sliders in the viz kit */
+.kit-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  touch-action: manipulation;
+}
+.kit-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0 var(--fill, 50%),
+    var(--color-line-strong) var(--fill, 50%) 100%
+  );
+}
+.kit-range::-moz-range-track {
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-line-strong);
+}
+.kit-range::-moz-range-progress {
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.kit-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: calc(-0.5rem + 1px);
+  border-radius: 999px;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 3px var(--accent-dim), 0 0 14px var(--accent-glow);
+}
+.kit-range::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 3px var(--accent-dim), 0 0 14px var(--accent-glow);
+}
+.kit-range:focus-visible {
+  outline: none;
+}
+.kit-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.kit-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Spotlight card (adapted from Forever AI Components, cards/04) */
+.spotlight-card {
+  --spot-x: 30%;
+  --spot-y: 20%;
+}
+.spotlight-card__light {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(22rem circle at var(--spot-x) var(--spot-y), var(--accent-dim), transparent 45%);
+  opacity: 0.55;
+  transition: opacity 300ms var(--ease-standard);
+}
+.spotlight-card__grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--color-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
+  background-size: 26px 26px;
+  opacity: 0;
+  mask: radial-gradient(16rem circle at var(--spot-x) var(--spot-y), #000 0%, transparent 60%);
+  transition: opacity 300ms var(--ease-standard);
+}
+.spotlight-card:hover .spotlight-card__light,
+.spotlight-card:focus-visible .spotlight-card__light {
+  opacity: 1;
+}
+.spotlight-card:hover .spotlight-card__grid,
+.spotlight-card:focus-visible .spotlight-card__grid {
+  opacity: 0.8;
+}
+
+/* Orbit loader (adapted from Forever AI Components, svg-animations/08) */
+.orbit-spin {
+  transform-origin: 100px 100px;
+  animation: orbit-spin linear infinite;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+}
+.orbit-pulse {
+  transform-origin: 100px 100px;
+  animation: orbit-pulse 2s ease-in-out infinite;
+}
+@keyframes orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes orbit-pulse {
+  0%, 100% { transform: scale(0.8); opacity: 0.7; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+/* Star chart */
+.chart-star .chart-focus-ring {
+  opacity: 0;
+  transition: opacity 200ms var(--ease-standard);
+}
+.chart-star:hover .chart-focus-ring,
+.chart-star:focus-visible .chart-focus-ring {
+  opacity: 1;
+}
+.chart-star,
+.chart-edges line {
+  transition: opacity 250ms var(--ease-standard), stroke-opacity 250ms var(--ease-standard);
+}
+.star-chart.is-tracing .chart-star:not(.is-lit) {
+  opacity: 0.25;
+}
+.star-chart.is-tracing .chart-edges line {
+  stroke-opacity: 0.06;
+}
+.star-chart.is-tracing .chart-edges line.is-lit {
+  stroke: var(--color-ink);
+  stroke-opacity: 0.85;
+  stroke-width: 1.5;
+}
+.chart-track-label text {
+  transition: opacity 200ms var(--ease-standard);
+}
+.chart-track-label:hover text,
+.chart-track-label:focus-visible text {
+  text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+  .chart-track-label {
+    display: none;
+  }
+  .chart-star circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: 1.8;
+  }
+}
+
+/* KaTeX on a dark ground */
+.katex {
+  font-size: 1.08em;
+  color: var(--color-ink);
+}
+.katex-display {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

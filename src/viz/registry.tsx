@@ -1,0 +1,41 @@
+"use client";
+
+/**
+ * Lesson slug → scene, loaded on demand. Each scene lives in
+ * src/viz/<track>/<slug>/Scene.tsx next to its model and model test.
+ * Add a lesson's line here when it goes live (the curriculum test checks).
+ */
+import dynamic from "next/dynamic";
+import type { ComponentType } from "react";
+import OrbitLoader from "@/components/cosmos/OrbitLoader";
+
+const loading = () => <OrbitLoader />;
+
+const scenes: Record<string, ComponentType> = {
+  "distributions-and-sampling": dynamic(() => import("./probability/distributions-and-sampling/Scene"), { ssr: false, loading }),
+  "bayes-rule": dynamic(() => import("./probability/bayes-rule/Scene"), { ssr: false, loading }),
+  "lln-and-clt": dynamic(() => import("./probability/lln-and-clt/Scene"), { ssr: false, loading }),
+  "entropy-cross-entropy-kl": dynamic(() => import("./probability/entropy-cross-entropy-kl/Scene"), { ssr: false, loading }),
+  "maximum-likelihood": dynamic(() => import("./probability/maximum-likelihood/Scene"), { ssr: false, loading }),
+  "vectors-and-dot-product": dynamic(() => import("./linear-algebra/vectors-and-dot-product/Scene"), { ssr: false, loading }),
+  "norms-and-projections": dynamic(() => import("./linear-algebra/norms-and-projections/Scene"), { ssr: false, loading }),
+  "matrices-as-transformations": dynamic(() => import("./linear-algebra/matrices-as-transformations/Scene"), { ssr: false, loading }),
+  "eigenvectors": dynamic(() => import("./linear-algebra/eigenvectors/Scene"), { ssr: false, loading }),
+  "svd-low-rank": dynamic(() => import("./linear-algebra/svd-low-rank/Scene"), { ssr: false, loading }),
+  "derivatives": dynamic(() => import("./calculus/derivatives/Scene"), { ssr: false, loading }),
+  "gradients": dynamic(() => import("./calculus/gradients/Scene"), { ssr: false, loading }),
+  "chain-rule-computational-graphs": dynamic(() => import("./calculus/chain-rule-computational-graphs/Scene"), { ssr: false, loading }),
+  "jacobians": dynamic(() => import("./calculus/jacobians/Scene"), { ssr: false, loading }),
+  "taylor-and-curvature": dynamic(() => import("./calculus/taylor-and-curvature/Scene"), { ssr: false, loading }),
+  "gradient-descent-optimisers": dynamic(() => import("./calculus/gradient-descent-optimisers/Scene"), { ssr: false, loading }),
+  "forward-noising": dynamic(() => import("./diffusion/forward-noising/Scene"), { ssr: false, loading }),
+  "score-and-denoising": dynamic(() => import("./diffusion/score-and-denoising/Scene"), { ssr: false, loading }),
+  "reverse-sampling": dynamic(() => import("./diffusion/reverse-sampling/Scene"), { ssr: false, loading }),
+  "guidance": dynamic(() => import("./diffusion/guidance/Scene"), { ssr: false, loading }),
+};
+
+/** Renders the scene registered for a lesson, or nothing. */
+export function LessonScene({ slug }: { slug: string }) {
+  const Scene = scenes[slug];
+  return Scene ? <Scene /> : null;
+}

@@ -13,7 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "scratch/**",
-    "src/data/__tests__/check_counts.js",
   ]),
   {
     rules: {
@@ -22,6 +21,14 @@ const eslintConfig = defineConfig([
       "react-hooks/immutability": "off",
       "react-hooks/purity": "off",
       "react-hooks/set-state-in-effect": "off",
+    },
+  },
+  {
+    // New code (everything except the classroom quiz) keeps hook dependencies honest:
+    // the canvas and animation code relies on correct effect cleanup.
+    files: ["src/app/(site)/**", "src/components/**", "src/content/**", "src/viz/**", "src/features/lesson/**"],
+    rules: {
+      "react-hooks/exhaustive-deps": "warn",
     },
   },
 ]);

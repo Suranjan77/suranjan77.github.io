@@ -214,7 +214,7 @@ appears.
 
 The quiz screens have their own look, softer than the rest of the site: a
 dotted paper background, rounded cards, bold answer colours and the animal
-avatars. The styles are in `globals.css` under "Classroom quiz" (`quiz-root`,
+avatars. The styles are in `src/app/(quiz)/quiz.css` (frozen; the quiz has its own root layout) (`quiz-root`,
 `quiz-card`, `quiz-button` and the `quiz-*` animations); the site's own radius
 tokens are 2px, so the quiz uses explicit radii. The four answer colours are
 dark enough for white text at 4.5:1, and each answer also has its letter and

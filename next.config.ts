@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    // Two root layouts (the site and the classroom quiz) need a global 404 page.
+    globalNotFound: true,
+  },
 };
 
 export default nextConfig;

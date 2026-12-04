@@ -1,0 +1,130 @@
+import type { Lesson } from "../types";
+
+export const deepLearningLessons: readonly Lesson[] = [
+  {
+    slug: "universal-approximation",
+    track: "deep-learning",
+    order: 1,
+    title: "MLPs and universal approximation",
+    question: "How can stacking simple pieces draw any curve?",
+    summary:
+      "A ReLU unit is a hinge. A layer of hinges, weighted and summed, is a piecewise-linear curve that can follow any continuous target as closely as you like, given enough hinges.",
+    interaction: "Add ReLU hinges one at a time to fit a curve by hand, then let gradient descent train them.",
+    technique: "canvas",
+    prerequisites: ["regression"],
+    status: "planned",
+    phase: 5,
+    inAI:
+      "The feed-forward blocks inside every transformer are MLPs; their width and activation (ReLU, GELU, SwiGLU) are design choices with measurable effects.",
+    minutes: 8,
+    tags: ["mlp", "relu", "universal approximation", "hidden layer", "piecewise linear"],
+  },
+  {
+    slug: "backpropagation",
+    track: "deep-learning",
+    order: 2,
+    title: "Backpropagation",
+    question: "How does a network know which weight to blame?",
+    summary:
+      "Run the network forward, measure the loss, then send derivatives backward along every edge with the chain rule. Each weight gets its share of the blame and moves a little.",
+    interaction: "Step a 2-2-1 network through XOR: values flow forward, gradients flow back along the edges, weights update.",
+    technique: "svg",
+    prerequisites: ["chain-rule-computational-graphs", "universal-approximation"],
+    status: "planned",
+    phase: 5,
+    inAI:
+      "Every neural network in use was trained by backpropagation; gradient checkpointing and mixed precision are engineering around its memory cost.",
+    minutes: 9,
+    tags: ["backpropagation", "chain rule", "gradient", "xor", "training"],
+  },
+  {
+    slug: "convolutions",
+    track: "deep-learning",
+    order: 3,
+    title: "Convolutional networks",
+    question: "How does a small filter find edges anywhere in an image?",
+    summary:
+      "A convolution slides one small set of weights over the whole image, so a pattern is detected wherever it appears. Stride and pooling shrink the map; stacking layers grows the receptive field.",
+    interaction: "Drag a kernel across an image, edit its weights, change stride and padding, and compare learned filters.",
+    technique: "canvas",
+    prerequisites: ["backpropagation"],
+    status: "planned",
+    phase: 5,
+    inAI:
+      "CNNs still power vision on devices; the U-Net denoiser inside many diffusion models is convolutional; vision transformers start from convolution-like patch embeddings.",
+    minutes: 8,
+    tags: ["convolution", "kernel", "stride", "pooling", "receptive field", "cnn"],
+  },
+  {
+    slug: "rnn-lstm",
+    track: "deep-learning",
+    order: 4,
+    title: "RNNs and LSTMs",
+    question: "How does a network remember what it has already read?",
+    summary:
+      "A recurrent network carries a hidden state from step to step. Gradients through many steps multiply the same Jacobian again and again, and vanish or explode; LSTM gates protect a cell state that lets information flow.",
+    interaction: "Unroll a sequence, watch the gradient norm shrink through time, then open and close LSTM gates.",
+    technique: "svg",
+    prerequisites: ["backpropagation", "jacobians"],
+    status: "planned",
+    phase: 5,
+    inAI:
+      "Recurrence returned in state-space models and linear-attention architectures that run long contexts in constant memory.",
+    minutes: 9,
+    tags: ["rnn", "lstm", "hidden state", "vanishing gradient", "gates", "sequence"],
+  },
+  {
+    slug: "residuals-and-normalisation",
+    track: "deep-learning",
+    order: 5,
+    title: "Residual connections and normalisation",
+    question: "Why can a hundred-layer network train at all?",
+    summary:
+      "Without help, signals and gradients shrink or blow up with depth. A residual connection adds a layer's input back to its output; normalisation rescales activations. Together they keep the signal alive.",
+    interaction: "Raise the depth and compare activation and gradient histograms with and without residuals and LayerNorm.",
+    technique: "canvas",
+    prerequisites: ["backpropagation", "jacobians"],
+    status: "planned",
+    phase: 5,
+    inAI:
+      "Every transformer is a residual stream with pre-normalised blocks; RMSNorm and careful initialisation make very deep models stable.",
+    minutes: 8,
+    tags: ["residual connection", "layernorm", "batchnorm", "depth", "signal propagation"],
+  },
+  {
+    slug: "autoencoders-vae",
+    track: "deep-learning",
+    order: 6,
+    title: "Autoencoders and VAEs",
+    question: "How does a network learn a map of everything it has seen?",
+    summary:
+      "An autoencoder squeezes data through a small latent space and rebuilds it. A variational autoencoder makes that space smooth by encoding distributions and paying a KL penalty, so every point decodes to something plausible.",
+    interaction: "Drag through a 2D latent space and watch the decoded image; compare the holes of a plain autoencoder with a VAE's smooth map.",
+    technique: "canvas",
+    prerequisites: ["backpropagation", "entropy-cross-entropy-kl", "svd-low-rank"],
+    status: "planned",
+    phase: 5,
+    inAI:
+      "Latent diffusion models run diffusion inside a VAE's latent space; sparse autoencoders are used to interpret language models.",
+    minutes: 9,
+    tags: ["autoencoder", "vae", "latent space", "kl divergence", "reparameterisation"],
+  },
+  {
+    slug: "gans",
+    track: "deep-learning",
+    order: 7,
+    title: "Generative adversarial networks",
+    question: "Can two networks teach each other by competing?",
+    summary:
+      "A generator tries to fool a discriminator that tries to tell real from fake. In one dimension you can watch the generated density chase the data, and see mode collapse when it gives up on part of it.",
+    interaction: "Step GAN training in 1D: the generator's density, the discriminator's curve and the moment of mode collapse.",
+    technique: "canvas",
+    prerequisites: ["autoencoders-vae"],
+    status: "planned",
+    phase: 6,
+    inAI:
+      "GANs set the standard for image realism before diffusion; adversarial losses still sharpen the decoders of image and audio models.",
+    minutes: 8,
+    tags: ["gan", "generator", "discriminator", "mode collapse", "adversarial"],
+  },
+];

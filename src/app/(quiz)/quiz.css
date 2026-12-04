@@ -1,0 +1,361 @@
+/*
+ * Classroom quiz stylesheet: /play, /play/host and /play/privacy.
+ *
+ * FROZEN. This file keeps the quiz looking exactly as it did before the site
+ * redesign. The rest of the site has its own root layout and stylesheet
+ * (src/app/(site)/site.css), so nothing here leaks out and nothing from the
+ * site leaks in. Change it only to change the quiz.
+ *
+ * Contents, copied verbatim from the old src/app/tokens.css and globals.css:
+ *   1. the old design tokens (the quiz uses fonts, colours, radii and easing from them)
+ *   2. the old base rules (body, font classes, cursor, focus, scrollbars, reduced motion)
+ *   3. @keyframes pop-in (used by .quiz-slow)
+ *   4. the quiz block (.quiz-root and friends)
+ */
+@import "tailwindcss" source(none);
+@source "../../features/play";
+@source "./play";
+
+/* 1. Frozen design tokens */
+@theme {
+    --font-headline: var(--font-shippori), serif;
+    --font-body: var(--font-outfit), system-ui, sans-serif;
+    --font-label: var(--font-dm-mono), monospace;
+    --font-mono: var(--font-dm-mono), monospace;
+
+    --color-background: #F5F2EC;
+    --color-surface: #FAF8F2;
+    --color-surface-dim: #E8E2D5;
+    --color-surface-bright: #FAF8F2;
+    --color-surface-container-lowest: #FAF8F2;
+    --color-surface-container-low: #F5F2EC;
+    --color-surface-container: #FAF8F2;
+    --color-surface-container-high: #EFEADF;
+    --color-surface-container-highest: #E8E2D5;
+    --color-on-background: #1E1B16;
+    --color-on-surface: #1E1B16;
+    --color-on-surface-variant: #625A4F;
+    --color-inverse-surface: #1E1B16;
+    --color-inverse-on-surface: #F5F2EC;
+    --color-outline: #E8E2D5;
+    --color-outline-variant: #DDD6C8;
+    --color-outline-dark: #BEB6A5;
+    --color-border: #E8E2D5;
+    --color-grid: #E8E2D5;
+    --color-surface-tint: #556B4A;
+    --color-surface-variant: #E8E2D5;
+    --color-primary: #556B4A;
+    --color-primary-container: #E4E9DE;
+    --color-primary-fixed: #758469;
+    --color-on-primary: #F5F2EC;
+    --color-on-primary-container: #26311F;
+    --color-inverse-primary: #CAD4BF;
+    --color-secondary: #7B756A;
+    --color-secondary-container: #E8E2D5;
+    --color-secondary-fixed: #A89F90;
+    --color-on-secondary: #F5F2EC;
+    --color-on-secondary-container: #2F2B24;
+    --color-tertiary: #B8AE9E;
+    --color-tertiary-container: #EFEADF;
+    --color-tertiary-fixed: #D7CDBE;
+    --color-on-tertiary: #1E1B16;
+    --color-on-tertiary-container: #4C4439;
+    --color-error: #8D5149;
+    --color-error-container: #EAD7D3;
+    --color-on-error: #F5F2EC;
+    --color-on-error-container: #3B1713;
+    --color-accent: #B0573E;
+    --color-accent-hover: #98472F;
+    --color-accent-container: #EFDBD0;
+    --color-on-accent: #FAF8F2;
+    --color-on-accent-container: #5A2616;
+    --color-success: #556B4A;
+    --color-warning: #927A4B;
+    --color-cyan: #556B4A;
+    --color-cyan-700: #556B4A;
+    --color-pink: #8D5149;
+    --color-yellow: #927A4B;
+    --color-green: #556B4A;
+
+    --color-viz-class-a: #556B4A;
+    --color-viz-class-b: #8D5149;
+    --color-viz-prediction: #556B4A;
+    --color-viz-target: #B0573E;
+    --color-viz-error: #8D5149;
+    --color-viz-path: #927A4B;
+    --color-viz-selection: #B0573E;
+    --color-viz-grid: #DED7CA;
+    --color-viz-axis: #625A4F;
+    --color-viz-border: #AFA693;
+    --color-viz-canvas: #FAF8F2;
+    --color-viz-ink: #1E1B16;
+    --color-viz-muted-ink: #625A4F;
+    --color-viz-point-outline: #FAF8F2;
+
+    --radius-sm: 2px;
+    --radius-md: 2px;
+    --radius-lg: 2px;
+    --radius-xl: 2px;
+    --radius-2xl: 2px;
+    --radius-3xl: 2px;
+    --radius-full: 2px;
+
+    --shadow-elevation-0: none;
+    --shadow-elevation-1: none;
+    --shadow-elevation-2: none;
+    --shadow-elevation-3: none;
+    --shadow-elevation-4: none;
+
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+    --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+    --ease-spring: cubic-bezier(0.2, 0, 0, 1);
+    --ease-emphasised: cubic-bezier(0.2, 0, 0, 1);
+    --duration-short1: 120ms;
+    --duration-short2: 180ms;
+    --duration-short3: 240ms;
+    --duration-short4: 300ms;
+    --duration-medium1: 360ms;
+    --duration-medium2: 420ms;
+    --duration-medium3: 500ms;
+    --duration-long1: 600ms;
+    --duration-long2: 720ms;
+
+    --layout-header-height: 3.75rem;
+    --layout-content-max: 85rem;
+    --layout-shell-max: 93.75rem;
+    --layout-gutter: 1.25rem;
+    --layout-gutter-sm: 2rem;
+    --layout-gutter-lg: 3rem;
+    --layout-section-space: 3.5rem;
+    --layout-section-space-lg: 5rem;
+}
+
+/* 2. Base rules */
+:root {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+    min-height: 100%;
+}
+
+body {
+    background: var(--color-background);
+    color: var(--color-on-surface);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.5;
+    min-height: 100dvh;
+    overflow-x: hidden;
+}
+
+main {
+    isolation: isolate;
+}
+
+.font-headline {
+    font-family: var(--font-shippori), serif;
+}
+
+.font-body {
+    font-family: var(--font-outfit), system-ui, sans-serif;
+}
+
+.font-mono,
+.font-label {
+    font-family: var(--font-dm-mono), monospace;
+}
+
+a,
+button,
+input,
+textarea,
+select {
+    transition: border-color 180ms var(--ease-standard), background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), opacity 180ms var(--ease-standard);
+}
+
+button,
+[role="button"] {
+    cursor: pointer;
+}
+
+::selection {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+:focus-visible {
+    outline: 1px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+::-webkit-scrollbar {
+    width: 4px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--color-background);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--color-outline-dark);
+    border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--color-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* 3. Keyframe used by .quiz-slow */
+@keyframes pop-in {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+/* 4. The quiz */
+/*
+ * Classroom quiz. The quiz screens have their own look, softer than the rest
+ * of the site: rounded cards on a dotted paper background, bold answer
+ * colours, and the students' animal avatars. It is meant for a projector
+ * across a room and for phones in hand.
+ */
+.quiz-root {
+    --quiz-paper: #F3EEE4;
+    --quiz-card: #FFFDF8;
+    --quiz-line: #E4DCCC;
+    --quiz-ink: #1E1B16;
+    --quiz-muted: #5F574C;
+    --quiz-green: #2F6B4A;
+    --quiz-green-soft: #DCEBDD;
+    --quiz-star: #F4B740;
+    --quiz-star-soft: #FCEFCB;
+    --quiz-hot: #C8553D;
+    --quiz-hot-soft: #F7DDD3;
+    background-color: var(--quiz-paper);
+    background-image: radial-gradient(color-mix(in srgb, var(--quiz-ink) 9%, transparent) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+    color: var(--quiz-ink);
+}
+
+.quiz-card {
+    background: var(--quiz-card);
+    border: 1px solid var(--quiz-line);
+    border-radius: 22px;
+    box-shadow: 0 1px 0 rgb(30 27 22 / 0.04), 0 18px 40px -28px rgb(30 27 22 / 0.45);
+}
+
+.quiz-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    border-radius: 999px;
+    padding: 0.3em 0.85em;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.quiz-button {
+    display: inline-flex;
+    min-height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    background: var(--quiz-ink);
+    padding: 0 1.75rem;
+    font-weight: 600;
+    color: #FFFDF8;
+    box-shadow: 0 6px 0 -2px rgb(30 27 22 / 0.25);
+    transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+.quiz-button:hover:not(:disabled) { background: #3A342C; }
+.quiz-button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 3px 0 -2px rgb(30 27 22 / 0.25); }
+.quiz-button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.quiz-button-quiet {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--quiz-line);
+    background: var(--quiz-card);
+    padding: 0 1.1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--quiz-ink);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.quiz-button-quiet:hover { background: #F6F1E7; border-color: #CFC5B2; }
+
+.quiz-input {
+    min-height: 3.25rem;
+    border-radius: 16px;
+    border: 2px solid var(--quiz-line);
+    background: #FFFFFF;
+    padding: 0 1rem;
+}
+.quiz-input:focus { border-color: var(--quiz-ink); outline: none; }
+
+.quiz-root :focus-visible { outline: 3px solid #2F6B4A; outline-offset: 2px; }
+
+@keyframes quiz-pop {
+    0% { opacity: 0; transform: scale(0.6); }
+    60% { opacity: 1; transform: scale(1.08); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes quiz-rise {
+    0% { opacity: 0; transform: translateY(14px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes quiz-bob {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes quiz-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+}
+@keyframes quiz-shine {
+    0% { transform: rotate(0deg) scale(1); }
+    50% { transform: rotate(12deg) scale(1.15); }
+    100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes quiz-fall {
+    0% { opacity: 0; transform: translateY(-30px) rotate(0deg); }
+    10% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(70vh) rotate(540deg); }
+}
+@keyframes quiz-dots {
+    0%, 80%, 100% { opacity: 0.25; }
+    40% { opacity: 1; }
+}
+
+.quiz-pop { animation: quiz-pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.quiz-rise { animation: quiz-rise 420ms var(--ease-decelerate) both; }
+.quiz-bob { animation: quiz-bob 2.6s ease-in-out infinite; }
+.quiz-pulse { animation: quiz-pulse 1s ease-in-out infinite; }
+.quiz-shine { animation: quiz-shine 1.4s ease-in-out 2; }
+.quiz-confetti { animation: quiz-fall 3.2s ease-in both; }
+.quiz-dot { animation: quiz-dots 1.4s ease-in-out infinite; }
+.quiz-dot:nth-child(2) { animation-delay: 0.2s; }
+.quiz-dot:nth-child(3) { animation-delay: 0.4s; }
+
+/* Classroom quiz: the reload link appears only if the page has not started after a while. */
+.quiz-slow { animation: pop-in 0.3s 8s both; }

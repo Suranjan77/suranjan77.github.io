@@ -1,0 +1,176 @@
+import type { Lesson } from "../types";
+
+const tex = String.raw;
+
+export const diffusionLessons: readonly Lesson[] = [
+  {
+    slug: "forward-noising",
+    track: "diffusion",
+    order: 1,
+    title: "Forward noising",
+    question: "What happens to data when you keep adding noise?",
+    summary:
+      "The forward process mixes data with Gaussian noise according to a schedule. You can jump straight to any noise level in closed form; at the end, nothing of the data is left.",
+    interaction: "Slide t to noise a 2D point cloud and a small image; compare linear and cosine schedules and their signal-to-noise ratio.",
+    technique: "canvas",
+    prerequisites: ["lln-and-clt"],
+    status: "live",
+    phase: 3,
+    inAI:
+      "The forward process defines what every diffusion model learns to undo; the choice of schedule changes image quality and the number of sampling steps needed.",
+    minutes: 7,
+    tags: ["diffusion", "noise schedule", "gaussian", "snr", "ddpm"],
+    maths: [
+      { label: "Jump to any time", tex: tex`x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1-\bar\alpha_t}\,\varepsilon,\quad \varepsilon \sim \mathcal N(0, I)` },
+      { label: "Signal-to-noise ratio", tex: tex`\mathrm{SNR}(t) = \bar\alpha_t / (1 - \bar\alpha_t)` },
+      { label: "Cosine schedule", tex: tex`\bar\alpha_t = \cos^2\!\Big(\tfrac{t + s}{1 + s}\cdot\tfrac{\pi}{2}\Big) \big/ \cos^2\!\Big(\tfrac{s}{1+s}\cdot\tfrac{\pi}{2}\Big)` },
+    ],
+    steps: [
+      { title: 'A pinch of noise', prompt: 'Look at the cloud and the picture at a small t.', observe: 'The three shapes are still crisp, just fuzzier. Each point has moved a little in its own random direction.' },
+      { title: 'Jump straight to any t', prompt: 'Drag t on the schedule chart or the slider.', observe: 'No step-by-step simulation is needed: x_t is a weighted mix of the data and one noise draw, with weights set by ᾱ(t).' },
+      { title: 'Nothing left', prompt: 'Push t to 1.', observe: 'The cloud is a round Gaussian blob and the picture is static. Every trace of the data is gone.' },
+      { title: 'Schedules differ', prompt: 'Switch to the cosine schedule and compare the curves.', observe: 'Cosine keeps more signal through the middle and destroys it more gently, so fewer noise levels are wasted on pure static.' },
+      { title: 'Follow single points', prompt: 'Turn on the six tracked points and sweep t.', observe: 'Each point slides from its data position to its own noise value along a smooth curve; signal equals noise where ᾱ crosses one half.' },
+    ],
+    assumptions: [
+      "Data are a fixed mixture of 26 small Gaussians in three shapes; each point keeps one noise draw so sweeping t is reversible.",
+      "The linear schedule is the continuous limit of DDPM's β from 0.1 to 20; ᾱ is floored at 0.00001.",
+    ],
+    references: [
+      { label: "Ho, Jain & Abbeel, Denoising Diffusion Probabilistic Models (2020)", href: "https://arxiv.org/abs/2006.11239" },
+      { label: "Nichol & Dhariwal, Improved Denoising Diffusion Probabilistic Models (2021)", href: "https://arxiv.org/abs/2102.09672" },
+    ],
+  },
+  {
+    slug: "score-and-denoising",
+    track: "diffusion",
+    order: 2,
+    title: "Score and denoising",
+    question: "Which way is back towards the data?",
+    summary:
+      "The score is the gradient of the log density: an arrow field pointing towards likelier data. Predicting the added noise is the same as estimating the score, and the field blurs as the noise level grows.",
+    interaction: "Explore the score field as the noise level changes; drop a noisy sample and see the ideal denoiser's best guess.",
+    technique: "canvas",
+    prerequisites: ["forward-noising", "gradients"],
+    status: "live",
+    phase: 3,
+    inAI:
+      "Diffusion networks are trained to predict noise, which is score estimation; score-based generative models and flow matching are close relatives.",
+    minutes: 8,
+    tags: ["score", "denoising", "epsilon prediction", "vector field", "tweedie"],
+    maths: [
+      { label: "Score", tex: tex`s_t(x) = \nabla_x \log p_t(x)` },
+      { label: "Noise prediction is the score", tex: tex`\hat\varepsilon(x_t, t) = -\sqrt{1-\bar\alpha_t}\; s_t(x_t)` },
+      { label: "Tweedie's formula", tex: tex`\mathbb E[x_0 \mid x_t] = \frac{x_t + (1-\bar\alpha_t)\, s_t(x_t)}{\sqrt{\bar\alpha_t}}` },
+    ],
+    steps: [
+      { title: 'Arrows towards the data', prompt: 'Look at the arrow field at a low noise level.', observe: 'Every arrow points towards likelier data, and the arrows are strongest just outside each shape.' },
+      { title: 'Blur with noise', prompt: 'Raise the noise level.', observe: 'The density spreads and merges and the field smooths out until, at the end, it simply points at the origin.' },
+      { title: 'Where did this point come from?', prompt: 'Turn on the posterior and drag the white point between the shapes.', observe: 'The blue circles show which parts of the data could have produced this noisy point, and how likely each is.' },
+      { title: 'The best guess is an average', prompt: 'Raise the noise with the point between shapes.', observe: "The denoiser's guess x̂₀ is a weighted average of all those sources, so at high noise it lands between shapes, on no data at all." },
+      { title: 'Predicting noise is the same thing', prompt: 'Press Noise a real data point a few times.', observe: 'The predicted noise ε̂ is close to the true ε but never exact: it is the best guess on average. Training a network on that error teaches it the score.' },
+    ],
+    assumptions: [
+      "Scores are exact, from the closed-form noisy mixture; a real model learns an approximation with a neural network.",
+      "The cosine schedule is used throughout this lesson.",
+    ],
+    references: [
+      { label: "Song & Ermon, Generative Modeling by Estimating Gradients of the Data Distribution (2019)", href: "https://arxiv.org/abs/1907.05600" },
+      { label: "Efron, Tweedie's Formula and Selection Bias (2011)", href: "https://doi.org/10.1198/jasa.2011.tm11181" },
+    ],
+  },
+  {
+    slug: "reverse-sampling",
+    track: "diffusion",
+    order: 3,
+    title: "Reverse sampling",
+    question: "How does static turn into a picture?",
+    summary:
+      "Start from pure noise and repeatedly step along the score while lowering the noise level. Stochastic samplers add fresh noise each step; deterministic ones follow a smooth path, and can take far fewer steps.",
+    interaction: "Release thousands of particles as noise and watch DDPM or DDIM carry them to the data; change the number of steps.",
+    technique: "canvas",
+    prerequisites: ["score-and-denoising"],
+    status: "live",
+    phase: 3,
+    inAI:
+      "Image, video and audio generators all sample this way; faster samplers and distillation trade steps for quality.",
+    minutes: 8,
+    tags: ["sampling", "ddpm", "ddim", "langevin", "reverse process"],
+    maths: [
+      { label: "Denoised estimate", tex: tex`\hat x_0 = \big(x_t - \sqrt{1-\bar\alpha_t}\,\hat\varepsilon\big)/\sqrt{\bar\alpha_t}` },
+      { label: "DDIM step", tex: tex`x_s = \sqrt{\bar\alpha_s}\,\hat x_0 + \sqrt{1-\bar\alpha_s}\,\hat\varepsilon` },
+      { label: "DDPM step", tex: tex`x_s = \sqrt{\bar\alpha_s}\,\hat x_0 + \sqrt{1-\bar\alpha_s-\sigma^2}\,\hat\varepsilon + \sigma z` },
+    ],
+    steps: [
+      { title: 'Start from static', prompt: 'Look at the particles, then press Sample from noise.', observe: 'Every particle begins as a draw from a standard Gaussian, with no trace of the data.' },
+      { title: 'Follow the score down', prompt: 'Watch a 50-step DDIM run to the end.', observe: "At each step the particles move towards the denoiser's guess while the noise level drops, and the shapes condense out of the fog." },
+      { title: 'DDPM adds fresh noise', prompt: 'Switch to DDPM with 100 steps and sample again.', observe: 'The tracked paths jitter because each step adds new noise. The samples still land on the data, in the right proportions.' },
+      { title: 'Too few steps', prompt: 'Set DDPM to 5 steps.', observe: 'Big steps average over too much: samples come out smeared between the shapes.' },
+      { title: 'A deterministic shortcut', prompt: 'Switch to DDIM with 5 steps.', observe: 'DDIM follows a smooth path and gets close to the data in a handful of steps. This is why fast samplers are deterministic.' },
+    ],
+    assumptions: [
+      "Particles use the exact score of the noisy mixture, so all blur comes from the sampler's step size.",
+      "1,500 particles; the cosine schedule; DDPM uses the posterior variance (η = 1), DDIM uses η = 0.",
+    ],
+    references: [
+      { label: "Ho, Jain & Abbeel, Denoising Diffusion Probabilistic Models (2020)", href: "https://arxiv.org/abs/2006.11239" },
+      { label: "Song, Meng & Ermon, Denoising Diffusion Implicit Models (2021)", href: "https://arxiv.org/abs/2010.02502" },
+    ],
+    featured: true,
+  },
+  {
+    slug: "guidance",
+    track: "diffusion",
+    order: 4,
+    title: "Classifier-free guidance",
+    question: "How does a prompt steer the noise?",
+    summary:
+      "Guidance mixes a conditional and an unconditional score and pushes past the conditional one. A higher guidance scale gives samples that match the condition better but are less diverse, and eventually distorted.",
+    interaction: "Raise the guidance scale and watch samples crowd into one labelled mode, then overshoot.",
+    technique: "canvas",
+    prerequisites: ["reverse-sampling", "bayes-rule"],
+    status: "live",
+    phase: 3,
+    inAI:
+      "Every text-to-image model exposes a guidance scale; negative prompts and many editing tricks are variations on guidance.",
+    minutes: 7,
+    tags: ["guidance", "classifier-free guidance", "conditioning", "diversity", "fidelity"],
+    maths: [
+      { label: "Guided score", tex: tex`\tilde s(x \mid c) = (1 + w)\, s(x \mid c) - w\, s(x)` },
+      { label: "Why it sharpens", tex: tex`\tilde s = s(x) + (1+w)\,\nabla_x \log p(c \mid x)` },
+    ],
+    steps: [
+      { title: 'No prompt', prompt: 'Look at the samples at w = −1.', observe: 'With the prompt ignored, samples spread over all three shapes in their natural proportions.' },
+      { title: 'Follow the prompt', prompt: 'Set w = 0.', observe: 'Using only the conditional score, every sample lands on the ring and covers all of it.' },
+      { title: 'Push harder', prompt: 'Raise w to 3.', observe: 'Guidance subtracts the unconditional score, pushing samples away from whatever looks like other classes. The ring starts to thin on the side facing them.' },
+      { title: 'Too much', prompt: 'Raise w to 8.', observe: 'Samples crowd into one part of the ring and overshoot past it, off the data: high fidelity to the prompt, low diversity, distorted results.' },
+      { title: 'Another prompt', prompt: 'Switch the prompt to the cluster.', observe: 'The same trade-off appears for every class. Image generators expose w as the guidance scale.' },
+    ],
+    assumptions: [
+      "Conditional scores are exact (only the chosen class's components), so w = 0 is already perfect here; in real models guidance also corrects a weak conditional network.",
+      "700 samples from the same noise with 40 DDIM steps.",
+    ],
+    references: [
+      { label: "Ho & Salimans, Classifier-Free Diffusion Guidance (2022)", href: "https://arxiv.org/abs/2207.12598" },
+      { label: "Dhariwal & Nichol, Diffusion Models Beat GANs on Image Synthesis (2021)", href: "https://arxiv.org/abs/2105.05233" },
+    ],
+  },
+  {
+    slug: "training-objective",
+    track: "diffusion",
+    order: 5,
+    title: "The diffusion loss",
+    question: "How is a diffusion model trained?",
+    summary:
+      "Pick a random time, add the matching amount of noise to a data point, and ask the network to predict that noise. Averaged over times and points, this simple regression teaches the whole score field.",
+    interaction: "Sample t and ε, predict ε, and watch the loss curve fall and the learned field converge.",
+    technique: "canvas",
+    prerequisites: ["reverse-sampling", "backpropagation"],
+    status: "planned",
+    phase: 6,
+    inAI:
+      "This mean-squared-error objective, with weighting across noise levels, trains the diffusion models behind modern image and video generation.",
+    minutes: 8,
+    tags: ["loss", "epsilon prediction", "training", "mse", "noise level"],
+  },
+];
