@@ -216,7 +216,7 @@ export default function BackpropagationScene() {
           <ActionButton onClick={reset}>Reset</ActionButton>
         </>
       }
-      note="Accent edges are positive weights, orange negative; width shows size. In the gradient view each edge shows ∂L/∂w for the chosen case: how much the loss would rise per unit increase of that weight. An update moves every weight against its gradient (learning rate 1)."
+      note="Edges in the accent colour are positive weights, those in the contrast colour negative; width shows size. In the gradient view each edge shows ∂L/∂w for the chosen case: how much the loss would rise per unit increase of that weight. An update moves every weight against its gradient (learning rate 1)."
     />
   );
 }

@@ -236,7 +236,7 @@ export default function ConvolutionsScene() {
           <ActionButton onClick={reset}>Reset</ActionButton>
         </>
       }
-      note="Drag the window across the image, or press a kernel cell to change its weight (Shift lowers it). Accent is a positive response, orange negative. The same nine weights are used at every position."
+      note="Drag the window across the image, or press a kernel cell to change its weight (Shift lowers it). The accent colour is a positive response, the contrast colour negative. The same nine weights are used at every position."
     />
   );
 }

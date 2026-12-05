@@ -225,7 +225,7 @@ export const deepLearningLessons: readonly Lesson[] = [
       },
       {
         title: "The LSTM's protected path",
-        prompt: "Compare the orange LSTM bars, then slide the forget gate.",
+        prompt: "Compare the LSTM bars with the RNN bars, then slide the forget gate.",
         observe: "The cell state is updated by addition and scaled only by the forget gate, with no squashing in between. With f near 1 both the memory and the gradient survive dozens of steps.",
       },
       {
