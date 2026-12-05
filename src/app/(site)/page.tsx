@@ -23,7 +23,7 @@ export default function HomePage() {
   return (
     <>
       <section className="relative isolate overflow-hidden border-b border-line" aria-labelledby="hero-title">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_68%_50%,var(--color-surface),var(--color-ground)_62%)]" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_68%_50%,color-mix(in_oklch,var(--color-surface)_55%,transparent),transparent_62%)]" />
         <div className="absolute inset-0 -z-10">
           <NoiseToMeaning tracks={orderedTracks.map(({ id, title }) => ({ id, title }))} />
         </div>

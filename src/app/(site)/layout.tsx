@@ -3,6 +3,7 @@ import "./site.css";
 import { fontVariables } from "./fonts";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
+import { FieldProvider } from "@/features/field/FieldProvider";
 import { getAbsoluteUrl, siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -56,12 +57,14 @@ export default function SiteRootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: embedScript }} />
       </head>
-      <body className="flex min-h-dvh flex-col bg-ground font-sans text-ink antialiased">
-        <SiteHeader />
-        <main id="main-content" className="min-w-0 flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+      <body className="flex min-h-dvh flex-col font-sans text-ink antialiased">
+        <FieldProvider>
+          <SiteHeader />
+          <main id="main-content" className="min-w-0 flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </FieldProvider>
       </body>
     </html>
   );

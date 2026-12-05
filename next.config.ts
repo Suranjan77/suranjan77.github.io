@@ -5,7 +5,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
-  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  // Dev server only: let phones and other machines on the same private network
+  // load the dev scripts and live reload (the dev script listens on 0.0.0.0).
+  allowedDevOrigins: ["127.0.0.1", "localhost", "192.168.*.*", "10.*.*.*", "172.*.*.*", "*.local"],
   images: {
     unoptimized: true,
   },

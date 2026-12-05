@@ -99,7 +99,8 @@
 
 /* Base */
 html {
-  background: var(--color-void);
+  /* The ground colour lives on html so the field canvas (z-index −1) shows through body. */
+  background: var(--color-ground);
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -108,7 +109,7 @@ html {
 
 body {
   min-height: 100dvh;
-  background: var(--color-ground);
+  background: transparent;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 1.0625rem;
@@ -136,6 +137,202 @@ summary {
 a {
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
+}
+
+/* The field: one fixed canvas behind every page (src/features/field). */
+.field-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* Lessons drawn by the field (LessonHud): the world fills the viewport, panels float over it. */
+.hud-frame {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  grid-template-areas: "title" "stage" "steps" "panel";
+}
+@media (min-width: 64rem) {
+  .hud-frame {
+    height: calc(100dvh - var(--spacing-header));
+    min-height: 36rem;
+    padding: 1.25rem;
+    grid-template-columns: minmax(14rem, 21vw) minmax(0, 1fr) minmax(16rem, 21vw);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title stage panel"
+      ".     stage panel"
+      "steps stage panel";
+  }
+}
+.hud-panel {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklch, var(--color-void) 66%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.hud-step-button {
+  min-height: 2.25rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  padding: 0 0.9rem;
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
+}
+.hud-step-button:hover:not(:disabled) {
+  color: var(--color-ink);
+  border-color: var(--accent);
+}
+.hud-step-button:disabled {
+  opacity: 0.3;
+}
+
+/* The instrument HUD (src/viz/kit/instrument.tsx). */
+.instrument-label {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+}
+.instrument-matrix {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 0.1rem 1.1rem;
+  padding: 0.15rem 0.7rem;
+  border-inline: 1.5px solid var(--color-ink-faint);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.instrument-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 999px;
+  color: var(--accent);
+  transition: box-shadow 160ms, border-color 160ms;
+}
+.instrument-icon:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 14px var(--accent-glow);
+}
+.instrument-range {
+  appearance: none;
+  width: 100%;
+  height: 1.25rem;
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 50% / var(--fill, 0%) 2px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-line-strong) 0 1px, transparent 1px 10%) 0 50% / 100% 7px no-repeat,
+    linear-gradient(var(--color-line), var(--color-line)) 0 50% / 100% 1px no-repeat;
+}
+.instrument-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 1.1rem;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+.instrument-range::-moz-range-thumb {
+  width: 3px;
+  height: 1.1rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.instrument-switch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.instrument-switch > button {
+  padding: 0.45rem 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-faint);
+  border-inline-start: 1px solid var(--color-line);
+}
+.instrument-switch > button:first-child {
+  border-inline-start: 0;
+}
+.instrument-switch > button[aria-checked="true"] {
+  color: var(--color-void);
+  background: var(--accent);
+  box-shadow: inset 0 0 12px color-mix(in oklch, var(--color-void) 30%, transparent);
+}
+.instrument-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  transition: color 160ms, border-color 160ms, box-shadow 160ms;
+}
+.instrument-button:hover,
+.instrument-button[aria-pressed="true"] {
+  color: var(--color-ink);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px var(--accent-dim);
+}
+
+/* The codex drawer (LessonHud). */
+.codex {
+  margin: 0 0 0 auto;
+  width: min(34rem, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow-y: auto;
+  border: 0;
+  border-inline-start: 1px solid var(--color-line-strong);
+  background: color-mix(in oklch, var(--color-void) 90%, transparent);
+  backdrop-filter: blur(14px);
+  color: var(--color-ink);
+}
+.codex::backdrop {
+  background: color-mix(in oklch, var(--color-void) 45%, transparent);
+}
+.codex[open] {
+  animation: codex-in 360ms var(--ease-out-expo) both;
+}
+@keyframes codex-in {
+  from {
+    transform: translateX(3rem);
+    opacity: 0;
+  }
+}
+
+/* The observation log (LessonHud). */
+.log-entry-enter {
+  animation: log-in 420ms var(--ease-out-expo) both;
+}
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(3px);
+  }
 }
 
 /* Embed mode: ?embed=1 hides the site chrome (set by a script in the head before paint). */
