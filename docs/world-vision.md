@@ -161,10 +161,11 @@ det = 0 flattens space (no inverse); A·B against B·A (the other order as a
 ghost cloud); and a ball inside a shell that no wall can split, which
 motivates a nonlinearity.
 
-### Matrices under the law (plan, not built)
+### Matrices under the law (built 2026-12-05)
 
-The pilot was built before the law, and breaks it in four places. Audit
-(2026-12-05):
+The pilot was built before the law, and broke it in four places. All four are
+fixed, and the cues below are built (`form.ts`, tested in `form.test.ts`). The
+audit, for the record:
 
 | Where | What it does now | Under the law |
 | --- | --- | --- |
@@ -176,7 +177,8 @@ The pilot was built before the law, and breaks it in four places. Audit
 Kept: the noise twinkle (jitter, never near zero) and the error flicker
 (flicker = error).
 
-Engine work the law needs, shared by every lesson:
+Engine work the law needs, shared by every lesson (built: `allocate.ts`,
+`FormFrame.free`, `FieldForm.source`):
 
 1. **Release.** A form can give slots back each frame (a free mask or a
    `count` that changes), and the engine hands them to the noise without a
@@ -210,9 +212,24 @@ Visual cues the law makes possible in this lesson:
   its place on screen and dissolves back into it when the step changes; when
   no equation is shown, those particles are ordinary haze, not dim dust.
 
-Order of work, when we start: release and the allocator, then track clouds,
-then the four fixes in the audit, then the cues (ink and inside out first,
-then collapse sparks, then ripples).
+How it was built, and what it taught:
+
+- The engine reorders its particle arrays when a form arrives, so the
+  borrowed particles sit in the form's slots and the frame loop stays as
+  cheap as before. Each particle carries its own home in the nebula, so a
+  released particle simply drifts home.
+- Pairing particles with slots along a Hilbert curve keeps neighbours
+  together: a cloud unfolds into a shape instead of crossing itself.
+- The skin's layers step off each face along the face's cofactor normal,
+  which is continuous through det = 0. When det < 0 that normal points into
+  the box, so the inside layer really ends up outside; the brighter layer is
+  whichever is geometrically outside. Nothing checks the sign of det.
+- The sparks found a content bug: the old Flatten preset crushed space along
+  the slabs, so the classes stayed 0.61 apart and nothing merged, while the
+  observation said they land on the same spots. The preset now crushes
+  straight across the gap (its rows are both at right angles to the slabs'
+  normal). Flattening along another direction is a lesson in itself: the
+  live note says space went flat but the classes survived.
 
 ## Status
 
@@ -228,12 +245,18 @@ Built (2026-12-05):
   scene's stage and panel), `useLessonSteps` (step state and the scene's
   `report({met, notes})`) and `src/viz/hud.ts` (the list of HUD lessons).
 - Pilot: `matrices-as-transformations` (`data.ts`, `form.ts`, `Scene.tsx`).
+- The law: `allocate.ts` (which particles a form borrows, and where from),
+  release through `FormFrame.free`, eight fixed track clouds in `noise.ts`,
+  and the nebula receding in depth instead of dimming.
 
 ## Converting a lesson to the field
 
 1. Write `form.ts` next to the model: a pure `FieldForm` that writes targets,
    colours, sizes and alphas in viewport CSS pixels for `count` particles.
    Lay it out within any `budget` (the device's `capacity`: 9k, 14k or 20k).
+   Obey the law: never hide a slot with alpha; mark it in `frame.free`
+   instead, and give shapes that come and go their own `source` group so they
+   gather from the haze nearest them.
 2. Test it in `form.test.ts`, with no DOM and no three.js.
 3. Rewrite `Scene.tsx` on `HudSceneLayout`: the surface handles input and
    accessible handles; `useFieldForm(form, surfaceRef)` shows the form while

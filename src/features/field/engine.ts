@@ -7,10 +7,12 @@
  * Loaded lazily by FieldProvider, so three.js never weighs on first paint.
  */
 import * as THREE from "three";
+import { trackIds } from "@/content/curriculum/slugs";
 import { hashSeed } from "@/viz/kit/math/rng";
 import { readPalette, type Rgba } from "@/viz/kit/tokens";
 import { clampPose, easePose, idlePose, project, rigFor, unprojectAt, type Pose, type Rig, type Vec3 } from "./camera";
-import { createNoiseLayout, writeNoise, type NoiseLayout } from "./noise";
+import { allocate, permute } from "./allocate";
+import { createNoiseLayout, NO_CLOUD, writeNoise, type NoiseLayout } from "./noise";
 import { easeTowards, radialImpulse, stepSprings } from "./physics";
 import type { FieldForm, FieldHandle, FieldPalette, FormFrame, Linear } from "./types";
 
@@ -25,6 +27,9 @@ const IDLE_FPS = 30;
 /** How fast the camera follows its target pose (s⁻¹): unhurried between pages, brisk in a lesson. */
 const GLIDE_RATE = 0.9;
 const LESSON_RATE = 5;
+/** How far the nebula draws back while a form shows (a fraction of the height), and how fast (s⁻¹). */
+const RECEDE = 0.35;
+const RECEDE_RATE = 1.5;
 
 const vertexShader = /* glsl */ `
   attribute vec3 aColour;
@@ -97,10 +102,16 @@ export class FieldEngine implements FieldHandle {
   /** World-space copy of pos for the GPU (y up, origin at the screen centre). */
   private world: Float32Array;
 
+  /** Slots a form frees this frame, and the particles it holds (both by index). */
+  private free: Uint8Array;
+  private owned: Uint8Array;
+  private recede = 0;
+
   private noise: NoiseLayout;
   private form: FieldForm | null = null;
   private palette: FieldPalette;
   private basePalette: FieldPalette;
+  private trackColours: Linear[];
   private width = 1;
   private height = 1;
   private reduced = false;
@@ -127,6 +138,8 @@ export class FieldEngine implements FieldHandle {
     this.sizeTarget = new Float32Array(n);
     this.alpha = new Float32Array(n);
     this.alphaTarget = new Float32Array(n);
+    this.free = new Uint8Array(n);
+    this.owned = new Uint8Array(n);
     this.noise = createNoiseLayout(n);
     this.rig = rigFor(idlePose(window.innerWidth, window.innerHeight, 0, 0, true), Math.max(1, window.innerHeight), FOV);
     for (let i = 0; i < n; i++) {
@@ -137,7 +150,9 @@ export class FieldEngine implements FieldHandle {
 
     this.basePalette = paletteOf(document.documentElement);
     this.palette = this.basePalette;
-    const ground = readPalette(document.documentElement).ground;
+    const root = readPalette(document.documentElement);
+    this.trackColours = trackIds.map((id) => linear(root.track[id] ?? root.accent));
+    const ground = root.ground;
     this.renderer.setClearColor(new THREE.Color().setRGB(ground.r / 255, ground.g / 255, ground.b / 255, THREE.SRGBColorSpace));
 
     const geometry = new THREE.BufferGeometry();
@@ -177,8 +192,75 @@ export class FieldEngine implements FieldHandle {
   }
 
   setForm(form: FieldForm | null, paletteSource?: Element): void {
-    this.form = form && form.count <= this.capacity ? form : null;
-    this.palette = form && paletteSource ? paletteOf(paletteSource) : this.basePalette;
+    const next = form && form.count <= this.capacity ? form : null;
+    this.palette = next && paletteSource ? paletteOf(paletteSource) : this.basePalette;
+    if (next && next !== this.form) {
+      const track = trackIds.indexOf(paletteSource?.closest("[data-track]")?.getAttribute("data-track") as (typeof trackIds)[number]);
+      this.borrow(next, track);
+    }
+    // Letting go needs nothing more: every particle keeps its own home in the nebula.
+    this.form = next;
+  }
+
+  /**
+   * Gives `form` its particles (the law: they come from somewhere you can
+   * see). Asks the form where its slots will appear, picks the particles (its
+   * track's cloud first, the nearest haze for shapes like a wall), and
+   * reorders every per-particle array so they sit in the form's slots.
+   */
+  private borrow(form: FieldForm, track: number) {
+    const n = this.capacity;
+    this.free.fill(0, 0, form.count);
+    form.write(this.frameFor(0, 0));
+    const slotScreen = new Float32Array(2 * form.count);
+    const at: [number, number, number] = [0, 0, 0];
+    for (let k = 0; k < form.count; k++) {
+      at[0] = this.target[3 * k];
+      at[1] = this.target[3 * k + 1];
+      at[2] = this.target[3 * k + 2];
+      const s = project(this.rig, at);
+      slotScreen[2 * k] = s.x;
+      slotScreen[2 * k + 1] = s.y;
+    }
+    const particleScreen = new Float32Array(2 * n);
+    const home = new Float32Array(3 * n);
+    const { hx, hy, hz, cloud } = this.noise;
+    for (let i = 0; i < n; i++) {
+      at[0] = this.pos[3 * i];
+      at[1] = this.pos[3 * i + 1];
+      at[2] = this.pos[3 * i + 2];
+      const s = project(this.rig, at);
+      // A particle behind the eye has no place on screen; push it far out.
+      particleScreen[2 * i] = s.scale > 0 ? s.x : 1e6;
+      particleScreen[2 * i + 1] = s.scale > 0 ? s.y : 1e6;
+      home[3 * i] = hx[i];
+      home[3 * i + 1] = hy[i];
+      home[3 * i + 2] = hz[i];
+    }
+    const perm = allocate({ count: form.count, capacity: n, source: form.source, slotScreen, particleScreen, home, cloud, track });
+
+    const f3 = new Float32Array(3 * n);
+    const f1 = new Float32Array(n);
+    const u1 = new Uint8Array(n);
+    for (const values of [this.pos, this.vel, this.colour]) permute(values, perm, 3, f3);
+    for (const values of [this.size, this.alpha, this.noise.hx, this.noise.hy, this.noise.hz, this.noise.phase, this.noise.rate, this.noise.size, this.noise.glow, this.noise.tintAmount]) permute(values, perm, 1, f1);
+    permute(this.noise.cloud, perm, 1, u1);
+  }
+
+  private frameFor(time: number, dt: number): FormFrame {
+    return {
+      time,
+      dt,
+      width: this.width,
+      height: this.height,
+      palette: this.palette,
+      rig: this.rig,
+      target: this.target,
+      colour: this.colourTarget,
+      size: this.sizeTarget,
+      alpha: this.alphaTarget,
+      free: this.free,
+    };
   }
 
   project(p: Vec3) {
@@ -232,36 +314,29 @@ export class FieldEngine implements FieldHandle {
   private writeTargets(time: number, dt: number) {
     const form = this.form;
     const used = form ? form.count : 0;
+    const owned = this.owned;
+    owned.fill(0);
     if (form) {
-      const frame: FormFrame = {
-        time,
-        dt,
-        width: this.width,
-        height: this.height,
-        palette: this.palette,
-        rig: this.rig,
-        target: this.target,
-        colour: this.colourTarget,
-        size: this.sizeTarget,
-        alpha: this.alphaTarget,
-      };
-      form.write(frame);
+      this.free.fill(0, 0, used);
+      form.write(this.frameFor(time, dt));
+      for (let i = 0; i < used; i++) owned[i] = this.free[i] ? 0 : 1;
     }
-    writeNoise(this.noise, used, this.capacity, this.width, this.height, time, this.reduced ? 0 : 1, this.target, this.sizeTarget, this.alphaTarget);
-    // Noise is dimmer while a form is showing, so the form reads first.
-    const { faint, ink, accent, counter } = this.palette;
-    const dim = form ? 0.45 : 1;
-    const { glow, tint, tintAmount } = this.noise;
-    for (let i = used; i < this.capacity; i++) {
+    // The nebula draws back while a form shows, so the form reads first; nothing dims.
+    const goal = form ? RECEDE : 0;
+    this.recede = this.reduced ? goal : this.recede + (goal - this.recede) * (1 - Math.exp(-RECEDE_RATE * dt));
+    writeNoise(this.noise, owned, this.capacity, this.width, this.height, time, this.reduced ? 0 : 1, this.target, this.sizeTarget, this.alphaTarget, this.recede);
+    const { faint, ink } = this.basePalette;
+    const { glow, cloud, tintAmount } = this.noise;
+    for (let i = 0; i < this.capacity; i++) {
+      if (owned[i]) continue;
       const g = glow[i];
       const o = i * 3;
-      const t = tint[i] === 1 ? accent : tint[i] === 2 ? counter : null;
+      const t = cloud[i] === NO_CLOUD ? null : this.trackColours[cloud[i]];
       const k = t ? tintAmount[i] : 0;
       for (let c = 0; c < 3; c++) {
         const base = faint[c] + (ink[c] - faint[c]) * g;
         this.colourTarget[o + c] = t ? base + (t[c] - base) * k : base;
       }
-      this.alphaTarget[i] *= dim;
     }
   }
 
@@ -272,7 +347,8 @@ export class FieldEngine implements FieldHandle {
 
     // Spare the battery while only noise is on screen.
     this.sinceRender += dt;
-    if (!this.form && !this.posing && this.sinceRender < 1 / IDLE_FPS) return;
+    const settling = Math.abs((this.form ? RECEDE : 0) - this.recede) > 0.002;
+    if (!this.form && !this.posing && !settling && this.sinceRender < 1 / IDLE_FPS) return;
     const step = this.sinceRender;
     this.sinceRender = 0;
 

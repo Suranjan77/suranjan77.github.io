@@ -16,8 +16,12 @@ export interface FieldPalette {
 }
 
 /**
- * One frame's output buffers. A form owns particles 0 … count−1 and must
- * write every one of them each frame.
+ * One frame's output buffers. A form owns slots 0 … count−1 and must write a
+ * target for every one of them each frame, even a slot it frees (that target
+ * says where the slot would appear, which the engine uses to pick its source).
+ *
+ * The law: a form never hides a particle with alpha. A slot it does not need
+ * this frame is marked in `free`, and its particle goes back to the nebula.
  *
  * Targets are in CSS pixels of the viewport (x right, y down); z is depth in
  * the same pixel units, 0 on the screen plane and negative into the screen.
@@ -35,11 +39,19 @@ export interface FormFrame {
   /** Diameter in CSS pixels at depth 0. */
   size: Float32Array;
   alpha: Float32Array;
+  /** Set free[i] = 1 to give slot i's particle back to the nebula this frame; the engine clears it before each write. */
+  free: Uint8Array;
 }
 
 export interface FieldForm {
   /** How many particles the form needs; at most the engine's capacity. */
   readonly count: number;
+  /**
+   * Where each slot's particle comes from: 0 (or no array) borrows from the
+   * lesson's track cloud; any other value groups slots that gather from the
+   * particles nearest where they appear (a wall, an equation).
+   */
+  readonly source?: Uint8Array;
   write(frame: FormFrame): void;
   /**
    * Where the camera should be while this form shows; leave it out (or return

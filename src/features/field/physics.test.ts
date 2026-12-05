@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createNoiseLayout, NEBULA, writeNoise } from "./noise";
+import { CLOUDS, cloudCentre, createNoiseLayout, NEBULA, NO_CLOUD, writeNoise } from "./noise";
 import { easeTowards, radialImpulse, stepSprings } from "./physics";
 
 const triple = (x: number, y: number, z: number) => new Float32Array([x, y, z]);
@@ -69,7 +69,7 @@ describe("field noise", () => {
     const n = 4000;
     const layout = createNoiseLayout(n);
     const target = new Float32Array(n * 3);
-    writeNoise(layout, 0, n, 1000, 800, 0, 0, target, new Float32Array(n), new Float32Array(n));
+    writeNoise(layout, null, n, 1000, 800, 0, 0, target, new Float32Array(n), new Float32Array(n));
     let inside = 0;
     let deep = 0;
     for (let i = 0; i < n; i++) {
@@ -84,11 +84,41 @@ describe("field noise", () => {
     expect(deep / n).toBeGreaterThan(0.15);
   });
 
-  it("gathers some particles into tinted clouds", () => {
-    const layout = createNoiseLayout(3000);
-    const tinted = layout.tint.filter((t) => t > 0).length;
-    expect(tinted).toBeGreaterThan(300);
-    expect(tinted).toBeLessThan(2000);
+  it("gathers about half the particles into one cloud per track, each at its own fixed place", () => {
+    const layout = createNoiseLayout(8000);
+    const members = new Array(CLOUDS).fill(0);
+    const sums = Array.from({ length: CLOUDS }, () => [0, 0]);
+    for (let i = 0; i < 8000; i++) {
+      const k = layout.cloud[i];
+      if (k === NO_CLOUD) continue;
+      members[k]++;
+      sums[k][0] += layout.hx[i];
+      sums[k][1] += layout.hy[i];
+    }
+    const total = members.reduce((a, b) => a + b, 0);
+    expect(total / 8000).toBeGreaterThan(0.45);
+    expect(total / 8000).toBeLessThan(0.65);
+    for (let k = 0; k < CLOUDS; k++) {
+      expect(members[k]).toBeGreaterThan(300);
+      const [x, y] = cloudCentre(k);
+      expect(Math.abs(sums[k][0] / members[k] - x)).toBeLessThan(0.05);
+      expect(Math.abs(sums[k][1] / members[k] - y)).toBeLessThan(0.05);
+    }
+    // The same place whatever the pool's size: a cloud is a landmark.
+    expect(createNoiseLayout(9000).cloud.filter((k) => k === 2).length).toBeGreaterThan(300);
+  });
+
+  it("recedes in depth instead of dimming", () => {
+    const n = 50;
+    const layout = createNoiseLayout(n);
+    const near = new Float32Array(n * 3);
+    const far = new Float32Array(n * 3);
+    const a = new Float32Array(n);
+    const b = new Float32Array(n);
+    writeNoise(layout, null, n, 800, 600, 0, 0, near, new Float32Array(n), a);
+    writeNoise(layout, null, n, 800, 600, 0, 0, far, new Float32Array(n), b, 0.3);
+    for (let i = 0; i < n; i++) expect(far[i * 3 + 2]).toBeCloseTo(near[i * 3 + 2] - 180, 3);
+    expect(Array.from(b)).toEqual(Array.from(a));
   });
 
   it("holds still when drift is off", () => {
@@ -96,15 +126,17 @@ describe("field noise", () => {
     const layout = createNoiseLayout(n);
     const a = new Float32Array(n * 3);
     const b = new Float32Array(n * 3);
-    writeNoise(layout, 0, n, 800, 600, 0, 0, a, new Float32Array(n), new Float32Array(n));
-    writeNoise(layout, 0, n, 800, 600, 9, 0, b, new Float32Array(n), new Float32Array(n));
+    writeNoise(layout, null, n, 800, 600, 0, 0, a, new Float32Array(n), new Float32Array(n));
+    writeNoise(layout, null, n, 800, 600, 9, 0, b, new Float32Array(n), new Float32Array(n));
     expect(Array.from(b)).toEqual(Array.from(a));
   });
 
   it("writes only the particles a form leaves free", () => {
     const n = 10;
     const target = new Float32Array(n * 3).fill(-1);
-    writeNoise(createNoiseLayout(n), 4, n, 800, 600, 0, 1, target, new Float32Array(n), new Float32Array(n));
+    const owned = new Uint8Array(n);
+    owned.fill(1, 0, 4);
+    writeNoise(createNoiseLayout(n), owned, n, 800, 600, 0, 1, target, new Float32Array(n), new Float32Array(n));
     expect(Array.from(target.slice(0, 12))).toEqual(new Array(12).fill(-1));
     expect(target[12]).not.toBe(-1);
   });

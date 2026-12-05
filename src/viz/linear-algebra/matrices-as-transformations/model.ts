@@ -5,7 +5,8 @@ export const presets = {
   shear: { label: "Shear", matrix: [1, 0.8, 0, 0, 1, 0, 0, 0, 1] as Mat3 },
   stretch: { label: "Stretch", matrix: [1.6, 0, 0, 0, 0.7, 0, 0, 0, 1.2] as Mat3 },
   mirror: { label: "Mirror", matrix: [-1, 0, 0, 0, 1, 0, 0, 0, 1] as Mat3 },
-  flatten: { label: "Flatten", matrix: [1, 0, 1, 0, 1, 1, 0, 0, 0] as Mat3 },
+  // Both rows are at right angles to the slabs' normal (−0.6, 1, 0.8), so this crushes space straight across the gap between them.
+  flatten: { label: "Flatten", matrix: [1, 0.6, 0, 0, 0.8, -1, 0, 0, 0] as Mat3 },
 } as const;
 
 export type PresetId = keyof typeof presets;

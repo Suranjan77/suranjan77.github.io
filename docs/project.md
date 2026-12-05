@@ -30,7 +30,7 @@ it with something the reader can touch.
 | Curriculum | 46 lessons in 8 tracks; 30 live, 16 planned (LLMs and optimisation not started). See [remaining-lessons.md](remaining-lessons.md). |
 | Site design | "Night Observatory" redesign, on branch `redesign/night-observatory`, not merged. |
 | Visualisations | Moving from per-lesson SVG and canvas figures to one persistent WebGL particle field. One lesson (matrices as transformations) is converted, as a pilot. |
-| The law | Agreed and written down; not yet built. The pilot still breaks it in four places. |
+| The law | Built into the engine (borrow, release, track clouds) and the pilot, with its cues. Not yet judged on a phone or a projector. |
 | Quiz | v1 built. |
 
 Live lessons per track (working tree, 2026-12-05):
@@ -144,15 +144,13 @@ The full spec, architecture and conversion steps are in
 
 In order. Each step is judged before the next starts.
 
-1. **The law in the engine.** Forms can release particles, and an allocator
-   draws a form's particles from the right place (its track cloud, or the
-   haze nearest a temporary shape).
-2. **Track clouds** replace the random clouds in the nebula.
-3. **The pilot obeys the law.** Fix the four breaks in the matrices lesson
-   (ghost cloud, wall, spare particles, background dimming).
-4. **The pilot's cues.** Conserved ink for the determinant, the cube turning
-   inside out, sparks when space collapses, ripples at the wall, equations
-   gathered from haze.
+1. ~~**The law in the engine.**~~ Done 2026-12-05: forms release particles,
+   and an allocator draws them from the track cloud or the nearest haze.
+2. ~~**Track clouds**~~ Done: eight fixed clouds, one per track.
+3. ~~**The pilot obeys the law.**~~ Done: ghost, wall, spare particles and
+   background dimming fixed.
+4. ~~**The pilot's cues.**~~ Done: conserved ink, inside out, null-space
+   beam, sparks, wall ripples, equations from haze.
 5. **Judge the pilot.** On desktop, phone and a projector. Then lock the
    grammar.
 6. **Home and atlas** as maps of the track clouds; the home hero's 2D canvas
@@ -171,6 +169,9 @@ one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-05 | The Flatten preset crushes across the slabs' gap (rows at right angles to their normal) | The sparks showed the old preset kept the classes 0.61 apart, contradicting the observation text |
+| 2026-12-05 | Inside out is shown by a double skin offset along cofactor normals, not by recolouring on the sign of det | The swap then happens in the geometry, continuously through det = 0 |
+| 2026-12-05 | No new libraries for the law's machinery; three.js plus small pure modules | Each piece is a few dozen lines and runs once per form; a dependency would add weight without saving work |
 | 2026-12-05 | The law is strict: no fading at all, including for reduced motion (particles jump instead) | A softer rule would let fading creep back in as a shortcut |
 | 2026-12-05 | Each track gets a cloud in the nebula; lessons borrow from it | Gives the nebula a geography and makes navigation mean something |
 | 2026-12-05 | Adopt the law (nothing created, nothing destroyed) and one meaning per visual channel | To be unlike the many particle and maths animations that fade things in and out; the maths is mostly about conservation |
@@ -193,6 +194,11 @@ one.
   allow far more if a lesson needs them.
 - How LLM lessons (tokens, attention) map onto the grammar: size is held in
   reserve for attention weight.
+- On phones a lesson's form borrows nearly the whole pool (about 8,960 of
+  9,000), so the nebula all but empties while a lesson shows. Is that the
+  right look, or should forms thin themselves on small devices?
+- The track clouds are faint haze; whether they should read more strongly as
+  landmarks will be clearer once home and the atlas use them.
 
 ## Related documents
 

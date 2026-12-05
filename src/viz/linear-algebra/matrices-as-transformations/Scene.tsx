@@ -21,11 +21,11 @@ import { useLesson } from "@/features/lesson/context";
 import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
 import { useAnimationLoop, useReducedMotion, useThrottledValue } from "@/viz/kit/hooks";
 import { Gauge, InstrumentButton, InstrumentSection, MatrixReadout, ModeSwitch, Scrubber, TransformGlyph } from "@/viz/kit/instrument";
-import { column3, det3, fromColumns3, identity3, lerpMat3, withColumn3, type Mat3, type Vec3 } from "@/viz/kit/math/mat3";
+import { apply3, column3, det3, fromColumns3, identity3, lerpMat3, withColumn3, type Mat3, type Vec3 } from "@/viz/kit/math/mat3";
 import { formatNumber } from "@/viz/kit/scale";
 import { enumParam, useUrlState, vectorParam } from "@/viz/kit/useUrlState";
 import { readout, shells, slabs, type Dataset } from "./data";
-import { buildMatrixLayout, fromFrame, MatrixForm, toFrame, viewFor, WALL_REACH, type CameraAim, type Equation, type StageView } from "./form";
+import { buildMatrixLayout, fromFrame, MatrixForm, mergedPairs, toFrame, viewFor, WALL_REACH, type CameraAim, type Equation, type StageView } from "./form";
 import { composed, describeDeterminant, FLAT, presetIds, presets, type Order, type PresetId } from "./model";
 
 const fmt = (v: Vec3) => `(${formatNumber(v[0])}, ${formatNumber(v[1])}, ${formatNumber(v[2])})`;
@@ -267,16 +267,23 @@ export default function MatricesScene() {
     const before = previous.current;
     previous.current = { d, accuracy: score.accuracy, step };
     if (before.step !== step || !touched.current) return;
-    if (before.d >= -FLAT && d < -FLAT) log("det A turns negative: space turns inside out, like a mirror image.");
+    if (before.d >= -FLAT && d < -FLAT) log("det A turns negative: the cube passes through flat and comes back inside out, its warm inner skin showing.");
     else if (before.d < -FLAT && d > FLAT) log("det A is positive again: space rights itself.");
-    if (Math.abs(before.d) >= FLAT && Math.abs(d) < FLAT) log("det A ≈ 0: space is flat now. Points that were apart share a spot.");
+    if (Math.abs(before.d) >= FLAT && Math.abs(d) < FLAT) {
+      const merged = mergedPairs(dataset.points.map((x) => apply3(full, x)), dataset.labels, 1).length > 0;
+      log(
+        merged
+          ? "det A ≈ 0: space is flat. Sparks: points from both classes now share spots, and no later layer can tell them apart."
+          : "det A ≈ 0: space is flat, but crushed along the classes, not across them: they still lie apart. Information was lost, just not the class.",
+      );
+    }
     else if (Math.abs(before.d) < FLAT && Math.abs(d) >= FLAT) log("Space fills out again; A can be undone.");
-    if (Math.abs(before.d) < 1.85 && Math.abs(d) >= 1.85 && Math.abs(d) <= 2.15) log(`Volumes ×${formatNumber(Math.abs(d))}: the dust spreads thinner.`);
+    if (Math.abs(before.d) < 1.85 && Math.abs(d) >= 1.85 && Math.abs(d) <= 2.15) log(`Volumes ×${formatNumber(Math.abs(d))}: the cube's ink spreads thinner.`);
     if (showReadout && dataset.id === "slabs") {
       if (before.accuracy < PERFECT && score.accuracy >= PERFECT) log("The neuron is right: one flat wall splits the slabs, because you turned space to meet it.");
       else if (before.accuracy < 0.85 && score.accuracy >= 0.85 && score.accuracy < PERFECT) log(`The neuron is right ${pct(score.accuracy)} of the time.`);
     }
-  }, [d, score.accuracy, step, showReadout, dataset.id, log]);
+  }, [d, full, score.accuracy, step, showReadout, dataset, log]);
 
   /** A deliberate attempt: a drag let go, a key nudge, a preset pressed. */
   const attempt = (next: Mat3) => {

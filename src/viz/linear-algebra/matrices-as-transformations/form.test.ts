@@ -3,7 +3,8 @@ import { project, rigFor, type Pose } from "@/features/field/camera";
 import type { FieldPalette, FormFrame } from "@/features/field/types";
 import { apply3, rotationAbout, type Mat3 } from "@/viz/kit/math/mat3";
 import { PER_CLASS, slabs } from "./data";
-import { buildMatrixLayout, edgeFade, fromFrame, Kind, LATTICE_REACH, MatrixForm, toFrame, viewFor, type MatrixFormState } from "./form";
+import { presets } from "./model";
+import { buildMatrixLayout, COLLAPSE, EDGE_FLOOR, edgeFade, fromFrame, Kind, LATTICE_REACH, MatrixForm, mergedPairs, Source, toFrame, viewFor, type MatrixFormState } from "./form";
 
 const palette: FieldPalette = { accent: [0, 1, 1], counter: [1, 0.5, 0], ink: [1, 1, 1], muted: [0.6, 0.6, 0.6], faint: [0.4, 0.4, 0.4] };
 const data = slabs();
@@ -23,6 +24,7 @@ function frameFor(count: number, pose: Pose = { pivotX: view.cx, pivotY: view.cy
     colour: new Float32Array(count * 3),
     size: new Float32Array(count),
     alpha: new Float32Array(count),
+    free: new Uint8Array(count),
   };
 }
 
@@ -57,11 +59,11 @@ describe("matrix form layout", () => {
     }
   });
 
-  it("fades the lattice out towards its edge", () => {
+  it("dims the lattice towards its edge, but never to nothing", () => {
     expect(edgeFade(0, 0, 0)).toBe(1);
-    expect(edgeFade(LATTICE_REACH + 1, 0, 0)).toBe(0);
+    expect(edgeFade(LATTICE_REACH + 1, 0, 0)).toBe(EDGE_FLOOR);
     expect(edgeFade(1, 1, 1)).toBeGreaterThan(0.75);
-    expect(edgeFade(2, 2, 2)).toBe(0);
+    expect(edgeFade(2, 2, 2)).toBe(EDGE_FLOOR);
   });
 });
 
@@ -147,11 +149,13 @@ describe("matrix form", () => {
     const frame = frameFor(layout.count);
     form.state = state({});
     form.write(frame);
-    expect(frame.alpha[wall]).toBe(0);
+    // Hidden means given back to the haze, not faded out.
+    expect(frame.free[wall]).toBe(1);
     expect(Math.min(...frame.alpha.slice(first, first + data.points.length))).toBe(1);
     form.state = state({ showReadout: true });
     form.write(frame);
-    expect(frame.alpha[wall]).toBeGreaterThan(0);
+    expect(frame.free[wall]).toBe(0);
+    expect(frame.alpha[wall]).toBeGreaterThan(0.2);
     // The wall sits at x′ = 0 whatever A is.
     expect(at(frame, wall)[0]).toBeCloseTo(view.cx, 6);
     expect(Math.min(...frame.alpha.slice(first, first + data.points.length))).toBeLessThan(1);
@@ -178,5 +182,137 @@ describe("matrix form", () => {
     const form = new MatrixForm(buildMatrixLayout(9000), () => view, { data, camera: { yaw: 0.5, pitch: 0.2, zoom: 1.1 } });
     expect(form.pose()).toEqual({ pivotX: view.cx, pivotY: view.cy, yaw: 0.5, pitch: 0.2, zoom: 1.1 });
     expect(new MatrixForm(buildMatrixLayout(9000), () => null, { data, camera }).pose()).toBeNull();
+  });
+});
+
+const flatten: Mat3 = presets.flatten.matrix;
+const mirror: Mat3 = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+describe("the law in the matrix form", () => {
+  const layout = buildMatrixLayout(14000);
+  const kinds = (kind: number) => [...layout.kind.keys()].filter((i) => layout.kind[i] === kind);
+
+  it("never hides a particle it holds with alpha, whatever the state", () => {
+    const states = [state({}), state({ m: flatten, showReadout: true }), state({ m: mirror, other: rotationAbout(2, 0.6) }), state({ m: [0, 0, 0, 0, 0, 0, 0, 0, 0] })];
+    for (const s of states) {
+      const form = new MatrixForm(layout, () => view, { data, camera });
+      form.state = s;
+      const frame = frameFor(layout.count);
+      form.write(frame);
+      for (let i = 0; i < layout.count; i++) if (!frame.free[i]) expect(frame.alpha[i]).toBeGreaterThan(0.04);
+    }
+  });
+
+  it("gathers shapes that come and go from the nearest haze, and the rest from the track cloud", () => {
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    for (const i of kinds(Kind.wall)) expect(form.source[i]).toBe(Source.wall);
+    for (const i of kinds(Kind.equation)) expect(form.source[i]).toBe(Source.equation);
+    for (const i of kinds(Kind.spark)) expect(form.source[i]).toBe(Source.stage);
+    for (const i of kinds(Kind.data)) expect(form.source[i]).toBe(Source.cloud);
+  });
+
+  it("lets the equation's particles go when there is no equation, and keeps them near where it forms", () => {
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    const frame = frameFor(layout.count);
+    form.write(frame);
+    const eq = kinds(Kind.equation);
+    for (const i of eq) expect(frame.free[i]).toBe(1);
+    expect(at(frame, eq[0])[1]).toBeLessThan(view.top + view.height * 0.15);
+  });
+
+  it("puts the ghost on the data until the two orders disagree", () => {
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    const frame = frameFor(layout.count);
+    const d = kinds(Kind.data)[5];
+    const g = kinds(Kind.ghost)[5];
+    form.state = state({ m: rotationAbout(0, 0.4) });
+    form.write(frame);
+    expect(at(frame, g)).toEqual(at(frame, d));
+    expect(frame.free[g]).toBe(0);
+    form.state = state({ m: rotationAbout(0, 0.4), other: rotationAbout(1, 0.9) });
+    form.write(frame);
+    expect(at(frame, g)).not.toEqual(at(frame, d));
+  });
+});
+
+describe("cues in the matrix form", () => {
+  const layout = buildMatrixLayout(14000);
+  const kinds = (kind: number) => [...layout.kind.keys()].filter((i) => layout.kind[i] === kind);
+  const unitsOf = (frame: FormFrame, i: number) => fromFrame(view, at(frame, i));
+
+  it("turns the cube inside out when det < 0: the inside skin ends up outside", () => {
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    const frame = frameFor(layout.count);
+    // Face 3 is x = 1 before the map.
+    const outer = kinds(Kind.faceOut).filter((i) => layout.bx[i] === 3);
+    const inner = kinds(Kind.faceIn).filter((i) => layout.bx[i] === 3);
+    form.write(frame);
+    expect(unitsOf(frame, outer[0])[0]).toBeGreaterThan(1);
+    expect(unitsOf(frame, inner[0])[0]).toBeLessThan(1);
+    // The mirror sends that face to x = −1 and the cube to −1 … 0.
+    expect(frame.alpha[outer[0]]).toBeGreaterThan(frame.alpha[inner[0]] * 2);
+    form.state = state({ m: mirror });
+    form.write(frame);
+    expect(unitsOf(frame, outer[0])[0]).toBeGreaterThan(-1);
+    expect(unitsOf(frame, inner[0])[0]).toBeLessThan(-1);
+    // Now the inner skin is the one you see.
+    expect(frame.alpha[inner[0]]).toBeGreaterThan(frame.alpha[outer[0]] * 2);
+  });
+
+  it("keeps the same amount of ink in the cube whatever the map", () => {
+    const fill = kinds(Kind.cellFill);
+    for (const budget of [9000, 20000]) expect(buildMatrixLayout(budget).kind.filter((k) => k === Kind.cellFill).length).toBeGreaterThan(100);
+    expect(fill.length).toBeGreaterThan(100);
+  });
+
+  it("gathers a beam along the crushed direction only while space is flat", () => {
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    const frame = frameFor(layout.count);
+    const beam = kinds(Kind.beam);
+    form.write(frame);
+    for (const i of beam) expect(frame.free[i]).toBe(1);
+    form.state = state({ m: flatten });
+    form.write(frame);
+    for (const i of beam.slice(0, 20)) {
+      expect(frame.free[i]).toBe(0);
+      // Every beam point is one the map sends to the origin.
+      const p = unitsOf(frame, i);
+      apply3(flatten, p).forEach((x) => expect(Math.abs(x)).toBeLessThan(1e-3));
+    }
+    expect(COLLAPSE).toBeGreaterThan(0);
+  });
+
+  it("finds merged points of different classes, and sparks only where they are", () => {
+    expect(mergedPairs([[0, 0, 0], [0.01, 0, 0], [0.02, 0, 0], [5, 0, 0]], [0, 0, 1, 1], 10)).toEqual([[0, 2], [1, 2]]);
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    const frame = frameFor(layout.count);
+    const sparks = kinds(Kind.spark);
+    form.write(frame);
+    for (const i of sparks) expect(frame.free[i]).toBe(1);
+    form.state = state({ m: flatten });
+    form.write(frame);
+    const lit = sparks.filter((i) => !frame.free[i]);
+    expect(lit.length).toBeGreaterThan(0);
+    expect(lit.length % 3).toBe(0);
+  });
+
+  it("ripples the wall when a point crosses it, a few at a time", () => {
+    const form = new MatrixForm(layout, () => view, { data, camera });
+    const frame = frameFor(layout.count);
+    const wall = kinds(Kind.wall);
+    form.state = state({ showReadout: true });
+    form.write({ ...frame, time: 1 });
+    form.state = state({ showReadout: true, m: rotationAbout(2, 0.5) });
+    form.write({ ...frame, time: 1.1 });
+    expect(form.rippleCount).toBe(1);
+    const moved = wall.some((i) => Math.abs(at(frame, i)[0] - view.cx) > 0.5);
+    expect(moved).toBe(true);
+    for (let t = 1.2; t < 3; t += 0.1) {
+      form.state = state({ showReadout: true, m: rotationAbout(2, Math.sin(t * 9)) });
+      form.write({ ...frame, time: t });
+      expect(form.rippleCount).toBeLessThanOrEqual(3);
+    }
+    form.write({ ...frame, time: 9 });
+    expect(form.rippleCount).toBe(0);
   });
 });

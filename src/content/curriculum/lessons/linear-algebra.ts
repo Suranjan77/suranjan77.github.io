@@ -149,12 +149,12 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       },
       {
         title: "Volume is the determinant",
-        observe: "The glowing box is the unit cube after A. Its volume is det A: dust thins where space stretches and crowds where it shrinks. Below zero, space turns inside out.",
+        observe: "The glowing box is the unit cube after A, and it always holds the same amount of ink. Its volume is det A, so the ink thins as the box grows and gathers as it shrinks. Below zero the box turns inside out: its warm inner skin shows on the outside.",
         prompt: "Double every volume: bring det A to 2.",
       },
       {
         title: "Flat loses information",
-        observe: "Pull one arrow into the plane of the other two and space collapses onto that plane. Points from both slabs land on the same spots, so nothing after this layer can pull them apart: A has no inverse.",
+        observe: "Pull one arrow into the plane of the other two and space collapses onto that plane. A beam marks the direction that was crushed. Where points from both slabs land on the same spot, sparks fly: nothing after this layer can pull them apart, so A has no inverse.",
         prompt: "Flatten space: bring det A to 0.",
       },
       {
@@ -174,6 +174,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       "Dragging a tip moves it across the screen at its current depth; orbit to push it in another direction.",
       "The morph blends the identity into the matrix entry by entry, which shows the start and end correctly but not a unique path between them.",
       "The particles lag a moment behind the matrix so space feels elastic; the gauges always show the exact map.",
+      "Sparks mark points of different classes that land within 0.08 of each other, not only on exactly the same spot.",
     ],
     references: [
       { label: "3Blue1Brown, Essence of linear algebra, chapters 3–6", href: "https://www.3blue1brown.com/topics/linear-algebra" },
