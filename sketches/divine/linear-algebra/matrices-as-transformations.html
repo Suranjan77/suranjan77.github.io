@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Matrices as transformations — The Glass Sky</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider"
+  aria-label="Sky matrix transformation. Drag any star to turn and stretch the sky, or use arrow keys to squeeze it into a line."
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · exact</summary>
+  <div>A 2&times;2 matrix is where the two axes go; every other point follows. Areas scale by <code>|det A|</code>, so the sky&rsquo;s density, and its light, scale by <code>1 / |det A|</code>. With more pins than the matrix can obey, it takes the least-squares fit. A linear map followed by a threshold can separate only what a straight line can.</div>
+</details>
+<script type="module">
+import { createGL, head, prog, tex2D, bindTex, bindVAO, mulberry, gaussianPairs, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, still, params, maxPoint } = createGL('#c');
+const BASE_N = coarse ? 60000 : 100000;
+const TEX_W = 512;
+const TEX_H = Math.ceil((BASE_N + 21) / TEX_W);
+
+// 21-star open-hand constellation: wrist at (0, -0.55), five fingers fanning up to y = 0.5
+const HAND_STARS = [
+  [0.00, -0.55],                                                // 0: wrist
+  [-0.14, -0.44], [-0.27, -0.28], [-0.39, -0.15], [-0.48, -0.02], // 1..4: thumb
+  [-0.15, -0.14], [-0.21, 0.09], [-0.25, 0.27], [-0.28, 0.42],   // 5..8: index
+  [-0.02, -0.10], [-0.03, 0.15], [-0.03, 0.35], [-0.03, 0.50],   // 9..12: middle
+  [0.10, -0.13], [0.14, 0.11], [0.17, 0.29], [0.20, 0.43],       // 13..16: ring
+  [0.20, -0.21], [0.28, -0.02], [0.34, 0.12], [0.39, 0.25]       // 17..20: pinky
+];
+// [a, b, weight]: contour & fingers crisp (1.0), inner metacarpal rays delicate (0.45)
+const HAND_EDGES = [
+  [0, 1, 1.0], [1, 5, 0.9], [5, 9, 1.0], [9, 13, 1.0], [13, 17, 1.0], [17, 0, 1.0],
+  [0, 5, 0.45], [0, 9, 0.45], [0, 13, 0.45],
+  [1, 2, 1.0], [2, 3, 1.0], [3, 4, 1.0],
+  [5, 6, 1.0], [6, 7, 1.0], [7, 8, 1.0],
+  [9, 10, 1.0], [10, 11, 1.0], [11, 12, 1.0],
+  [13, 14, 1.0], [14, 15, 1.0], [15, 16, 1.0],
+  [17, 18, 1.0], [18, 19, 1.0], [19, 20, 1.0]
+];
+
+function buildSky1() {
+  const count = BASE_N + 21;
+  const data = new Float32Array(TEX_W * TEX_H * 4);
+  const rnd = mulberry(20260301);
+  const g = gaussianPairs(BASE_N, rnd);
+  for (let i = 0; i < 21; i++) {
+    const o = i * 4;
+    data[o] = HAND_STARS[i][0];
+    data[o + 1] = HAND_STARS[i][1];
+    data[o + 2] = 2.0; // constellation star
+    data[o + 3] = (i === 0 || i === 4 || i === 8 || i === 12 || i === 16 || i === 20) ? 1.0 : 0.45;
+  }
+  for (let i = 0; i < BASE_N; i++) {
+    const o = (i + 21) * 4;
+    data[o] = g[2 * i] * 0.6;
+    data[o + 1] = g[2 * i + 1] * 0.6;
+    data[o + 2] = 0.0;
+    data[o + 3] = rnd();
+  }
+  return { count, data };
+}
+
+function buildSky2() {
+  const count = BASE_N;
+  const data = new Float32Array(TEX_W * TEX_H * 4);
+  const rnd = mulberry(20260302);
+  const g = gaussianPairs(BASE_N, rnd);
+  for (let i = 0; i < BASE_N; i++) {
+    const o = i * 4;
+    const cool = i & 1; // warm (0) at (-0.35, 0.2), cool (1) at (0.35, -0.2), std 0.22
+    data[o] = (cool ? 0.35 : -0.35) + g[2 * i] * 0.22;
+    data[o + 1] = (cool ? -0.2 : 0.2) + g[2 * i + 1] * 0.22;
+    data[o + 2] = cool ? 1.0 : 0.0;
+    data[o + 3] = rnd();
+  }
+  return { count, data };
+}
+
+function buildSky3() {
+  const count = BASE_N;
+  const data = new Float32Array(TEX_W * TEX_H * 4);
+  const rnd = mulberry(20260303);
+  const discN = Math.round(BASE_N * 0.25);
+  for (let i = 0; i < BASE_N; i++) {
+    const o = i * 4;
+    const u = rnd(), th = rnd() * Math.PI * 2;
+    const isRing = i >= discN;
+    const r = isRing ? Math.sqrt(0.36 + u * 0.28) : 0.3 * Math.sqrt(u);
+    data[o] = r * Math.cos(th);
+    data[o + 1] = r * Math.sin(th);
+    data[o + 2] = isRing ? 1.0 : 0.0;
+    data[o + 3] = rnd();
+  }
+  return { count, data };
+}
+
+const SKIES = [buildSky1(), buildSky2(), buildSky3()];
+let skyIdx = (() => {
+  const q = parseInt(params.get('sky') || '1', 10);
+  return (q === 2 || q === 3) ? q - 1 : 0;
+})();
+
+const starsTex = tex2D(TEX_W, TEX_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, SKIES[skyIdx].data, false);
+function setSky(idx) {
+  skyIdx = ((idx % 3) + 3) % 3;
+  gl.bindTexture(gl.TEXTURE_2D, starsTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, SKIES[skyIdx].data);
+}
+
+const glow = createGlow(gl, { coarse });
+const skyBg = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions('#cap', {
+  start: 'A hundred thousand stars.',
+  prompt: 'Take hold of one and move it.',
+  firstDrag: 'The whole sky moves with it. A matrix says where every point goes, all at once.',
+  squeeze: 'Squeeze the sky, and its light piles up.',
+  flatten: 'Flatten it, and the sky becomes one line.',
+  threePins: 'Three stars cannot all be obeyed. The sky now finds the best compromise.',
+  sky2Apart: 'Seen along the right line, the two kinds of star part.',
+  sky3Flat: 'No line parts these. A matrix can turn, stretch and flatten, but it cannot cut a ring from its centre.'
+});
+
+const moteP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform sampler2D uStars;
+uniform vec4 uA;
+uniform float uScale, uTime, uSky, uDetAbs;
+uniform vec2 uPar;
+void main(){
+  int id = gl_VertexID;
+  vec4 st = texelFetch(uStars, ivec2(id & 511, id >> 9), 0);
+  vec2 home = st.xy;
+  float cls = st.z, seed = st.w;
+  vec2 pos = vec2(uA.x * home.x + uA.y * home.y, uA.z * home.x + uA.w * home.y);
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  float z = h0 * 2. - 1.;
+  float foc = 0.96 + 0.04 * h1;
+  vec2 px = lens(pos, z, foc, uScale, uPar, uUnit);
+  float tw = 1. + 0.14 * sin(uTime * (1.8 + 1.4 * h2) + h3 * 62.8318);
+  float lum, rS;
+  vec3 col;
+  if (cls > 1.5) {
+    float collapseFade = mix(0.22, 1.0, smoothstep(0.01, 0.22, uDetAbs));
+    lum = (20.0 + 10.0 * seed) * collapseFade * tw;
+    rS = 3.5 + 1.1 * seed;
+    col = mix(vec3(0.88, 0.94, 1.0), vec3(0.32, 0.90, 0.98), 0.35 + 0.35 * seed);
+  } else {
+    float mag = pow(seed, 5.2);
+    float skyMul = uSky < 0.5 ? 0.62 : 1.0;
+    lum = (0.042 + 0.80 * mag + step(0.985, seed) * 0.85) * skyMul * tw;
+    rS = (uSky < 0.5 ? 0.88 : 0.92) + 1.45 * seed * seed;
+    if (uSky < 0.5) {
+      col = vec3(0.75, 0.82, 1.0) * (0.86 + 0.28 * h1);
+    } else {
+      vec3 warm = vec3(1.0, 0.6, 0.3);
+      vec3 cool = vec3(0.4, 0.7, 1.0);
+      col = mix(warm, cool, step(0.5, cls)) * (0.88 + 0.24 * h1);
+    }
+  }
+  mote(px, foc, rS * 1.4, rS, col * lum);
+}`, MOTE_FS);
+
+const lineP = prog(head() + `
+uniform vec4 uSegs[32], uSegCols[32];
+uniform vec2 uRes;
+uniform float uScale, uUnit;
+out vec2 vUv;
+out float vLen, vHw;
+out vec3 vCol;
+void main(){
+  int seg = gl_VertexID / 6;
+  int vi = gl_VertexID - seg * 6;
+  int corner = vi == 0 ? 0 : vi == 1 ? 1 : vi == 2 ? 2 : vi == 3 ? 2 : vi == 4 ? 1 : 3;
+  float along = float(corner & 1);
+  float side = corner < 2 ? -1.0 : 1.0;
+  vec4 s = uSegs[seg];
+  vec2 aPx = s.xy * uScale, bPx = s.zw * uScale;
+  vec2 d = bPx - aPx;
+  float len = length(d);
+  vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
+  vec2 nrm = vec2(-dir.y, dir.x);
+  float hw = uSegCols[seg].a * uUnit;
+  vec2 px = mix(aPx, bPx, along) + dir * (along * 2.0 - 1.0) * hw + nrm * side * hw;
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vUv = vec2(along * (len + 2.0 * hw) - hw, side * hw);
+  vLen = len; vHw = hw; vCol = uSegCols[seg].rgb;
+}`, head() + `
+in vec2 vUv;
+in float vLen, vHw;
+in vec3 vCol;
+out vec4 o;
+void main(){
+  float dx = max(0.0, max(-vUv.x, vUv.x - vLen));
+  float dist = length(vec2(dx, vUv.y)) / max(vHw, 1e-4);
+  float prof = exp(-dist * dist * 5.2) * (1.0 - smoothstep(0.82, 1.0, dist));
+  o = vec4(vCol * prof, 1.0);
+}`);
+
+const pinP = prog(head() + `
+uniform vec4 uPins[5], uPinCols[5];
+uniform vec2 uRes;
+uniform float uScale, uUnit;
+out vec2 vQ;
+out vec3 vCol;
+out float vMisfit, vActual;
+void main(){
+  int slot = gl_VertexID / 6;
+  int pid = slot >> 1;
+  int isAct = slot & 1;
+  int vi = gl_VertexID - slot * 6;
+  int corner = vi == 0 ? 0 : vi == 1 ? 1 : vi == 2 ? 2 : vi == 3 ? 2 : vi == 4 ? 1 : 3;
+  vec2 q = vec2(float(corner & 1), float((corner >> 1) & 1)) * 2.0 - 1.0;
+  float mf = uPinCols[pid].a;
+  float halfPx = (isAct == 1) ? (mf > 0.5 ? 10.0 * uUnit : 0.0) : 20.0 * uUnit;
+  vec2 center = (isAct == 1 ? uPins[pid].zw : uPins[pid].xy) * uScale;
+  gl_Position = vec4((center + q * halfPx) / (uRes * 0.5), 0.0, 1.0);
+  vQ = q;
+  vCol = uPinCols[pid].rgb;
+  vMisfit = mf;
+  vActual = float(isAct);
+}`, head() + `
+in vec2 vQ;
+in vec3 vCol;
+in float vMisfit, vActual;
+out vec4 o;
+void main(){
+  float r = length(vQ);
+  if (r > 1.0) discard;
+  if (vActual > 0.5) {
+    if (vMisfit < 0.5) discard;
+    float dot = exp(-r * r * 14.0) * 1.4;
+    o = vec4(mix(vCol, vec3(1.0, 0.92, 0.78), 0.5) * dot * (1.0 - smoothstep(0.7, 1.0, r)), 1.0);
+    return;
+  }
+  float ring = exp(-pow((r - 0.50) / 0.085, 2.0)) * 0.85;
+  float core = exp(-r * r * 34.0) * 1.3;
+  float halo = 0.14 / (1.0 + r * r * 18.0);
+  float edge = 1.0 - smoothstep(0.8, 1.0, r);
+  o = vec4(vCol * (ring + core + halo) * edge * (1.0 + 0.3 * vMisfit), 1.0);
+}`);
+
+// Matrix state A = [a00, a01, a10, a11]
+const matrixForP = p => {
+  const th = (Math.PI * 0.5) * p, c = Math.cos(th), s = Math.sin(th), sy = 1 - 0.99 * p;
+  return [c, -s * sy, s, c * sy];
+};
+const mulA = (A, x, y) => [A[0] * x + A[1] * y, A[2] * x + A[3] * y];
+const det2 = A => A[0] * A[3] - A[1] * A[2];
+
+let currentP = 0, pT = 0, autoDir = 0;
+let A = [1, 0, 0, 1], Atarget = [1, 0, 0, 1], Av = [0, 0, 0, 0];
+const kSpring = 70, cSpring = 2 * Math.sqrt(kSpring) * 0.55;
+const pins = []; // up to 5: { x, y, tx, ty }
+let hasInteracted = false;
+
+function solvePins(list) {
+  if (list.length === 0) return matrixForP(pT);
+  if (list.length === 1) {
+    const { x, y, tx, ty } = list[0];
+    const r2 = x * x + y * y;
+    if (r2 < 1e-6) return [1, 0, 0, 1];
+    const a = (x * tx + y * ty) / r2;
+    const b = (x * ty - y * tx) / r2;
+    return [a, -b, b, a];
+  }
+  if (list.length === 2) {
+    const p1 = list[0], p2 = list[1];
+    const detX = p1.x * p2.y - p2.x * p1.y;
+    if (Math.abs(detX) < 1e-3) {
+      const { x, y, tx, ty } = p1;
+      const r2 = x * x + y * y;
+      if (r2 < 1e-6) return [1, 0, 0, 1];
+      const a = (x * tx + y * ty) / r2, b = (x * ty - y * tx) / r2;
+      return [a, -b, b, a];
+    }
+    return [
+      (p1.tx * p2.y - p2.tx * p1.y) / detX,
+      (-p1.tx * p2.x + p2.tx * p1.x) / detX,
+      (p1.ty * p2.y - p2.ty * p1.y) / detX,
+      (-p1.ty * p2.x + p2.ty * p1.x) / detX
+    ];
+  }
+  // 3..5 pins: least squares A = Y X^T (X X^T)^-1
+  let g00 = 0, g01 = 0, g11 = 0, m00 = 0, m01 = 0, m10 = 0, m11 = 0;
+  for (let i = 0; i < list.length; i++) {
+    const { x, y, tx, ty } = list[i];
+    g00 += x * x; g01 += x * y; g11 += y * y;
+    m00 += tx * x; m01 += tx * y; m10 += ty * x; m11 += ty * y;
+  }
+  const detG = g00 * g11 - g01 * g01;
+  if (Math.abs(detG) < 1e-6) {
+    const { x, y, tx, ty } = list[0];
+    const r2 = x * x + y * y;
+    if (r2 < 1e-6) return [1, 0, 0, 1];
+    const a = (x * tx + y * ty) / r2, b = (x * ty - y * tx) / r2;
+    return [a, -b, b, a];
+  }
+  return [
+    (m00 * g11 - m01 * g01) / detG,
+    (-m00 * g01 + m01 * g00) / detG,
+    (m10 * g11 - m11 * g01) / detG,
+    (-m10 * g01 + m11 * g00) / detG
+  ];
+}
+
+// Closing iris on |det A| < 0.2 so 1 / |det A| blazes luminously without clipping to white
+function matrixFlux(detAbs) {
+  const base = 0.58 * (100000 / BASE_N);
+  if (detAbs >= 0.20) return base;
+  const u = (0.20 - detAbs) / 0.20;
+  const s = u * u * (3 - 2 * u);
+  const dEff = Math.sqrt(detAbs * detAbs + 0.008 * 0.008);
+  const floor = 0.11;
+  const target = floor + (1 - floor) * Math.pow(Math.min(1, dEff / 0.20), 1.15);
+  return base * (1 - s + s * target);
+}
+
+// Sky 2 bands apart check: projected cluster centres separated by > 1.6x projected 1D std
+function sky2BandsApart(mat) {
+  const dx = mat[0] * (-0.70) + mat[1] * (0.40);
+  const dy = mat[2] * (-0.70) + mat[3] * (0.40);
+  const sep = Math.hypot(dx, dy);
+  const s2 = mat[0] * mat[0] + mat[1] * mat[1] + mat[2] * mat[2] + mat[3] * mat[3];
+  const det = det2(mat);
+  const disc = Math.sqrt(Math.max(0, s2 * s2 - 4 * det * det));
+  const sig1 = Math.sqrt(Math.max(1e-6, 0.5 * (s2 + disc)));
+  return sep > 1.6 * 0.22 * sig1;
+}
+
+// Pointer coordinate helpers & star picking
+function cssToWorld(lx, ly, rect) {
+  const w = rect.width || 1, h = rect.height || 1;
+  const sc = Math.min(w, h) * 0.44;
+  return [((lx - w * 0.5) / sc), -((ly - h * 0.5) / sc)];
+}
+function cssPerWorld(rect) {
+  return Math.min(rect.width || 1, rect.height || 1) * 0.44;
+}
+
+function findNearestStar(wx, wy, maxCssPx, rect) {
+  const sc = cssPerWorld(rect);
+  const maxW2 = Math.pow(maxCssPx / sc, 2);
+  const sky = SKIES[skyIdx];
+  const d = sky.data;
+  let bestIdx = -1, bestD2 = maxW2;
+  // In Sky 1, give priority to the 21 bright constellation stars when within pick radius
+  if (skyIdx === 0) {
+    for (let i = 0; i < 21; i++) {
+      const hx = d[i * 4], hy = d[i * 4 + 1];
+      if (hx * hx + hy * hy < 0.0004) continue;
+      const [sx, sy] = mulA(A, hx, hy);
+      const d2 = (sx - wx) * (sx - wx) + (sy - wy) * (sy - wy);
+      if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+    }
+    if (bestIdx >= 0) return [d[bestIdx * 4], d[bestIdx * 4 + 1]];
+  }
+  for (let i = 0; i < sky.count; i++) {
+    const o = i * 4;
+    if (skyIdx === 0 && i >= 21 && d[o + 3] < 0.78) continue; // ignore invisible dust so tapping empty sky works cleanly
+    const hx = d[o], hy = d[o + 1];
+    if (hx * hx + hy * hy < 0.0009) continue; // avoid degenerate origin pin
+    const [sx, sy] = mulA(A, hx, hy);
+    const d2 = (sx - wx) * (sx - wx) + (sy - wy) * (sy - wy);
+    if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+  }
+  return bestIdx >= 0 ? [d[bestIdx * 4], d[bestIdx * 4 + 1]] : null;
+}
+
+function clearPins() {
+  pins.length = 0;
+  pT = 0;
+  currentP = 0;
+  autoDir = 0;
+  hasInteracted = false;
+  Atarget = [1, 0, 0, 1];
+  canvas.setAttribute('aria-valuenow', '0');
+}
+
+let activePinIdx = -1, activePid = -1, downX = 0, downY = 0, moved = false;
+let lastTapTime = 0, emptyTapTimer = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  clearTimeout(emptyTapTimer);
+  const rect = canvas.getBoundingClientRect();
+  const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
+  const [wx, wy] = cssToWorld(lx, ly, rect);
+  const sc = cssPerWorld(rect);
+  downX = lx; downY = ly; moved = false; activePid = e.pointerId;
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+
+  // Check existing pins first (18 px mouse, 26 px touch)
+  const grabPx = e.pointerType === 'touch' ? 26 : 18;
+  const grabW2 = Math.pow(grabPx / sc, 2);
+  let foundPin = -1, bestP = grabW2;
+  for (let i = 0; i < pins.length; i++) {
+    const dx = pins[i].tx - wx, dy = pins[i].ty - wy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestP) { bestP = d2; foundPin = i; }
+  }
+  if (foundPin >= 0) {
+    activePinIdx = foundPin;
+    return;
+  }
+
+  // Click near a star (within 14 px mouse, 20 px touch)
+  const pickPx = e.pointerType === 'touch' ? 20 : 14;
+  const star = findNearestStar(wx, wy, pickPx, rect);
+  if (star && pins.length < 5) {
+    const [cx, cy] = mulA(Atarget, star[0], star[1]);
+    pins.push({ x: star[0], y: star[1], tx: cx, ty: cy });
+    activePinIdx = pins.length - 1;
+    Atarget = solvePins(pins);
+    autoDir = 0;
+    return;
+  }
+  activePinIdx = -1;
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (activePid !== e.pointerId || activePinIdx < 0) return;
+  const rect = canvas.getBoundingClientRect();
+  const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
+  if (Math.hypot(lx - downX, ly - downY) > 4) moved = true;
+  if (moved) {
+    hasInteracted = true;
+    const [wx, wy] = cssToWorld(lx, ly, rect);
+    pins[activePinIdx].tx = wx;
+    pins[activePinIdx].ty = wy;
+    Atarget = solvePins(pins);
+  }
+});
+
+const pointerDone = e => {
+  if (activePid !== e.pointerId) return;
+  const rect = canvas.getBoundingClientRect();
+  const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
+  const dist = Math.hypot(lx - downX, ly - downY);
+  const wasEmpty = activePinIdx < 0;
+  activePid = -1; activePinIdx = -1;
+  if (dist < 6 && !moved) {
+    const now = performance.now();
+    if (now - lastTapTime < 300) {
+      lastTapTime = 0;
+      clearTimeout(emptyTapTimer);
+      clearPins();
+      return;
+    }
+    lastTapTime = now;
+    if (wasEmpty) {
+      if (pins.length > 0) {
+        emptyTapTimer = setTimeout(() => { setSky(skyIdx + 1); clearPins(); }, 280);
+      } else {
+        setSky(skyIdx + 1);
+      }
+    }
+  }
+};
+canvas.addEventListener('pointerup', pointerDone);
+canvas.addEventListener('pointercancel', pointerDone);
+canvas.addEventListener('dblclick', e => { e.preventDefault(); clearTimeout(emptyTapTimer); clearPins(); });
+
+function applySet(v) {
+  const c = clamp01(+v || 0);
+  pins.length = 0;
+  autoDir = 0;
+  currentP = pT = c;
+  Atarget = matrixForP(c);
+  A = [...Atarget];
+  Av = [0, 0, 0, 0];
+  hasInteracted = c > 0.01;
+  canvas.setAttribute('aria-valuenow', String(Math.round(c * 100)));
+}
+
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'r' || k === 'R') { e.preventDefault(); clearPins(); return; }
+  if (k === 'n' || k === 'N') { e.preventDefault(); setSky(skyIdx + 1); if (pins.length > 0) clearPins(); return; }
+  if (pins.length > 0) return;
+  const step = e.shiftKey ? 0.15 : 0.04;
+  if (k === 'Home') { e.preventDefault(); applySet(0); return; }
+  if (k === 'End') { e.preventDefault(); applySet(1); return; }
+  if (k === ' ' || k === 'Enter') {
+    e.preventDefault();
+    if (reduced) { applySet(pT > 0.5 ? 0 : 1); }
+    else { autoDir = pT > 0.5 ? -1 : 1; hasInteracted = true; }
+    return;
+  }
+  if (k === 'ArrowUp' || k === 'ArrowRight' || k === 'PageUp') {
+    e.preventDefault(); autoDir = 0; pT = clamp01(pT + step); hasInteracted = true;
+  } else if (k === 'ArrowDown' || k === 'ArrowLeft' || k === 'PageDown') {
+    e.preventDefault(); autoDir = 0; pT = clamp01(pT - step); hasInteracted = true;
+  }
+});
+
+// Preallocate uniform scratch buffers
+const segBuf = new Float32Array(32 * 4);
+const segColBuf = new Float32Array(32 * 4);
+const pinBuf = new Float32Array(5 * 4);
+const pinColBuf = new Float32Array(5 * 4);
+
+runPage({
+  set: applySet,
+  p: () => currentP,
+  extra: { get sky() { return skyIdx + 1; }, get det() { return det2(A); }, get pins() { return pins.length; } },
+  frame({ dt, time }) {
+    if (autoDir && pins.length === 0) {
+      if (reduced) { applySet(autoDir > 0 ? 1 : 0); autoDir = 0; }
+      else {
+        pT = clamp01(pT + autoDir * dt / 9);
+        if (pT >= 1 || pT <= 0) autoDir = 0;
+      }
+    }
+    if (pins.length === 0) {
+      currentP = pT;
+      Atarget = matrixForP(pT);
+      canvas.setAttribute('aria-valuenow', String(Math.round(currentP * 100)));
+    }
+    if (reduced || still) {
+      A[0] = Atarget[0]; A[1] = Atarget[1]; A[2] = Atarget[2]; A[3] = Atarget[3];
+      Av[0] = Av[1] = Av[2] = Av[3] = 0;
+    } else {
+      for (let i = 0; i < 4; i++) {
+        Av[i] += (kSpring * (Atarget[i] - A[i]) - cSpring * Av[i]) * dt;
+        A[i] += Av[i] * dt;
+      }
+    }
+
+    const par = lens.step(dt);
+    const { res, scale, unit } = glow.begin();
+    const detAbs = Math.abs(det2(A));
+    const matDiff = Math.hypot(A[0] - 1, A[1], A[2], A[3] - 1);
+    const skyP = pins.length > 0 ? clamp01(Math.max(1 - Math.min(1, detAbs), matDiff * 0.28)) : currentP;
+
+    // Captions
+    if (detAbs <= 0.012) {
+      if (skyIdx === 2) say('sky3Flat');
+      else if (skyIdx === 1 && sky2BandsApart(A)) say('sky2Apart');
+      else say('flatten');
+    } else if (detAbs < 0.15) {
+      say('squeeze');
+    } else if (pins.length >= 3) {
+      say('threePins');
+    } else if (hasInteracted || pins.length > 0 || currentP > 0.02 || matDiff > 0.04) {
+      say('firstDrag');
+    } else if (!still && time > 5.0) {
+      say('prompt');
+    } else {
+      say('start');
+    }
+
+    // 1. Deep night-to-cyan sky (no static sky stars so 100k stars are the whole sky)
+    skyBg.draw({
+      p: skyP, time, unit, res,
+      arrival: { top: [0.003, 0.010, 0.035], mid: [0.009, 0.028, 0.058], low: [0.07, 0.71, 0.77], amount: 0.08 },
+      horizon: { color: [0.07, 0.71, 0.77], strength: 0.04 },
+      stars: 0
+    });
+
+    // 2. Constellation lines (Sky 1) and misfit threads (3..5 pins)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    bindVAO(gl);
+    let segCount = 0;
+    if (skyIdx === 0) {
+      const lineFade = 0.08 + 0.28 * smoothstep(0.01, 0.30, detAbs);
+      for (let i = 0; i < HAND_EDGES.length; i++) {
+        const e = HAND_EDGES[i];
+        const w = e[2] * lineFade;
+        const [ax, ay] = mulA(A, HAND_STARS[e[0]][0], HAND_STARS[e[0]][1]);
+        const [bx, by] = mulA(A, HAND_STARS[e[1]][0], HAND_STARS[e[1]][1]);
+        const o = segCount * 4;
+        segBuf[o] = ax; segBuf[o + 1] = ay; segBuf[o + 2] = bx; segBuf[o + 3] = by;
+        segColBuf[o] = 0.50 * w; segColBuf[o + 1] = 0.88 * w; segColBuf[o + 2] = 1.0 * w;
+        segColBuf[o + 3] = 2.2;
+        segCount++;
+      }
+    }
+    if (pins.length >= 3) {
+      for (let i = 0; i < pins.length && segCount < 32; i++) {
+        const p = pins[i];
+        const [sx, sy] = mulA(A, p.x, p.y);
+        const o = segCount * 4;
+        segBuf[o] = sx; segBuf[o + 1] = sy; segBuf[o + 2] = p.tx; segBuf[o + 3] = p.ty;
+        segColBuf[o] = 1.15; segColBuf[o + 1] = 0.42; segColBuf[o + 2] = 0.16;
+        segColBuf[o + 3] = 3.2;
+        segCount++;
+      }
+    }
+    if (segCount > 0) {
+      gl.useProgram(lineP);
+      gl.uniform4fv(lineP.u('uSegs'), segBuf);
+      gl.uniform4fv(lineP.u('uSegCols'), segColBuf);
+      gl.uniform2f(lineP.u('uRes'), res[0], res[1]);
+      gl.uniform1f(lineP.u('uScale'), scale);
+      gl.uniform1f(lineP.u('uUnit'), unit);
+      gl.drawArrays(gl.TRIANGLES, 0, segCount * 6);
+    }
+
+    // 3. 100,000 stars (60,000 phone)
+    gl.useProgram(moteP);
+    bindTex(gl, 0, starsTex, gl.TEXTURE_2D);
+    gl.uniform1i(moteP.u('uStars'), 0);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: matrixFlux(detAbs) });
+    gl.uniform4f(moteP.u('uA'), A[0], A[1], A[2], A[3]);
+    gl.uniform1f(moteP.u('uScale'), scale);
+    gl.uniform1f(moteP.u('uTime'), reduced ? 0 : time);
+    gl.uniform1f(moteP.u('uSky'), skyIdx);
+    gl.uniform1f(moteP.u('uDetAbs'), detAbs);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, SKIES[skyIdx].count);
+
+    // 4. Pin handles
+    if (pins.length > 0) {
+      for (let i = 0; i < pins.length; i++) {
+        const p = pins[i], o = i * 4;
+        const [sx, sy] = mulA(A, p.x, p.y);
+        const mf = Math.hypot(sx - p.tx, sy - p.ty);
+        pinBuf[o] = p.tx; pinBuf[o + 1] = p.ty; pinBuf[o + 2] = sx; pinBuf[o + 3] = sy;
+        if (pins.length >= 3 && mf > 0.01) {
+          pinColBuf[o] = 1.0; pinColBuf[o + 1] = 0.55; pinColBuf[o + 2] = 0.24; pinColBuf[o + 3] = 1.0;
+        } else {
+          pinColBuf[o] = 0.45; pinColBuf[o + 1] = 0.90; pinColBuf[o + 2] = 1.0; pinColBuf[o + 3] = 0.0;
+        }
+      }
+      gl.useProgram(pinP);
+      gl.uniform4fv(pinP.u('uPins'), pinBuf);
+      gl.uniform4fv(pinP.u('uPinCols'), pinColBuf);
+      gl.uniform2f(pinP.u('uRes'), res[0], res[1]);
+      gl.uniform1f(pinP.u('uScale'), scale);
+      gl.uniform1f(pinP.u('uUnit'), unit);
+      gl.drawArrays(gl.TRIANGLES, 0, pins.length * 12);
+    }
+
+    const collapse = smoothstep(0.25, 0.01, detAbs);
+    glow.finish({
+      exposure: 1.0,
+      bloom: 0.56 + 0.14 * collapse,
+      halation: skyIdx === 0 ? 0.25 : 0.14,
+      rays: 0.03 + 0.14 * collapse * collapse,
+      raysLength: 0.65,
+      raysThreshold: 0.35,
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
+  }
+});
+</script>
+</body>
+</html>

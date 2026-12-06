@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The gaze — Self-attention</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Selected word" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  Attention weights are a softmax of scaled dot products <code>q · k / sqrt(d)</code>, so they are positive and sum to one. The weights shown are GPT-2 small's, <span id="lh">layer 6, head 11</span> (named per sentence). Pulling a beam adds to its score before the softmax, and the others dim. Tag: exact (real weights).
+</details>
+<script type="module">
+import { createGL, head, prog, bindVAO, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, params } = createGL('#c');
+const LPER = coarse ? 256 : 512, BPER = coarse ? 2048 : 3584, MAXW = 16;
+const glow = createGlow(gl, { coarse }), sky = createSky(gl);
+const X0 = 0.14, X1 = 0.86, SPARK_Y = 0.80;
+const spark = createSpark(canvas, { axis: 'x', y: SPARK_Y, x0: X0, x1: X1 });
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions({
+  start: 'A sentence. Every word looks back at the words before it.',
+  first: "Each has a fixed budget of attention, spread by a real model's weights.",
+  pull: 'Brighten one, and the others dim. The budget is fixed.'
+});
+
+// ---------- data ----------
+let data = null, ready = false, layoutDirty = true;
+let sIdx = 0, S = null, n = 1, hues = [];
+const wD = new Float32Array(MAXW);            // eased displayed weights
+let pullIdx = -1, pullD = 0, pullT = 0, pullDown = false, pullY0 = 0, pullStartD = 0, pullHold = 0;
+
+function hsv(h, s, v) {
+  const f = k => { const t = (k + h * 6) % 6; return v - v * s * Math.max(0, Math.min(t, 4 - t, 1)); };
+  return [f(5), f(3), f(1)].map(x => Math.pow(x, 2.2));
+}
+function loadSentence(i) {
+  sIdx = i; S = data.sentences[i]; n = S.tokens.length;
+  hues = S.tokens.map((_, k) => hsv((k * 0.381966 + 0.58) % 1, 0.62, 0.95));
+  document.getElementById('lh').textContent = `layer ${S.layer + 1}, head ${S.head + 1}`;
+  layoutDirty = true; pullIdx = -1; pullD = 0; pullDown = false;
+  wD.fill(0); selInit = false;
+}
+fetch('../data/gpt2-attention.json').then(r => r.json()).then(d => { data = d; loadSentence(0); ready = true; });
+
+// ---------- glyph atlas (white on black, 64 px per glyph) ----------
+const CW = 64, COLS = 16, ROWS = 6, FONT = 44;
+const adv = {};
+const atlasTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = CW * COLS; cv.height = CW * ROWS;
+  const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `italic 300 ${FONT}px 'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif`;
+  for (let k = 0; k < 95; k++) {
+    const ch = String.fromCharCode(32 + k); adv[ch] = c.measureText(ch).width / FONT;
+    c.fillText(ch, (k % COLS) * CW + CW / 2, Math.floor(k / COLS) * CW + CW / 2 + 2);
+  }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+})();
+
+// ---------- shaders ----------
+const COMMON = `
+uniform int uN, uSel; uniform vec2 uSelPx; uniform vec2 uLamp[${MAXW}]; uniform vec3 uHue[${MAXW}];
+uniform float uTime, uScale, uFade; uniform vec2 uPar;
+`;
+const lampP = prog(gl, head() + MOTE_LIB + LENS_GLSL + COMMON + `
+uniform vec3 uLC[${MAXW}]; uniform float uLS[${MAXW}], uStalk[${MAXW}];
+void main(){
+  int id=gl_VertexID, l=id/${LPER};
+  if(l>=uN){ mote(vec2(1e5),0.,1.,1.,vec3(0)); return; }
+  float h0=rnd(id,0),h1=rnd(id,1),h2=rnd(id,2),h3=rnd(id,3);
+  vec2 P=uLamp[l]; vec3 col; float rF,rS;
+  if(h0<.16){ P+=vec2((h2-.5)*1.6*uUnit, h1*uStalk[l]); col=uLC[l]*.22; rF=3.; rS=1.; }
+  else { float r=sqrt(-2.*log(max(1e-5,h1)))*5.5*uUnit*uLS[l]; float a=6.2831853*h2; P+=r*vec2(cos(a),sin(a)); col=uLC[l]*(.7+.6*h3); rF=3.5; rS=1.2+1.2*h3; }
+  mote(lens(P/uScale,h3*2.-1.,.9,uScale,uPar,uUnit),.9,rF,rS,col*uFade);
+}`, MOTE_FS);
+
+const beamP = prog(gl, head() + MOTE_LIB + LENS_GLSL + COMMON + `
+uniform float uW[${MAXW}], uEm; uniform vec2 uArc; uniform float uSelfR; uniform int uPull;
+vec2 bez(vec2 a,vec2 b,vec2 c,vec2 d,float t){ float u=1.-t; return u*u*u*a+3.*u*u*t*b+3.*u*t*t*c+t*t*t*d; }
+void main(){
+  int id=gl_VertexID, b=id/${BPER};
+  if(b>=uN || b>uSel){ mote(vec2(1e5),0.,1.,1.,vec3(0)); return; }
+  float w=uW[b]; float lenF=.2;
+  float h0=rnd(id,0),h1=rnd(id,1),h2=rnd(id,2),h3=rnd(id,3),h4=rnd(id,4);
+  vec2 P0=uLamp[b]+vec2(0.,6.*uUnit), P2=(b==uSel?uLamp[b]:uSelPx)+vec2(0.,6.*uUnit), C1, C2;
+  if(b==uSel){ C1=P0+vec2(-.8,1.25)*uSelfR; C2=P0+vec2(.8,1.25)*uSelfR; }
+  else { float dx=abs(P2.x-P0.x); lenF=clamp(sqrt((dx+1.5*(uArc.x+uArc.y*dx))/(.45*uRes.x)),.45,1.1); float H1=(uArc.x+uArc.y*dx)/.75; float sg=sign(P2.x-P0.x); C1=P0+vec2(sg*dx*.10,H1); C2=P2+vec2(-sg*dx*.10,H1); }
+  float t=fract(h0+uTime*.05*(.6+.8*h4));
+  vec2 pos=bez(P0,C1,C2,P2,t);
+  pos+=vec2(h1+h2-1.,h3+h4-1.)*2.2*uUnit;
+  float env=smoothstep(0.,.07,t)*smoothstep(1.,.93,t);
+  env*=mix(.06,1.,smoothstep(1.2*uEm,2.6*uEm,distance(pos,P2)))*mix(.15,1.,smoothstep(.8*uEm,1.8*uEm,distance(pos,P0)));
+  float flow=.62+.7*t+.18*sin(t*38.-uTime*2.4);
+  vec3 col=uHue[b]*w*flow*env*(uPull==b?1.45:1.)*.7*lenF*uFade;
+  mote(lens(pos/uScale,h2*2.-1.,.88,uScale,uPar,uUnit),.88,3.,1.1+.9*h1,col);
+}`, MOTE_FS);
+
+const textP = prog(gl, head() + `
+in vec2 aAnchor, aOff, aUV; in float aWord;
+uniform vec2 uRes; uniform float uEm; uniform vec3 uWC[${MAXW}];
+out vec2 vUV; out vec3 vC;
+void main(){ vec2 px=aAnchor+aOff*uEm; gl_Position=vec4(px/(uRes*.5),0.,1.); vUV=aUV; vC=uWC[int(aWord)]; }`,
+head() + `in vec2 vUV; in vec3 vC; uniform sampler2D uTex; out vec4 o;
+void main(){ o=vec4(vC*texture(uTex,vUV).r,1.); }`);
+
+const textVAO = gl.createVertexArray(), textBuf = gl.createBuffer();
+gl.bindVertexArray(textVAO); gl.bindBuffer(gl.ARRAY_BUFFER, textBuf);
+{ const st = 7 * 4, loc = nm => gl.getAttribLocation(textP, nm);
+  [['aAnchor', 2, 0], ['aOff', 2, 8], ['aUV', 2, 16], ['aWord', 1, 24]].forEach(([nm, sz, off]) => {
+    const l = loc(nm); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, st, off); }); }
+gl.bindVertexArray(null);
+let textVerts = 0;
+
+// ---------- layout (device px, centre origin, +y up) ----------
+const lamp = new Float32Array(MAXW * 2), stalk = new Float32Array(MAXW);
+let curW = 0, curH = 0, em = 20;
+function lampY(u, W, H) { const a = 2 * u - 1; return (0.5 - (0.62 - 0.045 * (1 - a * a))) * H; }
+function layout(W, H) {
+  curW = W; curH = H; layoutDirty = false;
+  em = Math.max(0.032 * Math.min(W, H), 11 * (glow.dpr || 1));
+  const rowEnd = [], verts = [];
+  for (let i = 0; i < n; i++) {
+    const u = n > 1 ? i / (n - 1) : 0;
+    const x = ((X0 + (X1 - X0) * u) - 0.5) * W, y = lampY(u, W, H);
+    lamp[2 * i] = x; lamp[2 * i + 1] = y;
+    const txt = S.tokens[i];
+    let wEm = 0; for (const ch of txt) wEm += adv[ch] ?? 0.5;
+    const half = wEm * em / 2 + 0.35 * em;
+    let r = 0; while ((rowEnd[r] ?? -1e9) > x - half) r++;
+    rowEnd[r] = x + half;
+    const cy = y + 1.6 * em + r * 1.45 * em;
+    stalk[i] = cy - 0.7 * em - y;
+    const sc = txt.length === 1 && /W/.test(txt) ? 2.4 : 1;
+    let pen = -wEm / 2;
+    for (const ch of txt) {
+      const k = ch.charCodeAt(0) - 32, a = adv[ch] ?? 0.5;
+      if (k < 0 || k > 94) { pen += a; continue; }
+      const u0 = (k % COLS) / COLS, v0 = Math.floor(k / COLS) / ROWS, u1 = u0 + 1 / COLS, v1 = v0 + 1 / ROWS;
+      const hw = CW / FONT / 2, x0 = pen + a / 2 - hw, x1 = pen + a / 2 + hw;
+      const q = [[x0, hw, u0, v0], [x1, hw, u1, v0], [x0, -hw, u0, v1], [x1, hw, u1, v0], [x1, -hw, u1, v1], [x0, -hw, u0, v1]];
+      for (const [ox, oy, uu, vv] of q) verts.push(x, cy, ox * sc, oy * sc + (sc > 1 ? 0.55 : 0), uu, vv, i);
+      pen += a;
+    }
+  }
+  const arr = new Float32Array(verts); textVerts = arr.length / 7;
+  gl.bindBuffer(gl.ARRAY_BUFFER, textBuf); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+}
+
+// ---------- attention maths ----------
+const selOf = p => n > 1 ? Math.round(p * (n - 1)) : 0;
+function weightsFor(sel, pi, pd) {                     // softmax over the logits row, plus the pull on beam pi
+  const z = S.logits[sel], w = new Array(sel + 1); let m = -1e9;
+  for (let j = 0; j <= sel; j++) { w[j] = z[j] + (j === pi ? pd : 0); m = Math.max(m, w[j]); }
+  let s = 0; for (let j = 0; j <= sel; j++) { w[j] = Math.exp(w[j] - m); s += w[j]; }
+  for (let j = 0; j <= sel; j++) w[j] /= s;
+  return w;
+}
+const bez = (a, b, c, d, t) => { const u = 1 - t; return [u*u*u*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t*t*t*d[0], u*u*u*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t*t*t*d[1]]; };
+function ctrl(j, sel, selPx, H, W) {
+  const up = 6 * (glow.unit || 1), P0 = [lamp[2*j], lamp[2*j+1] + up];
+  if (j === sel) { const R = 0.07 * Math.min(W, H); return [P0, [P0[0] - 0.8*R, P0[1] + 1.25*R], [P0[0] + 0.8*R, P0[1] + 1.25*R], P0]; }
+  const P2 = [selPx[0], selPx[1] + up], dx = Math.abs(P2[0] - P0[0]), H1 = (0.04 * H + 0.25 * dx * (W < H ? 1.5 : 1)) / 0.75;
+  const sg = Math.sign(P2[0] - P0[0]); return [P0, [P0[0] + sg*dx*0.10, P0[1] + H1], [P2[0] - sg*dx*0.10, P2[1] + H1], P2];
+}
+
+// ---------- state ----------
+let selInit = false; const selPx = [0, 0];
+let everMoved = false, lastSel = -1, lastW = [], lastSelIdx = 0, fade = 1, fadeT = 1, pendingS = -1;
+addEventListener('keydown', e => {
+  if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey && data) { pendingS = (sIdx + 1) % data.sentences.length; fadeT = 0; if (reduced) { fade = 0; } }
+});
+
+// ---------- the pull: drag up on a beam to raise its score ----------
+canvas.addEventListener('pointerdown', e => {
+  if (!ready || !lastW.length) return;
+  const r = canvas.getBoundingClientRect(), sx = curW / r.width, sy = curH / r.height;
+  const lx = e.clientX - r.left, ly = e.clientY - r.top;
+  const px = (lx * sx) - curW / 2, py = curH / 2 - ly * sy;
+  const sel = lastSelIdx; let best = null, bd = 30 * sx;
+  for (let j = 0; j <= sel; j++) {
+    const c = ctrl(j, sel, selPx, curH, curW);
+    for (let k = 0; k <= 40; k++) {
+      const q = bez(c[0], c[1], c[2], c[3], k / 40), d = Math.hypot(q[0] - px, q[1] - py);
+      if (d < bd - ((best === j) ? 0 : 0) && (d < bd - 4 * sx || (lastW[j] || 0) > (lastW[best] || 0))) { bd = d; best = j; }
+    }
+  }
+  if (best === null) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  pullIdx = best; pullDown = true; pullY0 = e.clientY; pullStartD = pullD = pullT = 0;
+  canvas.dataset.pull = e.pointerId;
+}, true);
+canvas.addEventListener('pointermove', e => {
+  if (!pullDown) return;
+  const h = canvas.getBoundingClientRect().height;
+  pullT = Math.max(-4, Math.min(8, (pullY0 - e.clientY) / (0.12 * h)));
+});
+const pullUp = () => { pullDown = false; };
+canvas.addEventListener('pointerup', pullUp); canvas.addEventListener('pointercancel', pullUp);
+
+// ---------- frame ----------
+const SKY_ARRIVAL = [0.14, 0.52, 1.05];
+const lc = new Float32Array(MAXW * 3), ls = new Float32Array(MAXW), wc = new Float32Array(MAXW * 3), wu = new Float32Array(MAXW), hueArr = new Float32Array(MAXW * 3), lampArr = new Float32Array(MAXW * 2);
+let time0 = 0;
+
+const sketch = runPage({
+  spark, ready: () => ready,
+  codex: undefined,
+  frame({ dt, time, still: st }) {
+    const { W, H, res, scale, unit } = glow.begin(true);
+    const par = lens.step(dt);
+    const p = spark.step(dt, { reduced, still: st });
+    const snap = reduced || st;
+    if (!ready) { glow.finish({ time }); return; }
+    const sel0 = selOf(p);
+    if (layoutDirty || W !== curW || H !== curH) layout(W, H);
+
+    // sentence swap through a dark beat
+    if (pendingS >= 0) {
+      fade = snap ? 0 : Math.max(0, fade - dt * 4);
+      if (fade <= 0.01) { loadSentence(pendingS); pendingS = -1; fadeT = 1; layout(W, H); }
+    } else fade = snap ? 1 : Math.min(1, fade + dt * 3);
+    const sel = selOf(p); lastSelIdx = sel;
+    if (sel !== lastSel) { if (lastSel >= 0 && sel !== 0) everMoved = true; if (pullIdx > sel) pullIdx = -1; lastSel = sel; if (!pullDown) { pullD = pullT = 0; pullIdx = -1; } }
+
+    // the pull: follow the finger; on release return to the model's value over 1 s
+    if (pullIdx >= 0) {
+      if (pullDown) pullD = snap ? pullT : pullD + (pullT - pullD) * Math.min(1, dt * 14);
+      else { if (snap) pullD = 0; else { const s = Math.sign(pullD), a = Math.abs(pullD) - dt * Math.max(1, Math.abs(pullStartD || pullD)); pullD = a > 0 ? s * a : 0; if (pullStartD === 0) pullStartD = pullD; } if (pullD === 0) { pullIdx = -1; pullStartD = 0; } }
+      if (pullDown) pullStartD = pullD;
+    }
+    const wT = weightsFor(sel, pullIdx, pullD);
+    const k = snap ? 1 : Math.min(1, dt * 9);
+    for (let j = 0; j < MAXW; j++) wD[j] += ((j <= sel ? wT[j] : 0) - wD[j]) * k;
+    lastW = Array.from(wD);
+
+    // selected point eases between lamps
+    const tx = lamp[2 * sel], ty = lamp[2 * sel + 1];
+    if (!selInit || snap) { selPx[0] = tx; selPx[1] = ty; selInit = true; }
+    else { const a = Math.min(1, dt * 11); selPx[0] += (tx - selPx[0]) * a; selPx[1] += (ty - selPx[1]) * a; }
+
+    // colours: each word a hue; the selected lamp is the weighted mix of the hues it looks at
+    let sw = 0, mix = [0, 0, 0];
+    for (let j = 0; j <= sel; j++) { sw += wD[j]; for (let c = 0; c < 3; c++) mix[c] += wD[j] * hues[j][c]; }
+    if (sw < 1e-4) mix = hues[sel].slice(); else mix = mix.map(x => x / sw);
+    for (let j = 0; j < n; j++) {
+      const isSel = j === sel, w = wD[j], hu = hues[j];
+      let g = j > sel ? 0.16 : 0.34 + 2.0 * w;
+      const colL = isSel ? mix : hu, colT = isSel ? mix : hu;
+      const gl_ = isSel ? 0.85 : g, gt = isSel ? 2.0 : (j > sel ? 0.28 : 0.42 + 1.5 * w);
+      for (let c = 0; c < 3; c++) { lc[3 * j + c] = colL[c] * gl_; wc[3 * j + c] = colT[c] * gt * 0.62 * fade; hueArr[3 * j + c] = hu[c]; }
+      ls[j] = isSel ? 1.9 : 1 + 0.9 * w; wu[j] = w;
+      lampArr[2 * j] = lamp[2 * j]; lampArr[2 * j + 1] = lamp[2 * j + 1];
+    }
+
+    // captions
+    const isIt = sel === S.targetIndex;
+    const ant = S.tokens[S.antecedentIndex];
+    say.say ? null : null;
+    if (pullIdx >= 0 && Math.abs(pullD) > 0.15) say('pull');
+    else if (isIt) say(sIdx === 0 ? 'Here, it looks back across the sentence to the lighthouse.' : `Here, it looks back across the sentence to the ${ant}.`);
+    else if (everMoved || sel > 0) say('first');
+    else say('start');
+    canvas.setAttribute('aria-valuetext', S.tokens[sel]);
+
+    // ---- draw ----
+    sky.draw({ p: 0.22, time, unit, res, arrival: SKY_ARRIVAL, horizon: 0 });
+    const tm = (reduced || st) ? 0 : time;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    const setCommon = pg => {
+      gl.useProgram(pg); setMoteUniforms(gl, pg, { res, unit, maxPoint, flux: 1.5 });
+      gl.uniform1i(pg.u('uN'), n); gl.uniform1i(pg.u('uSel'), sel); gl.uniform2f(pg.u('uSelPx'), selPx[0], selPx[1]);
+      gl.uniform2fv(pg.u('uLamp[0]'), lampArr); gl.uniform3fv(pg.u('uHue[0]'), hueArr);
+      gl.uniform1f(pg.u('uTime'), tm); gl.uniform1f(pg.u('uScale'), scale); gl.uniform1f(pg.u('uFade'), fade); gl.uniform2f(pg.u('uPar'), par[0], par[1]);
+    };
+    bindVAO(gl);
+    setCommon(beamP);
+    gl.uniform1fv(beamP.u('uW[0]'), wu); gl.uniform2f(beamP.u('uArc'), 0.04 * H, 0.25 * (W < H ? 1.5 : 1));
+    gl.uniform1f(beamP.u('uSelfR'), 0.07 * Math.min(W, H)); gl.uniform1i(beamP.u('uPull'), pullIdx); gl.uniform1f(beamP.u('uEm'), em);
+    gl.drawArrays(gl.POINTS, 0, MAXW * BPER);
+    setCommon(lampP);
+    gl.uniform3fv(lampP.u('uLC[0]'), lc); gl.uniform1fv(lampP.u('uLS[0]'), ls); gl.uniform1fv(lampP.u('uStalk[0]'), stalk);
+    gl.drawArrays(gl.POINTS, 0, MAXW * LPER);
+
+    gl.useProgram(textP); gl.bindVertexArray(textVAO);
+    gl.uniform2f(textP.u('uRes'), W, H); gl.uniform1f(textP.u('uEm'), em); gl.uniform3fv(textP.u('uWC[0]'), wc);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(textP.u('uTex'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, textVerts);
+    bindVAO(gl);
+
+    spark.draw(gl, { res, unit, time, size: 120 });
+    glow.finish({ bloom: 0.62, halation: 0.3, rays: 0.02, grain: (reduced || st) ? 0 : 0.035, time });
+  }
+});
+</script>
+</body></html>

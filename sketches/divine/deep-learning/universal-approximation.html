@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The ribbon — Universal approximation</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Number of hinges" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  A one-hidden-layer ReLU network is a sum of hinges, so it is piecewise linear; with enough hinges it approximates any continuous function on an interval as closely as asked. Tag: exact.
+</details>
+<script type="module">
+import { createGL, head, prog, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const M = 40;                       // hinges in the largest fit
+const LOCK = 0.02;                  // max error at which the ribbon "locks on"
+const NR = coarse ? 28000 : 50000;  // ribbon motes
+const NS = coarse ? 2400 : 4000;    // skyline motes
+const ND = (coarse ? 36864 : 65536) - NR - NS; // dust
+
+// ---------------------------------------------------------------- training (Web Worker)
+// target g(x) = 0.5 sin(3x) + 0.3 exp(-20 (x-0.4)^2) on [-1,1]; f(x) = c + sum a_j ReLU(s_j (x - b_j)).
+// Adam (lr 0.01, 1500 steps) on 200 even points for m = 1..40, warm-started from m-1 plus one new hinge at the largest error.
+function trainAll() {
+  const N = 200, M = 40, STEPS = 1500, LR = 0.01;
+  const xs = new Float64Array(N), g = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const x = xs[i] = -1 + 2 * i / (N - 1); g[i] = 0.5 * Math.sin(3 * x) + 0.3 * Math.exp(-20 * (x - 0.4) * (x - 0.4)); }
+  const fits = [], errs = [];
+  let c = 0, a = [], s = [], b = [];
+  const f = new Float64Array(N);
+  const predict = () => { for (let i = 0; i < N; i++) { let v = c; for (let j = 0; j < a.length; j++) { const z = s[j] * (xs[i] - b[j]); if (z > 0) v += a[j] * z; } f[i] = v; } };
+  for (let m = 1; m <= M; m++) {
+    if (m === 1) { c = g.reduce((u, v) => u + v, 0) / N; a = [0.1]; s = [1]; b = [0]; }
+    else {
+      predict(); let k = 0, e = 0;
+      for (let i = 0; i < N; i++) { const d = Math.abs(g[i] - f[i]); if (d > e) { e = d; k = i; } }
+      const x = xs[k];
+      a.push(0.01 * Math.sign(g[k] - f[k] || 1)); s.push(x <= 0 ? 1 : -1); b.push(x);   // s = ±1 pointing in, toward the error's side of the interval
+    }
+    const P = 1 + 3 * m, th = new Float64Array(P), mo = new Float64Array(P), ve = new Float64Array(P), gr = new Float64Array(P);
+    th[0] = c; for (let j = 0; j < m; j++) { th[1 + 3 * j] = a[j]; th[2 + 3 * j] = s[j]; th[3 + 3 * j] = b[j]; }
+    for (let t = 1; t <= STEPS; t++) {
+      gr.fill(0);
+      for (let i = 0; i < N; i++) {
+        let v = th[0];
+        for (let j = 0; j < m; j++) { const z = th[2 + 3 * j] * (xs[i] - th[3 + 3 * j]); if (z > 0) v += th[1 + 3 * j] * z; }
+        const d = 2 * (v - g[i]) / N; gr[0] += d;
+        for (let j = 0; j < m; j++) {
+          const aj = th[1 + 3 * j], sj = th[2 + 3 * j], u = xs[i] - th[3 + 3 * j], z = sj * u;
+          if (z > 0) { gr[1 + 3 * j] += d * z; gr[2 + 3 * j] += d * aj * u; gr[3 + 3 * j] -= d * aj * sj; }
+        }
+      }
+      const c1 = 1 - Math.pow(0.9, t), c2 = 1 - Math.pow(0.999, t);
+      for (let q = 0; q < P; q++) {
+        mo[q] = 0.9 * mo[q] + 0.1 * gr[q]; ve[q] = 0.999 * ve[q] + 0.001 * gr[q] * gr[q];
+        th[q] -= LR * (mo[q] / c1) / (Math.sqrt(ve[q] / c2) + 1e-8);
+      }
+    }
+    c = th[0]; for (let j = 0; j < m; j++) { a[j] = th[1 + 3 * j]; s[j] = th[2 + 3 * j]; b[j] = th[3 + 3 * j]; }
+    predict(); let e = 0; for (let i = 0; i < N; i++) e = Math.max(e, Math.abs(g[i] - f[i]));
+    errs.push(e); fits.push({ c, a: a.slice(), s: s.slice(), b: b.slice() });
+  }
+  return { fits, errs };
+}
+
+let fits = null, errs = null;
+const readyP = new Promise(res => {
+  const src = `${trainAll.toString()}\nself.onmessage=()=>self.postMessage(trainAll());`;
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const w = new Worker(url);
+  w.onmessage = e => { ({ fits, errs } = e.data); w.terminate(); URL.revokeObjectURL(url); res(); };
+  w.postMessage(0);
+});
+let lockM = 40;   // first m whose max error is under LOCK
+readyP.then(() => { lockM = errs.findIndex(e => e < LOCK) + 1 || 40; });
+
+// ---------------------------------------------------------------- scene
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, { x: coarse ? 0.94 : 0.93 });
+const lens = createLens(canvas, { reduced });
+const say = createCaptions({
+  start: 'A ribbon of light, and the skyline it must match.',
+  hinge: 'It can bend only at hinges. Each hinge is one neuron.',
+  more: 'Give it more hinges, and it bends where it must.',
+  lock: 'With enough hinges, any shape. That is all the theorem promises: enough, not how many.'
+});
+
+const NIGHT = [[0.004, 0.006, 0.03], [0.0, 0.002, 0.012]];
+const ARRIVAL = [0.42, 0.33, 1.06];
+
+// world mapping: x in [-1,1] -> X = x * XS ; value -> Y = v * YS + Y0
+const YS = 1.0, Y0 = 0.08;
+let XS = 1.3;
+
+const CURVE = `
+const int MH = ${M};
+uniform vec3 uHA[MH], uHB[MH];   // (a, s, b) of the lower and upper fit
+uniform vec2 uC;                 // c of each
+uniform ivec2 uNH;               // hinge count of each
+uniform float uT, uXS, uYS, uY0;
+const float TAU = 6.2831853;
+float fit(vec3 H[MH], float c, int n, float x, out float d) {
+  float v = c; d = 0.;
+  for (int j = 0; j < MH; j++) { if (j >= n) break; float z = H[j].y * (x - H[j].z); if (z > 0.) { v += H[j].x * z; d += H[j].x * H[j].y; } }
+  return v;
+}
+float target(float x) { return .5 * sin(3. * x) + .3 * exp(-20. * (x - .4) * (x - .4)); }
+float tslope(float x) { return 1.5 * cos(3. * x) - 12. * (x - .4) * exp(-20. * (x - .4) * (x - .4)); }
+`;
+
+const moteP = prog(head() + MOTE_LIB + LENS_GLSL + CURVE + `
+uniform float uScale, uTime, uGain, uLock, uSky;
+uniform vec2 uPar;
+const int NR = ${NR}, NS = ${NS};
+void main() {
+  int id = gl_VertexID;
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  vec2 pos; vec3 col; float foc, rF, rS, z = h3 * 2. - 1.;
+  if (id < NR) {
+    float x = (float(id) + h0) / float(NR) * 2. - 1.;
+    float d0, d1; float f0 = fit(uHA, uC.x, uNH.x, x, d0), f1 = fit(uHB, uC.y, uNH.y, x, d1);
+    float w = uT * uT * (3. - 2. * uT);
+    float f = mix(f0, f1, w), d = mix(d0, d1, w);
+    vec2 nrm = normalize(vec2(-d * uYS / uXS, 1.));
+    float off = (h1 + h2 - 1.) * .02 + .004 * sin(uTime * .9 + h4 * TAU) * (.4 + h0);
+    pos = vec2(x * uXS, f * uYS + uY0) + nrm * off;
+    float t = smoothstep(-.9, .9, f) * .55 + .45 * h4;
+    col = mix(vec3(1., .30, .36), vec3(.62, .34, 1.), t) * (.75 + .5 * h3) * (1. + .55 * uLock);
+    foc = .94; rF = 3.4; rS = 1.25 + 1.0 * h4 * h4; z *= .12;
+  } else if (id < NR + NS) {
+    float x = (float(id - NR) + h0) / float(NS) * 2. - 1.;
+    pos = vec2(x * uXS, target(x) * uYS + uY0);
+    col = vec3(.62, .66, .92) * (.55 + .45 * h1) * uSky;
+    foc = .96; rF = 3.; rS = 1.0 + .5 * h2; z *= .05;
+  } else {
+    vec2 w = vec2(h0 * 2. - 1., h1 * 2. - 1.);
+    pos = vec2(w.x * uXS * 1.6 + .03 * sin(uTime * .3 + h2 * TAU), w.y * 1.15 + .03 * cos(uTime * .27 + h4 * TAU));
+    float lum = .05 + .5 * h2 * h2 * h2 * h2;
+    col = mix(vec3(.18, .30, .8), vec3(.4, .3, .8), h4) * lum;
+    foc = .25 + .5 * h3; rF = 7. + 14. * h4 * h4; rS = 1.2 + 1.2 * h2; z = z * .9;
+  }
+  mote(lens(pos, z, foc, uScale, uPar, uUnit), foc, rF, rS, col * uGain);
+}`, MOTE_FS);
+
+// hinge knots: 40 bright points at (b_j, f(b_j)); the 4th component is the add-flash
+const knotP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform vec4 uK[${M}]; uniform float uScale, uTime; uniform vec2 uPar;
+void main() {
+  vec4 k = uK[gl_VertexID];
+  if (k.z < 1e-4 && k.w < 1e-3) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; vCol = vec3(0.); vFocus = 0.; vNorm = 0.; return; }
+  float br = k.z * (1. + .06 * sin(uTime * 2. + float(gl_VertexID)));
+  float r = 4.5 + 30. * k.w;
+  vec3 col = (vec3(1., .86, .66) * br * 1.6 + vec3(1., .95, .88) * k.w * 3.) * r * r * 6.;
+  mote(lens(k.xy, .05, 1., uScale, uPar, uUnit), 1., r, r, col);
+}`, MOTE_FS);
+
+const flat = (arr, n) => { const o = new Float32Array(M * 3); for (let j = 0; j < n; j++) { o[3 * j] = arr.a[j]; o[3 * j + 1] = arr.s[j]; o[3 * j + 2] = arr.b[j]; } return o; };
+const evalFit = (ft, n, x) => { let v = ft.c; for (let j = 0; j < n; j++) { const z = ft.s[j] * (x - ft.b[j]); if (z > 0) v += ft.a[j] * z; } return v; };
+
+let shownM = 1, flash = [];   // flash[j] = seconds since hinge j (1-based) was added
+for (let j = 0; j <= M; j++) flash.push(9);
+const knots = new Float32Array(M * 4);
+
+runPage({
+  spark,
+  ready: readyP,
+  codex: null,
+  frame({ dt, time, still }) {
+    const p = spark.step(dt, { reduced, still });
+    const par = lens.step(dt);
+    const tv = reduced ? 0 : time;
+    const { res, scale, unit } = glow.begin();
+    const halfW = res[0] / (2 * scale);
+    XS = Math.min(1.35, 0.74 * halfW);
+
+    sky.draw({ p: 0.3 * p, time: tv, unit, res, arrival: ARRIVAL, horizon: 0, stars: false, night: NIGHT });
+    if (!fits) { glow.finish({ grain: (reduced || still) ? 0 : 0.035, time: tv }); return; }
+
+    const mc = 1 + (M - 1) * p, mLo = Math.min(M, Math.floor(mc + 1e-6)), mHi = Math.min(M, mLo + 1);
+    const tt = mHi === mLo ? 0 : mc - mLo;
+    const mDisp = 1 + Math.round((M - 1) * p);
+    if (mDisp > shownM) flash[mDisp] = 0;
+    shownM = mDisp;
+    for (let j = 1; j <= M; j++) flash[j] += dt;
+
+    // captions
+    say(mDisp >= lockM ? 'lock' : mDisp >= 6 ? 'more' : mDisp >= 2 ? 'hinge' : 'start');
+
+    // knots: hinge j of the interpolated ribbon sits at (b_j, f(b_j)); it grows in as the fit gains it
+    const fLo = fits[mLo - 1], fHi = fits[mHi - 1], w = tt * tt * (3 - 2 * tt);
+    const fv = x => (1 - w) * evalFit(fLo, mLo, x) + w * evalFit(fHi, mHi, x);
+    knots.fill(0);
+    for (let j = 0; j < mHi; j++) {
+      const inLo = j < mLo;
+      const b = inLo ? (1 - w) * fLo.b[j] + w * fHi.b[j] : fHi.b[j];
+      const amp = inLo ? (1 - w) * Math.abs(fLo.a[j] * fLo.s[j]) + w * Math.abs(fHi.a[j] * fHi.s[j]) : w * Math.abs(fHi.a[j] * fHi.s[j]);
+      const fl = Math.exp(-flash[j + 1] * 2.2) * (flash[j + 1] < 4 ? 1 : 0);
+      knots[4 * j] = b * XS; knots[4 * j + 1] = fv(b) * YS + Y0;
+      knots[4 * j + 2] = Math.min(1.6, Math.sqrt(amp) * 0.9);
+      knots[4 * j + 3] = fl;
+    }
+
+    const lock = smoothstep(lockM - 2, lockM, mc);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 0.62 });
+    gl.uniform1f(moteP.u('uScale'), scale); gl.uniform1f(moteP.u('uTime'), tv); gl.uniform1f(moteP.u("uGain"), 0.15); gl.uniform1f(moteP.u("uSky"), 5.0);
+    gl.uniform1f(moteP.u('uLock'), lock); gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.uniform3fv(moteP.u('uHA'), flat(fLo, mLo)); gl.uniform3fv(moteP.u('uHB'), flat(fHi, mHi));
+    gl.uniform2f(moteP.u('uC'), fLo.c, fHi.c); gl.uniform2i(moteP.u('uNH'), mLo, mHi);
+    gl.uniform1f(moteP.u('uT'), tt); gl.uniform1f(moteP.u('uXS'), XS); gl.uniform1f(moteP.u('uYS'), YS); gl.uniform1f(moteP.u('uY0'), Y0);
+    gl.drawArrays(gl.POINTS, 0, NR + NS + ND);
+
+    gl.useProgram(knotP);
+    setMoteUniforms(gl, knotP, { res, unit, maxPoint, flux: 0.7 });
+    gl.uniform1f(knotP.u('uScale'), scale); gl.uniform1f(knotP.u('uTime'), tv); gl.uniform2f(knotP.u('uPar'), par[0], par[1]);
+    gl.uniform4fv(knotP.u('uK'), knots);
+    gl.drawArrays(gl.POINTS, 0, M);
+
+    spark.draw(gl, { res, unit, time: tv });
+    glow.finish({ bloom: 0.32 + 0.1 * lock, rays: 0.02 + 0.06 * lock, grain: (reduced || still) ? 0 : 0.035, time: tv });
+  }
+});
+</script>
+</body>
+</html>

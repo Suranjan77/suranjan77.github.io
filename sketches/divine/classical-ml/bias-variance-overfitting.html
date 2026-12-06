@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The multiverse braid — Bias, variance and overfitting</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Flexibility of the fit (polynomial degree)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  Expected error = bias&sup2; + variance + noise. Bias is how far the average fit is from the truth; variance is how much fits disagree from world to world. Flexibility trades one for the other. Tag: exact.
+</details>
+<script type="module">
+import { createGL, head, prog, tex2D, mulberry, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+
+// ---------------------------------------------------------------- the maths
+const WORLDS = 1000, NPTS = 20, DEG = 16 /* degrees 0..15 */, NX = 64, SIGMA = 0.25, RIDGE = 1e-8;
+const truth = x => Math.sin(2.5 * x);
+const gridX = Float64Array.from({ length: NX }, (_, k) => -1 + 2 * k / (NX - 1));
+
+// Legendre polynomials P_0..P_15 at x, by the three-term recurrence.
+function legendre(x, out) {
+  out[0] = 1; out[1] = x;
+  for (let n = 1; n < DEG - 1; n++) out[n + 1] = ((2 * n + 1) * x * out[n] - n * out[n - 1]) / (n + 1);
+  return out;
+}
+
+// Solve (A + ridge I) c = b for the leading m x m block of the Gram matrix (Gaussian elimination, pivoting).
+function solve(G, b, m) {
+  const A = new Float64Array(m * (m + 1));
+  for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) A[i * (m + 1) + j] = G[i * DEG + j] + (i === j ? RIDGE : 0); A[i * (m + 1) + m] = b[i]; }
+  for (let c = 0; c < m; c++) {
+    let piv = c;
+    for (let r = c + 1; r < m; r++) if (Math.abs(A[r * (m + 1) + c]) > Math.abs(A[piv * (m + 1) + c])) piv = r;
+    if (piv !== c) for (let j = 0; j <= m; j++) { const t = A[c * (m + 1) + j]; A[c * (m + 1) + j] = A[piv * (m + 1) + j]; A[piv * (m + 1) + j] = t; }
+    const d = A[c * (m + 1) + c];
+    for (let r = c + 1; r < m; r++) {
+      const f = A[r * (m + 1) + c] / d;
+      if (f !== 0) for (let j = c; j <= m; j++) A[r * (m + 1) + j] -= f * A[c * (m + 1) + j];
+    }
+  }
+  const x = new Float64Array(m);
+  for (let i = m - 1; i >= 0; i--) {
+    let s = A[i * (m + 1) + m];
+    for (let j = i + 1; j < m; j++) s -= A[i * (m + 1) + j] * x[j];
+    x[i] = s / A[i * (m + 1) + i];
+  }
+  return x;
+}
+
+// fits[(w * DEG + d) * NX + k]: the degree-d fit of world w at grid point k.
+// Also the mean curve and bias^2 and variance (averaged over x) for every d.
+function precompute() {
+  const phiGrid = new Float64Array(NX * DEG);
+  for (let k = 0; k < NX; k++) legendre(gridX[k], phiGrid.subarray(k * DEG, k * DEG + DEG));
+  const fits = new Float32Array(WORLDS * DEG * NX);
+  const mean = Array.from({ length: DEG }, () => new Float64Array(NX));
+  const sumSq = Array.from({ length: DEG }, () => new Float64Array(NX));
+  const phi = new Float64Array(NPTS * DEG), G = new Float64Array(DEG * DEG), b = new Float64Array(DEG), y = new Float64Array(NPTS);
+  for (let w = 0; w < WORLDS; w++) {
+    const rand = mulberry(1000 + w);
+    for (let i = 0; i < NPTS; i++) {
+      const x = 2 * rand() - 1;
+      const u1 = Math.max(1e-12, rand()), u2 = rand();
+      y[i] = truth(x) + SIGMA * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      legendre(x, phi.subarray(i * DEG, i * DEG + DEG));
+    }
+    for (let a = 0; a < DEG; a++) {
+      let s = 0;
+      for (let i = 0; i < NPTS; i++) s += phi[i * DEG + a] * y[i];
+      b[a] = s;
+      for (let c = 0; c < DEG; c++) { let g = 0; for (let i = 0; i < NPTS; i++) g += phi[i * DEG + a] * phi[i * DEG + c]; G[a * DEG + c] = g; }
+    }
+    for (let d = 0; d < DEG; d++) {
+      const coef = solve(G, b, d + 1);
+      const o = (w * DEG + d) * NX;
+      for (let k = 0; k < NX; k++) {
+        let v = 0;
+        for (let a = 0; a <= d; a++) v += coef[a] * phiGrid[k * DEG + a];
+        fits[o + k] = v; mean[d][k] += v / WORLDS; sumSq[d][k] += v * v / WORLDS;
+      }
+    }
+  }
+  const bias2 = new Float64Array(DEG), variance = new Float64Array(DEG);
+  for (let d = 0; d < DEG; d++) {
+    let bs = 0, vs = 0;
+    for (let k = 0; k < NX; k++) {
+      const m = mean[d][k], t = truth(gridX[k]);
+      bs += (m - t) * (m - t) / NX; vs += Math.max(0, sumSq[d][k] - m * m) / NX;
+    }
+    bias2[d] = bs; variance[d] = vs;
+  }
+  return { fits, mean, bias2, variance };
+}
+
+const data = precompute();
+// Texture: texel (w, d * NX + k) holds the fit of world w at degree d, point k. 1000 x 1024, R32F.
+const tex = (() => {
+  const buf = new Float32Array(WORLDS * DEG * NX);
+  for (let w = 0; w < WORLDS; w++) for (let d = 0; d < DEG; d++) for (let k = 0; k < NX; k++) buf[(d * NX + k) * WORLDS + w] = data.fits[(w * DEG + d) * NX + k];
+  return tex2D(gl, WORLDS, DEG * NX, gl.R32F, gl.RED, gl.FLOAT, buf);
+})();
+let ready = true;
+
+// ---------------------------------------------------------------- the page
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, { x: 0.93, y0: 0.80, y1: 0.20, fade: 0 });
+const lens = createLens(canvas, { reduced });
+const say = createCaptions({
+  low: 'A thousand worlds, each with its own twenty measurements. Fit each with a straight line: they agree, and all miss.',
+  mid: 'Give them a little freedom, and they agree on the truth.',
+  high: 'Give them too much, and each chases its own noise. The braid frays.'
+});
+
+const CURVES = coarse ? 576 : WORLDS;       // 64 motes per curve: 64,000 on a laptop, 36,864 on a phone
+const N = CURVES * NX;
+const NSIDE = 1400;                          // mean-curve and truth motes (700 each)
+const CORAL = [1.06, 0.25, 0.26];
+
+const braidP = prog(gl, head() + MOTE_LIB + LENS_GLSL + `
+uniform sampler2D uFits;
+uniform float uD, uScale, uGain;
+uniform vec2 uPar;
+float fit(int curve, int d, int k) { return texelFetch(uFits, ivec2(curve, d * ${NX} + k), 0).r; }
+void main() {
+  int id = gl_VertexID;
+  int curve = id / ${NX}, k = id % ${NX};
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2);
+  float u = clamp(float(k) + h0 - 0.5, 0., ${NX - 1}.);
+  int k0 = min(int(floor(u)), ${NX - 2}); float fu = u - float(k0);
+  int d0 = int(floor(uD)), d1 = min(d0 + 1, ${DEG - 1}); float fd = uD - float(d0);
+  float y00 = fit(curve, d0, k0), y01 = fit(curve, d0, k0 + 1), y10 = fit(curve, d1, k0), y11 = fit(curve, d1, k0 + 1);
+  float y = mix(mix(y00, y01, fu), mix(y10, y11, fu), fd);
+  float x = -1. + 2. * u / ${NX - 1}.;
+  float z = h1 * 2. - 1.;
+  float vis = step(abs(y), 1.6);
+  vec2 px = lens(vec2(x, y), z, 0.88, uScale, uPar, uUnit);
+  if (vis < .5) px = vec2(1e5);
+  vec3 col = vec3(${CORAL.join(',')}) * (0.8 + 0.4 * h2) * uGain;
+  mote(px, 0.9, 5., 2.2, col);
+}`, MOTE_FS);
+
+const sideP = prog(gl, head() + MOTE_LIB + LENS_GLSL + `
+uniform float uMean[${NX}];
+uniform float uScale, uGain;
+uniform vec2 uPar;
+void main() {
+  int id = gl_VertexID;
+  int kind = id & 1, j = id >> 1;
+  float u = (float(j) + rnd(id, 0)) / ${NSIDE / 2}. * ${NX - 1}.;
+  u = clamp(u, 0., ${NX - 1}.);
+  int k0 = min(int(floor(u)), ${NX - 2}); float fu = u - float(k0);
+  float x = -1. + 2. * u / ${NX - 1}.;
+  float y = kind == 0 ? mix(uMean[k0], uMean[k0 + 1], fu) : sin(2.5 * x);
+  float vis = step(abs(y), 1.6);
+  vec2 px = lens(vec2(x, y), 0., 0.97, uScale, uPar, uUnit);
+  if (vis < .5) px = vec2(1e5);
+  vec3 col = kind == 0 ? vec3(1.0, 0.62, 0.52) * 1.5 * uGain : vec3(0.78, 0.84, 1.0) * 0.9 * uGain;
+  mote(px, 0.97, 4., kind == 0 ? 1.9 : 1.15, col);
+}`, MOTE_FS);
+
+const meanBuf = new Float32Array(NX);
+let cap = 'low';
+const dOf = p => 15 * p;
+
+runPage({
+  spark,
+  ready: () => ready,
+  frame({ dt, time, still }) {
+    const p = spark.step(dt, { reduced, still });
+    const par = lens.step(dt);
+    const tVisual = reduced ? 0 : time;
+    const d = dOf(p), d0 = Math.floor(d), d1 = Math.min(d0 + 1, DEG - 1), fd = d - d0;
+
+    if (d <= 1) cap = 'low'; else if (d >= 3 && d <= 6) cap = 'mid'; else if (d >= 11) cap = 'high';
+    say(cap);
+
+    for (let k = 0; k < NX; k++) meanBuf[k] = (1 - fd) * data.mean[d0][k] + fd * data.mean[d1][k];
+
+    const { res, scale, unit } = glow.begin();
+    sky.draw({ p: 0.16 + 0.1 * p, time: tVisual, unit, res, arrival: CORAL, horizon: [1.06, 0.25, 0.26, 0.012] });
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    const gain = (WORLDS / CURVES);
+    gl.useProgram(braidP);
+    setMoteUniforms(gl, braidP, { res, unit, maxPoint, flux: 1 });
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(braidP.u('uFits'), 0);
+    gl.uniform1f(braidP.u('uD'), d);
+    gl.uniform1f(braidP.u('uScale'), scale);
+    gl.uniform1f(braidP.u('uGain'), 0.16 * gain);
+    gl.uniform2f(braidP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    gl.useProgram(sideP);
+    setMoteUniforms(gl, sideP, { res, unit, maxPoint, flux: 1 });
+    gl.uniform1fv(sideP.u('uMean[0]'), meanBuf);
+    gl.uniform1f(sideP.u('uScale'), scale);
+    gl.uniform1f(sideP.u('uGain'), 0.5);
+    gl.uniform2f(sideP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, NSIDE);
+
+    spark.draw(gl, { res, unit, time: tVisual });
+    glow.finish({ bloom: 0.6, rays: 0.02, grain: (reduced || still) ? 0 : 0.035, time: tVisual });
+  }
+});
+window.sketch.stats = { bias2: Array.from(data.bias2), variance: Array.from(data.variance) };
+</script>
+</body>
+</html>

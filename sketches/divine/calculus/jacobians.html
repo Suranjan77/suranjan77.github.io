@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jacobians — The pool floor</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Ripple age" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden><summary>Codex · exact (small angles)</summary>Each point of the surface sends its light to <code>x(u)</code>. A small patch of area <code>dA</code> lands on area <code>|det J| dA</code>, so the light's brightness is <code>1 / |det J|</code>, and where <code>det J = 0</code> it piles into caustic lines. The same map read backwards bends starlight round a galaxy. Tag: exact (small angles).</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, drawFS, mulberry, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, still, maxPoint } = createGL('#c');
+const SIDE = coarse ? 192 : 256;
+const N = SIDE * SIDE;
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions({
+  start: 'Sunlight through a rippled pool.',
+  blaze: 'Where the surface bends light together, the floor blazes.',
+  jacobian: 'Those lines are where the map from surface to floor folds over: where its Jacobian determinant is zero.',
+  stone: 'Drop a stone.'
+});
+
+// 5 exact surface waves: (A, k, direction_deg, w), phases from mulberry(4)
+const rnd = mulberry(4);
+const WAVES = [
+  [0.020, 6.0, 20, 1.1],
+  [0.014, 8.5, 75, 1.4],
+  [0.010, 11.0, 140, 1.7],
+  [0.008, 14.0, 200, 2.0],
+  [0.012, 5.0, 290, 0.9]
+].map(([A, k, deg, w]) => {
+  const rad = deg * Math.PI / 180;
+  return { A, k, dx: Math.cos(rad), dy: Math.sin(rad), w, phi: rnd() * 2 * Math.PI };
+});
+
+const WAVE_A = new Float32Array(WAVES.map(v => v.A));
+const WAVE_K = new Float32Array(WAVES.map(v => v.k));
+const WAVE_W = new Float32Array(WAVES.map(v => v.w));
+const WAVE_PHI = new Float32Array(WAVES.map(v => v.phi));
+const WAVE_DIR = new Float32Array(WAVES.flatMap(v => [v.dx, v.dy]));
+const DEPTH_D = 0.7;
+const ARRIVAL_LIME = [0.62, 0.73, 0.06];
+
+// Subtle pool floor tile grid (0.25 world-unit spacing) blended over the dusk/arrival water base.
+const floorP = prog(gl, FS_VS, head() + `
+in vec2 vUv;
+uniform vec2 uRes;
+uniform float uScale, uUnit;
+uniform vec2 uPar;
+out vec4 o;
+float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main(){
+  vec2 w = (vUv - .5) * uRes / uScale - uPar * (uUnit * 12. / uScale);
+  vec2 cell = floor(w / .25);
+  vec2 f = abs(fract(w / .25 - .5) - .5) * .25 * uScale;
+  float edge = 1. - smoothstep(.45 * uUnit, 1.75 * uUnit, min(f.x, f.y));
+  float tileVar = h12(cell);
+  float r2 = dot(vUv - .5, vUv - .5);
+  float vig = 1. - smoothstep(.18, .92, r2 * 1.45);
+  vec3 tileCol = mix(vec3(.006, .014, .028), vec3(.012, .024, .042), tileVar) * (.55 + .45 * vig);
+  vec3 groutCol = vec3(.034, .058, .086) * (.45 + .55 * vig);
+  vec3 col = mix(tileCol, groutCol, edge * .68);
+  o = vec4(col, .78);
+}`);
+
+// Ray landing & Jacobian density shader
+const rayP = prog(gl, head({ SIDE }) + MOTE_LIB + `
+uniform float uScale, uTime, uHalfSpan, uRSharp, uD;
+uniform float uWaveA[5], uWaveK[5], uWaveW[5], uWavePhi[5];
+uniform vec2 uWaveDir[5], uPar, uStonePos;
+uniform float uStoneOn, uTau;
+
+void main(){
+  int id = gl_VertexID;
+  int ix = id % SIDE;
+  int iy = id / SIDE;
+  float du = (2. * uHalfSpan) / float(SIDE);
+  // Uniform grid cell centres with tiny sub-cell stratified jitter to prevent moire
+  vec2 jit = vec2(rnd(id, 0) - .5, rnd(id, 1) - .5) * (.72 * du);
+  vec2 u = vec2(-uHalfSpan + (float(ix) + .5) * du, -uHalfSpan + (float(iy) + .5) * du) + jit;
+
+  vec2 grad = vec2(0.);
+  float hxx = 0., hxy = 0., hyy = 0.;
+
+  for (int j = 0; j < 5; j++) {
+    float A = uWaveA[j], k = uWaveK[j], w = uWaveW[j], phi = uWavePhi[j];
+    vec2 d = uWaveDir[j];
+    float phase = k * dot(d, u) - w * uTime + phi;
+    float s = sin(phase), c = cos(phase);
+    grad += (-A * k * s) * d;
+    float curv = -A * k * k * c;
+    hxx += curv * d.x * d.x;
+    hxy += curv * d.x * d.y;
+    hyy += curv * d.y * d.y;
+  }
+
+  if (uStoneOn > .5) {
+    vec2 rv = u - uStonePos;
+    float r2 = dot(rv, rv);
+    float r = sqrt(r2);
+    float env = 0.058 * exp(-uTau) * exp(-r2 / 0.30);
+    float ph = 12. * r - 8. * uTau;
+    float c = cos(ph), s = sin(ph);
+    float invSig = 1. / 0.30;
+    float fp = env * (-2. * invSig * r * c - 12. * s);
+    float fpp = env * ((4. * invSig * invSig * r2 - 2. * invSig - 144.) * c + 4. * invSig * 12. * r * s);
+    vec2 rhat = r > 1e-4 ? rv / r : vec2(0.);
+    grad += fp * rhat;
+    float radialOverR = r > 1e-4 ? (fp / r) : fpp;
+    hxx += fpp * rhat.x * rhat.x + radialOverR * (1. - rhat.x * rhat.x);
+    hxy += (fpp - radialOverR) * rhat.x * rhat.y;
+    hyy += fpp * rhat.y * rhat.y + radialOverR * (1. - rhat.y * rhat.y);
+  }
+
+  vec2 x = u - uD * grad;
+  float j00 = 1. - uD * hxx;
+  float j01 = -uD * hxy;
+  float j11 = 1. - uD * hyy;
+  float detJ = j00 * j11 - j01 * j01;
+
+  float density = 1. / max(abs(detJ), 0.035);
+  float limeMix = smoothstep(1.25, 4.2, density);
+  vec3 sunCol = vec3(1., 0.92, 0.70);
+  vec3 limeCol = vec3(0.62, 0.73, 0.06) * 1.18;
+  vec3 col = mix(sunCol, limeCol, limeMix * 0.94) * (0.90 + 0.20 * rnd(id, 2));
+
+  float rSplat = uRSharp * clamp(sqrt(max(abs(detJ), 0.12)), 0.70, 1.55);
+  vec2 px = x * uScale + uPar * (uUnit * 12.);
+  mote(px, 1., rSplat, rSplat, col);
+}`, MOTE_FS);
+
+// State for pointer-dropped stone vs vertical-track scrub / set(p)
+let mode = 'scrub'; // 'scrub' | 'live'
+let scrubP = 0, targetP = 0, scrubV = 0, autoDir = 0;
+let stoneActive = false, stoneEverDropped = false;
+const stonePos = [0, 0];
+let tau = 0;
+let lastInteract = performance.now(), hopAt = 0, hopPhase = 0;
+
+const Y0 = coarse ? 0.82 : 0.855;
+const Y1 = 0.5;
+function syncSparkPos(pVal, yOff = 0) {
+  const yNorm = clamp01(Y0 + (Y1 - Y0) * pVal + yOff);
+  spark.set(pVal, [0.5, yNorm]);
+}
+
+function dropStoneAtWorld(wx, wy) {
+  mode = 'live';
+  autoDir = 0;
+  stonePos[0] = wx;
+  stonePos[1] = wy;
+  stoneActive = true;
+  stoneEverDropped = true;
+  tau = reduced || still ? 0.9 : 0;
+  lastInteract = performance.now();
+}
+
+function setScrubInstant(p) {
+  mode = 'scrub';
+  autoDir = 0;
+  scrubP = targetP = clamp01(p);
+  scrubV = 0;
+  stonePos[0] = 0;
+  stonePos[1] = 0;
+  stoneActive = scrubP > 0;
+  if (stoneActive) stoneEverDropped = true;
+  tau = 3 * scrubP;
+  syncSparkPos(scrubP);
+}
+
+// Register vertical-track keyboard control BEFORE createSpark so it intercepts arrows/Space/Home/End cleanly.
+canvas.addEventListener('keydown', e => {
+  const k = e.key;
+  const stepAmt = e.shiftKey ? 0.15 : 0.04;
+  if (k === 'Home') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    setScrubInstant(0);
+    return;
+  }
+  if (k === 'End') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    setScrubInstant(1);
+    return;
+  }
+  if (k === ' ' || k === 'Enter') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    mode = 'scrub';
+    stonePos[0] = 0; stonePos[1] = 0;
+    autoDir = targetP > 0.5 ? -1 : 1;
+    lastInteract = performance.now();
+    return;
+  }
+  if (k === 'ArrowUp' || k === 'ArrowRight' || k === 'PageUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'PageDown') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const dir = (k === 'ArrowUp' || k === 'ArrowRight' || k === 'PageUp') ? 1 : -1;
+    mode = 'scrub';
+    autoDir = 0;
+    stonePos[0] = 0; stonePos[1] = 0;
+    targetP = clamp01(targetP + dir * stepAmt);
+    stoneActive = targetP > 0;
+    if (stoneActive) stoneEverDropped = true;
+    if (reduced || still) {
+      scrubP = targetP; scrubV = 0; tau = 3 * scrubP; syncSparkPos(scrubP);
+    }
+    lastInteract = performance.now();
+  }
+});
+
+const spark = createSpark(canvas, {
+  axis: 'xy',
+  fade: 0,
+  hop: false,
+  y0: Y0,
+  y1: Y1,
+  path: p => [0.5, Y0 + (Y1 - Y0) * p]
+});
+
+canvas.addEventListener('pointerdown', e => {
+  const r = canvas.getBoundingClientRect();
+  const lx = e.clientX - r.left, ly = e.clientY - r.top;
+  const W = glow.width || canvas.width, H = glow.height || canvas.height;
+  const scale = glow.scale || Math.min(W, H) * 0.44;
+  const wx = ((lx / (r.width || 1) - 0.5) * W) / scale;
+  const wy = -((ly / (r.height || 1) - 0.5) * H) / scale;
+  dropStoneAtWorld(wx, wy);
+});
+
+const K_SP = 70, C_SP = 2 * Math.sqrt(K_SP) * 0.55;
+
+runPage({
+  spark,
+  set: setScrubInstant,
+  p: () => (mode === 'scrub' ? scrubP : spark.p),
+  frame({ dt, time, still: isStill, now }) {
+    if (mode === 'scrub') {
+      if (autoDir) {
+        targetP = reduced ? (autoDir > 0 ? 1 : 0) : clamp01(targetP + autoDir * dt / 9);
+        if (reduced || targetP >= 1 || targetP <= 0) autoDir = 0;
+      }
+      if (reduced || isStill) {
+        scrubP = targetP; scrubV = 0;
+      } else {
+        scrubV += (K_SP * (targetP - scrubP) - C_SP * scrubV) * dt;
+        scrubP = clamp01(scrubP + scrubV * dt);
+      }
+      stonePos[0] = 0; stonePos[1] = 0;
+      stoneActive = scrubP > 0;
+      tau = 3 * scrubP;
+
+      // Gentle idle hop after 7 s near the start
+      let hopY = 0;
+      if (!reduced && !isStill && !spark.dragging && scrubP < 0.02 && now - lastInteract > 7000) {
+        if (now - hopAt > 9000) { hopAt = now; hopPhase = 0.001; }
+      }
+      if (hopPhase > 0) {
+        hopPhase += dt;
+        if (hopPhase < 0.24) hopY = 0.012 * Math.sin((hopPhase / 0.24) * Math.PI);
+        else if (hopPhase < 0.72) hopY = -0.026 * Math.sin(((hopPhase - 0.24) / 0.48) * Math.PI);
+        else hopPhase = 0;
+      }
+      syncSparkPos(scrubP, hopY);
+    } else {
+      spark.step(dt, { reduced, still: isStill, now });
+      if (stoneActive && !isStill && !reduced) {
+        tau += dt;
+        if (tau > 6.5) stoneActive = false;
+      }
+    }
+
+    const pCur = mode === 'scrub' ? scrubP : 0;
+    const par = lens.step(dt);
+    const { W, H, res, scale, unit } = glow.begin();
+
+    // Captions
+    if (time < 3) say('start');
+    else if (time < 8) say('blaze');
+    else if (time < 14 || stoneEverDropped) say('jacobian');
+    else say('stone');
+
+    const waveTime = (reduced || isStill) ? 0 : time;
+
+    // 1. Dusk-to-arrival sky base (dark pool water)
+    sky.draw({ p: pCur, time: waveTime, unit, res, arrival: ARRIVAL_LIME, stars: 0 });
+
+    // 2. Faint pool floor tiles (0.25 spacing)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(floorP);
+    gl.uniform2f(floorP.u('uRes'), res[0], res[1]);
+    gl.uniform1f(floorP.u('uScale'), scale);
+    gl.uniform1f(floorP.u('uUnit'), unit);
+    gl.uniform2f(floorP.u('uPar'), par[0], par[1]);
+    drawFS(gl);
+
+    // 3. 65,536 (or 36,864 on phone) rays refracting to pool floor
+    const halfSpan = Math.max(W, H) / (2 * scale) + 0.36;
+    const du = (2 * halfSpan) / SIDE;
+    const duRef = du * 0.44 * 900; // cell spacing in reference pixels
+    const cellAreaRef = duRef * duRef;
+    const rSharp = Math.max(6.2, duRef * 1.0);
+    const flux = 2.25 * (cellAreaRef / 45.0);
+
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(rayP);
+    setMoteUniforms(gl, rayP, { res, unit, maxPoint, flux });
+    gl.uniform1f(rayP.u('uScale'), scale);
+    gl.uniform1f(rayP.u('uTime'), waveTime);
+    gl.uniform1f(rayP.u('uHalfSpan'), halfSpan);
+    gl.uniform1f(rayP.u('uRSharp'), rSharp);
+    gl.uniform1f(rayP.u('uD'), DEPTH_D);
+    gl.uniform1fv(rayP.u('uWaveA'), WAVE_A);
+    gl.uniform1fv(rayP.u('uWaveK'), WAVE_K);
+    gl.uniform1fv(rayP.u('uWaveW'), WAVE_W);
+    gl.uniform1fv(rayP.u('uWavePhi'), WAVE_PHI);
+    gl.uniform2fv(rayP.u('uWaveDir'), WAVE_DIR);
+    gl.uniform2f(rayP.u('uPar'), par[0], par[1]);
+    gl.uniform2f(rayP.u('uStonePos'), stonePos[0], stonePos[1]);
+    gl.uniform1f(rayP.u('uStoneOn'), stoneActive ? 1 : 0);
+    gl.uniform1f(rayP.u('uTau'), tau);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    // 4. Protagonist spark
+    spark.draw(gl, { res, unit, time: waveTime });
+
+    // 5. HDR bloom, halation, chromatic fringe, vignette, film grain
+    glow.finish({ bloom: 0.56, halation: 0.26, grain: (reduced || isStill) ? 0 : 0.035, time: waveTime });
+  }
+});
+</script>
+</body>
+</html>

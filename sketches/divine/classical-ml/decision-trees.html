@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mondrian &mdash; Decision trees</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Number of splits" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  A decision tree splits the plane by one feature at a time, choosing each cut greedily to make the regions purer (Gini impurity). Deep trees fit the training data exactly and generalise poorly. Tag: exact.
+</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, tex2D, mulberry } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const G = coarse ? 192 : 256;          // 65,536 motes on a laptop, 36,864 on a phone
+const N = G * G;
+
+const CORAL = [1.06, 0.25, 0.26], CYAN = [0.07, 0.71, 0.77], GOLD = [1.0, 0.62, 0.12];
+const CLASS_COL = [CORAL, CYAN, GOLD];
+const DEEP_GOLD = [0.5, 0.35, 0.1];
+const MAX_DEPTH = 12;
+
+/* ---------- the shared data (identical in M5 and M6) ---------- */
+// Lead-approved data change: every spread is doubled (K = 2) so the classes overlap and the tree has work to do
+function gallery(n = 240, seed = 3, K = 2) {
+  const rnd = mulberry(seed), per = n / 3;
+  const pair = () => { const u = Math.max(1e-9, rnd()), v = rnd(), r = Math.sqrt(-2 * Math.log(u)); return [r * Math.cos(2 * Math.PI * v), r * Math.sin(2 * Math.PI * v)]; };
+  const clip = v => Math.max(-1, Math.min(1, v));
+  const P = [];
+  for (let i = 0; i < per; i++) { const [a, b] = pair(); P.push([clip(-0.45 + 0.18 * K * a), clip(0.35 + 0.18 * K * b), 0]); }
+  for (let i = 0; i < per; i++) {
+    const ang = (200 + 140 * rnd()) * Math.PI / 180, r = 0.55 + 0.06 * K * pair()[0];
+    P.push([clip(0.05 + r * Math.cos(ang)), clip(0.25 + r * Math.sin(ang)), 1]);
+  }
+  for (let i = 0; i < per - 10; i++) { const [a, b] = pair(); P.push([clip(0.45 + 0.15 * K * a), clip(0.45 + 0.15 * K * b), 2]); }
+  for (let i = 0; i < 10; i++) { const [a, b] = pair(); P.push([clip(-0.2 + 0.1 * K * a), clip(-0.6 + 0.1 * K * b), 2]); }
+  return P;
+}
+
+/* ---------- CART: Gini decrease, every midpoint on both axes, depth 12 ---------- */
+const gini = (cnt, n) => n === 0 ? 0 : 1 - (cnt[0] * cnt[0] + cnt[1] * cnt[1] + cnt[2] * cnt[2]) / (n * n);
+
+function growTree(pts) {
+  const nodes = [];
+  const queue = [{ idx: pts.map((_, i) => i), depth: 0, rect: [-1, 1, -1, 1] }];
+  let order = 0;
+  for (let qi = 0; qi < queue.length; qi++) {          // breadth first: depth, then left to right
+    const nd = queue[qi];
+    nd.id = qi; nodes.push(nd);
+    const n = nd.idx.length, cnt = [0, 0, 0];
+    for (const i of nd.idx) cnt[pts[i][2]]++;
+    nd.cnt = cnt;
+    nd.maj = cnt[0] >= cnt[1] && cnt[0] >= cnt[2] ? 0 : (cnt[1] >= cnt[2] ? 1 : 2);   // ties: lowest class
+    nd.purity = cnt[nd.maj] / n;
+    nd.order = -1;
+    if (nd.purity === 1 || nd.depth >= MAX_DEPTH) continue;
+    const gParent = gini(cnt, n);
+    let best = null;
+    for (let ax = 0; ax < 2; ax++) {
+      const s = nd.idx.slice().sort((a, b) => pts[a][ax] - pts[b][ax]);
+      const left = [0, 0, 0];
+      for (let j = 0; j < n - 1; j++) {
+        left[pts[s[j]][2]]++;
+        const v0 = pts[s[j]][ax], v1 = pts[s[j + 1]][ax];
+        if (v1 <= v0) continue;
+        const nl = j + 1, nr = n - nl;
+        const right = [cnt[0] - left[0], cnt[1] - left[1], cnt[2] - left[2]];
+        const dec = gParent - (nl / n) * gini(left, nl) - (nr / n) * gini(right, nr);
+        if (!best || dec > best.dec + 1e-12) best = { dec, ax, thr: 0.5 * (v0 + v1) };
+      }
+    }
+    if (!best) continue;
+    nd.order = order++; nd.ax = best.ax; nd.thr = best.thr;
+    const [x0, x1, y0, y1] = nd.rect;
+    const L = [], R = [];
+    for (const i of nd.idx) (pts[i][best.ax] <= best.thr ? L : R).push(i);
+    const rl = best.ax === 0 ? [x0, best.thr, y0, y1] : [x0, x1, y0, best.thr];
+    const rr = best.ax === 0 ? [best.thr, x1, y0, y1] : [x0, x1, best.thr, y1];
+    nd.left = queue.length; queue.push({ idx: L, depth: nd.depth + 1, rect: rl });
+    nd.right = queue.length; queue.push({ idx: R, depth: nd.depth + 1, rect: rr });
+  }
+  return { nodes, S: order };
+}
+
+const pts = gallery(240, 3);
+const { nodes, S } = growTree(pts);
+const splits = nodes.filter(n => n.order >= 0).sort((a, b) => a.order - b.order);
+
+/* ---------- data textures ---------- */
+const segData = new Float32Array(S * 4);
+splits.forEach((nd, i) => {
+  const [x0, x1, y0, y1] = nd.rect;
+  segData.set(nd.ax === 0 ? [nd.thr, y0, nd.thr, y1] : [x0, nd.thr, x1, nd.thr], i * 4);
+});
+const segTex = tex2D(gl, S, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, segData);
+const ptData = new Float32Array(pts.length * 4);
+pts.forEach((p, i) => ptData.set([p[0], p[1], p[2], 0], i * 4));
+const ptTex = tex2D(gl, pts.length, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, ptData);
+
+// Label textures: leaf of every grid cell after k splits (class, purity)
+const labCache = new Map();
+function labelsFor(k) {
+  k = Math.max(0, Math.min(S, k));
+  if (labCache.has(k)) return labCache.get(k);
+  const buf = new Uint8Array(G * G * 4);
+  for (let cy = 0; cy < G; cy++) {
+    const wy = (cy + 0.5) / G * 2 - 1;
+    for (let cx = 0; cx < G; cx++) {
+      const wx = (cx + 0.5) / G * 2 - 1;
+      let nd = nodes[0];
+      while (nd.order >= 0 && nd.order < k) nd = nodes[(nd.ax === 0 ? wx : wy) <= nd.thr ? nd.left : nd.right];
+      const o = (cy * G + cx) * 4;
+      buf[o] = Math.round(nd.maj * 127.5); buf[o + 1] = Math.round(nd.purity * 255); buf[o + 3] = 255;
+    }
+  }
+  if (labCache.size > 12) labCache.delete(labCache.keys().next().value);
+  labCache.set(k, buf);
+  return buf;
+}
+function mkLab() {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, G, G, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+const labA = mkLab(), labB = mkLab();
+let kLoaded = -1;
+function loadLabels(k) {
+  if (k === kLoaded) return;
+  kLoaded = k;
+  for (const [t, kk] of [[labA, k], [labB, Math.min(S, k + 1)]]) {
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, G, G, 0, gl.RGBA, gl.UNSIGNED_BYTE, labelsFor(kk));
+  }
+}
+
+/* ---------- shaders ---------- */
+const CLASS_GLSL = `
+vec3 classCol(int c){ return c == 0 ? vec3(1.06, 0.25, 0.26) : (c == 1 ? vec3(0.07, 0.71, 0.77) : vec3(1.0, 0.62, 0.12)); }
+`;
+
+// the cream ground
+const plateP = prog(gl, FS_VS, head() + `
+in vec2 vUv; uniform vec2 uRes, uCen; uniform float uHalf; out vec4 o;
+void main(){
+  vec2 px = (vUv - 0.5) * uRes - uCen;
+  vec2 d = abs(px) - uHalf;
+  float a = 1.0 - smoothstep(-1.0, 1.0, max(d.x, d.y));
+  vec3 cream = vec3(0.13, 0.115, 0.085) * (1.0 - 0.10 * length(px / uHalf));
+  o = vec4(cream, a);
+}`);
+
+// 65,536 leaf motes
+const moteP = prog(gl, head() + MOTE_LIB + CLASS_GLSL + `
+uniform sampler2D uA, uB;
+uniform int uG, uAxis;
+uniform vec2 uCen;
+uniform float uHalf, uCell, uHead, uGain;
+void main(){
+  int id = gl_VertexID, cx = id % uG, cy = id / uG;
+  vec2 w = (vec2(cx, cy) + 0.5) / float(uG) * 2.0 - 1.0;
+  float along = uAxis == 0 ? w.y : w.x;
+  vec4 L = along < uHead ? texelFetch(uB, ivec2(cx, cy), 0) : texelFetch(uA, ivec2(cx, cy), 0);
+  int cls = int(L.r * 2.0 + 0.5);
+  float op = 0.25 + 0.6 * L.g;
+  mote(uCen + w * uHalf, 1.0, uCell * 1.8, uCell * 1.8, classCol(cls) * op * uCell * uCell * uGain);
+}`, MOTE_FS);
+
+// the split lines: dark gold quads, drawn after the light so they stay dark
+const lineP = prog(gl, head() + `
+uniform sampler2D uSeg;
+uniform vec2 uRes, uCen;
+uniform float uHalf, uSd, uW;
+out float vS;
+void main(){
+  int seg = gl_VertexID / 6, c = gl_VertexID % 6;
+  float a = clamp(uSd - float(seg), 0.0, 1.0);
+  if (a <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vS = 0.0; return; }
+  vec4 sg = texelFetch(uSeg, ivec2(seg, 0), 0);
+  const float TS[6] = float[6](0.0, 1.0, 0.0, 1.0, 1.0, 0.0);
+  const float SS[6] = float[6](-1.0, -1.0, 1.0, -1.0, 1.0, 1.0);
+  vec2 dir = normalize(sg.zw - sg.xy), nrm = vec2(-dir.y, dir.x);
+  vec2 pw = mix(sg.xy, mix(sg.xy, sg.zw, a), TS[c]);
+  vec2 px = uCen + pw * uHalf + nrm * SS[c] * uW;
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vS = SS[c];
+}`, head() + `
+in float vS; uniform vec3 uCol; out vec4 o;
+void main(){ o = vec4(uCol, 1.0 - smoothstep(0.72, 1.0, abs(vS))); }`);
+
+// the points: bright dots with a dark rim
+const dotP = prog(gl, head() + CLASS_GLSL + `
+uniform sampler2D uPt;
+uniform vec2 uRes, uCen;
+uniform float uHalf, uR;
+flat out vec3 vC;
+void main(){
+  vec4 p = texelFetch(uPt, ivec2(gl_VertexID, 0), 0);
+  vec2 px = uCen + p.xy * uHalf;
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  gl_PointSize = 2.0 * uR + 2.0;
+  vC = mix(classCol(int(p.z + 0.5)), vec3(1.0), 0.45) * 1.25;
+}`, head() + `
+flat in vec3 vC; out vec4 o;
+void main(){
+  float d = length(gl_PointCoord * 2.0 - 1.0);
+  if (d > 1.0) discard;
+  vec3 col = mix(vC, vec3(0.04, 0.025, 0.01), smoothstep(0.50, 0.66, d));
+  o = vec4(col, 1.0 - smoothstep(0.90, 1.0, d));
+}`);
+
+/* ---------- the spark: splits shown, s = round(S p), a vertical track on the right ---------- */
+const spark = createSpark(canvas, { x: 0.94, y0: 0.80, y1: 0.20, fade: 0, streak: 0.5 });
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+
+const say = createCaptions({
+  start: 'Each split is one straight cut, wherever it best separates the colours.',
+  region: 'Each region takes the colour of most of its points.',
+  memorise: 'Cut too often, and every point gets a room of its own. That is memorising, not learning.'
+});
+
+const sOf = p => Math.round(S * p);
+let sd = 0;                           // splits drawn so far, fractional while a line is drawing
+let ready = true;
+
+const SPLIT_RATE = 1 / 0.3;           // a new line draws itself in 0.3 s
+
+runPage({
+  spark,
+  ready: () => ready,
+  set: p => { sd = sOf(p); },
+  frame({ dt, time, still }) {
+    const p = spark.step(dt, { reduced, still });
+    const target = sOf(p);
+    if (reduced) sd = target;
+    else {
+      const diff = target - sd, rate = Math.max(SPLIT_RATE, Math.abs(diff) / 0.35);
+      sd += Math.sign(diff) * Math.min(Math.abs(diff), rate * dt);
+    }
+    const tVisual = reduced ? 0 : time;
+
+    // captions
+    if (target > 0.7 * S) say('memorise');
+    else if (target >= 3) say('region');
+    else say('start');
+
+    const kA = Math.min(S, Math.floor(sd + 1e-6)), f = kA >= S ? 0 : Math.max(0, sd - kA);
+    loadLabels(kA);
+    let head_ = -2, axis = 0;
+    if (kA < S && f > 0) {
+      const sg = splits[kA];
+      axis = sg.ax;
+      const lo = sg.ax === 0 ? sg.rect[2] : sg.rect[0], hi = sg.ax === 0 ? sg.rect[3] : sg.rect[1];
+      head_ = lo + f * (hi - lo);
+    }
+
+    const { res, scale, unit } = glow.begin();
+    const half = 0.425 * Math.min(res[0], res[1]);
+    const cen = [0, 0.065 * res[1]];
+    const cellRef = (0.85 * 900) / G;
+
+    sky.draw({ p: 0.5 * sd / S, time: tVisual, unit, res, arrival: CORAL, horizon: 0 });
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(plateP);
+    gl.uniform2f(plateP.u('uRes'), res[0], res[1]);
+    gl.uniform2f(plateP.u('uCen'), cen[0], cen[1]);
+    gl.uniform1f(plateP.u('uHalf'), half);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1 });
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, labA); gl.uniform1i(moteP.u('uA'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, labB); gl.uniform1i(moteP.u('uB'), 1);
+    gl.uniform1i(moteP.u('uG'), G); gl.uniform1i(moteP.u('uAxis'), axis);
+    gl.uniform2f(moteP.u('uCen'), cen[0], cen[1]);
+    gl.uniform1f(moteP.u('uHalf'), half); gl.uniform1f(moteP.u('uCell'), cellRef);
+    gl.uniform1f(moteP.u('uHead'), head_); gl.uniform1f(moteP.u("uGain"), 0.62);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (sd > 0 && S > 0) {
+      gl.useProgram(lineP);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, segTex); gl.uniform1i(lineP.u('uSeg'), 2);
+      gl.uniform2f(lineP.u('uRes'), res[0], res[1]); gl.uniform2f(lineP.u('uCen'), cen[0], cen[1]);
+      gl.uniform1f(lineP.u('uHalf'), half); gl.uniform1f(lineP.u('uSd'), sd);
+      gl.uniform1f(lineP.u('uW'), 4.0 * unit);
+      gl.uniform3f(lineP.u("uCol"), DEEP_GOLD[0] * 0.12, DEEP_GOLD[1] * 0.12, DEEP_GOLD[2] * 0.12);
+      gl.drawArrays(gl.TRIANGLES, 0, 6 * Math.min(S, Math.ceil(sd)));
+    }
+
+    gl.useProgram(dotP);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, ptTex); gl.uniform1i(dotP.u('uPt'), 3);
+    gl.uniform2f(dotP.u('uRes'), res[0], res[1]); gl.uniform2f(dotP.u('uCen'), cen[0], cen[1]);
+    gl.uniform1f(dotP.u('uHalf'), half); gl.uniform1f(dotP.u('uR'), 3.4 * unit);
+    gl.drawArrays(gl.POINTS, 0, pts.length);
+
+    spark.draw(gl, { res, unit, time: tVisual });
+    glow.finish({ bloom: 0.06, halation: 0.04, rays: 0.0, grain: (reduced || still) ? 0 : 0.03, time: tVisual });
+  }
+});
+</script>
+</body>
+</html>

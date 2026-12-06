@@ -1,0 +1,3104 @@
+{
+  "model": "gpt2",
+  "licence": "MIT",
+  "numLayers": 12,
+  "prompts": [
+    {
+      "text": "The sun rises in the east and sets in the",
+      "tokens": [
+        "The",
+        "sun",
+        "rises",
+        "in",
+        "the",
+        "east",
+        "and",
+        "sets",
+        "in",
+        "the"
+      ],
+      "rawTokens": [
+        "The",
+        " sun",
+        " rises",
+        " in",
+        " the",
+        " east",
+        " and",
+        " sets",
+        " in",
+        " the"
+      ],
+      "tokenIds": [
+        464,
+        4252,
+        16736,
+        287,
+        262,
+        7627,
+        290,
+        5621,
+        287,
+        262
+      ],
+      "finalToken": " west",
+      "finalDisplay": "west",
+      "firstLeadLayer": 9,
+      "writeNorms": [
+        53.2174,
+        9.6939,
+        10.7986,
+        12.2956,
+        12.1026,
+        18.133,
+        27.1332,
+        32.4369,
+        47.7002,
+        73.1863,
+        101.811,
+        246.8018
+      ],
+      "streamNorms": [
+        4.7363,
+        54.0083,
+        55.3898,
+        58.5325,
+        61.7915,
+        64.1955,
+        69.7419,
+        79.6884,
+        90.4183,
+        116.6024,
+        156.1798,
+        226.6654,
+        392.8103
+      ],
+      "stages": [
+        {
+          "layer": 0,
+          "name": "embedding",
+          "top": [
+            {
+              "token": " destro",
+              "display": "destro",
+              "tokenId": 11411,
+              "prob": 0.875739
+            },
+            {
+              "token": " mathemat",
+              "display": "mathemat",
+              "tokenId": 11896,
+              "prob": 0.109982
+            },
+            {
+              "token": " challeng",
+              "display": "challeng",
+              "tokenId": 4010,
+              "prob": 0.010739
+            },
+            {
+              "token": " conclud",
+              "display": "conclud",
+              "tokenId": 5392,
+              "prob": 0.001237
+            },
+            {
+              "token": "theless",
+              "display": "theless",
+              "tokenId": 9603,
+              "prob": 0.000671
+            },
+            {
+              "token": " arrang",
+              "display": "arrang",
+              "tokenId": 9020,
+              "prob": 0.000663
+            },
+            {
+              "token": " horizont",
+              "display": "horizont",
+              "tokenId": 13736,
+              "prob": 0.000496
+            },
+            {
+              "token": " Citiz",
+              "display": "Citiz",
+              "tokenId": 12662,
+              "prob": 0.00017
+            }
+          ]
+        },
+        {
+          "layer": 1,
+          "name": "layer 1",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.770289
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.052632
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.021896
+            },
+            {
+              "token": " way",
+              "display": "way",
+              "tokenId": 835,
+              "prob": 0.011238
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.008355
+            },
+            {
+              "token": " most",
+              "display": "most",
+              "tokenId": 749,
+              "prob": 0.006796
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.006169
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.005071
+            }
+          ]
+        },
+        {
+          "layer": 2,
+          "name": "layer 2",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.866906
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.03702
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.012649
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.006244
+            },
+            {
+              "token": " way",
+              "display": "way",
+              "tokenId": 835,
+              "prob": 0.006056
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.004996
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.003679
+            },
+            {
+              "token": " most",
+              "display": "most",
+              "tokenId": 749,
+              "prob": 0.003184
+            }
+          ]
+        },
+        {
+          "layer": 3,
+          "name": "layer 3",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.880934
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.019182
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.016705
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.012984
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.00678
+            },
+            {
+              "token": " second",
+              "display": "second",
+              "tokenId": 1218,
+              "prob": 0.005652
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.003606
+            },
+            {
+              "token": " way",
+              "display": "way",
+              "tokenId": 835,
+              "prob": 0.002829
+            }
+          ]
+        },
+        {
+          "layer": 4,
+          "name": "layer 4",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.934389
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.00695
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.005197
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.005177
+            },
+            {
+              "token": " midst",
+              "display": "midst",
+              "tokenId": 15925,
+              "prob": 0.00428
+            },
+            {
+              "token": " second",
+              "display": "second",
+              "tokenId": 1218,
+              "prob": 0.003123
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.002474
+            },
+            {
+              "token": " next",
+              "display": "next",
+              "tokenId": 1306,
+              "prob": 0.002305
+            }
+          ]
+        },
+        {
+          "layer": 5,
+          "name": "layer 5",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.924781
+            },
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.008339
+            },
+            {
+              "token": " second",
+              "display": "second",
+              "tokenId": 1218,
+              "prob": 0.0062
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.004964
+            },
+            {
+              "token": " direction",
+              "display": "direction",
+              "tokenId": 4571,
+              "prob": 0.00304
+            },
+            {
+              "token": " midst",
+              "display": "midst",
+              "tokenId": 15925,
+              "prob": 0.002359
+            },
+            {
+              "token": " center",
+              "display": "center",
+              "tokenId": 3641,
+              "prob": 0.002351
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.002013
+            }
+          ]
+        },
+        {
+          "layer": 6,
+          "name": "layer 6",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.40768
+            },
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.106895
+            },
+            {
+              "token": " aftermath",
+              "display": "aftermath",
+              "tokenId": 16280,
+              "prob": 0.064024
+            },
+            {
+              "token": " center",
+              "display": "center",
+              "tokenId": 3641,
+              "prob": 0.060314
+            },
+            {
+              "token": " midst",
+              "display": "midst",
+              "tokenId": 15925,
+              "prob": 0.053405
+            },
+            {
+              "token": " direction",
+              "display": "direction",
+              "tokenId": 4571,
+              "prob": 0.044959
+            },
+            {
+              "token": " vicinity",
+              "display": "vicinity",
+              "tokenId": 25980,
+              "prob": 0.029131
+            },
+            {
+              "token": " next",
+              "display": "next",
+              "tokenId": 1306,
+              "prob": 0.024351
+            }
+          ]
+        },
+        {
+          "layer": 7,
+          "name": "layer 7",
+          "top": [
+            {
+              "token": " center",
+              "display": "center",
+              "tokenId": 3641,
+              "prob": 0.277206
+            },
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.183783
+            },
+            {
+              "token": " direction",
+              "display": "direction",
+              "tokenId": 4571,
+              "prob": 0.15951
+            },
+            {
+              "token": " west",
+              "display": "west",
+              "tokenId": 7421,
+              "prob": 0.042867
+            },
+            {
+              "token": " rest",
+              "display": "rest",
+              "tokenId": 1334,
+              "prob": 0.034184
+            },
+            {
+              "token": " centre",
+              "display": "centre",
+              "tokenId": 7372,
+              "prob": 0.024507
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.023526
+            },
+            {
+              "token": " east",
+              "display": "east",
+              "tokenId": 7627,
+              "prob": 0.019774
+            }
+          ]
+        },
+        {
+          "layer": 8,
+          "name": "layer 8",
+          "top": [
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.48632
+            },
+            {
+              "token": " center",
+              "display": "center",
+              "tokenId": 3641,
+              "prob": 0.207425
+            },
+            {
+              "token": " darkness",
+              "display": "darkness",
+              "tokenId": 11854,
+              "prob": 0.082755
+            },
+            {
+              "token": " rest",
+              "display": "rest",
+              "tokenId": 1334,
+              "prob": 0.035483
+            },
+            {
+              "token": " dark",
+              "display": "dark",
+              "tokenId": 3223,
+              "prob": 0.027725
+            },
+            {
+              "token": " second",
+              "display": "second",
+              "tokenId": 1218,
+              "prob": 0.026345
+            },
+            {
+              "token": " west",
+              "display": "west",
+              "tokenId": 7421,
+              "prob": 0.015877
+            },
+            {
+              "token": " east",
+              "display": "east",
+              "tokenId": 7627,
+              "prob": 0.015617
+            }
+          ]
+        },
+        {
+          "layer": 9,
+          "name": "layer 9",
+          "top": [
+            {
+              "token": " west",
+              "display": "west",
+              "tokenId": 7421,
+              "prob": 0.214947
+            },
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.207607
+            },
+            {
+              "token": " east",
+              "display": "east",
+              "tokenId": 7627,
+              "prob": 0.187077
+            },
+            {
+              "token": " center",
+              "display": "center",
+              "tokenId": 3641,
+              "prob": 0.107737
+            },
+            {
+              "token": " south",
+              "display": "south",
+              "tokenId": 5366,
+              "prob": 0.103322
+            },
+            {
+              "token": " north",
+              "display": "north",
+              "tokenId": 5093,
+              "prob": 0.064705
+            },
+            {
+              "token": " dark",
+              "display": "dark",
+              "tokenId": 3223,
+              "prob": 0.028089
+            },
+            {
+              "token": " darkness",
+              "display": "darkness",
+              "tokenId": 11854,
+              "prob": 0.019935
+            }
+          ]
+        },
+        {
+          "layer": 10,
+          "name": "layer 10",
+          "top": [
+            {
+              "token": " west",
+              "display": "west",
+              "tokenId": 7421,
+              "prob": 0.950612
+            },
+            {
+              "token": " south",
+              "display": "south",
+              "tokenId": 5366,
+              "prob": 0.027918
+            },
+            {
+              "token": " north",
+              "display": "north",
+              "tokenId": 5093,
+              "prob": 0.016254
+            },
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.001936
+            },
+            {
+              "token": " east",
+              "display": "east",
+              "tokenId": 7627,
+              "prob": 0.001078
+            },
+            {
+              "token": " southeast",
+              "display": "southeast",
+              "tokenId": 26015,
+              "prob": 0.001073
+            },
+            {
+              "token": " southwest",
+              "display": "southwest",
+              "tokenId": 26283,
+              "prob": 0.000177
+            },
+            {
+              "token": " northeast",
+              "display": "northeast",
+              "tokenId": 24287,
+              "prob": 0.000176
+            }
+          ]
+        },
+        {
+          "layer": 11,
+          "name": "layer 11",
+          "top": [
+            {
+              "token": " west",
+              "display": "west",
+              "tokenId": 7421,
+              "prob": 0.935451
+            },
+            {
+              "token": " south",
+              "display": "south",
+              "tokenId": 5366,
+              "prob": 0.046947
+            },
+            {
+              "token": " north",
+              "display": "north",
+              "tokenId": 5093,
+              "prob": 0.013086
+            },
+            {
+              "token": " southeast",
+              "display": "southeast",
+              "tokenId": 26015,
+              "prob": 0.001588
+            },
+            {
+              "token": " middle",
+              "display": "middle",
+              "tokenId": 3504,
+              "prob": 0.000704
+            },
+            {
+              "token": " West",
+              "display": "West",
+              "tokenId": 2688,
+              "prob": 0.000495
+            },
+            {
+              "token": " southwest",
+              "display": "southwest",
+              "tokenId": 26283,
+              "prob": 0.000278
+            },
+            {
+              "token": " northeast",
+              "display": "northeast",
+              "tokenId": 24287,
+              "prob": 0.00022
+            }
+          ]
+        },
+        {
+          "layer": 12,
+          "name": "layer 12",
+          "top": [
+            {
+              "token": " west",
+              "display": "west",
+              "tokenId": 7421,
+              "prob": 0.813281
+            },
+            {
+              "token": " south",
+              "display": "south",
+              "tokenId": 5366,
+              "prob": 0.098954
+            },
+            {
+              "token": " north",
+              "display": "north",
+              "tokenId": 5093,
+              "prob": 0.04176
+            },
+            {
+              "token": " southeast",
+              "display": "southeast",
+              "tokenId": 26015,
+              "prob": 0.007546
+            },
+            {
+              "token": " West",
+              "display": "West",
+              "tokenId": 2688,
+              "prob": 0.00565
+            },
+            {
+              "token": " east",
+              "display": "east",
+              "tokenId": 7627,
+              "prob": 0.003172
+            },
+            {
+              "token": " southwest",
+              "display": "southwest",
+              "tokenId": 26283,
+              "prob": 0.002856
+            },
+            {
+              "token": " western",
+              "display": "western",
+              "tokenId": 8830,
+              "prob": 0.002594
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Isaac Newton watched an apple fall from a",
+      "tokens": [
+        "Isa",
+        "ac",
+        "Newton",
+        "watched",
+        "an",
+        "apple",
+        "fall",
+        "from",
+        "a"
+      ],
+      "rawTokens": [
+        "Isa",
+        "ac",
+        " Newton",
+        " watched",
+        " an",
+        " apple",
+        " fall",
+        " from",
+        " a"
+      ],
+      "tokenIds": [
+        39443,
+        330,
+        17321,
+        7342,
+        281,
+        17180,
+        2121,
+        422,
+        257
+      ],
+      "finalToken": " tree",
+      "finalDisplay": "tree",
+      "firstLeadLayer": 6,
+      "writeNorms": [
+        54.0793,
+        11.2737,
+        10.779,
+        11.3587,
+        18.4012,
+        25.347,
+        24.2611,
+        34.673,
+        42.3743,
+        46.6216,
+        89.4516,
+        238.9747
+      ],
+      "streamNorms": [
+        4.7362,
+        54.8548,
+        54.4767,
+        56.3368,
+        58.638,
+        66.0566,
+        74.0978,
+        83.7919,
+        101.7578,
+        123.8719,
+        149.1245,
+        211.481,
+        379.2606
+      ],
+      "stages": [
+        {
+          "layer": 0,
+          "name": "embedding",
+          "top": [
+            {
+              "token": " destro",
+              "display": "destro",
+              "tokenId": 11411,
+              "prob": 0.455214
+            },
+            {
+              "token": " mathemat",
+              "display": "mathemat",
+              "tokenId": 11896,
+              "prob": 0.431094
+            },
+            {
+              "token": " challeng",
+              "display": "challeng",
+              "tokenId": 4010,
+              "prob": 0.096208
+            },
+            {
+              "token": " arrang",
+              "display": "arrang",
+              "tokenId": 9020,
+              "prob": 0.010119
+            },
+            {
+              "token": "theless",
+              "display": "theless",
+              "tokenId": 9603,
+              "prob": 0.001608
+            },
+            {
+              "token": " conclud",
+              "display": "conclud",
+              "tokenId": 5392,
+              "prob": 0.001448
+            },
+            {
+              "token": " Citiz",
+              "display": "Citiz",
+              "tokenId": 12662,
+              "prob": 0.000998
+            },
+            {
+              "token": " horizont",
+              "display": "horizont",
+              "tokenId": 13736,
+              "prob": 0.000937
+            }
+          ]
+        },
+        {
+          "layer": 1,
+          "name": "layer 1",
+          "top": [
+            {
+              "token": " few",
+              "display": "few",
+              "tokenId": 1178,
+              "prob": 0.067052
+            },
+            {
+              "token": " very",
+              "display": "very",
+              "tokenId": 845,
+              "prob": 0.058395
+            },
+            {
+              "token": " small",
+              "display": "small",
+              "tokenId": 1402,
+              "prob": 0.036322
+            },
+            {
+              "token": " new",
+              "display": "new",
+              "tokenId": 649,
+              "prob": 0.03225
+            },
+            {
+              "token": " lot",
+              "display": "lot",
+              "tokenId": 1256,
+              "prob": 0.028364
+            },
+            {
+              "token": " single",
+              "display": "single",
+              "tokenId": 2060,
+              "prob": 0.024216
+            },
+            {
+              "token": " huge",
+              "display": "huge",
+              "tokenId": 3236,
+              "prob": 0.022335
+            },
+            {
+              "token": " powerful",
+              "display": "powerful",
+              "tokenId": 3665,
+              "prob": 0.02074
+            }
+          ]
+        },
+        {
+          "layer": 2,
+          "name": "layer 2",
+          "top": [
+            {
+              "token": " few",
+              "display": "few",
+              "tokenId": 1178,
+              "prob": 0.127347
+            },
+            {
+              "token": " lot",
+              "display": "lot",
+              "tokenId": 1256,
+              "prob": 0.096818
+            },
+            {
+              "token": " small",
+              "display": "small",
+              "tokenId": 1402,
+              "prob": 0.044536
+            },
+            {
+              "token": " very",
+              "display": "very",
+              "tokenId": 845,
+              "prob": 0.04011
+            },
+            {
+              "token": " new",
+              "display": "new",
+              "tokenId": 649,
+              "prob": 0.037106
+            },
+            {
+              "token": " couple",
+              "display": "couple",
+              "tokenId": 3155,
+              "prob": 0.032544
+            },
+            {
+              "token": " huge",
+              "display": "huge",
+              "tokenId": 3236,
+              "prob": 0.031882
+            },
+            {
+              "token": " second",
+              "display": "second",
+              "tokenId": 1218,
+              "prob": 0.023641
+            }
+          ]
+        },
+        {
+          "layer": 3,
+          "name": "layer 3",
+          "top": [
+            {
+              "token": " lot",
+              "display": "lot",
+              "tokenId": 1256,
+              "prob": 0.188322
+            },
+            {
+              "token": " few",
+              "display": "few",
+              "tokenId": 1178,
+              "prob": 0.111047
+            },
+            {
+              "token": " couple",
+              "display": "couple",
+              "tokenId": 3155,
+              "prob": 0.066471
+            },
+            {
+              "token": " single",
+              "display": "single",
+              "tokenId": 2060,
+              "prob": 0.057826
+            },
+            {
+              "token": " very",
+              "display": "very",
+              "tokenId": 845,
+              "prob": 0.056447
+            },
+            {
+              "token": " bunch",
+              "display": "bunch",
+              "tokenId": 7684,
+              "prob": 0.039344
+            },
+            {
+              "token": " new",
+              "display": "new",
+              "tokenId": 649,
+              "prob": 0.0279
+            },
+            {
+              "token": " huge",
+              "display": "huge",
+              "tokenId": 3236,
+              "prob": 0.01844
+            }
+          ]
+        },
+        {
+          "layer": 4,
+          "name": "layer 4",
+          "top": [
+            {
+              "token": " lot",
+              "display": "lot",
+              "tokenId": 1256,
+              "prob": 0.164534
+            },
+            {
+              "token": " few",
+              "display": "few",
+              "tokenId": 1178,
+              "prob": 0.15847
+            },
+            {
+              "token": " couple",
+              "display": "couple",
+              "tokenId": 3155,
+              "prob": 0.136233
+            },
+            {
+              "token": " single",
+              "display": "single",
+              "tokenId": 2060,
+              "prob": 0.058914
+            },
+            {
+              "token": " small",
+              "display": "small",
+              "tokenId": 1402,
+              "prob": 0.040929
+            },
+            {
+              "token": " very",
+              "display": "very",
+              "tokenId": 845,
+              "prob": 0.039044
+            },
+            {
+              "token": " bunch",
+              "display": "bunch",
+              "tokenId": 7684,
+              "prob": 0.0324
+            },
+            {
+              "token": " handful",
+              "display": "handful",
+              "tokenId": 10089,
+              "prob": 0.021365
+            }
+          ]
+        },
+        {
+          "layer": 5,
+          "name": "layer 5",
+          "top": [
+            {
+              "token": " small",
+              "display": "small",
+              "tokenId": 1402,
+              "prob": 0.119085
+            },
+            {
+              "token": " lot",
+              "display": "lot",
+              "tokenId": 1256,
+              "prob": 0.071627
+            },
+            {
+              "token": " couple",
+              "display": "couple",
+              "tokenId": 3155,
+              "prob": 0.059835
+            },
+            {
+              "token": " very",
+              "display": "very",
+              "tokenId": 845,
+              "prob": 0.042116
+            },
+            {
+              "token": " few",
+              "display": "few",
+              "tokenId": 1178,
+              "prob": 0.034378
+            },
+            {
+              "token": " man",
+              "display": "man",
+              "tokenId": 582,
+              "prob": 0.032572
+            },
+            {
+              "token": " bunch",
+              "display": "bunch",
+              "tokenId": 7684,
+              "prob": 0.025424
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.025186
+            }
+          ]
+        },
+        {
+          "layer": 6,
+          "name": "layer 6",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.204797
+            },
+            {
+              "token": " small",
+              "display": "small",
+              "tokenId": 1402,
+              "prob": 0.118411
+            },
+            {
+              "token": " hole",
+              "display": "hole",
+              "tokenId": 7604,
+              "prob": 0.093402
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.034062
+            },
+            {
+              "token": " deep",
+              "display": "deep",
+              "tokenId": 2769,
+              "prob": 0.032658
+            },
+            {
+              "token": " dead",
+              "display": "dead",
+              "tokenId": 2636,
+              "prob": 0.031028
+            },
+            {
+              "token": " lot",
+              "display": "lot",
+              "tokenId": 1256,
+              "prob": 0.027953
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.025312
+            }
+          ]
+        },
+        {
+          "layer": 7,
+          "name": "layer 7",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.231162
+            },
+            {
+              "token": " small",
+              "display": "small",
+              "tokenId": 1402,
+              "prob": 0.136777
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.128954
+            },
+            {
+              "token": " hole",
+              "display": "hole",
+              "tokenId": 7604,
+              "prob": 0.069575
+            },
+            {
+              "token": " distance",
+              "display": "distance",
+              "tokenId": 5253,
+              "prob": 0.050442
+            },
+            {
+              "token": " dead",
+              "display": "dead",
+              "tokenId": 2636,
+              "prob": 0.049731
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.020958
+            },
+            {
+              "token": " bottle",
+              "display": "bottle",
+              "tokenId": 9294,
+              "prob": 0.015647
+            }
+          ]
+        },
+        {
+          "layer": 8,
+          "name": "layer 8",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.532097
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.272617
+            },
+            {
+              "token": " hole",
+              "display": "hole",
+              "tokenId": 7604,
+              "prob": 0.050485
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.041359
+            },
+            {
+              "token": " dead",
+              "display": "dead",
+              "tokenId": 2636,
+              "prob": 0.016014
+            },
+            {
+              "token": " pile",
+              "display": "pile",
+              "tokenId": 14540,
+              "prob": 0.008586
+            },
+            {
+              "token": " mountain",
+              "display": "mountain",
+              "tokenId": 8598,
+              "prob": 0.008243
+            },
+            {
+              "token": " barrel",
+              "display": "barrel",
+              "tokenId": 9036,
+              "prob": 0.005771
+            }
+          ]
+        },
+        {
+          "layer": 9,
+          "name": "layer 9",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.808901
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.160439
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.009083
+            },
+            {
+              "token": " window",
+              "display": "window",
+              "tokenId": 4324,
+              "prob": 0.003522
+            },
+            {
+              "token": " hill",
+              "display": "hill",
+              "tokenId": 12788,
+              "prob": 0.002819
+            },
+            {
+              "token": " pedest",
+              "display": "pedest",
+              "tokenId": 14238,
+              "prob": 0.002436
+            },
+            {
+              "token": " trees",
+              "display": "trees",
+              "tokenId": 7150,
+              "prob": 0.00182
+            },
+            {
+              "token": " roof",
+              "display": "roof",
+              "tokenId": 9753,
+              "prob": 0.000986
+            }
+          ]
+        },
+        {
+          "layer": 10,
+          "name": "layer 10",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.975341
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.021329
+            },
+            {
+              "token": " trees",
+              "display": "trees",
+              "tokenId": 7150,
+              "prob": 0.001045
+            },
+            {
+              "token": " hill",
+              "display": "hill",
+              "tokenId": 12788,
+              "prob": 0.000598
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.000403
+            },
+            {
+              "token": " window",
+              "display": "window",
+              "tokenId": 4324,
+              "prob": 0.000171
+            },
+            {
+              "token": " pedest",
+              "display": "pedest",
+              "tokenId": 14238,
+              "prob": 8.3e-05
+            },
+            {
+              "token": " mountain",
+              "display": "mountain",
+              "tokenId": 8598,
+              "prob": 7.9e-05
+            }
+          ]
+        },
+        {
+          "layer": 11,
+          "name": "layer 11",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.98674
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.006344
+            },
+            {
+              "token": " window",
+              "display": "window",
+              "tokenId": 4324,
+              "prob": 0.002453
+            },
+            {
+              "token": " trees",
+              "display": "trees",
+              "tokenId": 7150,
+              "prob": 0.00045
+            },
+            {
+              "token": " hill",
+              "display": "hill",
+              "tokenId": 12788,
+              "prob": 0.000308
+            },
+            {
+              "token": " flower",
+              "display": "flower",
+              "tokenId": 15061,
+              "prob": 0.000184
+            },
+            {
+              "token": " tall",
+              "display": "tall",
+              "tokenId": 7331,
+              "prob": 0.000157
+            },
+            {
+              "token": " vine",
+              "display": "vine",
+              "tokenId": 17793,
+              "prob": 0.000143
+            }
+          ]
+        },
+        {
+          "layer": 12,
+          "name": "layer 12",
+          "top": [
+            {
+              "token": " tree",
+              "display": "tree",
+              "tokenId": 5509,
+              "prob": 0.828029
+            },
+            {
+              "token": " window",
+              "display": "window",
+              "tokenId": 4324,
+              "prob": 0.019912
+            },
+            {
+              "token": " tall",
+              "display": "tall",
+              "tokenId": 7331,
+              "prob": 0.010525
+            },
+            {
+              "token": " cliff",
+              "display": "cliff",
+              "tokenId": 19516,
+              "prob": 0.005399
+            },
+            {
+              "token": " high",
+              "display": "high",
+              "tokenId": 1029,
+              "prob": 0.004012
+            },
+            {
+              "token": " nearby",
+              "display": "nearby",
+              "tokenId": 6716,
+              "prob": 0.003601
+            },
+            {
+              "token": " branch",
+              "display": "branch",
+              "tokenId": 8478,
+              "prob": 0.003141
+            },
+            {
+              "token": " sky",
+              "display": "sky",
+              "tokenId": 6766,
+              "prob": 0.003113
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "In 1969, Neil Armstrong became the first human to walk on the",
+      "tokens": [
+        "In",
+        "1969",
+        ",",
+        "Neil",
+        "Armstrong",
+        "became",
+        "the",
+        "first",
+        "human",
+        "to",
+        "walk",
+        "on",
+        "the"
+      ],
+      "rawTokens": [
+        "In",
+        " 1969",
+        ",",
+        " Neil",
+        " Armstrong",
+        " became",
+        " the",
+        " first",
+        " human",
+        " to",
+        " walk",
+        " on",
+        " the"
+      ],
+      "tokenIds": [
+        818,
+        16450,
+        11,
+        15929,
+        21166,
+        2627,
+        262,
+        717,
+        1692,
+        284,
+        2513,
+        319,
+        262
+      ],
+      "finalToken": " moon",
+      "finalDisplay": "moon",
+      "firstLeadLayer": 10,
+      "writeNorms": [
+        53.4032,
+        9.0647,
+        11.6648,
+        12.0927,
+        13.3165,
+        20.486,
+        23.3402,
+        29.3489,
+        48.5117,
+        64.5624,
+        97.1245,
+        177.5559
+      ],
+      "streamNorms": [
+        4.6702,
+        54.1717,
+        55.7657,
+        59.7396,
+        62.9516,
+        66.063,
+        74.0159,
+        83.5704,
+        98.1135,
+        128.7408,
+        171.3696,
+        231.879,
+        326.82
+      ],
+      "stages": [
+        {
+          "layer": 0,
+          "name": "embedding",
+          "top": [
+            {
+              "token": " destro",
+              "display": "destro",
+              "tokenId": 11411,
+              "prob": 0.81203
+            },
+            {
+              "token": " mathemat",
+              "display": "mathemat",
+              "tokenId": 11896,
+              "prob": 0.14998
+            },
+            {
+              "token": " challeng",
+              "display": "challeng",
+              "tokenId": 4010,
+              "prob": 0.029826
+            },
+            {
+              "token": " conclud",
+              "display": "conclud",
+              "tokenId": 5392,
+              "prob": 0.002498
+            },
+            {
+              "token": " arrang",
+              "display": "arrang",
+              "tokenId": 9020,
+              "prob": 0.002431
+            },
+            {
+              "token": " corrid",
+              "display": "corrid",
+              "tokenId": 16080,
+              "prob": 0.001496
+            },
+            {
+              "token": "theless",
+              "display": "theless",
+              "tokenId": 9603,
+              "prob": 0.000693
+            },
+            {
+              "token": " horizont",
+              "display": "horizont",
+              "tokenId": 13736,
+              "prob": 0.000419
+            }
+          ]
+        },
+        {
+          "layer": 1,
+          "name": "layer 1",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.781654
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.037252
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.020051
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.014762
+            },
+            {
+              "token": " way",
+              "display": "way",
+              "tokenId": 835,
+              "prob": 0.011337
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.010118
+            },
+            {
+              "token": " most",
+              "display": "most",
+              "tokenId": 749,
+              "prob": 0.008759
+            },
+            {
+              "token": " final",
+              "display": "final",
+              "tokenId": 2457,
+              "prob": 0.004206
+            }
+          ]
+        },
+        {
+          "layer": 2,
+          "name": "layer 2",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.871035
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.026304
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.017444
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.015383
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.008913
+            },
+            {
+              "token": " way",
+              "display": "way",
+              "tokenId": 835,
+              "prob": 0.004155
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.003795
+            },
+            {
+              "token": " most",
+              "display": "most",
+              "tokenId": 749,
+              "prob": 0.003207
+            }
+          ]
+        },
+        {
+          "layer": 3,
+          "name": "layer 3",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.917788
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.013464
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.011369
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.006293
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.004921
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.004431
+            },
+            {
+              "token": " next",
+              "display": "next",
+              "tokenId": 1306,
+              "prob": 0.004292
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.004172
+            }
+          ]
+        },
+        {
+          "layer": 4,
+          "name": "layer 4",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.932746
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.012444
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.0063
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.005869
+            },
+            {
+              "token": " next",
+              "display": "next",
+              "tokenId": 1306,
+              "prob": 0.004024
+            },
+            {
+              "token": " latter",
+              "display": "latter",
+              "tokenId": 6846,
+              "prob": 0.003395
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.003314
+            },
+            {
+              "token": " following",
+              "display": "following",
+              "tokenId": 1708,
+              "prob": 0.002617
+            }
+          ]
+        },
+        {
+          "layer": 5,
+          "name": "layer 5",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.909062
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.017934
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.014865
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.012938
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.005682
+            },
+            {
+              "token": " next",
+              "display": "next",
+              "tokenId": 1306,
+              "prob": 0.003849
+            },
+            {
+              "token": " second",
+              "display": "second",
+              "tokenId": 1218,
+              "prob": 0.001673
+            },
+            {
+              "token": " board",
+              "display": "board",
+              "tokenId": 3096,
+              "prob": 0.001298
+            }
+          ]
+        },
+        {
+          "layer": 6,
+          "name": "layer 6",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.953442
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.014027
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.004369
+            },
+            {
+              "token": " heels",
+              "display": "heels",
+              "tokenId": 18728,
+              "prob": 0.00327
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.002552
+            },
+            {
+              "token": " last",
+              "display": "last",
+              "tokenId": 938,
+              "prob": 0.002166
+            },
+            {
+              "token": " board",
+              "display": "board",
+              "tokenId": 3096,
+              "prob": 0.001736
+            },
+            {
+              "token": " front",
+              "display": "front",
+              "tokenId": 2166,
+              "prob": 0.001259
+            }
+          ]
+        },
+        {
+          "layer": 7,
+          "name": "layer 7",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.756193
+            },
+            {
+              "token": " planet",
+              "display": "planet",
+              "tokenId": 5440,
+              "prob": 0.075358
+            },
+            {
+              "token": " continent",
+              "display": "continent",
+              "tokenId": 15549,
+              "prob": 0.029705
+            },
+            {
+              "token": " first",
+              "display": "first",
+              "tokenId": 717,
+              "prob": 0.014372
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.0129
+            },
+            {
+              "token": " world",
+              "display": "world",
+              "tokenId": 995,
+              "prob": 0.01258
+            },
+            {
+              "token": " board",
+              "display": "board",
+              "tokenId": 3096,
+              "prob": 0.009886
+            },
+            {
+              "token": " plane",
+              "display": "plane",
+              "tokenId": 6614,
+              "prob": 0.008608
+            }
+          ]
+        },
+        {
+          "layer": 8,
+          "name": "layer 8",
+          "top": [
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.461922
+            },
+            {
+              "token": " moon",
+              "display": "moon",
+              "tokenId": 8824,
+              "prob": 0.137951
+            },
+            {
+              "token": " planet",
+              "display": "planet",
+              "tokenId": 5440,
+              "prob": 0.123691
+            },
+            {
+              "token": " plane",
+              "display": "plane",
+              "tokenId": 6614,
+              "prob": 0.056912
+            },
+            {
+              "token": " continent",
+              "display": "continent",
+              "tokenId": 15549,
+              "prob": 0.023752
+            },
+            {
+              "token": " board",
+              "display": "board",
+              "tokenId": 3096,
+              "prob": 0.01939
+            },
+            {
+              "token": " opposite",
+              "display": "opposite",
+              "tokenId": 6697,
+              "prob": 0.017365
+            },
+            {
+              "token": " globe",
+              "display": "globe",
+              "tokenId": 13342,
+              "prob": 0.016197
+            }
+          ]
+        },
+        {
+          "layer": 9,
+          "name": "layer 9",
+          "top": [
+            {
+              "token": " planet",
+              "display": "planet",
+              "tokenId": 5440,
+              "prob": 0.694507
+            },
+            {
+              "token": " moon",
+              "display": "moon",
+              "tokenId": 8824,
+              "prob": 0.254654
+            },
+            {
+              "token": " ground",
+              "display": "ground",
+              "tokenId": 2323,
+              "prob": 0.025262
+            },
+            {
+              "token": " earth",
+              "display": "earth",
+              "tokenId": 4534,
+              "prob": 0.008083
+            },
+            {
+              "token": " same",
+              "display": "same",
+              "tokenId": 976,
+              "prob": 0.002444
+            },
+            {
+              "token": " Earth",
+              "display": "Earth",
+              "tokenId": 3668,
+              "prob": 0.001968
+            },
+            {
+              "token": " plane",
+              "display": "plane",
+              "tokenId": 6614,
+              "prob": 0.001464
+            },
+            {
+              "token": " ocean",
+              "display": "ocean",
+              "tokenId": 9151,
+              "prob": 0.001264
+            }
+          ]
+        },
+        {
+          "layer": 10,
+          "name": "layer 10",
+          "top": [
+            {
+              "token": " moon",
+              "display": "moon",
+              "tokenId": 8824,
+              "prob": 0.614602
+            },
+            {
+              "token": " planet",
+              "display": "planet",
+              "tokenId": 5440,
+              "prob": 0.349445
+            },
+            {
+              "token": " lunar",
+              "display": "lunar",
+              "tokenId": 25572,
+              "prob": 0.022685
+            },
+            {
+              "token": " Earth",
+              "display": "Earth",
+              "tokenId": 3668,
+              "prob": 0.004884
+            },
+            {
+              "token": " Moon",
+              "display": "Moon",
+              "tokenId": 6869,
+              "prob": 0.0021
+            },
+            {
+              "token": " earth",
+              "display": "earth",
+              "tokenId": 4534,
+              "prob": 0.001531
+            },
+            {
+              "token": " ground",
+              "display": "ground",
+              "tokenId": 2323,
+              "prob": 0.001065
+            },
+            {
+              "token": " surface",
+              "display": "surface",
+              "tokenId": 4417,
+              "prob": 0.000778
+            }
+          ]
+        },
+        {
+          "layer": 11,
+          "name": "layer 11",
+          "top": [
+            {
+              "token": " moon",
+              "display": "moon",
+              "tokenId": 8824,
+              "prob": 0.900329
+            },
+            {
+              "token": " Moon",
+              "display": "Moon",
+              "tokenId": 6869,
+              "prob": 0.081524
+            },
+            {
+              "token": " lunar",
+              "display": "lunar",
+              "tokenId": 25572,
+              "prob": 0.009972
+            },
+            {
+              "token": " planet",
+              "display": "planet",
+              "tokenId": 5440,
+              "prob": 0.005154
+            },
+            {
+              "token": " Earth",
+              "display": "Earth",
+              "tokenId": 3668,
+              "prob": 0.000657
+            },
+            {
+              "token": " ground",
+              "display": "ground",
+              "tokenId": 2323,
+              "prob": 0.000369
+            },
+            {
+              "token": " surface",
+              "display": "surface",
+              "tokenId": 4417,
+              "prob": 0.000282
+            },
+            {
+              "token": " Martian",
+              "display": "Martian",
+              "tokenId": 32508,
+              "prob": 0.000273
+            }
+          ]
+        },
+        {
+          "layer": 12,
+          "name": "layer 12",
+          "top": [
+            {
+              "token": " moon",
+              "display": "moon",
+              "tokenId": 8824,
+              "prob": 0.725257
+            },
+            {
+              "token": " Moon",
+              "display": "Moon",
+              "tokenId": 6869,
+              "prob": 0.256482
+            },
+            {
+              "token": " lunar",
+              "display": "lunar",
+              "tokenId": 25572,
+              "prob": 0.005459
+            },
+            {
+              "token": " surface",
+              "display": "surface",
+              "tokenId": 4417,
+              "prob": 0.003471
+            },
+            {
+              "token": " International",
+              "display": "International",
+              "tokenId": 4037,
+              "prob": 0.000922
+            },
+            {
+              "token": " red",
+              "display": "red",
+              "tokenId": 2266,
+              "prob": 0.000718
+            },
+            {
+              "token": " sun",
+              "display": "sun",
+              "tokenId": 4252,
+              "prob": 0.000674
+            },
+            {
+              "token": " Red",
+              "display": "Red",
+              "tokenId": 2297,
+              "prob": 0.000653
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Albert Einstein formulated the theory of general",
+      "tokens": [
+        "Albert",
+        "Einstein",
+        "formulated",
+        "the",
+        "theory",
+        "of",
+        "general"
+      ],
+      "rawTokens": [
+        "Albert",
+        " Einstein",
+        " formulated",
+        " the",
+        " theory",
+        " of",
+        " general"
+      ],
+      "tokenIds": [
+        42590,
+        24572,
+        34391,
+        262,
+        4583,
+        286,
+        2276
+      ],
+      "finalToken": " relativity",
+      "finalDisplay": "relativity",
+      "firstLeadLayer": 8,
+      "writeNorms": [
+        53.7433,
+        19.5771,
+        20.5094,
+        21.3311,
+        20.3366,
+        16.4432,
+        25.0299,
+        23.0589,
+        35.7215,
+        51.4814,
+        91.4595,
+        155.4041
+      ],
+      "streamNorms": [
+        5.1476,
+        54.3002,
+        59.6974,
+        66.4631,
+        74.1538,
+        83.2983,
+        86.7958,
+        99.4598,
+        107.4088,
+        126.1902,
+        154.2135,
+        214.0669,
+        286.4421
+      ],
+      "stages": [
+        {
+          "layer": 0,
+          "name": "embedding",
+          "top": [
+            {
+              "token": " general",
+              "display": "general",
+              "tokenId": 2276,
+              "prob": 0.999999
+            },
+            {
+              "token": "general",
+              "display": "general",
+              "tokenId": 24622,
+              "prob": 1e-06
+            },
+            {
+              "token": " mathemat",
+              "display": "mathemat",
+              "tokenId": 11896,
+              "prob": 0.0
+            },
+            {
+              "token": " destro",
+              "display": "destro",
+              "tokenId": 11411,
+              "prob": 0.0
+            },
+            {
+              "token": " challeng",
+              "display": "challeng",
+              "tokenId": 4010,
+              "prob": 0.0
+            },
+            {
+              "token": " conclud",
+              "display": "conclud",
+              "tokenId": 5392,
+              "prob": 0.0
+            },
+            {
+              "token": " GENERAL",
+              "display": "GENERAL",
+              "tokenId": 41877,
+              "prob": 0.0
+            },
+            {
+              "token": " nodd",
+              "display": "nodd",
+              "tokenId": 13177,
+              "prob": 0.0
+            }
+          ]
+        },
+        {
+          "layer": 1,
+          "name": "layer 1",
+          "top": [
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.382958
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.101937
+            },
+            {
+              "token": " general",
+              "display": "general",
+              "tokenId": 2276,
+              "prob": 0.092822
+            },
+            {
+              "token": " dev",
+              "display": "dev",
+              "tokenId": 1614,
+              "prob": 0.048624
+            },
+            {
+              "token": " distribution",
+              "display": "distribution",
+              "tokenId": 6082,
+              "prob": 0.042726
+            },
+            {
+              "token": " dist",
+              "display": "dist",
+              "tokenId": 1233,
+              "prob": 0.01335
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.012231
+            },
+            {
+              "token": " circulation",
+              "display": "circulation",
+              "tokenId": 19133,
+              "prob": 0.010984
+            }
+          ]
+        },
+        {
+          "layer": 2,
+          "name": "layer 2",
+          "top": [
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.430196
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.375328
+            },
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.047527
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.027313
+            },
+            {
+              "token": " distribution",
+              "display": "distribution",
+              "tokenId": 6082,
+              "prob": 0.01758
+            },
+            {
+              "token": " direction",
+              "display": "direction",
+              "tokenId": 4571,
+              "prob": 0.009634
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.00754
+            },
+            {
+              "token": " dist",
+              "display": "dist",
+              "tokenId": 1233,
+              "prob": 0.004583
+            }
+          ]
+        },
+        {
+          "layer": 3,
+          "name": "layer 3",
+          "top": [
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.471592
+            },
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.286238
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.170525
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.011382
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.00748
+            },
+            {
+              "token": "izable",
+              "display": "izable",
+              "tokenId": 13821,
+              "prob": 0.00619
+            },
+            {
+              "token": " distribution",
+              "display": "distribution",
+              "tokenId": 6082,
+              "prob": 0.003714
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.00371
+            }
+          ]
+        },
+        {
+          "layer": 4,
+          "name": "layer 4",
+          "top": [
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.437469
+            },
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.222078
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.209837
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.042569
+            },
+            {
+              "token": "ities",
+              "display": "ities",
+              "tokenId": 871,
+              "prob": 0.023133
+            },
+            {
+              "token": "izable",
+              "display": "izable",
+              "tokenId": 13821,
+              "prob": 0.022589
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.009147
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.008145
+            }
+          ]
+        },
+        {
+          "layer": 5,
+          "name": "layer 5",
+          "top": [
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.579429
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.226143
+            },
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.081293
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.077232
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.008477
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.00618
+            },
+            {
+              "token": "ities",
+              "display": "ities",
+              "tokenId": 871,
+              "prob": 0.00551
+            },
+            {
+              "token": "izable",
+              "display": "izable",
+              "tokenId": 13821,
+              "prob": 0.003677
+            }
+          ]
+        },
+        {
+          "layer": 6,
+          "name": "layer 6",
+          "top": [
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.7705
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.133381
+            },
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.04763
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.031045
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.01027
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.001975
+            },
+            {
+              "token": "ities",
+              "display": "ities",
+              "tokenId": 871,
+              "prob": 0.001517
+            },
+            {
+              "token": "ized",
+              "display": "ized",
+              "tokenId": 1143,
+              "prob": 0.001119
+            }
+          ]
+        },
+        {
+          "layer": 7,
+          "name": "layer 7",
+          "top": [
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.542521
+            },
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.390639
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.034957
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.017004
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.006559
+            },
+            {
+              "token": "izable",
+              "display": "izable",
+              "tokenId": 13821,
+              "prob": 0.003032
+            },
+            {
+              "token": "ized",
+              "display": "ized",
+              "tokenId": 1143,
+              "prob": 0.002169
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.001991
+            }
+          ]
+        },
+        {
+          "layer": 8,
+          "name": "layer 8",
+          "top": [
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.951732
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.041228
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.00395
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.001556
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.000918
+            },
+            {
+              "token": "izable",
+              "display": "izable",
+              "tokenId": 13821,
+              "prob": 0.000217
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.000206
+            },
+            {
+              "token": "ized",
+              "display": "ized",
+              "tokenId": 1143,
+              "prob": 8.7e-05
+            }
+          ]
+        },
+        {
+          "layer": 9,
+          "name": "layer 9",
+          "top": [
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.962395
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.030188
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 0.003109
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 0.002923
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 0.000534
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 0.000303
+            },
+            {
+              "token": "ising",
+              "display": "ising",
+              "tokenId": 1710,
+              "prob": 0.000182
+            },
+            {
+              "token": "izable",
+              "display": "izable",
+              "tokenId": 13821,
+              "prob": 0.000135
+            }
+          ]
+        },
+        {
+          "layer": 10,
+          "name": "layer 10",
+          "top": [
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.999275
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 0.000404
+            },
+            {
+              "token": " equilibrium",
+              "display": "equilibrium",
+              "tokenId": 29163,
+              "prob": 0.000116
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 5.4e-05
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 5e-05
+            },
+            {
+              "token": "ised",
+              "display": "ised",
+              "tokenId": 1417,
+              "prob": 4.4e-05
+            },
+            {
+              "token": "ized",
+              "display": "ized",
+              "tokenId": 1143,
+              "prob": 1.5e-05
+            },
+            {
+              "token": "isation",
+              "display": "isation",
+              "tokenId": 5612,
+              "prob": 1.1e-05
+            }
+          ]
+        },
+        {
+          "layer": 11,
+          "name": "layer 11",
+          "top": [
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.999683
+            },
+            {
+              "token": " equilibrium",
+              "display": "equilibrium",
+              "tokenId": 29163,
+              "prob": 0.000115
+            },
+            {
+              "token": "ization",
+              "display": "ization",
+              "tokenId": 1634,
+              "prob": 4.7e-05
+            },
+            {
+              "token": " theory",
+              "display": "theory",
+              "tokenId": 4583,
+              "prob": 2.7e-05
+            },
+            {
+              "token": "izing",
+              "display": "izing",
+              "tokenId": 2890,
+              "prob": 1.5e-05
+            },
+            {
+              "token": "izations",
+              "display": "izations",
+              "tokenId": 4582,
+              "prob": 1.3e-05
+            },
+            {
+              "token": " linear",
+              "display": "linear",
+              "tokenId": 14174,
+              "prob": 1.2e-05
+            },
+            {
+              "token": " relat",
+              "display": "relat",
+              "tokenId": 48993,
+              "prob": 1.1e-05
+            }
+          ]
+        },
+        {
+          "layer": 12,
+          "name": "layer 12",
+          "top": [
+            {
+              "token": " relativity",
+              "display": "relativity",
+              "tokenId": 44449,
+              "prob": 0.993035
+            },
+            {
+              "token": " equilibrium",
+              "display": "equilibrium",
+              "tokenId": 29163,
+              "prob": 0.002539
+            },
+            {
+              "token": " general",
+              "display": "general",
+              "tokenId": 2276,
+              "prob": 0.000819
+            },
+            {
+              "token": " theory",
+              "display": "theory",
+              "tokenId": 4583,
+              "prob": 0.000811
+            },
+            {
+              "token": " relat",
+              "display": "relat",
+              "tokenId": 48993,
+              "prob": 0.000612
+            },
+            {
+              "token": " grav",
+              "display": "grav",
+              "tokenId": 9067,
+              "prob": 0.000165
+            },
+            {
+              "token": " circulation",
+              "display": "circulation",
+              "tokenId": 19133,
+              "prob": 0.000154
+            },
+            {
+              "token": " equival",
+              "display": "equival",
+              "tokenId": 6854,
+              "prob": 8.6e-05
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

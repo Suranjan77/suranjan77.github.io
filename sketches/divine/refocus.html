@@ -43,7 +43,7 @@ if (!gl || !gl.getExtension('EXT_color_buffer_float')) { $('#nogl').hidden = fal
 
 const params = new URLSearchParams(location.search);
 const coarse = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 520;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, still = params.has('still');
 const SIDE = coarse ? 192 : 256, N = SIDE * SIDE, S = 48, SUBD = 3;
 const MAXPT = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
 
@@ -193,7 +193,7 @@ void main(){
 }`);
 
 const moteVS = HEAD + `
-uniform sampler2DArray uAtlas; uniform int uW; uniform float uSlice,uP,uTime,uScale,uUnit,uMaxPt,uFlux; uniform vec2 uRes,uPar;
+uniform sampler2DArray uAtlas; uniform int uW; uniform float uSlice,uP,uTime,uScale,uUnit,uMaxPt,uFlux,uDrift; uniform vec2 uRes,uPar;
 out vec3 vCol; out float vFocus; out float vNorm;
 uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
 float rnd(int id,int k){ return float(pcg(uint(id)*5u+uint(k)))/4294967295.; }
@@ -216,7 +216,7 @@ void main(){
   float h1=rnd(id,0),h2=rnd(id,1),h3=rnd(id,2),h4=rnd(id,3),h5=rnd(id,4);
   float z=h1*2.-1.;
   float foc=smoothstep(.50+.07*h3,.93+.04*h3,uP);
-  pos+=(1.-foc)*.03*vec2(sin(uTime*.23+h4*6.283),cos(uTime*.19+h2*6.283));
+  pos+=uDrift*(1.-foc)*.03*vec2(sin(uTime*.23+h4*6.283),cos(uTime*.19+h2*6.283));
   vec2 px=pos*uScale+uPar*z*(1.-foc)*uUnit*30.;
   gl_Position=vec4(px/(uRes*.5),0.,1.);
   bool dust=length(fin)>1.03; float rF=(9.+24.*h2*h2+16.*abs(z))*uUnit, rS=(dust?(1.5+1.7*h5):(1.4+2.4*h5*h5))*uUnit;
@@ -374,7 +374,7 @@ let tPrev = performance.now(), time = 0, finalsRead = false, hopAt = 0;
 const raf = params.has('fast') ? f => setTimeout(() => f(performance.now()), 16) : requestAnimationFrame;  // ?fast: for throttled preview panes
 function frame(now) {
   raf(frame);
-  const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now; time += dt;
+  const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now; if (!still) time += dt;
   resize();
   // precompute the trajectories, two layers a frame
   for (let n = 0; n < 2 && ready < S - 1; n++) solveStep(++ready);
@@ -383,7 +383,7 @@ function frame(now) {
 
   // the spark: a spring, so it lags, overshoots and settles
   if (autoplay) { pT = clamp01(pT + autoplay * dt / 9); if (pT >= 1 || pT <= 0) autoplay = 0; }
-  if (!reduced && !dragging && pT < .02 && now - lastTouch > 7000 && now - hopAt > 9000) { hopAt = now; pv = -0.7; setTimeout(() => { pv = 2.6; }, 240); }
+  if (!reduced && !still && !dragging && pT < .02 && now - lastTouch > 7000 && now - hopAt > 9000) { hopAt = now; pv = -0.7; setTimeout(() => { pv = 2.6; }, 240); }
   const k = 70, c = 2 * Math.sqrt(k) * .55;
   if (reduced) { p = pT; pv = 0; } else { pv += (k * (pT - p) - c * pv) * dt; p += pv * dt; }
   p = Math.max(-.06, Math.min(1, p)); const pe = Math.max(0, Math.min(lim, p));
@@ -392,7 +392,7 @@ function frame(now) {
 
   const scale = Math.min(W, H) * .44, unit = Math.min(W, H) / 900;
   // captions
-  const idle = now - lastTouch;
+  const idle = still ? 0 : now - lastTouch;
   say(pe < .05 ? (time > 1.2 ? 'a' : '') : pe < .62 ? 'b' : pe > .97 ? (idle > 4500 || threadCount ? 'd' : 'c') : '');
 
   // threads follow the cursor once the picture has formed
@@ -414,7 +414,7 @@ function frame(now) {
     gl.drawArrays(gl.LINES, 0, threadCount * (S - 1) * SUBD * 2);
   }
   gl.useProgram(moteP); bindTex(0, atlas, gl.TEXTURE_2D_ARRAY); common(moteP);
-  gl.uniform1f(moteP.u('uSlice'), pe * (S - 1)); gl.uniform1f(moteP.u('uP'), pe); gl.uniform1f(moteP.u('uTime'), reduced ? 0 : time); gl.uniform1f(moteP.u('uMaxPt'), MAXPT); gl.uniform1f(moteP.u('uFlux'), 1.9 * (1 - .90 * smoothstep(.45, .95, pe)));
+  gl.uniform1f(moteP.u('uSlice'), pe * (S - 1)); gl.uniform1f(moteP.u('uP'), pe); gl.uniform1f(moteP.u('uTime'), reduced ? 0 : time); gl.uniform1f(moteP.u('uMaxPt'), MAXPT); gl.uniform1f(moteP.u('uFlux'), 1.9 * (1 - .90 * smoothstep(.45, .95, pe))); gl.uniform1f(moteP.u('uDrift'), still ? 0 : 1);
   gl.drawArrays(gl.POINTS, 0, N);
 
   // the spark
@@ -448,7 +448,7 @@ function frame(now) {
   const foc = smoothstep(.5, .95, pe);
   gl.uniform1f(compP.u('uExp'), 1.0); gl.uniform1f(compP.u('uBl'), .55 + .25 * foc); gl.uniform1f(compP.u('uHal'), .35);
   gl.uniform1f(compP.u('uRay'), .04 + 1.1 * foc * foc); gl.uniform1f(compP.u('uCA'), 0.012); gl.uniform1f(compP.u('uVig'), .72);
-  gl.uniform1f(compP.u('uGrain'), reduced ? 0 : .035); gl.uniform1f(compP.u('uTime'), time); gl.uniform2f(compP.u('uRes'), W, H);
+  gl.uniform1f(compP.u('uGrain'), (reduced || still) ? 0 : .035); gl.uniform1f(compP.u('uTime'), time); gl.uniform2f(compP.u('uRes'), W, H);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 function smoothstep(a, b, x) { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }

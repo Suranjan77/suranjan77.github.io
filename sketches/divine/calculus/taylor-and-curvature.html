@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Where the model lies — Taylor and curvature</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider"
+  aria-label="Surface point x0. Drag anywhere, use arrow keys to move, or press N, Enter, or double-tap for Newton's step"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · exact</summary>
+  <div>Near <code>x₀</code>, <code>f(x₀ + d) ≈ f + g·d + dᵀHd / 2</code>, with an error that shrinks like <code>|d|³</code>. Newton's method jumps to the model's minimum, <code>−H⁻¹g</code>: superb near a minimum, reckless far from one. Tag: exact.</div>
+</details>
+<script type="module">
+import { FS_VS, createGL, head, prog, clamp01, bindVAO } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const SIDE = coarse ? 192 : 256;
+const N = SIDE * SIDE;
+const LIME = [0.62, 0.73, 0.06];
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+function getViewScale(W = glow.width, H = glow.height) {
+  const s = Math.min(W, H) * 0.44;
+  return Math.min(s, W / 3.4);
+}
+
+function worldToFrac(wx, wy) {
+  const W = glow.width || canvas.clientWidth || innerWidth;
+  const H = glow.height || canvas.clientHeight || innerHeight;
+  const vs = getViewScale(W, H);
+  return [0.5 + (wx * vs) / W, 0.5 - (wy * vs) / H];
+}
+
+function evalSurface(x, y) {
+  const s3x = Math.sin(3 * x), c3x = Math.cos(3 * x);
+  const s2y = Math.sin(2 * y), c2y = Math.cos(2 * y);
+  const f = 0.6 * x * x + 0.4 * y * y + 0.35 * s3x * c2y;
+  const gx = 1.2 * x + 1.05 * c3x * c2y;
+  const gy = 0.8 * y - 0.70 * s3x * s2y;
+  const Hxx = 1.2 - 3.15 * s3x * c2y;
+  const Hxy = -2.10 * c3x * s2y;
+  const Hyy = 0.8 - 1.40 * s3x * c2y;
+  const det = Hxx * Hyy - Hxy * Hxy;
+  const posDef = Hxx > 0 && det > 0;
+  const detSafe = Math.abs(det) < 1e-4 ? (det >= 0 ? 1e-4 : -1e-4) : det;
+  const dx = -(Hyy * gx - Hxy * gy) / detSafe;
+  const dy = -(-Hxy * gx + Hxx * gy) / detSafe;
+  return { f, gx, gy, Hxx, Hxy, Hyy, det, posDef, dx, dy };
+}
+
+function evalModel(surf, dx, dy) {
+  return surf.f + surf.gx * dx + surf.gy * dy +
+    0.5 * (surf.Hxx * dx * dx + 2 * surf.Hxy * dx * dy + surf.Hyy * dy * dy);
+}
+
+function clipRayToBox(x0, y0, dx, dy, xMin, xMax, yMin, yMax) {
+  const tx = x0 + dx, ty = y0 + dy;
+  if (tx >= xMin && tx <= xMax && ty >= yMin && ty <= yMax) {
+    return { x: tx, y: ty, far: false };
+  }
+  let tBest = 1.0;
+  if (dx < -1e-6) tBest = Math.min(tBest, (xMin - x0) / dx);
+  else if (dx > 1e-6) tBest = Math.min(tBest, (xMax - x0) / dx);
+  if (dy < -1e-6) tBest = Math.min(tBest, (yMin - y0) / dy);
+  else if (dy > 1e-6) tBest = Math.min(tBest, (yMax - y0) / dy);
+  tBest = Math.max(0, Math.min(1, tBest));
+  return { x: x0 + dx * tBest, y: y0 + dy * tBest, far: true };
+}
+
+const SURFACE_GLSL = `
+float evalF(vec2 p){
+  return 0.6*p.x*p.x + 0.4*p.y*p.y + 0.35*sin(3.*p.x)*cos(2.*p.y);
+}
+vec2 evalGrad(vec2 p){
+  return vec2(
+    1.2*p.x + 1.05*cos(3.*p.x)*cos(2.*p.y),
+    0.8*p.y - 0.70*sin(3.*p.x)*sin(2.*p.y)
+  );
+}
+`;
+
+// Full-screen true-surface contours (0.1), quadratic bowl contours, and Newton step vector.
+const fieldP = prog(gl, FS_VS, head() + SURFACE_GLSL + `
+in vec2 vUv;
+uniform vec2 uRes, uX0, uG0, uTarget;
+uniform vec3 uH;
+uniform float uViewScale, uUnit, uF0, uPosDef, uIsFar, uTime;
+out vec4 o;
+void main(){
+  vec2 px = gl_FragCoord.xy - uRes * 0.5;
+  vec2 x = px / uViewScale;
+
+  // Soft radial/elliptical domain fade so contours taper gracefully without a hard box
+  float dom = smoothstep(1.85, 1.35, abs(x.x)) * smoothstep(1.35, 0.88, abs(x.y));
+
+  // True surface contours every 0.1 (major every 0.5), faint underneath
+  float f = evalF(x);
+  vec2 gf = evalGrad(x);
+  float v = f / 0.1;
+  float gLen = max(length(gf) / (0.1 * uViewScale), 0.014);
+  float dPx = abs(fract(v - 0.5) - 0.5) / gLen;
+  float fLine = 1.0 - smoothstep(0.0, 1.25 * uUnit, dPx);
+  float v5 = f / 0.5;
+  float maj = 1.0 - smoothstep(0.0, 0.12, abs(fract(v5 - 0.5) - 0.5));
+  vec3 trueCol = vec3(0.10, 0.15, 0.21) * (0.22 + 0.26 * maj) * fLine * dom;
+
+  // Quadratic Taylor bowl contours q(d) every 0.1
+  vec2 d = x - uX0;
+  float qd = uF0 + dot(uG0, d) + 0.5 * (uH.x*d.x*d.x + 2.0*uH.y*d.x*d.y + uH.z*d.y*d.y);
+  vec2 gq = uG0 + vec2(uH.x*d.x + uH.y*d.y, uH.y*d.x + uH.z*d.y);
+  float vq = qd / 0.1;
+  float gqLen = max(length(gq) / (0.1 * uViewScale), 0.014);
+  float dqPx = abs(fract(vq - 0.5) - 0.5) / gqLen;
+  float qLine = 1.0 - smoothstep(0.0, 1.20 * uUnit, dqPx);
+  float qEnv = clamp(exp(-dot(d, d) / 1.15) + 0.65 * exp(-dot(x - uTarget, x - uTarget) / 0.55), 0.0, 1.0);
+  vec3 bowlTint = uPosDef > 0.5 ? vec3(1.0, 0.87, 0.62) : vec3(0.24, 0.74, 1.0);
+  vec3 bowlCol = bowlTint * (0.26 * qLine * qEnv);
+
+  // Newton step vector filament uX0 -> uTarget
+  vec2 ab = uTarget - uX0;
+  float ab2 = dot(ab, ab);
+  float segLen = sqrt(ab2);
+  float tSeg = ab2 > 1e-6 ? clamp(dot(x - uX0, ab) / ab2, 0.0, 1.0) : 0.0;
+  float segDistPx = length(x - (uX0 + ab * tSeg)) * uViewScale;
+  float dash = 0.60 + 0.40 * sin(tSeg * segLen * 22.0 - uTime * 3.2);
+  float coreBeam = exp(-(segDistPx * segDistPx) / (1.8 * uUnit * uUnit)) * dash;
+  float glowBeam = 0.20 * exp(-segDistPx / (4.0 * uUnit));
+  float endFade = smoothstep(0.01, 0.07, tSeg * segLen) * smoothstep(0.0, 0.04, (1.0 - tSeg) * segLen);
+  vec3 stepTint = uPosDef > 0.5 ? vec3(1.0, 0.85, 0.58) : vec3(0.18, 0.72, 1.0);
+  vec3 vecCol = stepTint * ((coreBeam + glowBeam) * endFade * 0.46);
+
+  // Subtle far-target ring when Newton target lies past the viewport edge
+  float farRing = 0.0;
+  if (uIsFar > 0.5) {
+    float rPx = length(x - uTarget) * uViewScale;
+    farRing = exp(-pow((rPx - 14.0 * uUnit) / (2.0 * uUnit), 2.0)) * 0.45;
+  }
+
+  o = vec4(trueCol + bowlCol + vecCol + stepTint * farRing, 1.0);
+}`);
+
+// 65,536 motes (36,864 phone) on jittered grid over [-1.6, 1.6] x [-1, 1]
+const moteP = prog(head() + MOTE_LIB + LENS_GLSL + SURFACE_GLSL + `
+uniform int uSide;
+uniform float uViewScale, uF0, uTime;
+uniform vec2 uX0, uG0, uPar;
+uniform vec3 uH;
+void main(){
+  int id = gl_VertexID;
+  int ix = id % uSide;
+  int iy = id / uSide;
+  vec2 cell = vec2(3.2, 2.0) / float(uSide);
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  vec2 pos = vec2(-1.6, -1.0) + (vec2(float(ix), float(iy)) + vec2(h0, h1)) * cell;
+
+  float fVal = evalF(pos);
+  vec2 d = pos - uX0;
+  float qVal = uF0 + dot(uG0, d) + 0.5 * (uH.x*d.x*d.x + 2.0*uH.y*d.x*d.y + uH.z*d.y*d.y);
+  float agree = exp(-abs(fVal - qVal) / 0.02);
+
+  float foc = mix(0.25, 0.94, smoothstep(0.05, 0.85, agree));
+  float z = (h2 * 2.0 - 1.0) * 0.45;
+  vec2 px = lens(pos, z, foc, uViewScale, uPar, uUnit);
+
+  float tw = 1.0 + 0.10 * sin(uTime * 2.1 + h3 * 62.83);
+  float edgeFade = smoothstep(1.6, 1.48, abs(pos.x)) * smoothstep(1.0, 0.90, abs(pos.y));
+  vec3 lime = vec3(0.62, 0.73, 0.06);
+  vec3 col = lime * agree * edgeFade * (0.85 + 0.30 * h4) * tw;
+  mote(px, foc, 6.5 + 4.0 * h3, 2.1 + 1.8 * h4 * h4, col);
+}`, MOTE_FS);
+
+// Subtle contrast halo under the second spark so cool targets stay distinct over lime motes
+const targetVeilP = prog(gl, head() + `
+uniform vec2 uCenter, uRes;
+uniform float uHalf;
+out vec2 vQ;
+void main(){
+  vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+  vQ = q;
+  gl_Position = vec4(((uCenter + q * uHalf) / uRes) * 2.0 - 1.0, 0.0, 1.0);
+}`, head() + `
+in vec2 vQ;
+out vec4 o;
+void main(){
+  float r2 = dot(vQ, vQ);
+  float a = 0.62 * exp(-r2 * 14.0);
+  o = vec4(0.01, 0.02, 0.06, a);
+}`);
+
+// Small second spark at Newton target x0 + d*
+const targetSparkP = prog(gl, head() + `
+uniform vec2 uCenter, uRes;
+uniform float uHalf;
+out vec2 vQ;
+void main(){
+  vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+  vQ = q;
+  gl_Position = vec4(((uCenter + q * uHalf) / uRes) * 2.0 - 1.0, 0.0, 1.0);
+}`, head() + `
+in vec2 vQ;
+uniform float uI, uTime;
+uniform vec3 uCol;
+out vec4 o;
+void main(){
+  vec2 q = vQ;
+  float r = length(q);
+  float core = exp(-r * r * 1100.0) * 8.0;
+  float halo = 0.36 / (1.0 + r * r * 260.0);
+  float star = exp(-abs(q.x) * 60.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 60.0) * exp(-abs(q.x) * 5.0);
+  float fade = 1.0 - smoothstep(0.75, 1.0, max(abs(q.x), abs(q.y)));
+  float pulse = 0.92 + 0.08 * sin(uTime * 2.7);
+  o = vec4(uCol * (core + halo + star * 0.50) * uI * fade * pulse, 1.0);
+}`);
+
+const say = createCaptions('#cap', {
+  start: 'Stand anywhere on the surface.',
+  first: 'Up close, every smooth surface looks like a bowl: its Taylor model.',
+  truth: 'The light shows where the bowl tells the truth.',
+  step: "Newton's step jumps to the bottom of the bowl.",
+  far: 'Too far, and it lands where the bowl was lying.',
+  saddle: "Here the curvature is not a bowl; Newton's step goes to a saddle or a top."
+});
+
+let moved = false;
+let moveTime = 0;
+let setTime = 0;
+let truthShown = false;
+let stepped = false;
+let suppressCallbacks = false;
+
+function onUserMove() {
+  if (suppressCallbacks) return;
+  stepped = false;
+  if (!moved) {
+    moved = true;
+    moveTime = currentSimTime;
+    say('first');
+  }
+}
+
+let currentSimTime = 0;
+let spark;
+
+function takeNewtonStep() {
+  const W = glow.width, H = glow.height, vs = getViewScale(W, H);
+  const [x0x, x0y] = spark.world(W, H, vs);
+  const s = evalSurface(x0x, x0y);
+
+  const visXMax = (W * 0.45) / vs;
+  const visXMin = -visXMax;
+  const visYMax = (H * 0.45) / vs;
+  const visYMin = -(H * 0.33) / vs;
+  const land = clipRayToBox(x0x, x0y, s.dx, s.dy, visXMin, visXMax, visYMin, visYMax);
+
+  // Agreement at exact Newton target and at visible landing
+  const exactF = evalSurface(x0x + s.dx, x0y + s.dy).f;
+  const exactQ = evalModel(s, s.dx, s.dy);
+  const agreeExact = Math.exp(-Math.abs(exactF - exactQ) / 0.02);
+
+  const landF = evalSurface(land.x, land.y).f;
+  const landQ = evalModel(s, land.x - x0x, land.y - x0y);
+  const agreeLand = Math.exp(-Math.abs(landF - landQ) / 0.02);
+
+  const [txFrac, tyFrac] = worldToFrac(land.x, land.y);
+  const cw = canvas.clientWidth || W, ch = canvas.clientHeight || H;
+  const sx = spark.x * cw, sy = spark.y * ch;
+
+  suppressCallbacks = true;
+  spark._down(sx, sy, cw, ch);
+  spark._move(txFrac * cw, tyFrac * ch, cw, ch);
+  spark._up();
+  suppressCallbacks = false;
+
+  stepped = true;
+  moved = true;
+  if (Math.min(agreeExact, agreeLand) < 0.2) say('far');
+  else if (!s.posDef) say('saddle');
+  else say('step');
+}
+
+// Intercept N and Enter before spark.js bubble listener (Space remains 9s autoplay)
+addEventListener('keydown', e => {
+  if (e.target !== document.body && e.target !== canvas) return;
+  if (e.key === 'n' || e.key === 'N' || e.key === 'Enter') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    takeNewtonStep();
+  } else if (e.key.startsWith('Arrow') || e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Home' || e.key === 'End' || e.key === ' ') {
+    onUserMove();
+  }
+}, { capture: true });
+canvas.focus({ preventScroll: true });
+
+// Double-tap / double-click detection without fighting drag
+let downX = 0, downY = 0, lastTapT = 0, lastTapX = 0, lastTapY = 0;
+canvas.addEventListener('pointerdown', e => {
+  downX = e.clientX; downY = e.clientY;
+});
+canvas.addEventListener('pointerup', e => {
+  const distDown = Math.hypot(e.clientX - downX, e.clientY - downY);
+  if (distDown < 12) {
+    const now = performance.now();
+    if (now - lastTapT < 360 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 28) {
+      lastTapT = 0;
+      takeNewtonStep();
+      return;
+    }
+    lastTapT = now; lastTapX = e.clientX; lastTapY = e.clientY;
+  }
+});
+
+spark = createSpark(canvas, {
+  axis: 'xy',
+  minX: 0.04,
+  maxX: 0.96,
+  minY: 0.04,
+  maxY: 0.85,
+  x0: worldToFrac(-1.2, 0.5)[0],
+  x1: worldToFrac(1.2, 0.5)[0],
+  initXY: worldToFrac(-1.2, 0.5),
+  path: pp => worldToFrac(-1.2 + 2.4 * pp, 0.5),
+  hop: false,
+  fade: 0,
+  onDown: onUserMove
+});
+
+say('start');
+
+runPage({
+  spark,
+  set(p) {
+    stepped = false;
+    truthShown = false;
+    moved = false;
+    setTime = currentSimTime;
+    // Keep spark synced to current viewScale
+    spark.set(p, worldToFrac(-1.2 + 2.4 * clamp01(p), 0.5));
+  },
+  frame({ dt, time, still }) {
+    const simTime = (still || reduced) ? 0 : time;
+    currentSimTime = simTime;
+
+    const p = spark.step(dt, { reduced, still });
+    const par = lens.step(dt);
+
+    if (!stepped && !truthShown && ((moved && simTime - moveTime > 4.0) || (!moved && simTime - setTime > 4.0))) {
+      truthShown = true;
+      say('truth');
+    }
+
+    const { W, H, res, unit } = glow.begin();
+    const viewScale = getViewScale(W, H);
+    const [x0x, x0y] = spark.world(W, H, viewScale);
+    const s = evalSurface(x0x, x0y);
+
+    const visXMax = (W * 0.45) / viewScale;
+    const visXMin = -visXMax;
+    const visYMax = (H * 0.45) / viewScale;
+    const visYMin = -(H * 0.33) / viewScale;
+    const disp = clipRayToBox(x0x, x0y, s.dx, s.dy, visXMin, visXMax, visYMin, visYMax);
+
+    // 1. Dusk-to-lime sky
+    sky.draw({ p, time: simTime, unit, res, arrival: LIME, stars: 0.994 });
+
+    // 2. Faint true contours, quadratic bowl contours, and Newton step vector
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(fieldP);
+    gl.uniform2f(fieldP.u('uRes'), W, H);
+    gl.uniform2f(fieldP.u('uX0'), x0x, x0y);
+    gl.uniform2f(fieldP.u('uG0'), s.gx, s.gy);
+    gl.uniform3f(fieldP.u('uH'), s.Hxx, s.Hxy, s.Hyy);
+    gl.uniform2f(fieldP.u('uTarget'), disp.x, disp.y);
+    gl.uniform1f(fieldP.u('uViewScale'), viewScale);
+    gl.uniform1f(fieldP.u('uUnit'), unit);
+    gl.uniform1f(fieldP.u('uF0'), s.f);
+    gl.uniform1f(fieldP.u('uPosDef'), s.posDef ? 1 : 0);
+    gl.uniform1f(fieldP.u('uIsFar'), disp.far ? 1 : 0);
+    gl.uniform1f(fieldP.u('uTime'), simTime);
+    bindVAO(gl);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 3. 65,536 (or 36,864 phone) agreement motes
+    const areaRef = (3.2 * viewScale) * (2.0 * viewScale) / (unit * unit * N);
+    const flux = 0.22 * areaRef;
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux });
+    gl.uniform1i(moteP.u('uSide'), SIDE);
+    gl.uniform1f(moteP.u('uViewScale'), viewScale);
+    gl.uniform1f(moteP.u('uF0'), s.f);
+    gl.uniform1f(moteP.u('uTime'), simTime);
+    gl.uniform2f(moteP.u('uX0'), x0x, x0y);
+    gl.uniform2f(moteP.u('uG0'), s.gx, s.gy);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.uniform3f(moteP.u('uH'), s.Hxx, s.Hxy, s.Hyy);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    // 4. Small second spark at Newton target (warm if positive definite, cool blue-cyan if not)
+    const tCenterX = W * 0.5 + disp.x * viewScale;
+    const tCenterY = H * 0.5 + disp.y * viewScale;
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(targetVeilP);
+    gl.uniform2f(targetVeilP.u('uCenter'), tCenterX, tCenterY);
+    gl.uniform2f(targetVeilP.u('uRes'), W, H);
+    gl.uniform1f(targetVeilP.u('uHalf'), 64 * unit);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(targetSparkP);
+    gl.uniform2f(targetSparkP.u('uCenter'), tCenterX, tCenterY);
+    gl.uniform2f(targetSparkP.u('uRes'), W, H);
+    gl.uniform1f(targetSparkP.u('uHalf'), 108 * unit);
+    gl.uniform1f(targetSparkP.u('uI'), s.posDef ? 0.80 : 1.15);
+    gl.uniform1f(targetSparkP.u('uTime'), simTime);
+    if (s.posDef) gl.uniform3f(targetSparkP.u('uCol'), 1.0, 0.87, 0.62);
+    else gl.uniform3f(targetSparkP.u('uCol'), 0.06, 0.54, 1.10);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // 5. Main protagonist spark at x0
+    spark.draw(gl, { res, unit, time: simTime });
+
+    // 6. HDR bloom, halation, vignette, grain composite
+    glow.finish({
+      raysCentre: [spark.x, 1 - spark.y],
+      grain: (reduced || still) ? 0 : 0.035,
+      time: simTime
+    });
+  }
+});
+</script>
+</body>
+</html>

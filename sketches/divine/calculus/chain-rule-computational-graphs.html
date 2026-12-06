@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The orrery — Chain rule &amp; computational graphs</title>
+</head><body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Outer ring angle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden><summary>Codex · exact</summary><div>If <code>y = g3(g2(g1(x)))</code>, then <code>dy/dx = g3'(g2(g1(x))) g2'(g1(x)) g1'(x)</code>: local rates multiply. The backward pass multiplies the same local rates, in the other order. Tag: exact.</div></details>
+<script type="module">
+import { createGL, head, prog, bindVAO, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const N = coarse ? 36864 : 65536;
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions({
+  start: 'Turn the outer ring.',
+  turning: 'Each ring turns the next by its own ratio, and the ratio changes as it turns.',
+  after2: 'The centre answers with the product of every ratio on the way.',
+  slack: 'Here one coupling has gone slack. However hard you turn, nothing reaches the centre. A zero anywhere is a zero for all.',
+  back: 'Pull from the centre instead, and the same ratios carry the pull outward. That is backpropagation.'
+});
+
+const TWO_PI = Math.PI * 2;
+const FOUR_PI = Math.PI * 4;
+const RING_R = [0.95, 0.72, 0.50, 0.28];
+const ARRIVAL_LIME = [0.62, 0.73, 0.06];
+
+// Exact C3 kinematics:
+// t1 -> t2 = g1(t1) = t1 + 0.35 sin(t1), g1' = 1 + 0.35 cos(t1)
+// t2 -> t3 = g2(t2) = 1.5 t2, g2' = 1.5
+// t3 -> t4 = g3(t3) = t3 - 0.5 sin(2 t3), g3' = 1 - cos(2 t3)
+function orreryKinematics(t1) {
+  const t2 = t1 + 0.35 * Math.sin(t1);
+  const g1p = 1 + 0.35 * Math.cos(t1);
+  const t3 = 1.5 * t2;
+  const g2p = 1.5;
+  const t4 = t3 - 0.5 * Math.sin(2 * t3);
+  const g3p = 1 - Math.cos(2 * t3);
+  const prod = g3p * g2p * g1p;
+  return { t1, t2, t3, t4, g1p, g2p, g3p, prod };
+}
+
+function pulseAmpAt(r, g1p, g2p, g3p) {
+  const w2 = smoothstep(0.30, 0.48, r);
+  const w1 = smoothstep(0.52, 0.70, r);
+  const w0 = smoothstep(0.74, 0.93, r);
+  return (1 + (g3p - 1) * w2) * (1 + (g2p - 1) * w1) * (1 + (g1p - 1) * w0);
+}
+
+// Custom circular spark controller for the outer ring marker (exact t1 = 4 pi p for set/keyboard,
+// continuous pointer angle drag around the circle, spring weight + tangential stretch + idle hop).
+const params = new URLSearchParams(location.search);
+const initP = clamp01(params.has('p') ? +params.get('p') : 0);
+let t1T = initP * FOUR_PI;
+let t1 = t1T;
+let t1v = 0;
+let autoDir = 0;
+let holdSlack = 0;
+let slackHeldThisPlay = false;
+let dragging = false;
+let ptrId = -1;
+let prevPtrAng = 0;
+let hasMoved = initP > 0;
+let turnedAbs = initP * FOUR_PI;
+let lastTouch = performance.now();
+let hopAt = 0;
+let hopTm = 0;
+
+// Back-pull pulse state
+let pulseActive = false;
+let pulseTime = 0;
+let backCaptionUntil = -1;
+const PULSE_TRAVEL = 1.75;
+const PULSE_TOTAL = 2.65;
+
+function triggerBackPull() {
+  pulseActive = true;
+  pulseTime = 0;
+  backCaptionUntil = performance.now() + 6500;
+  lastTouch = performance.now();
+}
+
+const kSp = 70;
+const cSp = 2 * Math.sqrt(kSp) * 0.55;
+
+function orreryTransform(res) {
+  const [W, H] = res;
+  const s = Math.min(W, H);
+  // Keep the entire r=0.95 circle comfortably above the bottom 15% caption band on both desktop and phone.
+  const scale = W > H ? s * 0.39 : s * 0.43;
+  const cy = H * (W > H ? 0.555 : 0.525);
+  return { cx: W * 0.5, cy, scale, unit: s / 900 };
+}
+
+function ptrToWorld(lx, ly, w, h) {
+  const { cx, cy, scale } = orreryTransform(glow.res);
+  const [W, H] = glow.res;
+  const px = (lx / (w || 1)) * W;
+  const py = H - (ly / (h || 1)) * H;
+  return [(px - cx) / scale, (py - cy) / scale];
+}
+
+canvas.addEventListener('pointerdown', e => {
+  const r = canvas.getBoundingClientRect();
+  const lx = e.clientX - r.left, ly = e.clientY - r.top;
+  const [wx, wy] = ptrToWorld(lx, ly, r.width, r.height);
+  const rad = Math.hypot(wx, wy);
+  lastTouch = performance.now();
+  if (rad < 0.22) {
+    triggerBackPull();
+    return;
+  }
+  dragging = true;
+  autoDir = 0;
+  holdSlack = 0;
+  ptrId = e.pointerId;
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  const ang = Math.atan2(wy, wx);
+  // Jump smoothly along shortest arc to pointer angle on initial grab
+  const delta = Math.atan2(Math.sin(ang - t1T), Math.cos(ang - t1T));
+  t1T += delta;
+  turnedAbs += Math.abs(delta);
+  prevPtrAng = ang;
+  hasMoved = true;
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!dragging || e.pointerId !== ptrId) return;
+  const r = canvas.getBoundingClientRect();
+  const [wx, wy] = ptrToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+  if (Math.hypot(wx, wy) < 0.06) return;
+  const ang = Math.atan2(wy, wx);
+  const delta = Math.atan2(Math.sin(ang - prevPtrAng), Math.cos(ang - prevPtrAng));
+  t1T += delta;
+  turnedAbs += Math.abs(delta);
+  prevPtrAng = ang;
+  lastTouch = performance.now();
+  hasMoved = true;
+});
+
+const endDrag = e => {
+  if (dragging && (ptrId < 0 || e.pointerId === ptrId)) {
+    dragging = false;
+    ptrId = -1;
+  }
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+addEventListener('keydown', e => {
+  if (e.target && e.target !== document.body && e.target !== canvas) return;
+  const k = e.key;
+  if (k === 'b' || k === 'B') {
+    e.preventDefault();
+    triggerBackPull();
+    return;
+  }
+  const d = e.shiftKey ? 0.15 : 0.04;
+  if (k === 'Home') { e.preventDefault(); sparkAdapter.set(0); return; }
+  if (k === 'End') { e.preventDefault(); sparkAdapter.set(1); hasMoved = true; return; }
+  if (k === ' ' || k === 'Enter') {
+    e.preventDefault();
+    const pNow = clamp01(t1T / FOUR_PI);
+    autoDir = pNow > 0.5 ? -1 : 1;
+    slackHeldThisPlay = false;
+    holdSlack = 0;
+    lastTouch = performance.now();
+    hasMoved = true;
+    return;
+  }
+  let dp = 0;
+  if (k === 'ArrowUp' || k === 'ArrowRight' || k === 'PageUp') dp = d;
+  else if (k === 'ArrowDown' || k === 'ArrowLeft' || k === 'PageDown') dp = -d;
+  else return;
+  e.preventDefault();
+  autoDir = 0;
+  holdSlack = 0;
+  const pNext = clamp01(clamp01(t1T / FOUR_PI) + dp);
+  const prevT = t1T;
+  t1T = pNext * FOUR_PI;
+  turnedAbs += Math.abs(t1T - prevT);
+  hasMoved = true;
+  lastTouch = performance.now();
+});
+
+const sparkAdapter = {
+  set(v) {
+    clearTimeout(hopTm);
+    autoDir = 0;
+    holdSlack = 0;
+    const pVal = clamp01(v);
+    t1T = t1 = pVal * FOUR_PI;
+    t1v = 0;
+    if (pVal > 0) hasMoved = true;
+    else hasMoved = false;
+    turnedAbs = t1;
+    lastTouch = performance.now();
+    canvas.setAttribute('aria-valuenow', String(Math.round(pVal * 100)));
+  },
+  step(dt, st = {}) {
+    const red = !!st.reduced, still = !!st.still, now = st.now ?? performance.now();
+    if (autoDir) {
+      if (red) {
+        sparkAdapter.set(autoDir > 0 ? 1 : 0);
+        hasMoved = true;
+      } else if (holdSlack > 0) {
+        holdSlack -= dt;
+      } else {
+        const prevP = clamp01(t1T / FOUR_PI);
+        const nextP = clamp01(prevP + autoDir * dt / 9);
+        // Pause 1 s at the slack spot p = 0.5 (t1 = 2 pi, t3 = 3 pi)
+        if (!slackHeldThisPlay && ((prevP < 0.5 && nextP >= 0.5) || (prevP > 0.5 && nextP <= 0.5))) {
+          t1T = 0.5 * FOUR_PI;
+          holdSlack = 1.0;
+          slackHeldThisPlay = true;
+        } else {
+          turnedAbs += Math.abs((nextP - prevP) * FOUR_PI);
+          t1T = nextP * FOUR_PI;
+          if (nextP >= 1 || nextP <= 0) autoDir = 0;
+        }
+      }
+    }
+    if (!red && !still && !dragging && !autoDir && Math.abs(t1T) < 0.08 && now - lastTouch > 7000 && now - hopAt > 9000) {
+      hopAt = now;
+      t1v = -0.65;
+      hopTm = setTimeout(() => { t1v = 2.1; }, 240);
+    }
+    if (red || still) {
+      t1 = t1T;
+      t1v = 0;
+    } else {
+      t1v += (kSp * (t1T - t1) - cSp * t1v) * dt;
+      t1 += t1v * dt;
+    }
+    const pVal = clamp01(t1 / FOUR_PI);
+    canvas.setAttribute('aria-valuenow', String(Math.round(pVal * 100)));
+    return pVal;
+  },
+  get p() { return clamp01(t1 / FOUR_PI); }
+};
+
+// Motes shader: four concentric clockwork rings + tick marks, three coupling bands, ambient orrery dust & centre pivot.
+const moteP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform int uN;
+uniform float uTime, uScale, uPulseR, uPulseAmp, uPulseEnv;
+uniform vec2 uPar, uOrigin;
+uniform vec4 uT;
+uniform vec3 uG;
+
+void main() {
+  int id = gl_VertexID;
+  float u = (float(id) + 0.5) / float(uN);
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2);
+  float h3 = rnd(id, 3), h4 = rnd(id, 4), h5 = rnd(id, 5);
+
+  float R[4] = float[4](0.95, 0.72, 0.50, 0.28);
+  vec2 pos = vec2(0.0);
+  float z = 0.0;
+  float foc = 1.0;
+  float rFuzzy = 2.0;
+  float rSharp = 1.5;
+  vec3 col = vec3(0.0);
+
+  if (u < 0.44) {
+    // Rings & tick marks
+    float uf = u / 0.44;
+    int k = uf < 0.31 ? 0 : (uf < 0.56 ? 1 : (uf < 0.79 ? 2 : 3));
+    float rk = R[k];
+    float tk = k == 0 ? uT.x : (k == 1 ? uT.y : (k == 2 ? uT.z : uT.w));
+
+    if (h0 < 0.60) {
+      // Crisp ring rail rotating with tk
+      float a = tk + 6.2831853 * h2;
+      float r = rk + (h1 - 0.5) * 0.0055;
+      pos = r * vec2(cos(a), sin(a));
+      float dAng = atan(sin(a - tk), cos(a - tk));
+      float nearStar = exp(-dAng * dAng * 14.0);
+      vec3 baseCol = mix(vec3(0.68, 0.74, 0.88), vec3(1.0, 0.89, 0.66), nearStar * 0.75 + 0.20);
+      col = baseCol * (0.14 + 0.28 * nearStar + 0.06 * h3);
+      rSharp = 1.15 + 0.65 * h4;
+      rFuzzy = 4.0 + 4.0 * h5;
+    } else {
+      // Crisp radial tick marks rotating strictly by tk (ticks stay subordinate to the marker star)
+      int ticks = k == 0 ? 24 : (k == 1 ? 20 : (k == 2 ? 16 : 12));
+      int m = int(floor(h2 * float(ticks)));
+      bool isZero = (m == 0);
+      bool isMajor = (m % 4) == 0;
+      float halfLen = isZero ? 0.036 : (isMajor ? 0.025 : 0.015);
+      float r = rk + (h1 * 2.0 - 1.0) * halfLen;
+      float a = tk + float(m) * (6.2831853 / float(ticks)) + (h3 - 0.5) * 0.0014;
+      pos = r * vec2(cos(a), sin(a));
+      float boost = isZero ? 0.65 : (isMajor ? 0.34 : 0.20);
+      col = mix(vec3(0.76, 0.80, 0.90), vec3(1.0, 0.87, 0.62), isZero ? 0.95 : (isMajor ? 0.55 : 0.30)) * boost;
+      rSharp = 1.1 + 0.5 * h4;
+      rFuzzy = 3.5 + 3.0 * h5;
+    }
+
+    // Back-pull ring flash as wavefront crosses ring rk
+    if (uPulseEnv > 0.001) {
+      float dr = rk - uPulseR;
+      float wave = exp(-dr * dr / (0.032 * 0.032)) * uPulseEnv * uPulseAmp;
+      col += mix(vec3(0.62, 0.73, 0.06), vec3(1.0, 0.94, 0.72), 0.55) * wave * 0.85;
+    }
+  } else if (u < 0.82) {
+    // Three luminous coupling bands between adjacent rings
+    float ub = (u - 0.44) / 0.38;
+    int b = ub < 0.40 ? 0 : (ub < 0.72 ? 1 : 2);
+    float rOut = R[b] - 0.030;
+    float rIn  = R[b + 1] + 0.030;
+    float s = h1;
+    float r = mix(rIn, rOut, s);
+    float env = pow(max(0.0, sin(3.14159265 * s)), 0.60);
+
+    float tOut = b == 0 ? uT.x : (b == 1 ? uT.y : uT.z);
+    float tIn  = b == 0 ? uT.y : (b == 1 ? uT.z : uT.w);
+    float ratio = b == 0 ? uG.x : (b == 1 ? uG.y : uG.z);
+
+    float a;
+    float texGain;
+    if (h0 < 0.68) {
+      // Unified clockwork spiral filaments bridging adjacent rings
+      float nStrands = b == 0 ? 40.0 : (b == 1 ? 32.0 : 24.0);
+      float strand = floor(h2 * nStrands);
+      float baseA = strand * (6.2831853 / nStrands);
+      float shear = 0.55 * s + 0.25 * (tOut - tIn) * s;
+      a = baseA + tIn + shear + (h3 - 0.5) * 0.026;
+      texGain = 0.23 + 0.09 * h4;
+    } else {
+      a = 6.2831853 * h2 + 0.5 * (tIn + tOut);
+      texGain = 0.12 + 0.06 * h4;
+    }
+    pos = r * vec2(cos(a), sin(a));
+
+    vec3 lime = vec3(0.62, 0.73, 0.06);
+    vec3 bandCol = mix(lime * 1.15, vec3(0.92, 0.96, 0.26), clamp((ratio - 0.8) * 0.48, 0.0, 0.55));
+    // Brightness strictly proportional to local derivative ratio (completely dark when ratio == 0)
+    col = bandCol * ratio * env * texGain;
+    foc = 0.84 + 0.16 * h5;
+    rFuzzy = 4.5 + 4.0 * h5;
+    rSharp = 1.55 + 1.35 * h4;
+
+    if (uPulseEnv > 0.001) {
+      float dr = r - uPulseR;
+      float wave = exp(-dr * dr / (0.040 * 0.040)) * uPulseEnv * uPulseAmp;
+      col += mix(lime, vec3(1.0, 0.95, 0.72), 0.50) * env * wave * 0.95;
+    }
+  } else {
+    // Centre pivot reticle + ambient orrery dust
+    float ud = (u - 0.82) / 0.18;
+    if (ud < 0.05) {
+      // Subtle centre pivot ring at r = 0.048 (visual anchor for centre tap / back-pull)
+      float a = 6.2831853 * h1 + 0.15 * uTime;
+      float r = 0.048 + (h2 - 0.5) * 0.005;
+      pos = r * vec2(cos(a), sin(a));
+      float cBoost = 0.09 + 1.15 * uPulseEnv * exp(-abs(uPulseR - 0.28) * 5.0);
+      col = mix(vec3(0.62, 0.73, 0.06), vec3(1.0, 0.87, 0.62), 0.45) * cBoost;
+      rSharp = 1.2 + 0.5 * h4;
+      rFuzzy = 3.5;
+    } else {
+      // Ambient orrery dust with depth-of-field parallax
+      float r = 0.14 + 2.15 * pow(h0, 0.72);
+      float drift = 0.024 * uTime / (0.45 + r);
+      float a = 6.2831853 * h1 + drift;
+      pos = r * vec2(cos(a), sin(a));
+      z = h3 * 2.0 - 1.0;
+      foc = 0.22 + 0.58 * (1.0 - abs(z));
+      rFuzzy = 4.5 + 14.0 * h5 * h5;
+      rSharp = 1.1 + 1.4 * h4;
+      vec3 dustCol = mix(vec3(0.20, 0.26, 0.46), vec3(0.46, 0.54, 0.16), h2 * 0.55);
+      col = dustCol * (0.042 + 0.045 * h4) * smoothstep(2.35, 0.4, r);
+    }
+  }
+
+  mote(uOrigin + lens(pos, z, foc, uScale, uPar, uUnit), foc, rFuzzy, rSharp, col);
+}`, MOTE_FS);
+
+// Dedicated additive starflare shader for the 4 ring marker stars + centre jewel + back-pull wavefront
+const starP = prog(head() + `
+uniform vec2 uCenter, uRes;
+uniform float uHalf;
+out vec2 vQ;
+void main() {
+  vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+  vQ = q;
+  gl_Position = vec4(((uCenter + q * uHalf) / uRes) * 2.0 - 1.0, 0.0, 1.0);
+}`, head() + `
+in vec2 vQ;
+uniform float uI, uStretch, uTime, uStreak;
+uniform vec2 uTan;
+uniform vec3 uCol, uStreakCol;
+out vec4 o;
+void main() {
+  vec2 perp = vec2(-uTan.y, uTan.x);
+  float qt = dot(vQ, uTan);
+  float qp = dot(vQ, perp);
+  vec2 qs = vec2(qt / (1.0 + uStretch), qp);
+  float r = length(qs);
+  float core = exp(-r * r * 1100.0) * 9.0;
+  float halo = 0.44 / (1.0 + r * r * 240.0);
+  float star = exp(-abs(vQ.x) * 65.0) * exp(-abs(vQ.y) * 9.0)
+             + exp(-abs(vQ.y) * 65.0) * exp(-abs(vQ.x) * 9.0);
+  float streak = exp(-abs(qp) * 75.0) * exp(-abs(qt) * 6.5);
+  float edge = 1.0 - smoothstep(0.55, 0.98, length(vQ));
+  float shimmer = 0.93 + 0.07 * sin(uTime * 2.3);
+  o = vec4((uCol * (core + halo + star * 0.50) + uStreakCol * streak * uStreak) * uI * edge * shimmer, 1.0);
+}`);
+
+const waveP = prog(head() + `
+out vec2 vWorld;
+uniform vec2 uRes, uCenterPx;
+uniform float uScale;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vec2 px = p * uRes - uCenterPx;
+  vWorld = px / uScale;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`, head() + `
+in vec2 vWorld;
+uniform float uPulseR, uPulseAmp, uPulseEnv;
+out vec4 o;
+void main() {
+  float r = length(vWorld);
+  float dr = r - uPulseR;
+  float band = exp(-dr * dr / (0.018 * 0.018));
+  float halo = 0.35 * exp(-dr * dr / (0.065 * 0.065));
+  vec3 col = mix(vec3(0.62, 0.73, 0.06), vec3(1.0, 0.93, 0.70), 0.45);
+  o = vec4(col * (band + halo) * uPulseAmp * uPulseEnv * 0.65, 1.0);
+}`);
+
+function drawStar(res, origin, scale, unit, time, r, theta, { size, intensity, stretch = 0, streak = 0, col = [1, 0.87, 0.62], streakCol = [0.45, 0.66, 1] }) {
+  const cx = origin.cx + r * Math.cos(theta) * scale;
+  const cy = origin.cy + r * Math.sin(theta) * scale;
+  const tx = -Math.sin(theta), ty = Math.cos(theta);
+  bindVAO(gl);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.useProgram(starP);
+  gl.uniform2f(starP.u('uCenter'), cx, cy);
+  gl.uniform2f(starP.u('uRes'), res[0], res[1]);
+  gl.uniform2f(starP.u('uTan'), tx, ty);
+  gl.uniform1f(starP.u('uHalf'), size * unit);
+  gl.uniform1f(starP.u('uI'), intensity);
+  gl.uniform1f(starP.u('uStretch'), stretch);
+  gl.uniform1f(starP.u('uTime'), time);
+  gl.uniform1f(starP.u('uStreak'), streak);
+  gl.uniform3f(starP.u('uCol'), col[0], col[1], col[2]);
+  gl.uniform3f(starP.u('uStreakCol'), streakCol[0], streakCol[1], streakCol[2]);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+runPage({
+  spark: sparkAdapter,
+  extra: { backpull: triggerBackPull },
+  frame({ now, dt, time, still }) {
+    const p = sparkAdapter.step(dt, { reduced, still, now });
+    const par = lens.step(dt);
+    const kin = orreryKinematics(t1);
+
+    // Update back-pull pulse state
+    let pulseR = 0.28, pulseAmp = 0, pulseEnv = 0;
+    if (pulseActive) {
+      if (reduced) {
+        pulseTime += dt;
+        pulseR = 0.95;
+        pulseEnv = pulseTime < 2.2 ? 1.0 : 0.0;
+        pulseAmp = kin.prod;
+        if (pulseTime >= 2.2) pulseActive = false;
+      } else {
+        pulseTime += dt;
+        if (pulseTime >= PULSE_TOTAL) {
+          pulseActive = false;
+        } else {
+          const s = clamp01(pulseTime / PULSE_TRAVEL);
+          pulseR = 0.28 + (0.95 - 0.28) * s;
+          pulseAmp = pulseAmpAt(pulseR, kin.g1p, kin.g2p, kin.g3p);
+          const fadeIn = smoothstep(0.0, 0.14, pulseTime);
+          const fadeOut = 1.0 - smoothstep(PULSE_TRAVEL + 0.15, PULSE_TOTAL, pulseTime);
+          pulseEnv = fadeIn * fadeOut;
+        }
+      }
+    }
+
+    // Caption state machine (word-for-word spec lines)
+    if (now < backCaptionUntil) {
+      say('back');
+    } else if (!hasMoved) {
+      say('start');
+    } else if (kin.g3p < 0.08) {
+      say('slack');
+    } else if (turnedAbs >= FOUR_PI - 0.35 || p >= 0.88) {
+      say('after2');
+    } else {
+      say('turning');
+    }
+
+    const { res, unit } = glow.begin();
+    const tr = orreryTransform(res);
+    const originOffset = [tr.cx - res[0] * 0.5, tr.cy - res[1] * 0.5];
+
+    sky.draw({ p, time, unit, res, arrival: ARRIVAL_LIME });
+
+    // Draw 65,536 (or 36,864 phone) motes: rings, ticks, coupling bands, ambient dust
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1.0 });
+    gl.uniform1i(moteP.u('uN'), N);
+    gl.uniform1f(moteP.u('uTime'), time);
+    gl.uniform1f(moteP.u('uScale'), tr.scale);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.uniform2f(moteP.u('uOrigin'), originOffset[0], originOffset[1]);
+    gl.uniform4f(moteP.u('uT'), kin.t1, kin.t2, kin.t3, kin.t4);
+    gl.uniform3f(moteP.u('uG'), kin.g1p, kin.g2p, kin.g3p);
+    gl.uniform1f(moteP.u('uPulseR'), pulseR);
+    gl.uniform1f(moteP.u('uPulseAmp'), pulseAmp);
+    gl.uniform1f(moteP.u('uPulseEnv'), pulseEnv);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    // Draw back-pull radial wavefront ring when active
+    if (pulseEnv > 0.001 && !reduced) {
+      bindVAO(gl);
+      gl.useProgram(waveP);
+      gl.uniform2f(waveP.u('uRes'), res[0], res[1]);
+      gl.uniform2f(waveP.u('uCenterPx'), tr.cx, tr.cy);
+      gl.uniform1f(waveP.u('uScale'), tr.scale);
+      gl.uniform1f(waveP.u('uPulseR'), pulseR);
+      gl.uniform1f(waveP.u('uPulseAmp'), pulseAmp);
+      gl.uniform1f(waveP.u('uPulseEnv'), pulseEnv);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // Draw four bright marker stars (outer spark + 3 inner ring markers) and subtle centre jewel
+    const ringGlow = (rTarget, ratioVal) => {
+      if (pulseEnv <= 0.001) return 0;
+      if (reduced) return 0.75 * ratioVal;
+      const d = Math.abs(pulseR - rTarget);
+      const arrivalHold = rTarget > 0.90 && pulseTime >= PULSE_TRAVEL ? 1.0 : 0.0;
+      return Math.max(Math.exp(-d * d / (0.045 * 0.045)), arrivalHold) * pulseEnv * ratioVal;
+    };
+
+    const gInner = ringGlow(0.28, 1.0);
+    const gMid2  = ringGlow(0.50, kin.g3p);
+    const gMid1  = ringGlow(0.72, kin.g3p * kin.g2p);
+    const gOuter = ringGlow(0.95, kin.prod);
+
+    // Subtle centre pivot jewel (dims when idle, flares at start of back-pull)
+    drawStar(res, tr, tr.scale, unit, time, 0, 0, {
+      size: 56,
+      intensity: 0.16 + 0.95 * (pulseEnv > 0.001 ? Math.exp(-Math.pow(pulseR - 0.28, 2) / 0.02) * pulseEnv : 0),
+      col: [0.78, 0.88, 0.35]
+    });
+
+    // Ring 3 marker (r = 0.28, angle t4)
+    drawStar(res, tr, tr.scale, unit, time, RING_R[3], kin.t4, {
+      size: 110,
+      intensity: 0.92 + 0.55 * gInner,
+      stretch: Math.min(1.0, Math.abs(t1v * kin.g1p * kin.g2p * kin.g3p) * 0.08),
+      col: [1, 0.87, 0.62]
+    });
+
+    // Ring 2 marker (r = 0.50, angle t3)
+    drawStar(res, tr, tr.scale, unit, time, RING_R[2], kin.t3, {
+      size: 118,
+      intensity: 0.95 + 0.45 * gMid2,
+      stretch: Math.min(1.0, Math.abs(t1v * kin.g1p * kin.g2p) * 0.10),
+      col: [1, 0.87, 0.62]
+    });
+
+    // Ring 1 marker (r = 0.72, angle t2)
+    drawStar(res, tr, tr.scale, unit, time, RING_R[1], kin.t2, {
+      size: 128,
+      intensity: 1.0 + 0.40 * gMid1,
+      stretch: Math.min(1.0, Math.abs(t1v * kin.g1p) * 0.12),
+      col: [1, 0.87, 0.62]
+    });
+
+    // Outer ring protagonist spark (r = 0.95, angle t1)
+    drawStar(res, tr, tr.scale, unit, time, RING_R[0], kin.t1, {
+      size: 205,
+      intensity: (dragging ? 1.40 : 1.18) + 0.35 * gOuter,
+      stretch: Math.min(1.8, Math.abs(t1v) * 0.22),
+      streak: Math.min(0.85, Math.abs(t1v) * 0.35),
+      col: [1, 0.87, 0.62],
+      streakCol: [0.45, 0.66, 1]
+    });
+
+    glow.finish({
+      rays: 0.04 + 0.14 * gOuter,
+      raysCentre: [0.5, tr.cy / res[1]],
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
+  }
+});
+</script></body></html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Suranjan: eight worlds of light</title>
+<style>
+.door{position:fixed;z-index:6;border-radius:50%;margin:0;transform:translate(-50%,-50%);display:block;text-decoration:none;color:inherit;outline:none;opacity:0;pointer-events:none;transition:opacity 1.2s ease;-webkit-tap-highlight-color:transparent}
+.door.on{opacity:1;pointer-events:auto}
+.door:focus-visible{box-shadow:0 0 0 2px var(--w),0 0 18px 4px var(--w)}
+.door .nm{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:italic 300 clamp(15px,2vw,22px)/1.4 'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;letter-spacing:.045em;color:#efe8f6;text-shadow:0 0 22px #000,0 0 6px #000;opacity:0;transition:opacity .5s ease;pointer-events:none}
+.door.up .nm{bottom:calc(100% + 8px)}.door.dn .nm{top:calc(100% + 8px)}
+.door:hover .nm,.door:focus-visible .nm{opacity:.9}
+@media (prefers-reduced-motion:reduce){.door,.door .nm{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Focus. Lift the spark to bring the picture out of the static"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · exact</summary>
+  <div>A Gaussian mixture rose window under the variance-preserving diffusion process. Every mote integrates the exact probability-flow ODE <code>dx/dt = -½ β(t) (x + ∇ log p_t(x))</code> on the GPU from pure Gaussian static back to the window. When it has formed, eight of its twelve pearls take the arrival colour of one world and become the doors to the atlas.</div>
+</details>
+<script type="module">
+import { createGL, head, prog, tex2D, mulberry, gaussianPairs, smoothstep } from './kit/gl.js';
+import { createGlow } from './kit/glow.js';
+import { createSky } from './kit/sky.js';
+import { MOTE_LIB, MOTE_FS, fluxFor, setMoteUniforms } from './kit/motes.js';
+import { createAtlas } from './kit/atlas.js';
+import { createThreads } from './kit/threads.js';
+import { createSpark } from './kit/spark.js';
+import { createCaptions } from './kit/captions.js';
+import { createLens, LENS_GLSL } from './kit/lens.js';
+import { runPage } from './kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const SIDE = coarse ? 192 : 256, N = SIDE * SIDE, S = 48, S0 = 0.019;
+
+function buildComps() {
+  const P = [], sp = 0.036;
+  const ring = (cx, cy, r, w) => { const n = Math.max(6, Math.round(2 * Math.PI * r / sp)); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; P.push([cx + r * Math.cos(a), cy + r * Math.sin(a), w]); } };
+  const disc = (cx, cy, R, w) => { P.push([cx, cy, w]); for (let r = sp; r <= R + 1e-6; r += sp) { const n = Math.max(5, Math.round(2 * Math.PI * r / sp)); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; P.push([cx + r * Math.cos(a), cy + r * Math.sin(a), w]); } } };
+  ring(0, 0, 0.955, 0.6);
+  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; disc(0.80 * Math.cos(a), 0.80 * Math.sin(a), 0.05, 1); }
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6, c = Math.cos(a), s = Math.sin(a), r0 = 0.34, r1 = 0.645;
+    for (let u = r0 + 0.02; u <= r1 - 0.02 + 1e-6; u += sp) { const h = 0.098 * Math.sin(Math.PI * (u - r0) / (r1 - r0)); for (let v = -h; v <= h + 1e-6; v += sp) P.push([u * c - v * s, u * s + v * c, 1]); }
+  }
+  ring(0, 0, 0.235, 0.7);
+  disc(0, 0, 0.10, 2.0);
+  let tot = 0; P.forEach(c => tot += c[2]);
+  const dn = 300, dw = 0.10 * tot / (0.90 * dn), dr = mulberry(77);
+  for (let i = 0; i < dn; i++) { const a = dr() * 2 * Math.PI, r = Math.sqrt(0.02 + dr() * 3.3); P.push([r * Math.cos(a), r * Math.sin(a), dw]); }
+  return P;
+}
+const comps = buildComps(), K = comps.length;
+const compData = new Float32Array(1024 * 4);
+comps.forEach((c, i) => { compData[i * 4] = c[0]; compData[i * 4 + 1] = c[1]; compData[i * 4 + 2] = Math.log(c[2]); });
+const compsTex = tex2D(1024, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, compData, false);
+
+const LMIN = -6.5, LMAX = 9.0;
+const tOfL = l => { const L = Math.log(1 + Math.exp(-l)); return (-0.1 + Math.sqrt(0.01 + 4 * 9.95 * L)) / (2 * 9.95); };
+const T = Array.from({ length: S }, (_, i) => tOfL(LMIN + (LMAX - LMIN) * i / (S - 1)));
+
+const atlas = createAtlas(gl, {
+  side: SIDE, slices: S, times: T, sub: 3,
+  init: gaussianPairs(N, 20261206),
+  uniforms: { uComps: compsTex, uK: K, uS0: S0 },
+  driftGLSL: `
+uniform sampler2D uComps; uniform int uK; uniform float uS0;
+float alpha(float t){ return exp(-0.5*(0.1*t+9.95*t*t)); }
+float beta(float t){ return 0.1+19.9*t; }
+vec2 drift(vec2 x, float t){
+  float a=alpha(t); float v=a*a*uS0*uS0+(1.-a*a); float inv2v=0.5/v;
+  float mx=-1e30, Z=0.; vec2 acc=vec2(0.);
+  for(int k=0;k<uK;k++){
+    vec4 c=texelFetch(uComps,ivec2(k,0),0); vec2 mu=a*c.xy; vec2 d=x-mu; float lg=-dot(d,d)*inv2v+c.z;
+    if(lg>mx){ float sc=exp(mx-lg); Z*=sc; acc*=sc; mx=lg; }
+    float e=exp(lg-mx); Z+=e; acc+=e*(mu-x);
+  }
+  vec2 score=acc/(Z*v);
+  return -0.5*beta(t)*(x+score);
+}`
+});
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const threads = createThreads(gl, atlas, { subd: 3 });
+const spark = createSpark(canvas);
+const lens = createLens(canvas, { reduced });
+const say = createCaptions('#cap', {
+  a: 'Before a picture, there is only static.',
+  b: 'Look closely. Every grain is already on its way somewhere.',
+  c: 'Nothing was added. The static was always heading here.',
+  d: 'Touch the light. Follow any grain home.',
+  e: 'Eight worlds. Choose a door.'
+});
+
+const moteP = prog(head() + MOTE_LIB + LENS_GLSL + atlas.glsl + `
+uniform float uSlice, uP, uTime, uScale, uDrift, uDoorT; uniform vec2 uPar; uniform vec3 uDoorCol[8];
+vec3 glass(vec2 q){
+  float r=length(q); float th=atan(q.y,q.x); float kk=floor(th/0.5235988+.5); float par=mod(kk,2.);
+  vec3 ruby=vec3(.95,.03,.10), sap=vec3(.04,.16,1.), gold=vec3(1.,.56,.08), emer=vec3(.02,.74,.34), hot=vec3(1.,.78,.48);
+  if(r>1.03) return vec3(1.,.80,.52)*.9;
+  if(r<.31) return hot*1.6;
+  if(r>.865) return gold*1.15;
+  if(r>.69) return mix(gold,emer,par)*1.05;
+  vec3 c=mix(ruby,sap,par); return mix(c,gold,smoothstep(.55,.66,r)*.35);
+}
+void main(){
+  int id=gl_VertexID;
+  vec2 pos=atlasPos(id, uSlice);
+  vec2 fin=atlasSlice(id, uSlices-1);
+  float h1=rnd(id,0),h2=rnd(id,1),h3=rnd(id,2),h4=rnd(id,3),h5=rnd(id,4);
+  float z=h1*2.-1.;
+  float foc=smoothstep(.50+.07*h3,.93+.04*h3,uP);
+  pos+=uDrift*(1.-foc)*.03*vec2(sin(uTime*.23+h4*6.283),cos(uTime*.19+h2*6.283));
+  vec2 px=lens(pos,z,foc,uScale,uPar,uUnit);
+  bool dust=length(fin)>1.03;
+  float rF=9.+24.*h2*h2+16.*abs(z), rS=dust?(1.5+1.7*h5):(1.4+2.4*h5*h5);
+  vec3 fogc=mix(vec3(.11,.14,.42),vec3(.36,.17,.55),h4);
+  fogc=mix(fogc,vec3(.08,.36,.52),step(.93,h5)*.8);
+  float mg=smoothstep(.62,.95,uP+.10*(h3-.5));
+  float tw=1.+.18*foc*sin(uTime*2.7+h1*60.);
+  vec3 gl0=glass(fin)*(dust?.45:1.);
+  if(!dust){
+    float th=atan(fin.y,fin.x); int ki=int(mod(floor(th/0.5235988+.5)+12.5,12.)); float ak=float(ki)*0.5235988;
+    int di=ki==1?0:ki==2?1:ki==4?2:ki==5?3:ki==7?4:ki==8?5:ki==10?6:ki==11?7:-1;
+    if(length(fin-.8*vec2(cos(ak),sin(ak)))<.075){
+      vec3 target=di>=0?uDoorCol[di]*1.45:vec3(1.,.56,.08)*1.15;
+      gl0=mix(gl0,target,uDoorT);
+    }
+  }
+  vec3 col=mix(fogc,gl0,mg)*(.85+.3*h1)*tw;
+  mote(px,foc,rF,rS,col);
+}`, MOTE_FS);
+
+const WORLDS = [
+  ['diffusion', 'Diffusion', [1.05, 0.30, 0.55]],
+  ['linear-algebra', 'Linear algebra', [0.07, 0.71, 0.77]],
+  ['calculus', 'Calculus', [0.62, 0.73, 0.06]],
+  ['optimisation', 'Optimisation and search', [0.20, 0.75, 0.36]],
+  ['probability', 'Probability', [1.05, 0.49, 0.10]],
+  ['classical-ml', 'Classical machine learning', [1.06, 0.25, 0.26]],
+  ['deep-learning', 'Deep learning', [0.42, 0.33, 1.06]],
+  ['llms', 'Large language models', [0.14, 0.52, 1.05]]
+];
+const DOOR_K = [1, 2, 4, 5, 7, 8, 10, 11]; // pearl index k, at angle k*30 degrees
+const doorCol = new Float32Array(24);
+const srgb = c => Math.round(255 * Math.min(1, Math.pow(Math.min(1, c), 1 / 2.2)));
+const doors = WORLDS.map(([slug, name, c], i) => {
+  doorCol.set(c, i * 3);
+  const a = document.createElement('a');
+  a.className = 'door'; a.href = 'atlas.html#' + slug; a.setAttribute('aria-label', name); a.tabIndex = -1; a.setAttribute('aria-hidden', 'true');
+  a.style.setProperty('--w', `rgb(${srgb(c[0] * 1.2)},${srgb(c[1] * 1.2)},${srgb(c[2] * 1.2)})`);
+  const n = document.createElement('span'); n.className = 'nm'; n.textContent = name; a.appendChild(n);
+  document.body.appendChild(a);
+  return a;
+});
+let doorT = 0, doorsOn = false, doorKey = '';
+
+let threadsA = 0;
+
+const sketch = runPage({
+  spark, atlas, extra: { K, N },
+  frame({ now, dt, time, still }) {
+    atlas.step(2);
+    const pe = spark.step(dt, { lim: atlas.lim, now, reduced, still });
+    const par = lens.step(dt);
+    const { W, H, res, scale, unit } = glow.begin();
+
+    const idle = still ? 0 : now - spark.lastTouch;
+    // doors: the pearls take their colours over 2 s once p reaches 1, and fade back as p leaves it
+    const formed = pe >= 0.995;
+    const dT = formed ? 1 : 0;
+    if (reduced) doorT = dT; else doorT += Math.sign(dT - doorT) * Math.min(Math.abs(dT - doorT), dt * (formed ? 0.5 : 2.0));
+    const live = doorT >= 0.999;
+    say(pe < .05 ? (time > 1.2 ? 'a' : '') : pe < .62 ? 'b' : pe > .97 ? (live ? 'e' : (idle > 4500 || threads.count ? 'd' : 'c')) : '');
+    if (live !== doorsOn) { doorsOn = live; doors.forEach(a => { a.classList.toggle('on', live); a.tabIndex = live ? 0 : -1; a.setAttribute('aria-hidden', live ? 'false' : 'true'); }); }
+    {
+      const cw = canvas.clientWidth, ch = canvas.clientHeight, k = scale / (W / cw), dia = Math.max(44, 0.17 * k);
+      const key = [cw, ch, k].join();
+      if (key !== doorKey) {
+        doorKey = key;
+        DOOR_K.forEach((kk, i) => {
+          const a = kk * Math.PI / 6, x = cw / 2 + 0.8 * Math.cos(a) * k, y = ch / 2 - 0.8 * Math.sin(a) * k, el = doors[i];
+          el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = el.style.height = dia + 'px';
+          el.classList.toggle('up', y < ch / 2); el.classList.toggle('dn', y >= ch / 2);
+          const wide = (el.firstChild.textContent.length * 0.5 * Math.max(15, Math.min(22, cw * 0.02))) / 2 + 8;
+          el.firstChild.style.transform = `translateX(calc(-50% + ${Math.max(wide - x, 0) - Math.max(wide - (cw - x), 0)}px))`;
+        });
+      }
+    }
+
+    let threadsT = 0;
+    const wptr = lens.world(W, H, scale);
+    if (atlas.done && pe > .95 && wptr && !spark.dragging) {
+      threadsT = threads.pick(wptr[0], wptr[1], 0.11, 250) ? 1 : 0;
+    }
+    threadsA += (threadsT - threadsA) * Math.min(1, dt * 5);
+
+    sky.draw({ p: pe, time, unit, res });
+    threads.draw({ alpha: threadsA, res, scale, unit, par });
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    atlas.bind(moteP, 0);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: fluxFor(pe) });
+    gl.uniform1f(moteP.u('uSlice'), pe * (S - 1));
+    gl.uniform1f(moteP.u('uP'), pe);
+    gl.uniform1f(moteP.u('uTime'), reduced ? 0 : time);
+    gl.uniform1f(moteP.u('uScale'), scale);
+    gl.uniform1f(moteP.u('uDrift'), still ? 0 : 1);
+    gl.uniform1f(moteP.u('uDoorT'), doorT);
+    gl.uniform3fv(moteP.u('uDoorCol[0]'), doorCol);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    spark.draw(gl, { res, unit, time, dim: atlas.ready > 2 ? 1 : 0.35 });
+
+    const foc = smoothstep(.5, .95, pe);
+    glow.finish({
+      exposure: 1.0, bloom: .55 + .25 * foc, halation: .35,
+      rays: .04 + 1.1 * foc * foc * (1 - 0.85 * doorT), grain: (reduced || still) ? 0 : .035, time
+    });
+  }
+});
+window.home = sketch;
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kit example: closed-form cloud</title>
+</head><body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Focus" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden><summary>Codex · exact</summary>Each mote follows the rectified-flow path <code>x(p) = (1 − p) z + p x₁</code> from standard normal static <code>z</code> to a three-ring astrolabe <code>x₁</code>.</details>
+<script type="module">
+import { createGL, head, prog, smoothstep } from './gl.js';
+import { createGlow } from './glow.js';
+import { createSky } from './sky.js';
+import { MOTE_LIB, MOTE_FS, fluxFor, setMoteUniforms } from './motes.js';
+import { createSpark } from './spark.js';
+import { createCaptions } from './captions.js';
+import { createLens, LENS_GLSL } from './lens.js';
+import { runPage } from './page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const N = coarse ? 36864 : 65536;
+const glow = createGlow(gl, { coarse }), sky = createSky(gl);
+const spark = createSpark(canvas), lens = createLens(canvas, { reduced });
+const say = createCaptions({ a: 'Static before structure.', b: 'The rings begin to gather.', c: 'Every grain finds its orbit.' });
+
+const moteP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform float uP, uTime, uScale; uniform vec2 uPar;
+void main(){
+  int id=gl_VertexID; float h0=rnd(id,0),h1=rnd(id,1),h2=rnd(id,2),h3=rnd(id,3),h4=rnd(id,4),h5=rnd(id,5);
+  vec2 z0=sqrt(-2.*log(max(1e-6,h0)))*vec2(cos(6.283185*h1),sin(6.283185*h1))*.72;
+  int ring=id%3; float rad=ring==0?.86:(ring==1?.52:.16), ang=6.283185*h2+float(ring)*1.05;
+  vec2 x1=rad*vec2(cos(ang),sin(ang))+0.018*z0, pos=mix(z0,x1,uP);
+  float foc=smoothstep(.42+.08*h3,.92+.04*h3,uP);
+  vec3 dawn=ring==0?vec3(1.,.62,.18):(ring==1?vec3(.22,.56,1.):vec3(1.,.86,.58)*1.5);
+  vec3 col=mix(mix(vec3(.12,.15,.44),vec3(.34,.18,.54),h4),dawn,smoothstep(.45,.92,uP))*(.85+.3*h3);
+  mote(lens(pos,h3*2.-1.,foc,uScale,uPar,uUnit),foc,10.+22.*h5*h5,1.5+2.0*h4*h4,col);
+}`, MOTE_FS);
+
+runPage({ spark, frame({ dt, time, still }) {
+  const p = spark.step(dt, { reduced, still }), par = lens.step(dt);
+  const { res, scale, unit } = glow.begin();
+  say(p < .15 ? 'a' : p < .82 ? 'b' : 'c');
+  sky.draw({ p, time, unit, res });
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(moteP);
+  setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: fluxFor(p) });
+  gl.uniform1f(moteP.u('uP'), p); gl.uniform1f(moteP.u('uTime'), time);
+  gl.uniform1f(moteP.u('uScale'), scale); gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+  gl.drawArrays(gl.POINTS, 0, N);
+  spark.draw(gl, { res, unit, time });
+  const f = smoothstep(.5, .95, p);
+  glow.finish({ bloom: .55 + .25 * f, rays: .04 + .9 * f * f, grain: (reduced || still) ? 0 : .035, time });
+}});
+</script></body></html>

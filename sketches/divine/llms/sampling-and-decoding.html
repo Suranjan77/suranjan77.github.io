@@ -1,0 +1,1365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The garden of forking paths — Sampling and decoding</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider"
+  aria-label="Temperature. Lift the spark to raise temperature from cold to hot"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<input id="top-p-slider" type="range" min="10" max="100" value="100" tabindex="-1"
+  aria-label="Top-p nucleus threshold percentage"
+  style="position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;padding:0;margin:0;opacity:0;pointer-events:none">
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  <div>Decoding chooses each token from the model's distribution. Temperature rescales logits; top-p keeps the smallest likely set. Greedy decoding is deterministic and prone to loops. Model: GPT-2 small (MIT licence); only the top eight branches per fork are kept (tail truncated). Tag: exact.</div>
+</details>
+<script type="module">
+import { createGL, head, prog, tex2D, bindTex, bindVAO, mulberry, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, PCG_GLSL, fluxFor, setMoteUniforms } from '../kit/motes.js';
+import { createSpark, createBead } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, still, params } = createGL('#c');
+const N_MOTES = coarse ? 36864 : 65536;
+const ARRIVAL_PERIWINKLE = [0.14, 0.52, 1.05];
+const SERIF_FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, { fade: 0.86 });
+const bead = createBead(canvas, { init: 1 });
+const lens = createLens(canvas, { reduced });
+const topPSlider = document.getElementById('top-p-slider');
+const backLink = document.getElementById('back');
+
+const say = createCaptions('#cap', {
+  start: 'Every next word is a fork. Brightness is probability.',
+  lantern: 'The lantern chooses as it falls, and leaves a trace of everything it did not say.',
+  cold: 'Cold, it nearly always takes the brightest branch.',
+  hot: 'Hot, the fog lets in the unlikely.',
+  greedy: 'Always the brightest, and it walks in circles.'
+});
+
+// Intercept Space before spark.js binds autoplay so Space sends a new lantern while Enter keeps autoplay.
+canvas.addEventListener('keydown', e => {
+  if (e.key === ' ') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (ready) {
+      if (greedyMode) greedyMode = false;
+      lanternCounter += 1;
+      launchLantern(true, true);
+    }
+  }
+}, { capture: true });
+
+// Constants for botanical willow geometry
+const RANK_SLOT = [0, -1, 1, -2, 2, -3, 3, -4];
+const FAN_MAX = [0, 1.22, 0.56, 0.34, 0.24, 0.18, 0.13];
+const GRAV_RELAX = [1, 1.0, 0.60, 0.52, 0.45, 0.40, 0.35];
+const STEP_LEN = [0, 0.35, 0.24, 0.17, 0.125, 0.095, 0.075];
+
+function hash01(i) {
+  let x = Math.imul((i + 1) | 0, 0x9e3779b1 | 0);
+  x ^= x >>> 15;
+  x = Math.imul(x, 0x85ebca6b | 0);
+  x ^= x >>> 13;
+  return (x >>> 0) / 4294967296;
+}
+
+// GPU Textures (256x256 RGBA32F holds 65,536 nodes >= 50,281)
+const TEX_W = 256, TEX_H = 256;
+const edgeTex = tex2D(gl, TEX_W, TEX_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+const probTex = tex2D(gl, TEX_W, TEX_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+const edgeBuf = new Float32Array(TEX_W * TEX_H * 4);
+const probBuf = new Float32Array(TEX_W * TEX_H * 4);
+
+// Trail curves buffer: 512x8 RGBA32F -> up to 1024 Bezier curves (4 texels each)
+const TRAIL_W = 512, TRAIL_H = 8, TRAIL_STRIDE = 4, MAX_TRAIL_CURVES = 1024;
+const trailData = new Float32Array(TRAIL_W * TRAIL_H * 4);
+const trailTex = tex2D(gl, TRAIL_W, TRAIL_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+
+// Node point sparks buffer: 256x4 RGBA32F -> up to 512 sparks (2 texels each)
+const SPARK_W = 256, SPARK_H = 4, MAX_NODE_SPARKS = 512;
+const nodeSparkData = new Float32Array(SPARK_W * SPARK_H * 4);
+const nodeSparkTex = tex2D(gl, SPARK_W, SPARK_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+
+// Glyph quads buffer: 512x16 RGBA32F -> up to 2048 glyph quads (4 texels each)
+const GLYPH_W = 512, GLYPH_H = 16, GLYPH_STRIDE = 4, MAX_GLYPHS = 2048;
+const glyphData = new Float32Array(GLYPH_W * GLYPH_H * 4);
+const glyphDataTex = tex2D(gl, GLYPH_W, GLYPH_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+
+// Shaders
+const TREE_BEZIER_GLSL = `
+vec2 bezierEval(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float t){
+  float u = 1. - t;
+  return u*u*u*p0 + 3.*u*u*t*p1 + 3.*u*t*t*p2 + t*t*t*p3;
+}
+vec2 bezierTan(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float t){
+  float u = 1. - t;
+  return 3.*u*u*(p1 - p0) + 6.*u*t*(p2 - p1) + 3.*t*t*(p3 - p2);
+}
+vec2 treeToWorld(vec2 tp, vec2 treeScale, vec2 treeOff, float depthN, float time, float swayAmt, float seed){
+  vec2 w = tp * treeScale + treeOff;
+  float breeze = sin(time * 0.65 + tp.x * 3.4 + seed * 6.283) * 0.011 * depthN * depthN;
+  w.x += breeze * swayAmt;
+  w.y += cos(time * 0.45 + tp.y * 2.8 + seed * 4.1) * 0.005 * depthN * swayAmt;
+  return w;
+}
+`;
+
+// 1. Instanced Bezier ribbons for all 50,280 tree branches
+const BRANCH_SEGS = 10;
+const branchP = prog(gl, head() + PCG_GLSL + LENS_GLSL + TREE_BEZIER_GLSL + `
+uniform sampler2D uEdgeTex, uProbTex;
+uniform vec2 uRes, uTreeScale, uTreeOff, uPar;
+uniform float uScale, uUnit, uTime, uSway, uDimTree, uHotFog;
+out vec2 vCrossT;
+out vec3 vCol;
+out float vCore;
+void main(){
+  int id = gl_InstanceID + 1;
+  ivec2 ij = ivec2(id & 255, id >> 8);
+  vec4 ed = texelFetch(uEdgeTex, ij, 0);
+  vec4 pr = texelFetch(uProbTex, ij, 0);
+  float cumP = pr.x;
+  float locP = pr.y;
+  float inNuc = pr.z;
+  float depthN = pr.w;
+
+  // Compute botanical probability weight (cold focus vs rich hot fog canopy)
+  float effPow = mix(0.62, 0.44, uHotFog);
+  float eff = pow(max(0., cumP), effPow) * (0.14 + 0.86 * locP);
+  float depthBoost = 1.0 + 1.55 * depthN * uHotFog;
+  float vis = eff * depthBoost;
+
+  // Faint twilight whisper for upper unchosen forks so every fork remains legible
+  float skel = (depthN < 0.22 ? 0.024 : (depthN < 0.38 ? 0.008 : (depthN < 0.55 ? 0.002 : 0.0)));
+  if (inNuc < 0.5) {
+    // Pruned by top-p iris: fade into faint cut-off mist
+    vis = max(skel * 0.30, eff * 0.018);
+  } else {
+    vis = max(skel, vis);
+  }
+  vis *= uDimTree;
+
+  if (vis < 0.0008) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    vCrossT = vec2(0.0);
+    vCol = vec3(0.0);
+    vCore = 0.0;
+    return;
+  }
+
+  float h0 = rnd(id, 0);
+  vec2 p0 = treeToWorld(ed.zw, uTreeScale, uTreeOff, max(0., depthN - 0.166), uTime, uSway, h0);
+  vec2 p3 = treeToWorld(ed.xy, uTreeScale, uTreeOff, depthN, uTime, uSway, h0);
+  float dy = max(0.02, p0.y - p3.y);
+  vec2 p1 = vec2(p0.x, p0.y - dy * 0.48);
+  vec2 p2 = vec2(p3.x, p3.y + dy * 0.46);
+
+  int seg = gl_VertexID >> 1;
+  float side = float((gl_VertexID & 1) * 2 - 1);
+  float t = float(seg) / float(${BRANCH_SEGS});
+
+  vec2 pos = bezierEval(p0, p1, p2, p3, t);
+  vec2 tanV = bezierTan(p0, p1, p2, p3, t);
+  float z = (h0 * 2. - 1.) * 0.35 * (1. - min(1., eff * 3.0));
+  float foc = clamp(0.35 + 0.65 * smoothstep(0.01, 0.35, eff) - 0.22 * uHotFog * (1. - locP), 0.15, 1.0);
+  vec2 px = lens(pos, z, foc, uScale, uPar, uUnit);
+
+  vec2 nrm = normalize(vec2(-tanV.y, tanV.x) + vec2(1e-5, 0.));
+  float halfW = (0.95 + 2.5 * sqrt(min(1., eff)) + 1.2 * (1. - depthN) * min(1., eff * 2.)) * uUnit;
+  if (inNuc < 0.5) halfW *= 0.72;
+  px += nrm * side * halfW;
+
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vCrossT = vec2(side, t);
+
+  vec3 fogBlue = vec3(0.14, 0.36, 0.92);
+  vec3 periwinkle = vec3(0.24, 0.58, 1.20);
+  vec3 lavender = vec3(0.46, 0.44, 1.12);
+  vec3 ivoryGold = vec3(1.28, 0.96, 0.56);
+  vec3 cutSlate = vec3(0.08, 0.13, 0.36);
+
+  vec3 canopyCol = mix(mix(fogBlue, lavender, rnd(id, 2)), periwinkle, smoothstep(0.05, 0.45, locP));
+  vec3 col = mix(canopyCol, ivoryGold, smoothstep(0.28, 0.85, eff));
+  if (inNuc < 0.5) col = cutSlate;
+
+  float tipTaper = depthN > 0.85 ? mix(1.0, 0.55, t) : 1.0;
+  vCol = col * vis * tipTaper;
+  vCore = smoothstep(0.25, 0.9, eff);
+}`, head() + `
+in vec2 vCrossT;
+in vec3 vCol;
+in float vCore;
+out vec4 o;
+void main(){
+  float d = abs(vCrossT.x);
+  float prof = exp(-d * d * (3.2 + 2.4 * vCore));
+  float cap = smoothstep(0.0, 0.05, vCrossT.y) * smoothstep(1.0, 0.95, vCrossT.y);
+  o = vec4(vCol * prof * mix(0.65, 1.0, cap), 1.0);
+}`);
+
+// 2. GPU Bokeh-to-Gaussian Motes (65,536 laptop / 36,864 phone)
+const TREE_MOTE_SHARE = coarse ? 28000 : 50280;
+const moteP = prog(gl, head() + MOTE_LIB + LENS_GLSL + TREE_BEZIER_GLSL + `
+uniform sampler2D uEdgeTex, uProbTex;
+uniform vec2 uTreeScale, uTreeOff, uPar;
+uniform float uScale, uTime, uSway, uDimTree, uHotFog, uP;
+uniform int uTreeMotes, uNodeCount;
+uniform vec2 uLanternWorld;
+uniform float uLanternActive;
+void main(){
+  int id = gl_VertexID;
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+
+  if (id < uTreeMotes) {
+    // Stratified prime-step mapping across all 50,280 tree branches
+    int edgeIdx = 1 + ((id * 104729) % (uNodeCount - 1));
+    ivec2 ij = ivec2(edgeIdx & 255, edgeIdx >> 8);
+    vec4 ed = texelFetch(uEdgeTex, ij, 0);
+    vec4 pr = texelFetch(uProbTex, ij, 0);
+    float cumP = pr.x;
+    float locP = pr.y;
+    float inNuc = pr.z;
+    float depthN = pr.w;
+
+    float effPow = mix(0.58, 0.42, uHotFog);
+    float eff = pow(max(0., cumP), effPow) * (0.14 + 0.86 * locP);
+    float activeAmt = eff * (1.0 + 1.65 * depthN * uHotFog);
+    if (inNuc < 0.5) activeAmt *= 0.015;
+    activeAmt *= uDimTree;
+
+    if (activeAmt < 0.0025) {
+      gl_Position = vec4(3.0, 3.0, 0.0, 1.0);
+      gl_PointSize = 0.0;
+      vCol = vec3(0.0);
+      vFocus = 1.0;
+      vNorm = 1.0;
+      return;
+    }
+
+    float eh = rnd(edgeIdx, 0);
+    vec2 p0 = treeToWorld(ed.zw, uTreeScale, uTreeOff, max(0., depthN - 0.166), uTime, uSway, eh);
+    vec2 p3 = treeToWorld(ed.xy, uTreeScale, uTreeOff, depthN, uTime, uSway, eh);
+    float dy = max(0.02, p0.y - p3.y);
+    vec2 p1 = vec2(p0.x, p0.y - dy * 0.48);
+    vec2 p2 = vec2(p3.x, p3.y + dy * 0.46);
+
+    float bt = 0.12 + 0.88 * h0;
+    vec2 pos = bezierEval(p0, p1, p2, p3, bt);
+    // Blossom scatter at deeper foliage and gentle shimmer
+    float spread = (0.004 + 0.018 * depthN * (1. - locP * 0.6)) * (0.5 + 0.9 * uHotFog);
+    pos += vec2(cos(h1 * 6.283), sin(h1 * 6.283)) * spread * (0.3 + 0.7 * h2);
+    pos += uSway * 0.006 * vec2(sin(uTime * 0.8 + h3 * 6.283), cos(uTime * 0.6 + h4 * 6.283));
+
+    float z = (h3 * 2. - 1.) * (0.45 + 0.45 * uHotFog);
+    // Cold high-prob branches are razor sharp; hot fog branches bloom into soft bokeh
+    float foc = clamp(0.86 * smoothstep(0.03, 0.45, eff) + 0.32 * (1. - uHotFog) - 0.38 * uHotFog * (1. - locP), 0.12, 0.96);
+    vec2 px = lens(pos, z, foc, uScale, uPar, uUnit);
+
+    vec3 coldGold = vec3(1.35, 0.98, 0.56);
+    vec3 peri = vec3(0.24, 0.62, 1.25);
+    vec3 lav = vec3(0.52, 0.44, 1.18);
+    vec3 col = mix(mix(peri, lav, h4), coldGold, smoothstep(0.25, 0.82, eff));
+    if (inNuc < 0.5) col = vec3(0.09, 0.15, 0.38);
+
+    float tw = 0.82 + 0.25 * sin(uTime * 2.4 + h2 * 50.0);
+    float gain = clamp(activeAmt * (1.15 + 0.45 * uHotFog), 0.0, 1.55) * tw;
+    mote(px, foc, 8.5 + 19.0 * h2 * h2, 1.25 + 1.9 * h2 * h2, col * gain);
+  } else {
+    // Ambient Library of Light dust motes & lantern wake embers
+    int dustId = id - uTreeMotes;
+    float isWake = step(0.86, h4) * uLanternActive;
+    vec2 pos;
+    float foc, rF, rS;
+    vec3 col;
+    if (isWake > 0.5) {
+      float ang = h0 * 6.283185 + uTime * (0.6 + 0.6 * h1);
+      float rad = (0.01 + 0.12 * h2 * h2);
+      pos = uLanternWorld + vec2(cos(ang), sin(ang)) * rad + uSway * 0.012 * vec2(sin(uTime + h3 * 6.283), h2 * 0.6);
+      foc = mix(0.25, 0.88, h1);
+      rF = 8.0 + 14.0 * h2;
+      rS = 1.4 + 1.8 * h3;
+      col = mix(vec3(1.25, 0.86, 0.42), vec3(0.32, 0.66, 1.25), h3) * (0.28 + 0.45 * (1. - h2));
+    } else {
+      vec2 base = vec2((h0 - 0.5) * 3.1, (h1 - 0.5) * 2.4);
+      pos = base + uSway * 0.035 * vec2(sin(uTime * 0.19 + h2 * 6.283), cos(uTime * 0.15 + h3 * 6.283));
+      float z = h3 * 2. - 1.;
+      foc = mix(0.08, 0.62, h2 * h2 * (1. - 0.35 * uP));
+      rF = 8.0 + 22.0 * h4 * h4 + 10.0 * abs(z);
+      rS = 1.1 + 1.5 * h2;
+      vec3 duskCol = mix(vec3(0.09, 0.15, 0.42), vec3(0.22, 0.34, 0.78), h4);
+      vec3 warmDust = vec3(0.55, 0.42, 0.32);
+      col = mix(duskCol, warmDust, step(0.92, h2) * 0.6) * (0.055 + 0.075 * uP) * (0.65 + 0.5 * h3);
+    }
+    vec2 px = lens(pos, h3 * 2. - 1., foc, uScale, uPar, uUnit);
+    mote(px, foc, rF, rS, col);
+  }
+}`, MOTE_FS);
+
+// 3. Instanced high-resolution Bezier trails (Lantern paths + Greedy 40-token spiral)
+const TRAIL_SEGS = 32;
+const trailP = prog(gl, head() + LENS_GLSL + `
+uniform sampler2D uTrailTex;
+uniform vec2 uRes, uPar;
+uniform float uScale, uUnit;
+out vec2 vCrossT;
+out vec3 vCol;
+void main(){
+  int idx = gl_InstanceID * ${TRAIL_STRIDE};
+  ivec2 ij0 = ivec2(idx & 511, idx >> 9);
+  ivec2 ij1 = ivec2((idx + 1) & 511, (idx + 1) >> 9);
+  ivec2 ij2 = ivec2((idx + 2) & 511, (idx + 2) >> 9);
+  ivec2 ij3 = ivec2((idx + 3) & 511, (idx + 3) >> 9);
+  vec4 a = texelFetch(uTrailTex, ij0, 0);
+  vec4 b = texelFetch(uTrailTex, ij1, 0);
+  vec4 colW = texelFetch(uTrailTex, ij2, 0);
+  vec4 meta = texelFetch(uTrailTex, ij3, 0); // x: maxT (0..1), y: coreSharp, z: alpha, w: zDepth
+
+  float maxT = meta.x;
+  if (maxT <= 0.001 || colW.w <= 0.001) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    vCrossT = vec2(0.0); vCol = vec3(0.0); return;
+  }
+
+  int seg = gl_VertexID >> 1;
+  float side = float((gl_VertexID & 1) * 2 - 1);
+  float t = (float(seg) / float(${TRAIL_SEGS})) * maxT;
+  float u = 1. - t;
+  vec2 p0 = a.xy, p1 = a.zw, p2 = b.xy, p3 = b.zw;
+  vec2 pos = u*u*u*p0 + 3.*u*u*t*p1 + 3.*u*t*t*p2 + t*t*t*p3;
+  vec2 tanV = 3.*u*u*(p1 - p0) + 6.*u*t*(p2 - p1) + 3.*t*t*(p3 - p2);
+
+  vec2 px = lens(pos, meta.w, 0.92, uScale, uPar, uUnit);
+  vec2 nrm = normalize(vec2(-tanV.y, tanV.x) + vec2(1e-5, 0.));
+  px += nrm * side * colW.w * uUnit;
+
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vCrossT = vec2(side, t / max(0.001, maxT));
+  vCol = colW.rgb * meta.z;
+}`, head() + `
+in vec2 vCrossT;
+in vec3 vCol;
+out vec4 o;
+void main(){
+  float d = abs(vCrossT.x);
+  float core = exp(-d * d * 12.0) * 1.15 + exp(-d * d * 2.8) * 0.42;
+  float tipFade = smoothstep(0.0, 0.04, vCrossT.y) * smoothstep(1.0, 0.96, vCrossT.y);
+  o = vec4(vCol * core * mix(0.7, 1.0, tipFade), 1.0);
+}`);
+
+// 4. Node jewels & lantern / greedy orb flares (instanced soft radial glow quads)
+const nodeSparkP = prog(gl, head() + LENS_GLSL + `
+uniform sampler2D uSparkTex;
+uniform vec2 uRes, uPar;
+uniform float uScale, uUnit, uTime;
+out vec2 vQ;
+out vec3 vCol;
+out float vStar;
+void main(){
+  int idx = gl_InstanceID * 2;
+  vec4 posR = texelFetch(uSparkTex, ivec2(idx & 255, idx >> 8), 0); // xy world, z radiusPx, w starAmt
+  vec4 colZ = texelFetch(uSparkTex, ivec2((idx + 1) & 255, (idx + 1) >> 8), 0); // rgb, w zDepth
+  vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2. - 1.;
+  vec2 px = lens(posR.xy, colZ.w, 0.94, uScale, uPar, uUnit) + q * posR.z * uUnit;
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vQ = q;
+  vCol = colZ.rgb * (0.94 + 0.06 * sin(uTime * 2.5 + float(gl_InstanceID)));
+  vStar = posR.w;
+}`, head() + `
+in vec2 vQ;
+in vec3 vCol;
+in float vStar;
+out vec4 o;
+void main(){
+  float r = length(vQ);
+  float core = exp(-r * r * 65.0) * 1.8 + exp(-r * r * 11.0) * 0.45;
+  float crossStar = (exp(-abs(vQ.x) * 34.0) * exp(-abs(vQ.y) * 4.5) +
+                     exp(-abs(vQ.y) * 34.0) * exp(-abs(vQ.x) * 4.5)) * vStar * 0.45;
+  float edge = 1. - smoothstep(0.7, 1.0, max(abs(vQ.x), abs(vQ.y)));
+  o = vec4(vCol * (core + crossStar) * edge, 1.0);
+}`);
+
+// 5. Crisp serif glyph quads
+const glyphP = prog(gl, head() + `
+uniform sampler2D uGlyphData, uAtlas;
+uniform vec2 uRes;
+out vec2 vUv;
+out vec4 vCol;
+void main(){
+  int idx = gl_InstanceID * ${GLYPH_STRIDE};
+  vec4 rect = texelFetch(uGlyphData, ivec2(idx & 511, idx >> 9), 0);       // cx, cy, hw, hh (device px from center)
+  vec4 uv = texelFetch(uGlyphData, ivec2((idx + 1) & 511, (idx + 1) >> 9), 0); // u0, v0, u1, v1
+  vec4 col = texelFetch(uGlyphData, ivec2((idx + 2) & 511, (idx + 2) >> 9), 0);
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
+  vec2 q = c * 2. - 1.;
+  vec2 px = rect.xy + q * rect.zw;
+  gl_Position = vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vUv = mix(uv.xy, uv.zw, vec2(c.x, 1.0 - c.y));
+  vCol = col;
+}`, head() + `
+uniform sampler2D uAtlas;
+in vec2 vUv;
+in vec4 vCol;
+out vec4 o;
+void main(){
+  float m = texture(uAtlas, vUv).r;
+  o = vec4(vCol.rgb * vCol.a * m, 1.0);
+}`);
+
+// Glyph Atlas builder (64px per cell, Refocus serif, white on black)
+let atlasTex = null;
+const glyphMap = new Map();
+const CELL = 64, FONT_PX = 40, ATLAS_COLS = 16;
+
+function buildGlyphAtlas(chars) {
+  const list = [...chars];
+  const rows = Math.ceil(list.length / ATLAS_COLS);
+  const w = ATLAS_COLS * CELL, h = rows * CELL;
+  const cvs = document.createElement('canvas');
+  cvs.width = w; cvs.height = h;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#fff';
+  ctx.font = `400 ${FONT_PX}px ${SERIF_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  const pad = 4; // sample [4..60] inside 64x64 cell so 4px black margin remains
+  list.forEach((ch, idx) => {
+    const col = idx % ATLAS_COLS, row = Math.floor(idx / ATLAS_COLS);
+    const x0 = col * CELL, y0 = row * CELL;
+    ctx.fillText(ch, x0 + CELL * 0.5, y0 + 44);
+    const m = ctx.measureText(ch);
+    const adv = Math.max(0.22, m.width / FONT_PX);
+    glyphMap.set(ch, {
+      u0: (x0 + pad) / w,
+      v0: (y0 + pad) / h,
+      u1: (x0 + CELL - pad) / w,
+      v1: (y0 + CELL - pad) / h,
+      adv
+    });
+  });
+
+  atlasTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+
+// Application state
+let data = null;
+let ready = false;
+let promptIdx = params.get('prompt') === '1' ? 1 : 0;
+let greedyMode = params.get('greedy') === '1';
+let layouts = []; // per prompt: { xs, ys, depth, parent }
+let cumProb = null, localProb = null, inNucleus = null, rawCumProb = null;
+let lastCalcKey = '';
+let lanternCounter = 0;
+let lanternPaths = []; // array of { nodes: number[], T: number, topP: number, age: number, anim: number }
+let greedyTreeNodes = [];
+let hasDragged = false;
+let userInteractedAt = -1;
+let lanternCapUntil = 0;
+
+function cleanTokDisplay(s) {
+  if (!s) return '·';
+  let t = s.replace(/\\n\\n/g, '↵').replace(/\\n/g, '↵').replace(/\u00a0+/g, '·').replace(/\uFFFD/g, '·').trim();
+  return t.length ? t : '·';
+}
+
+function cleanRawToken(s) {
+  if (!s) return '';
+  return s.replace(/\n+/g, ' ↵ ').replace(/\u00a0+/g, ' ').replace(/\uFFFD/g, '');
+}
+
+function buildPromptLayout(pr) {
+  const tr = pr.tree, N = tr.nodeCount;
+  const xs = new Float32Array(N);
+  const ys = new Float32Array(N);
+  const ang = new Float32Array(N);
+  const dep = new Uint8Array(N);
+  const par = new Int32Array(N);
+  par[0] = -1;
+  for (let i = 0; i < N; i++) {
+    const c0 = tr.ch[i];
+    if (c0 === -1) continue;
+    const cd = dep[i] + 1;
+    for (let r = 0; r < 8; r++) {
+      const c = c0 + r;
+      dep[c] = cd;
+      par[c] = i;
+      let slot = RANK_SLOT[r];
+      if (r === 7 && (i & 1)) slot = 4;
+      const s = slot / 4.0;
+      const sw = (hash01(c) - 0.5) * (r === 0 ? 0.08 : 0.06);
+      let a = ang[i] * GRAV_RELAX[cd] + s * FAN_MAX[cd] + sw;
+      if (a > 1.28) a = 1.28;
+      if (a < -1.28) a = -1.28;
+      ang[c] = a;
+      const L = STEP_LEN[cd] * (0.74 + 0.52 * hash01(c + 7919));
+      xs[c] = xs[i] + Math.sin(a) * L;
+      ys[c] = ys[i] - Math.cos(a) * L;
+    }
+  }
+  return { xs, ys, dep, par };
+}
+
+function uploadStaticPromptEdgeTex(pIdx) {
+  const tr = data.prompts[pIdx].tree, N = tr.nodeCount;
+  const lay = layouts[pIdx];
+  edgeBuf.fill(0);
+  for (let i = 1; i < N; i++) {
+    const p = lay.par[i];
+    const o = i * 4;
+    edgeBuf[o] = lay.xs[i];
+    edgeBuf[o + 1] = lay.ys[i];
+    edgeBuf[o + 2] = lay.xs[p];
+    edgeBuf[o + 3] = lay.ys[p];
+  }
+  gl.bindTexture(gl.TEXTURE_2D, edgeTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, edgeBuf);
+
+  // Match greedy path prefix inside the tree
+  const pr = data.prompts[pIdx];
+  greedyTreeNodes = [0];
+  let gNode = 0;
+  for (let k = 0; k < 6; k++) {
+    const c0 = tr.ch[gNode];
+    if (c0 === -1) break;
+    let found = -1;
+    for (let r = 0; r < 8; r++) {
+      if (data.vocab[tr.tok[c0 + r]] === pr.greedy.tokens[k]) { found = c0 + r; break; }
+    }
+    if (found === -1) break;
+    greedyTreeNodes.push(found);
+    gNode = found;
+  }
+}
+
+// Preallocated 8-slot sort buffers (zero GC per fork)
+const tmpIdx = new Int32Array(8);
+const tmpProb = new Float64Array(8);
+const tmpOrder = [0, 1, 2, 3, 4, 5, 6, 7];
+
+// Exact softmax(lp / T) + top-p nucleus iris across all 50,281 nodes
+function solveTreeProbabilities(pIdx, T, pTop) {
+  const tr = data.prompts[pIdx].tree, N = tr.nodeCount;
+  const lay = layouts[pIdx];
+  if (!cumProb || cumProb.length !== N) {
+    cumProb = new Float32Array(N);
+    localProb = new Float32Array(N);
+    inNucleus = new Uint8Array(N);
+    rawCumProb = new Float32Array(N);
+  }
+  cumProb[0] = 1.0;
+  localProb[0] = 1.0;
+  inNucleus[0] = 1;
+  rawCumProb[0] = 1.0;
+
+  for (let i = 0; i < N; i++) {
+    const c0 = tr.ch[i];
+    if (c0 === -1) continue;
+    let mx = -1e30;
+    for (let k = 0; k < 8; k++) {
+      const lp = tr.lp[c0 + k];
+      if (lp > mx) mx = lp;
+    }
+    let sumW = 0;
+    for (let k = 0; k < 8; k++) {
+      const w = Math.exp((tr.lp[c0 + k] - mx) / T);
+      tmpProb[k] = w;
+      sumW += w;
+      tmpIdx[k] = k;
+    }
+    for (let k = 0; k < 8; k++) tmpProb[k] /= sumW;
+
+    // Sort 8 children descending by softmax probability for exact top-p iris
+    tmpOrder.sort((a, b) => tmpProb[b] - tmpProb[a]);
+    let cum = 0, cutoff = 0, keptSum = 0;
+    for (let r = 0; r < 8; r++) {
+      const idx = tmpOrder[r];
+      keptSum += tmpProb[idx];
+      cum += tmpProb[idx];
+      cutoff = r + 1;
+      if (cum >= pTop) break;
+    }
+
+    const parentCum = cumProb[i];
+    const parentRaw = rawCumProb[i];
+    const parentActive = inNucleus[i];
+
+    for (let r = 0; r < 8; r++) {
+      const k = tmpOrder[r];
+      const child = c0 + k;
+      const pRaw = tmpProb[k];
+      rawCumProb[child] = parentRaw * pRaw;
+      if (r < cutoff) {
+        const pNorm = pRaw / keptSum;
+        localProb[child] = pNorm;
+        cumProb[child] = parentActive ? parentCum * pNorm : 0;
+        inNucleus[child] = parentActive ? 1 : 0;
+      } else {
+        localProb[child] = 0;
+        cumProb[child] = 0;
+        inNucleus[child] = 0;
+      }
+    }
+  }
+
+  // Pack probTex
+  probBuf.fill(0);
+  for (let i = 0; i < N; i++) {
+    const o = i * 4;
+    probBuf[o] = cumProb[i];
+    probBuf[o + 1] = localProb[i];
+    probBuf[o + 2] = inNucleus[i];
+    probBuf[o + 3] = lay.dep[i] / 6.0;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, probTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, probBuf);
+}
+
+// Deterministic lantern sampling using mulberry(77)
+function sampleLanternPath(pIdx, T, pTop, counter) {
+  const tr = data.prompts[pIdx].tree;
+  const rng = mulberry(77);
+  // Advance deterministic stream for subsequent Space lanterns
+  for (let s = 0; s < counter * 8; s++) rng();
+
+  const nodes = [0];
+  let node = 0;
+  while (tr.ch[node] !== -1) {
+    const c0 = tr.ch[node];
+    let mx = -1e30;
+    for (let k = 0; k < 8; k++) if (tr.lp[c0 + k] > mx) mx = tr.lp[c0 + k];
+    const probs = new Float64Array(8);
+    let sumW = 0;
+    for (let k = 0; k < 8; k++) { probs[k] = Math.exp((tr.lp[c0 + k] - mx) / T); sumW += probs[k]; }
+    for (let k = 0; k < 8; k++) probs[k] /= sumW;
+
+    const order = [0, 1, 2, 3, 4, 5, 6, 7].sort((a, b) => probs[b] - probs[a]);
+    const keep = [];
+    let cum = 0, keptSum = 0;
+    for (let r = 0; r < 8; r++) {
+      const k = order[r];
+      keep.push({ child: c0 + k, p: probs[k] });
+      keptSum += probs[k];
+      cum += probs[k];
+      if (cum >= pTop) break;
+    }
+
+    const u = rng() * keptSum;
+    let acc = 0, chosen = keep[keep.length - 1].child;
+    for (let i = 0; i < keep.length; i++) {
+      acc += keep[i].p;
+      if (u <= acc) { chosen = keep[i].child; break; }
+    }
+    nodes.push(chosen);
+    node = chosen;
+  }
+  return nodes;
+}
+
+function launchLantern(animate = true, keepHistory = false) {
+  if (!ready) return;
+  const T = 0.05 + 1.95 * spark.p;
+  const pTop = 0.1 + 0.9 * bead.p;
+  const nodes = sampleLanternPath(promptIdx, T, pTop, lanternCounter);
+  const startAnim = (animate && !still && !reduced) ? 0.0 : 1.0;
+  if (keepHistory) {
+    lanternPaths.unshift({ nodes, T, pTop, anim: startAnim, alpha: 1.0 });
+    if (lanternPaths.length > 3) lanternPaths.length = 3;
+  } else {
+    lanternPaths = [{ nodes, T, pTop, anim: startAnim, alpha: 1.0 }];
+  }
+  if (keepHistory) lanternCapUntil = performance.now() + 5500;
+}
+
+function ensureTreeUpdated(animateOnChange = false) {
+  if (!ready) return;
+  const T = 0.05 + 1.95 * spark.p;
+  const pTop = 0.1 + 0.9 * bead.p;
+  const key = `${promptIdx}:${T.toFixed(4)}:${pTop.toFixed(4)}`;
+  if (key !== lastCalcKey) {
+    const promptChanged = lastCalcKey.split(':')[0] !== String(promptIdx);
+    lastCalcKey = key;
+    if (promptChanged) uploadStaticPromptEdgeTex(promptIdx);
+    solveTreeProbabilities(promptIdx, T, pTop);
+    if (promptChanged || spark.dragging || lanternCounter === 0) {
+      lanternCounter = 0;
+      launchLantern(animateOnChange && !spark.dragging, false);
+    }
+  }
+}
+
+function getTreeTransform(W, H) {
+  const aspect = W / Math.max(1, H);
+  const portrait = aspect < 1 || coarse;
+  const xScale = portrait ? Math.min(1.12, Math.max(0.88, aspect * 1.95)) : Math.min(1.50, Math.max(1.18, aspect * 0.85));
+  const yScale = portrait ? 1.28 : 0.96;
+  const yRoot = portrait ? 1.22 : 0.76;
+  const xOff = portrait ? 0.04 : 0.0; // tiny right nudge on narrow portrait so left bead has air
+  return { xScale, yScale, yRoot, xOff, portrait, aspect };
+}
+
+function treeToWorldJS(tx, ty, depthN, time, swayAmt, seed, tr) {
+  let wx = tx * tr.xScale + tr.xOff;
+  let wy = ty * tr.yScale + tr.yRoot;
+  if (swayAmt > 0) {
+    wx += Math.sin(time * 0.65 + tx * 3.4 + seed * 6.283) * 0.011 * depthN * depthN * swayAmt;
+    wy += Math.cos(time * 0.45 + ty * 2.8 + seed * 4.1) * 0.005 * depthN * swayAmt;
+  }
+  return [wx, wy];
+}
+
+function evalBezierJS(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  const u2 = u * u, t2 = t * t;
+  return [
+    u2 * u * p0[0] + 3 * u2 * t * p1[0] + 3 * u * t2 * p2[0] + t2 * t * p3[0],
+    u2 * u * p0[1] + 3 * u2 * t * p1[1] + 3 * u * t2 * p2[1] + t2 * t * p3[1]
+  ];
+}
+
+// Compute node world coordinates + Bezier control points for an edge
+function edgeControlPoints(pNode, cNode, lay, time, swayAmt, tr) {
+  const pDepth = lay.dep[pNode] / 6.0;
+  const cDepth = lay.dep[cNode] / 6.0;
+  const seed = hash01(cNode);
+  const p0 = treeToWorldJS(lay.xs[pNode], lay.ys[pNode], pDepth, time, swayAmt, seed, tr);
+  const p3 = treeToWorldJS(lay.xs[cNode], lay.ys[cNode], cDepth, time, swayAmt, seed, tr);
+  const dy = Math.max(0.02, p0[1] - p3[1]);
+  const p1 = [p0[0], p0[1] - dy * 0.48];
+  const p2 = [p3[0], p3[1] + dy * 0.46];
+  return [p0, p1, p2, p3];
+}
+
+// Pack curves & sparks for lantern trails and greedy loop
+let trailCurveCount = 0, nodeSparkCount = 0;
+function pushTrailCurve(p0, p1, p2, p3, col, widthPx, maxT, alpha, zDepth) {
+  if (trailCurveCount >= MAX_TRAIL_CURVES) return;
+  const o = trailCurveCount * TRAIL_STRIDE * 4;
+  trailData[o] = p0[0]; trailData[o + 1] = p0[1]; trailData[o + 2] = p1[0]; trailData[o + 3] = p1[1];
+  trailData[o + 4] = p2[0]; trailData[o + 5] = p2[1]; trailData[o + 6] = p3[0]; trailData[o + 7] = p3[1];
+  trailData[o + 8] = col[0]; trailData[o + 9] = col[1]; trailData[o + 10] = col[2]; trailData[o + 11] = widthPx;
+  trailData[o + 12] = maxT; trailData[o + 13] = 1.0; trailData[o + 14] = alpha; trailData[o + 15] = zDepth;
+  trailCurveCount++;
+}
+
+function pushNodeSpark(wx, wy, radPx, starAmt, col, zDepth = 0) {
+  if (nodeSparkCount >= MAX_NODE_SPARKS) return;
+  const o = nodeSparkCount * 8;
+  nodeSparkData[o] = wx; nodeSparkData[o + 1] = wy; nodeSparkData[o + 2] = radPx; nodeSparkData[o + 3] = starAmt;
+  nodeSparkData[o + 4] = col[0]; nodeSparkData[o + 5] = col[1]; nodeSparkData[o + 6] = col[2]; nodeSparkData[o + 7] = zDepth;
+  nodeSparkCount++;
+}
+
+// Compute greedy 40-token curl positions (first 6 inside tree, remaining tokens curving into smooth closed loop)
+function buildGreedySpiral(pr, lay, time, swayAmt, tr) {
+  const g = pr.greedy;
+  const nTree = Math.min(greedyTreeNodes.length, g.length);
+  const pts = [];
+  for (let k = 0; k < nTree; k++) {
+    const nd = greedyTreeNodes[k];
+    pts.push(treeToWorldJS(lay.xs[nd], lay.ys[nd], lay.dep[nd] / 6.0, time, swayAmt, hash01(nd), tr));
+  }
+  const lastTree = pts[pts.length - 1] || [tr.xOff, tr.yRoot - 0.5];
+  const centerX = tr.xOff;
+  const centerY = tr.portrait ? -0.58 : -0.48;
+  const rx = tr.portrait ? 0.34 : 0.36;
+  const ry = tr.portrait ? 0.20 : 0.15;
+  const period = Math.max(1, g.loopPeriod);
+  const lStart = g.loopStart;
+
+  const tokenPts = [];
+  const tokenMeta = [];
+  const startIdx = Math.max(0, nTree - 1);
+  for (let i = 0; i < g.length; i++) {
+    if (i < startIdx) {
+      tokenPts.push(pts[i + 1]);
+      tokenMeta.push({ inLoop: false, ang: 0, rScale: 1 });
+    } else {
+      const kIdx = i - startIdx;
+      const lap = kIdx / period;
+      const ang = Math.PI * 0.5 - ((i - lStart) / period) * Math.PI * 2;
+      const rScale = 1.0 + 0.032 * lap;
+      const lx = centerX + Math.cos(ang) * rx * rScale;
+      const ly = centerY + Math.sin(ang) * ry * rScale;
+      // First post-tree step blends cleanly from lastTree onto top of the loop
+      const blend = kIdx === 0 ? 0.0 : clamp01(kIdx / 1.5);
+      const px = lastTree[0] + (lx - lastTree[0]) * blend;
+      const py = lastTree[1] + (ly - lastTree[1]) * blend;
+      tokenPts.push([px, py]);
+      tokenMeta.push({ inLoop: kIdx > 0, ang, rScale });
+    }
+  }
+  return { tokenPts, tokenMeta, centerX, centerY, rx, ry, lStart, period, startIdx };
+}
+
+// Glyph quad emitter with pixel-space AABB collision rejection
+let glyphCount = 0;
+const placedBoxes = [];
+
+function resetGlyphs() {
+  glyphCount = 0;
+  placedBoxes.length = 0;
+}
+
+function measureTextEm(str) {
+  let w = 0;
+  for (let i = 0; i < str.length; i++) {
+    const g = glyphMap.get(str[i]) || glyphMap.get('·');
+    if (g) w += g.adv;
+  }
+  return w;
+}
+
+function boxesOverlap(a, b) {
+  return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+}
+
+function pushWordLabel(text, pxCenter, pyCenter, pxSize, col, alpha, align = 'center', padPx = 6, checkOverlap = true, bounds = null) {
+  if (!text || alpha < 0.01 || glyphCount >= MAX_GLYPHS) return false;
+  const emW = measureTextEm(text);
+  const wordW = emW * pxSize;
+  const wordH = pxSize * 1.05;
+  const xStart = align === 'center' ? pxCenter - wordW * 0.5 : (align === 'right' ? pxCenter - wordW : pxCenter);
+  const box = [xStart - padPx, pyCenter - wordH * 0.55 - padPx, xStart + wordW + padPx, pyCenter + wordH * 0.55 + padPx];
+
+  if (bounds) {
+    if (box[0] < bounds[0] || box[2] > bounds[2] || box[1] < bounds[1] || box[3] > bounds[3]) return false;
+  }
+  if (checkOverlap) {
+    for (let i = 0; i < placedBoxes.length; i++) {
+      if (boxesOverlap(box, placedBoxes[i])) return false;
+    }
+  }
+  placedBoxes.push(box);
+
+  let curX = xStart;
+  const cellQuadScale = (56 / FONT_PX) * pxSize * 0.5;
+  for (let i = 0; i < text.length; i++) {
+    if (glyphCount >= MAX_GLYPHS) break;
+    const ch = text[i];
+    const g = glyphMap.get(ch) || glyphMap.get('·');
+    if (!g) continue;
+    const cx = curX + g.adv * pxSize * 0.5;
+    if (ch !== ' ') {
+      const o = glyphCount * GLYPH_STRIDE * 4;
+      glyphData[o] = cx;
+      glyphData[o + 1] = pyCenter - pxSize * 0.06;
+      glyphData[o + 2] = cellQuadScale;
+      glyphData[o + 3] = cellQuadScale;
+      glyphData[o + 4] = g.u0;
+      glyphData[o + 5] = g.v0;
+      glyphData[o + 6] = g.u1;
+      glyphData[o + 7] = g.v1;
+      glyphData[o + 8] = col[0];
+      glyphData[o + 9] = col[1];
+      glyphData[o + 10] = col[2];
+      glyphData[o + 11] = alpha;
+      glyphCount++;
+    }
+    curX += g.adv * pxSize;
+  }
+  return true;
+}
+
+// Wrap a prompt string into 1 or 2 lines if wider than maxPxW
+function pushWrappedSentence(text, pxCenter, pyTop, pxSize, maxPxW, col, alpha) {
+  const words = text.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const cand = cur ? `${cur} ${w}` : w;
+    if (measureTextEm(cand) * pxSize > maxPxW && cur) {
+      lines.push(cur);
+      cur = w;
+    } else {
+      cur = cand;
+    }
+  }
+  if (cur) lines.push(cur);
+  const lineH = pxSize * 1.28;
+  for (let i = 0; i < lines.length; i++) {
+    pushWordLabel(lines[i], pxCenter, pyTop - i * lineH, pxSize, col, alpha, 'center', 5, false);
+  }
+  return lines.length;
+}
+
+function worldToPx(wx, wy, z, foc, scale, par, unit) {
+  return [
+    wx * scale + par[0] * z * (1 - foc) * unit * 30,
+    wy * scale + par[1] * z * (1 - foc) * unit * 30
+  ];
+}
+
+// Keyboard controls: S cycles prompts, G toggles greedy loop, { / } handles Shift+[ / Shift+]
+addEventListener('keydown', e => {
+  if (!ready) return;
+  if (e.key === 's' || e.key === 'S') {
+    promptIdx = (promptIdx + 1) % data.prompts.length;
+    lanternCounter = 0;
+    lastCalcKey = '';
+    ensureTreeUpdated(true);
+  } else if (e.key === 'g' || e.key === 'G') {
+    greedyMode = !greedyMode;
+  } else if (e.key === '{' || e.key === '}') {
+    bead.pT = clamp01(bead.pT + (e.key === '}' ? 0.15 : -0.15));
+  }
+});
+
+// Load GPT-2 tree JSON and build glyph atlas before marking sketch ready
+fetch('../data/gpt2-tree.json')
+  .then(r => {
+    if (!r.ok) throw new Error(`HTTP ${r.status} loading gpt2-tree.json`);
+    return r.json();
+  })
+  .then(json => {
+    data = json;
+    const chars = new Set();
+    for (let c = 32; c <= 126; c++) chars.add(String.fromCharCode(c));
+    ['↵', '→', '·', '—', '…', '´'].forEach(c => chars.add(c));
+    for (const s of data.vocabDisplay) {
+      const clean = cleanTokDisplay(s);
+      for (const ch of clean) chars.add(ch);
+    }
+    for (const pr of data.prompts) {
+      for (const ch of pr.text) chars.add(ch);
+      for (const s of pr.greedy.display) {
+        const clean = cleanTokDisplay(s);
+        for (const ch of clean) chars.add(ch);
+      }
+      for (const ch of cleanRawToken(pr.greedy.text)) chars.add(ch);
+    }
+    buildGlyphAtlas(chars);
+
+    layouts = data.prompts.map(pr => buildPromptLayout(pr));
+    uploadStaticPromptEdgeTex(promptIdx);
+    ready = true;
+    ensureTreeUpdated(true);
+  })
+  .catch(err => {
+    console.error(err);
+  });
+
+// Main frame loop
+const sketch = runPage({
+  spark,
+  spark2: bead,
+  ready: () => ready,
+  set(p) {
+    lanternCounter = 0;
+    lastCalcKey = '';
+    if (ready) ensureTreeUpdated(true);
+  },
+  set2(q) {
+    lastCalcKey = '';
+    if (ready) ensureTreeUpdated(false);
+  },
+  frame({ now, dt, time }) {
+    const pe = spark.step(dt, { reduced, still, now });
+    const qe = bead.step(dt, { reduced, still, now });
+    const par = lens.step(dt);
+    const { W, H, res, scale, unit } = glow.begin(true);
+
+    if (spark.dragging || bead.dragging) hasDragged = true;
+    topPSlider.value = String(Math.round((0.1 + 0.9 * qe) * 100));
+
+    const T = 0.05 + 1.95 * pe;
+    const pTop = 0.1 + 0.9 * qe;
+    const hotFog = smoothstep(0.15, 0.95, pe);
+    const swayAmt = (still || reduced) ? 0 : 1.0;
+
+    if (ready) {
+      ensureTreeUpdated(false);
+
+      // Advance lantern descent animations
+      for (let i = 0; i < lanternPaths.length; i++) {
+        const lp = lanternPaths[i];
+        if (lp.anim < 1.0) {
+          lp.anim = (still || reduced) ? 1.0 : Math.min(1.0, lp.anim + dt / 1.15);
+        }
+        if (i > 0) lp.alpha = Math.max(0.0, lp.alpha * Math.pow(0.85, dt));
+      }
+
+      // Captions with natural pacing and hysteresis
+      if (greedyMode) {
+        say('greedy');
+      } else if (now < lanternCapUntil) {
+        say('lantern');
+      } else if (T > 1.3) {
+        say('hot');
+      } else if (T < 0.2) {
+        if (!hasDragged && time < 3.6) say('start');
+        else if (!hasDragged && time < 8.0) say('lantern');
+        else say('cold');
+      } else {
+        say((hasDragged || time > 3.6) ? 'lantern' : 'start');
+      }
+    } else {
+      say('start');
+    }
+
+    // 1. Sky background with Library of Light periwinkle arrival
+    const skyP = greedyMode ? pe * 0.35 : pe;
+    sky.draw({ p: skyP, time: still ? 0 : time, unit, res, arrival: ARRIVAL_PERIWINKLE });
+
+    let lanternWorld = [0, 0.5];
+    let lanternActive = 0.0;
+
+    if (ready) {
+      const pr = data.prompts[promptIdx];
+      const trData = pr.tree;
+      const lay = layouts[promptIdx];
+      const xform = getTreeTransform(W, H);
+      const dimTree = greedyMode ? 0.28 : 1.0;
+
+      // 2. Tree 50,280 curved Bezier branches
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      bindVAO(gl);
+      gl.useProgram(branchP);
+      bindTex(gl, 0, edgeTex);
+      bindTex(gl, 1, probTex);
+      gl.uniform1i(branchP.u('uEdgeTex'), 0);
+      gl.uniform1i(branchP.u('uProbTex'), 1);
+      gl.uniform2f(branchP.u('uRes'), W, H);
+      gl.uniform2f(branchP.u('uTreeScale'), xform.xScale, xform.yScale);
+      gl.uniform2f(branchP.u('uTreeOff'), xform.xOff, xform.yRoot);
+      gl.uniform2f(branchP.u('uPar'), par[0], par[1]);
+      gl.uniform1f(branchP.u('uScale'), scale);
+      gl.uniform1f(branchP.u('uUnit'), unit);
+      gl.uniform1f(branchP.u('uTime'), still ? 0 : time);
+      gl.uniform1f(branchP.u('uSway'), swayAmt);
+      gl.uniform1f(branchP.u('uDimTree'), dimTree);
+      gl.uniform1f(branchP.u('uHotFog'), hotFog);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, BRANCH_SEGS * 2 + 2, trData.nodeCount - 1);
+
+      // Build lantern trail curves + orb + greedy loop
+      trailCurveCount = 0;
+      nodeSparkCount = 0;
+
+      // Subtle root star
+      const rootW = treeToWorldJS(0, 0, 0, still ? 0 : time, swayAmt, 0, xform);
+      pushNodeSpark(rootW[0], rootW[1], 24, 0.65, [1.22, 1.00, 0.70]);
+
+      const activeLantern = lanternPaths[0];
+      if (activeLantern && !greedyMode) {
+        lanternActive = 1.0;
+        const nodes = activeLantern.nodes;
+        const totalSegs = Math.max(1, nodes.length - 1);
+        const progress = activeLantern.anim * totalSegs;
+
+        // Draw lingering ghost lanterns first
+        for (let gi = lanternPaths.length - 1; gi >= 1; gi--) {
+          const glp = lanternPaths[gi];
+          const gA = (gi === 1 ? 0.22 : 0.10) * glp.alpha;
+          if (gA < 0.02) continue;
+          for (let s = 0; s < glp.nodes.length - 1; s++) {
+            const [p0, p1, p2, p3] = edgeControlPoints(glp.nodes[s], glp.nodes[s + 1], lay, still ? 0 : time, swayAmt, xform);
+            pushTrailCurve(p0, p1, p2, p3, [0.42, 0.68, 1.22], 2.2, 1.0, gA, 0.05);
+          }
+        }
+
+        // Draw active golden-periwinkle long-exposure lantern trail
+        for (let s = 0; s < totalSegs; s++) {
+          const segT = clamp01(progress - s);
+          if (segT <= 0.0) break;
+          const [p0, p1, p2, p3] = edgeControlPoints(nodes[s], nodes[s + 1], lay, still ? 0 : time, swayAmt, xform);
+          const segCol = [1.38, 0.98, 0.46];
+          pushTrailCurve(p0, p1, p2, p3, segCol, 4.0, segT, 0.95, -0.05);
+          // Periwinkle outer long-exposure aura
+          pushTrailCurve(p0, p1, p2, p3, [0.30, 0.64, 1.28], 7.2, segT, 0.28, -0.05);
+
+          const ptEnd = evalBezierJS(p0, p1, p2, p3, segT);
+          if (segT >= 0.999) {
+            pushNodeSpark(p3[0], p3[1], 14, 0.42, [1.35, 1.02, 0.58], -0.05);
+          }
+          if (s === Math.min(totalSegs - 1, Math.floor(progress)) || (progress >= totalSegs && s === totalSegs - 1)) {
+            lanternWorld = ptEnd;
+            pushNodeSpark(ptEnd[0], ptEnd[1], 30, 0.72, [1.45, 1.10, 0.62], -0.08);
+          }
+        }
+      }
+
+      // Greedy 40-token continuation & curled repeating loop
+      let greedySpiral = null;
+      if (greedyMode) {
+        greedySpiral = buildGreedySpiral(pr, lay, still ? 0 : time, swayAmt, xform);
+        const pts = greedySpiral.tokenPts;
+        const meta = greedySpiral.tokenMeta;
+        const dTheta = (Math.PI * 2) / greedySpiral.period;
+        const kArc = (4 / 3) * Math.tan(Math.min(Math.PI * 0.45, dTheta * 0.25));
+
+        let prev = rootW;
+        let prevMeta = { inLoop: false, ang: Math.PI * 0.5, rScale: 1 };
+        for (let i = 0; i < pts.length; i++) {
+          const cur = pts[i];
+          const curMeta = meta[i];
+          const bothLoop = prevMeta.inLoop && curMeta.inLoop;
+          let p1, p2;
+          if (bothLoop) {
+            // Exact elliptical Bezier tangent control points (clockwise -dTheta)
+            p1 = [
+              prev[0] + greedySpiral.rx * prevMeta.rScale * Math.sin(prevMeta.ang) * kArc,
+              prev[1] - greedySpiral.ry * prevMeta.rScale * Math.cos(prevMeta.ang) * kArc
+            ];
+            p2 = [
+              cur[0] - greedySpiral.rx * curMeta.rScale * Math.sin(curMeta.ang) * kArc,
+              cur[1] + greedySpiral.ry * curMeta.rScale * Math.cos(curMeta.ang) * kArc
+            ];
+          } else if (curMeta.inLoop && !prevMeta.inLoop) {
+            const dy = Math.max(0.02, prev[1] - cur[1]);
+            p1 = [prev[0], prev[1] - dy * 0.45];
+            p2 = [
+              cur[0] - greedySpiral.rx * curMeta.rScale * Math.sin(curMeta.ang) * kArc,
+              cur[1] + greedySpiral.ry * curMeta.rScale * Math.cos(curMeta.ang) * kArc
+            ];
+          } else {
+            const dy = Math.max(0.02, prev[1] - cur[1]);
+            p1 = [prev[0], prev[1] - dy * 0.48];
+            p2 = [cur[0], cur[1] + dy * 0.46];
+          }
+          const col = curMeta.inLoop ? [1.42, 0.92, 0.34] : [1.35, 1.04, 0.58];
+          const wPx = curMeta.inLoop ? 2.5 : 4.0;
+          const alpha = curMeta.inLoop ? 0.38 : 0.92;
+          pushTrailCurve(prev, p1, p2, cur, col, wPx, 1.0, alpha, -0.06);
+          if (i < greedySpiral.startIdx + greedySpiral.period) {
+            pushNodeSpark(cur[0], cur[1], curMeta.inLoop ? 15 : 14, 0.42, [1.45, 1.05, 0.48], -0.06);
+          }
+          prev = cur;
+          prevMeta = curMeta;
+        }
+        // Orbiting golden comet walking in circles around the repeating loop
+        const orbitPhase = (still || reduced) ? 0.12 : ((time * 0.26) % 1.0);
+        const ang = Math.PI * 0.5 - orbitPhase * Math.PI * 2;
+        const cometX = greedySpiral.centerX + Math.cos(ang) * greedySpiral.rx * 1.05;
+        const cometY = greedySpiral.centerY + Math.sin(ang) * greedySpiral.ry * 1.05;
+        lanternWorld = [cometX, cometY];
+        lanternActive = 1.0;
+        pushNodeSpark(cometX, cometY, 42, 0.95, [1.68, 1.18, 0.52], -0.08);
+      }
+
+      // 3. Draw 65,536 (laptop) / 36,864 (phone) GPU motes
+      gl.useProgram(moteP);
+      bindTex(gl, 0, edgeTex);
+      bindTex(gl, 1, probTex);
+      gl.uniform1i(moteP.u('uEdgeTex'), 0);
+      gl.uniform1i(moteP.u('uProbTex'), 1);
+      setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: fluxFor(pe, { base: 1.35, drop: 0.22, lo: 0.35, hi: 0.98 }) });
+      gl.uniform2f(moteP.u('uTreeScale'), xform.xScale, xform.yScale);
+      gl.uniform2f(moteP.u('uTreeOff'), xform.xOff, xform.yRoot);
+      gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+      gl.uniform1f(moteP.u('uScale'), scale);
+      gl.uniform1f(moteP.u('uTime'), still ? 0 : time);
+      gl.uniform1f(moteP.u('uSway'), swayAmt);
+      gl.uniform1f(moteP.u('uDimTree'), dimTree);
+      gl.uniform1f(moteP.u('uHotFog'), hotFog);
+      gl.uniform1f(moteP.u('uP'), pe);
+      gl.uniform1i(moteP.u('uTreeMotes'), TREE_MOTE_SHARE);
+      gl.uniform1i(moteP.u('uNodeCount'), trData.nodeCount);
+      gl.uniform2f(moteP.u('uLanternWorld'), lanternWorld[0], lanternWorld[1]);
+      gl.uniform1f(moteP.u('uLanternActive'), lanternActive);
+      gl.drawArrays(gl.POINTS, 0, N_MOTES);
+
+      // 4. Draw lantern trails and greedy loop curves
+      if (trailCurveCount > 0) {
+        gl.bindTexture(gl.TEXTURE_2D, trailTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TRAIL_W, TRAIL_H, gl.RGBA, gl.FLOAT, trailData);
+        gl.useProgram(trailP);
+        bindTex(gl, 0, trailTex);
+        gl.uniform1i(trailP.u('uTrailTex'), 0);
+        gl.uniform2f(trailP.u('uRes'), W, H);
+        gl.uniform2f(trailP.u('uPar'), par[0], par[1]);
+        gl.uniform1f(trailP.u('uScale'), scale);
+        gl.uniform1f(trailP.u('uUnit'), unit);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TRAIL_SEGS * 2 + 2, trailCurveCount);
+      }
+
+      // 5. Draw fork jewels, lantern orb, greedy comet
+      if (nodeSparkCount > 0) {
+        gl.bindTexture(gl.TEXTURE_2D, nodeSparkTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SPARK_W, SPARK_H, gl.RGBA, gl.FLOAT, nodeSparkData);
+        gl.useProgram(nodeSparkP);
+        bindTex(gl, 0, nodeSparkTex);
+        gl.uniform1i(nodeSparkP.u('uSparkTex'), 0);
+        gl.uniform2f(nodeSparkP.u('uRes'), W, H);
+        gl.uniform2f(nodeSparkP.u('uPar'), par[0], par[1]);
+        gl.uniform1f(nodeSparkP.u('uScale'), scale);
+        gl.uniform1f(nodeSparkP.u('uUnit'), unit);
+        gl.uniform1f(nodeSparkP.u('uTime'), still ? 0 : time);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nodeSparkCount);
+      }
+
+      // 6. Crisp luminous serif token glyphs (Prompt + chosen words + major unchosen forks)
+      resetGlyphs();
+      const safeBounds = [
+        -W * 0.48 + (coarse ? 44 * unit : 78 * unit), // keep clear of left bead
+        -H * 0.325,                                   // keep safely above bottom 15% captions & spark
+        W * 0.48,
+        H * 0.46
+      ];
+      // Reserve small box around the back link and primary spark core so labels never sit on them
+      placedBoxes.push([-W * 0.5, H * 0.40, -W * 0.5 + 150 * unit, H * 0.5]);
+      const spW = spark.world(W, H, scale);
+      const spPx = [spW[0] * scale, spW[1] * scale];
+      placedBoxes.push([spPx[0] - 26 * unit, spPx[1] - 26 * unit, spPx[0] + 26 * unit, spPx[1] + 26 * unit]);
+
+      // 6a. Prompt header above root
+      const promptSize = (xform.portrait ? 20 : 25) * unit;
+      const promptY = rootW[1] * scale + (xform.portrait ? 48 : 42) * unit;
+      const maxPromptW = W * (xform.portrait ? 0.82 : 0.78);
+      pushWrappedSentence(pr.text, rootW[0] * scale, promptY, promptSize, maxPromptW, [0.88, 0.93, 1.15], 0.92);
+
+      if (greedyMode && greedySpiral) {
+        // 6b. Greedy loop repeating cycle tokens arranged outside the golden ring
+        const loopSz = (xform.portrait ? 15 : 18) * unit;
+        for (let k = 0; k < greedySpiral.period; k++) {
+          const i = greedySpiral.lStart + k;
+          if (i >= pr.greedy.display.length) break;
+          const ang = Math.PI * 0.5 - (k / greedySpiral.period) * Math.PI * 2;
+          const wx = greedySpiral.centerX + Math.cos(ang) * greedySpiral.rx * 1.24;
+          const wy = greedySpiral.centerY + Math.sin(ang) * greedySpiral.ry * 1.24;
+          const [px, py] = worldToPx(wx, wy, -0.06, 0.92, scale, par, unit);
+          const word = cleanTokDisplay(pr.greedy.display[i]);
+          const cs = Math.cos(ang);
+          const align = Math.abs(cs) < 0.22 ? 'center' : (cs > 0 ? 'left' : 'right');
+          pushWordLabel(word, px, py, loopSz, [1.42, 1.08, 0.56], 0.94, align, 5, true, safeBounds);
+        }
+        // Lead-in tokens along the greedy tree prefix (when loopStart > 0)
+        for (let i = 0; i < Math.min(greedySpiral.lStart, greedySpiral.startIdx); i++) {
+          const pt = greedySpiral.tokenPts[i];
+          const [px, py] = worldToPx(pt[0], pt[1], -0.06, 0.92, scale, par, unit);
+          const word = cleanTokDisplay(pr.greedy.display[i]);
+          pushWordLabel(word, px + 14 * unit, py, loopSz * 0.92, [1.22, 0.96, 0.55], 0.82, 'left', 5, true, safeBounds);
+        }
+      } else {
+        // 6c. Active lantern chosen tokens along the descending path
+        const chosenSet = new Set();
+        const chosenSz = (xform.portrait ? 16 : 19.5) * unit;
+        if (activeLantern) {
+          const nodes = activeLantern.nodes;
+          const progSteps = activeLantern.anim * Math.max(1, nodes.length - 1);
+          const chosenWords = [];
+          for (let s = 1; s < nodes.length; s++) {
+            const nd = nodes[s];
+            chosenSet.add(nd);
+            const reveal = smoothstep(s - 1.15, s - 0.15, progSteps);
+            if (reveal < 0.05) continue;
+            const wPos = treeToWorldJS(lay.xs[nd], lay.ys[nd], lay.dep[nd] / 6.0, still ? 0 : time, swayAmt, hash01(nd), xform);
+            const [px, py] = worldToPx(wPos[0], wPos[1], -0.05, 0.92, scale, par, unit);
+            const tokStr = cleanTokDisplay(data.vocabDisplay[trData.tok[nd]]);
+            chosenWords.push(cleanRawToken(data.vocab[trData.tok[nd]]));
+            const alignRight = wPos[0] < 0 && s > 1;
+            const isLeaf = s === nodes.length - 1;
+            const xPush = (alignRight ? -1 : 1) * (isLeaf ? 20 : 11) * unit;
+            const yPush = isLeaf ? -8 * unit : 4 * unit;
+            pushWordLabel(tokStr, px + xPush, py + yPush, chosenSz, [1.42, 1.14, 0.68], 0.96 * reveal, alignRight ? 'right' : 'left', 5, true, safeBounds);
+          }
+
+          // Readable continuation sentence just beneath the canopy, safely clear of spark & captions
+          if (chosenWords.length > 0 && activeLantern.anim > 0.35) {
+            const contText = chosenWords.join('').trim();
+            const contY = (xform.portrait ? -0.52 : -0.64) * scale;
+            const contSz = (xform.portrait ? 17 : 20) * unit;
+            const contAlpha = smoothstep(0.35, 0.85, activeLantern.anim) * 0.92;
+            pushWordLabel(`"${contText}"`, 0, contY, contSz, [1.32, 1.08, 0.66], contAlpha, 'center', 5, false);
+          }
+        }
+
+        // 6d. Major fork alternatives ("words not said"): all 8 depth-1 nodes, then prominent depth 2 & 3 forks
+        const candidates = [];
+        for (let r = 0; r < 8; r++) {
+          const nd = 1 + r;
+          if (!chosenSet.has(nd)) candidates.push({ nd, depth: 1, score: 10 + localProb[nd] });
+        }
+        // Add top depth-2 and depth-3 nodes sorted by cumulative probability
+        const offs = trData.levelOffsets;
+        const d23 = [];
+        for (let nd = offs[2]; nd < offs[4]; nd++) {
+          if (chosenSet.has(nd)) continue;
+          const p = cumProb[nd];
+          if (p > 0.0025 || (inNucleus[nd] === 0 && rawCumProb[nd] > 0.015)) {
+            d23.push({ nd, depth: lay.dep[nd], score: p + (inNucleus[nd] ? 0.02 : 0) });
+          }
+        }
+        d23.sort((a, b) => b.score - a.score);
+        for (let i = 0; i < Math.min(48, d23.length); i++) candidates.push(d23[i]);
+
+        for (let i = 0; i < candidates.length; i++) {
+          const { nd, depth } = candidates[i];
+          const wPos = treeToWorldJS(lay.xs[nd], lay.ys[nd], depth / 6.0, still ? 0 : time, swayAmt, hash01(nd), xform);
+          const [px, py] = worldToPx(wPos[0], wPos[1], 0.08, 0.72, scale, par, unit);
+          const word = cleanTokDisplay(data.vocabDisplay[trData.tok[nd]]);
+          const pLoc = localProb[nd], pCum = cumProb[nd];
+          const active = inNucleus[nd] > 0;
+          const bright = active
+            ? (depth === 1 ? (0.28 + 0.85 * Math.pow(pLoc, 0.55)) : clamp01(Math.pow(pCum, 0.42) * 1.45))
+            : 0.16;
+          const sz = (depth === 1 ? (xform.portrait ? 14.5 : 17.5) : (xform.portrait ? 12.5 : 14.5)) * unit;
+          const col = active ? [0.54, 0.78, 1.25] : [0.28, 0.38, 0.65];
+          const yStagger = (depth === 1 && (nd & 1)) ? 13 * unit : (depth === 1 ? -11 * unit : 0);
+          pushWordLabel(word, px, py + yStagger, sz, col, clamp01(bright), 'center', 6, true, safeBounds);
+        }
+      }
+
+      if (glyphCount > 0) {
+        gl.bindTexture(gl.TEXTURE_2D, glyphDataTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GLYPH_W, GLYPH_H, gl.RGBA, gl.FLOAT, glyphData);
+        gl.useProgram(glyphP);
+        bindTex(gl, 0, glyphDataTex);
+        bindTex(gl, 1, atlasTex);
+        gl.uniform1i(glyphP.u('uGlyphData'), 0);
+        gl.uniform1i(glyphP.u('uAtlas'), 1);
+        gl.uniform2f(glyphP.u('uRes'), W, H);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, glyphCount);
+      }
+    }
+
+    // 7. Protagonist sparks: Temperature vertical spark & Left-edge Top-p bead
+    spark.draw(gl, { res, unit, time: still ? 0 : time });
+    bead.draw(gl, { res, unit, time: still ? 0 : time, size: 125 });
+
+    // 8. Kit HDR composite (bloom, halation, subtle rays, vignette, grain)
+    const focGlow = greedyMode ? 0.5 : hotFog;
+    glow.finish({
+      exposure: 1.0,
+      bloom: 0.58 + 0.14 * (1 - focGlow),
+      halation: 0.34,
+      rays: 0.025,
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
+  }
+});
+
+Object.defineProperties(sketch, {
+  T: { get: () => 0.05 + 1.95 * spark.p, enumerable: true },
+  topP: { get: () => 0.1 + 0.9 * bead.p, enumerable: true },
+  prompt: { get: () => promptIdx, enumerable: true },
+  greedy: { get: () => greedyMode, enumerable: true },
+  lanternCount: { get: () => lanternCounter, enumerable: true }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The duel — GANs</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Training time" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  A GAN trains a generator to fool a discriminator and the discriminator to catch it. At the ideal equilibrium the generated distribution matches the data; in practice training can collapse onto a few modes. Both runs here are real training runs with fixed seeds. Tag: exact.
+</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, drawFS } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, params } = createGL('#c');
+const N = coarse ? 36864 : 65536;
+const NP = coarse ? 2048 : 4096;       // points drawn per cloud
+const REAL_PER = 6, FAKE_PER = 8;      // motes per real / forged point
+const NR = NP * REAL_PER, NF = NP * FAKE_PER;
+const GRID = 64, NCP = 200, PTS = 4096;
+const GMIN = -1.6, GMAX = 1.6;
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas);
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions({
+  start: 'A forger and a detective, learning together.',
+  duel: "The forger's points try to pass as real. The detective's glow marks what looks fake.",
+  collapse: 'The forger found one place the detective trusts, and put everything there.',
+  good: 'When neither can improve, the forgeries cover every real cluster, and the glow is even.'
+});
+
+// ---------- data (X1) ----------
+function b64(s) { const a = atob(s), u = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) u[i] = a.charCodeAt(i); return u; }
+function decodePts(s, scale = 1000) {
+  const u = b64(s), dv = new DataView(u.buffer, u.byteOffset, u.byteLength), out = new Float32Array(u.byteLength / 2);
+  for (let i = 0; i < out.length; i++) out[i] = dv.getInt16(i * 2, true) / scale;
+  return out;
+}
+
+let run = params.get('run') === 'good' ? 'good' : 'collapse';
+let loaded = false, loadToken = 0;
+const realTex = gl.createTexture(), fakeTex = gl.createTexture(), discTex = gl.createTexture();
+
+function setupTex(tex, target, filter) {
+  gl.bindTexture(target, tex);
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+
+async function loadRun(name) {
+  const tok = ++loadToken; loaded = false;
+  const d = await (await fetch(`../data/gan-${name}.json`)).json();
+  if (tok !== loadToken) return;
+  const real = decodePts(d.realData.ptsB64, d.pointScale);
+  const fake = new Float32Array(NCP * PTS * 2), disc = new Uint8Array(NCP * GRID * GRID);
+  for (let c = 0; c < NCP; c++) {
+    fake.set(decodePts(d.checkpoints[c].ptsB64, d.pointScale), c * PTS * 2);
+    disc.set(b64(d.checkpoints[c].discB64), c * GRID * GRID);
+  }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  setupTex(realTex, gl.TEXTURE_2D, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, GRID, GRID, 0, gl.RG, gl.FLOAT, real);
+  setupTex(fakeTex, gl.TEXTURE_2D_ARRAY, gl.NEAREST);
+  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RG32F, GRID, GRID, NCP, 0, gl.RG, gl.FLOAT, fake);
+  setupTex(discTex, gl.TEXTURE_2D_ARRAY, gl.LINEAR);
+  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, GRID, GRID, NCP, 0, gl.RED, gl.UNSIGNED_BYTE, disc);
+  run = name; loaded = true;
+}
+
+addEventListener('keydown', e => {
+  if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    const next = run === 'collapse' ? 'good' : 'collapse';
+    const u = new URL(location.href); u.searchParams.set('run', next); history.replaceState(null, '', u);
+    loadRun(next);
+  }
+});
+
+// ---------- the detective's field: faint, cool where it believes "real", warm where "fake" ----------
+const fieldP = prog(gl, FS_VS, head() + `
+in vec2 vUv;
+uniform vec2 uRes; uniform float uScale, uCp, uAlpha; uniform sampler2DArray uDisc;
+out vec4 o;
+float dAt(vec2 uv, int l){ return texture(uDisc, vec3(uv, float(l))).r; }
+void main(){
+  vec2 w = (vUv - 0.5) * uRes / uScale;
+  vec2 uv = (w - ${GMIN.toFixed(1)}) / ${(GMAX - GMIN).toFixed(1)};
+  vec2 e = min(uv, 1.0 - uv);
+  float edge = smoothstep(0.0, 0.10, min(e.x, e.y)) * smoothstep(1.45, 0.75, length(w));
+  int l0 = int(floor(uCp)), l1 = min(l0 + 1, ${NCP - 1});
+  float d = mix(dAt(uv, l0), dAt(uv, l1), fract(uCp));
+  float warm = smoothstep(0.56, 0.20, d);
+  float cool = smoothstep(0.40, 0.62, d);
+  vec3 col = vec3(1.0, 0.42, 0.12) * warm * 0.050 + vec3(0.10, 0.38, 0.95) * cool * 0.040;
+  o = vec4(col * edge * uAlpha, 1.0);
+}`);
+
+// ---------- motes: real (amber), forged (violet), dust ----------
+const moteP = prog(gl, head() + MOTE_LIB + LENS_GLSL + `
+uniform float uScale, uCp, uTime, uMove; uniform vec2 uPar;
+uniform sampler2D uReal; uniform sampler2DArray uFake;
+vec2 gauss(int id, int k){
+  float a = max(1e-6, rnd(id, k)), b = rnd(id, k + 1);
+  return sqrt(-2.0 * log(a)) * vec2(cos(6.2831853 * b), sin(6.2831853 * b));
+}
+void main(){
+  int id = gl_VertexID;
+  float h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  vec2 pos; float foc; vec3 col; float rF, rS;
+  float z = h3 * 2.0 - 1.0;
+  if (id < ${NR}) {
+    int pt = id / ${REAL_PER};
+    pos = texelFetch(uReal, ivec2(pt & 63, pt >> 6), 0).rg + gauss(id, 10) * 0.011;
+    pos += uMove * 0.0035 * vec2(sin(uTime * 0.6 + h2 * 40.0), cos(uTime * 0.5 + h4 * 40.0));
+    foc = 0.92; rF = 7.0; rS = 1.5 + 0.8 * h4 * h4;
+    col = vec3(1.0, 0.60, 0.16) * (0.55 + 0.4 * h2);
+  } else if (id < ${NR + NF}) {
+    int j = id - ${NR}, pt = j / ${FAKE_PER};
+    int l0 = int(floor(uCp)), l1 = min(l0 + 1, ${NCP - 1});
+    vec2 a = texelFetch(uFake, ivec3(pt & 63, pt >> 6, l0), 0).rg;
+    vec2 b = texelFetch(uFake, ivec3(pt & 63, pt >> 6, l1), 0).rg;
+    pos = mix(a, b, fract(uCp)) + gauss(id, 10) * 0.008;
+    pos += uMove * 0.0025 * vec2(sin(uTime * 0.7 + h2 * 40.0), cos(uTime * 0.6 + h4 * 40.0));
+    foc = 0.95; rF = 7.0; rS = 1.4 + 0.7 * h4 * h4;
+    col = vec3(0.42, 0.33, 1.06) * (0.6 + 0.4 * h2);
+  } else {
+    int j = id - ${NR + NF};
+    vec2 g = vec2(rnd(id, 0), rnd(id, 1)) * 2.0 - 1.0;
+    pos = g * vec2(1.7, 1.2) + uMove * 0.02 * vec2(sin(uTime * 0.12 + h2 * 30.0), cos(uTime * 0.1 + h4 * 30.0));
+    foc = 0.15 + 0.25 * h4; rF = 10.0 + 22.0 * h2 * h2; rS = 1.5;
+    col = mix(vec3(0.05, 0.09, 0.30), vec3(0.20, 0.12, 0.38), h3) * 0.9;
+  }
+  mote(lens(pos, z, foc, uScale, uPar, uUnit), foc, rF, rS, col);
+}`, MOTE_FS);
+
+// ---------- frame ----------
+let lastKey = '';
+function frame({ dt, time, still }) {
+  const p = spark.step(dt, { reduced, still });
+  const par = lens.step(dt);
+  const { res, scale: s0, unit } = glow.begin();
+  const scale = s0 * 0.36 / 0.44;
+  const cp = Math.min(NCP - 1, p * (NCP - 1));
+  const move = (reduced || still) ? 0 : 1;
+
+  let key = 'start';
+  if (p >= 0.82) key = run === 'collapse' ? 'collapse' : 'good';
+  else if (time > 3 || p > 0.02) key = 'duel';
+  if (key !== lastKey) { lastKey = key; say(key); }
+
+  sky.draw({ p: 0, time, unit, res, night: [[0.004, 0.006, 0.03], [0.0, 0.002, 0.012]], stars: 0.9975, horizon: 0 });
+
+  if (loaded) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(fieldP);
+    gl.uniform2f(fieldP.u('uRes'), res[0], res[1]); gl.uniform1f(fieldP.u('uScale'), scale);
+    gl.uniform1f(fieldP.u('uCp'), cp); gl.uniform1f(fieldP.u('uAlpha'), 1);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, discTex); gl.uniform1i(fieldP.u('uDisc'), 0);
+    drawFS(gl);
+
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 0.20 });
+    gl.uniform1f(moteP.u('uScale'), scale); gl.uniform1f(moteP.u('uCp'), cp);
+    gl.uniform1f(moteP.u('uTime'), time); gl.uniform1f(moteP.u('uMove'), move);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, realTex); gl.uniform1i(moteP.u('uReal'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, fakeTex); gl.uniform1i(moteP.u('uFake'), 1);
+    gl.drawArrays(gl.POINTS, 0, N);
+  }
+  spark.draw(gl, { res, unit, time });
+  glow.finish({ bloom: 0.6, rays: 0, halation: 0.25, grain: (reduced || still) ? 0 : 0.035, time });
+}
+
+runPage({ spark, frame, ready: () => loaded });
+loadRun(run);
+</script>
+</body>
+</html>

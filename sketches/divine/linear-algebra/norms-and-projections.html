@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Norms and projections: a flood in a city</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Flood source. Drag to move the water source; press M or tap the sky to switch between open water, streets, and king's moves." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  <div>A norm is a way of measuring distance; its unit ball is the shape the flood fills. The closest point on a line is where the growing ball first touches it. For the ordinary norm that point is the orthogonal projection; for the L1 norm it is a corner, which is why L1 penalties pick sparse answers. <em>Tag: exact (king's moves: an analogue of the max norm).</em></div>
+</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, params } = createGL('#c');
+const SIDE = coarse ? 192 : 256;
+const N = SIDE * SIDE;
+
+const CANAL_ANGLE = (25 * Math.PI) / 180;
+const CANAL_N = [Math.cos(CANAL_ANGLE), Math.sin(CANAL_ANGLE)];
+const CANAL_C = -0.55;
+const GROWTH_RATE = 0.35;
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions('#cap', {
+  start: 'Water spreads from where you hold it.',
+  q2: 'In open water it spreads in circles: the ordinary distance.',
+  q1: 'Along the streets it must go around the blocks: a diamond, the distance a taxi counts.',
+  qinf: 'Free to cut corners at no extra cost, it fills squares.',
+  touch2: 'The first place it reaches the canal is the closest point: the projection, at a right angle.',
+  touch1: 'The diamond touches first at a corner, where only one direction changed. That is why this distance makes answers sparse.'
+});
+
+const parseNorm = v => {
+  if (!v) return 2;
+  const s = String(v).toLowerCase();
+  if (s === '1') return 1;
+  if (s === 'inf' || s === 'infinity' || s === '∞') return Infinity;
+  return 2;
+};
+
+let normQ = parseNorm(params.get('norm'));
+const modeOf = q => (q === 2 ? 0 : q === 1 ? 1 : 2);
+const nextNorm = q => (q === 2 ? 1 : q === 1 ? Infinity : 2);
+
+function touchInfo(sx, sy, q) {
+  const [nx, ny] = CANAL_N;
+  const signed = nx * sx + ny * sy - CANAL_C;
+  if (q === 2) {
+    return { dist: Math.abs(signed), touch: [sx - signed * nx, sy - signed * ny] };
+  }
+  if (q === 1) {
+    const ax = Math.abs(nx), ay = Math.abs(ny);
+    const nInf = Math.max(ax, ay);
+    const touch = ax >= ay ? [sx - signed / nx, sy] : [sx, sy - signed / ny];
+    return { dist: Math.abs(signed) / nInf, touch };
+  }
+  const n1 = Math.abs(nx) + Math.abs(ny);
+  return {
+    dist: Math.abs(signed) / n1,
+    touch: [sx - (signed / n1) * Math.sign(nx), sy - (signed / n1) * Math.sign(ny)]
+  };
+}
+
+function worldToNorm(wx, wy) {
+  const W = glow.width || 1280, H = glow.height || 800, scale = glow.scale || Math.min(W, H) * 0.44;
+  return [clamp01(0.5 + (wx * scale) / W), clamp01(0.5 - (wy * scale) / H)];
+}
+
+let tau = 0;
+let touched = false;
+let flash = 0;
+let touchAt = 0;
+let modeChangedAt = -10000;
+let userMoved = false;
+
+const INIT_P = 0.60; // (-0.8 + 1.6 * 0.60, 0.35) = (0.16, 0.35), clear of the canal so the flood runs first
+
+const spark = createSpark(canvas, {
+  axis: 'xy',
+  init: INIT_P,
+  path: p => worldToNorm(-0.8 + 1.6 * p, 0.35),
+  onDown() { userMoved = true; }
+});
+
+// Detect quick sky taps (away from the spark) to cycle the norm without yanking the spark
+let tapState = null;
+canvas.addEventListener('pointerdown', e => {
+  const r = canvas.getBoundingClientRect();
+  const lx = e.clientX - r.left, ly = e.clientY - r.top;
+  const sx = spark.x * r.width, sy = spark.y * r.height;
+  const near = Math.hypot(lx - sx, ly - sy) < Math.min(80, Math.min(r.width, r.height) * 0.18);
+  tapState = {
+    x: lx, y: ly, time: performance.now(), near,
+    savedP: spark.pT, savedXY: [spark.x, spark.y], moved: false
+  };
+}, { capture: true });
+
+canvas.addEventListener('pointermove', e => {
+  if (!tapState) return;
+  const r = canvas.getBoundingClientRect();
+  if (Math.hypot(e.clientX - r.left - tapState.x, e.clientY - r.top - tapState.y) > 8) tapState.moved = true;
+}, { capture: true });
+
+const endTap = e => {
+  if (!tapState) return;
+  const t = tapState;
+  tapState = null;
+  if (!t.near && !t.moved && performance.now() - t.time < 320) {
+    spark.set(t.savedP, t.savedXY);
+    cycleNorm();
+  }
+};
+canvas.addEventListener('pointerup', endTap, { capture: true });
+canvas.addEventListener('pointercancel', () => { tapState = null; }, { capture: true });
+
+function cycleNorm() {
+  normQ = nextNorm(normQ);
+  const [sx, sy] = spark.world(glow.width, glow.height, glow.scale);
+  const info = touchInfo(sx, sy, normQ);
+  tau = Math.min(tau, info.dist);
+  touched = tau >= info.dist - 1e-4;
+  if (touched) {
+    tau = info.dist;
+    flash = reduced ? 0 : 0.75;
+    touchAt = performance.now();
+  }
+  modeChangedAt = performance.now();
+}
+
+addEventListener('keydown', e => {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) {
+    e.preventDefault();
+    cycleNorm();
+  }
+});
+
+const cityP = prog(gl, FS_VS, head() + `
+in vec2 vUv;
+uniform vec2 uRes, uN, uTouch;
+uniform float uScale, uTime, uC, uTouched, uStill;
+out vec4 o;
+
+float h12(vec2 p){
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+void main(){
+  vec2 w = (gl_FragCoord.xy - 0.5 * uRes) / uScale;
+  float sd = dot(uN, w) - uC;
+  float ad = abs(sd);
+
+  // Street grid of spacing 0.08
+  float sp = 0.08;
+  vec2 cell = floor(w / sp);
+  vec2 f = fract(w / sp) - 0.5;
+  vec2 b = abs(f) * sp;
+  float dEdge = max(b.x, b.y);
+
+  // City blocks (dark rectangles) separated by avenues
+  float inBlock = 1.0 - smoothstep(0.0305, 0.0325, dEdge);
+  float curb = smoothstep(0.0298, 0.0312, dEdge) * (1.0 - smoothstep(0.0322, 0.0338, dEdge));
+  float canalSetback = smoothstep(0.021, 0.030, ad);
+  inBlock *= canalSetback;
+  curb *= canalSetback;
+
+  // Faint lit windows inside blocks
+  float bh = h12(cell + 17.3);
+  vec2 wf = (f + 0.37) / 0.74 * 5.0;
+  vec2 wi = floor(wf);
+  vec2 wp = fract(wf) - 0.5;
+  float insideGrid = step(0.0, wi.x) * step(wi.x, 4.0) * step(0.0, wi.y) * step(wi.y, 4.0);
+  float winMask = (1.0 - smoothstep(0.22, 0.32, max(abs(wp.x), abs(wp.y)))) * insideGrid * inBlock;
+  float wh = h12(cell * 19.1 + wi * 3.7);
+  float lit = step(0.84 - 0.06 * bh, wh) * winMask;
+  vec3 winCol = mix(vec3(0.30, 0.20, 0.09), vec3(0.14, 0.22, 0.34), step(0.95, wh)) * 0.20;
+
+  // Streets vs dark city blocks
+  vec3 streetCol = vec3(0.008, 0.011, 0.025);
+  vec3 blockCol = vec3(0.0025, 0.0032, 0.009) * (0.85 + 0.3 * bh);
+  vec3 col = mix(streetCol, blockCol, inBlock);
+  col += vec3(0.014, 0.020, 0.042) * curb;
+  col += winCol * lit;
+
+  // Canal: 0.04 wide band along n . x = c
+  float inCanal = 1.0 - smoothstep(0.0192, 0.0208, ad);
+  float bankRim = smoothstep(0.0185, 0.0202, ad) * (1.0 - smoothstep(0.0218, 0.0242, ad));
+  vec2 tangent = vec2(-uN.y, uN.x);
+  float tCoord = dot(w, tangent);
+  float rip = 0.5 + 0.5 * sin(tCoord * 48.0 + uTime * 1.2 * (1.0 - uStill)) * sin(sd * 230.0 - uTime * 0.9 * (1.0 - uStill));
+  vec3 canalCol = vec3(0.002, 0.009, 0.022) + vec3(0.010, 0.042, 0.068) * rip * 0.55;
+  float touchGlow = exp(-length(w - uTouch) * 4.5) * uTouched;
+  canalCol += vec3(0.04, 0.38, 0.46) * touchGlow * 0.55;
+
+  col = mix(col, canalCol, inCanal);
+  col += (vec3(0.045, 0.13, 0.20) + vec3(0.06, 0.38, 0.45) * touchGlow) * bankRim;
+
+  // Keep sky stars subtly visible in open avenues and dark water
+  float alpha = mix(0.84, 0.96, max(inBlock, inCanal));
+  o = vec4(col, alpha);
+}`);
+
+const moteP = prog(gl, head() + MOTE_LIB + LENS_GLSL + `
+uniform vec2 uSource, uHalfW, uPar;
+uniform float uScale, uTau, uTime, uStill;
+uniform int uSide, uMode;
+
+float normDist(vec2 d){
+  vec2 a = abs(d);
+  if(uMode == 0) return length(a);
+  if(uMode == 1) return a.x + a.y;
+  return max(a.x, a.y);
+}
+
+void main(){
+  int id = gl_VertexID;
+  int ix = id % uSide;
+  int iy = id / uSide;
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  vec2 uvGrid = (vec2(float(ix), float(iy)) + 0.5 + (vec2(h0, h1) - 0.5) * 0.85) / float(uSide);
+  vec2 pos = (uvGrid * 2.0 - 1.0) * uHalfW;
+
+  float d = normDist(pos - uSource);
+  if(d >= uTau || uTau <= 1e-4){
+    gl_Position = vec4(9.0, 9.0, 0.0, 1.0);
+    gl_PointSize = 0.0;
+    vCol = vec3(0.0); vFocus = 1.0; vNorm = 1.0;
+    return;
+  }
+
+  float rim = smoothstep(max(0.0, uTau - 0.03), max(0.0005, uTau - 0.003), d);
+  float edge = 1.0 - smoothstep(max(0.0, uTau - 0.003), uTau, d);
+  float level = mix(0.40, 1.0, rim) * edge;
+
+  vec3 cyan = vec3(0.07, 0.71, 0.77);
+  vec3 col = mix(cyan, vec3(0.48, 0.94, 1.0), rim * rim * 0.25) * level * (0.84 + 0.34 * h2);
+  col *= 1.0 + (1.0 - uStill) * 0.09 * sin(uTime * 3.0 - d * 36.0 + h3 * 6.28318);
+
+  float foc = mix(0.68, 0.94, rim);
+  float rF = 5.0 + 7.0 * h4;
+  float rS = 1.65 + 1.35 * h4 * h4;
+  vec2 px = lens(pos, (h3 - 0.5) * 0.25, foc, uScale, uPar, uUnit);
+  mote(px, foc, rF, rS, col);
+}`, MOTE_FS);
+
+const overlayP = prog(gl, FS_VS, head() + `
+in vec2 vUv;
+uniform vec2 uRes, uSource, uTouch, uN;
+uniform float uScale, uUnit, uTau, uTouched, uFlash, uTime, uStill;
+uniform int uMode;
+out vec4 o;
+
+float normDist(vec2 d){
+  vec2 a = abs(d);
+  if(uMode == 0) return length(a);
+  if(uMode == 1) return a.x + a.y;
+  return max(a.x, a.y);
+}
+
+float sdSeg(vec2 p, vec2 a, vec2 b){
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+void main(){
+  vec2 w = (gl_FragCoord.xy - 0.5 * uRes) / uScale;
+  float px = 1.0 / uScale;
+  vec3 col = vec3(0.0);
+
+  // Subtle luminous front filament right along ||x - s||_q = tau
+  if(uTau > 0.004){
+    float df = abs(normDist(w - uSource) - uTau);
+    float fil = exp(-pow(df / (1.8 * px), 2.0)) * 0.34 + exp(-df / (7.0 * px)) * 0.07;
+    col += vec3(0.14, 0.85, 0.92) * fil;
+  }
+
+  // Projection / path line from source s to first-touch point t, plus right-angle mark for q = 2
+  if(uTouched > 0.01){
+    float dLine = sdSeg(w, uSource, uTouch);
+    float line = exp(-pow(dLine / (1.7 * px), 2.0)) * 0.95 + exp(-dLine / (6.5 * px)) * 0.20;
+    col += vec3(0.55, 0.92, 1.0) * line * uTouched;
+
+    float len = length(uSource - uTouch);
+    if(uMode == 0 && len > 0.025){
+      vec2 uPerp = (uSource - uTouch) / len;
+      vec2 uPar = vec2(-uN.y, uN.x);
+      float mSize = min(0.056, len * 0.45);
+      vec2 p1 = uTouch + uPar * mSize;
+      vec2 p2 = p1 + uPerp * mSize;
+      vec2 p3 = uTouch + uPerp * mSize;
+      float dMark = min(sdSeg(w, p1, p2), sdSeg(w, p2, p3));
+      float mark = exp(-pow(dMark / (1.5 * px), 2.0)) * 1.2 + exp(-dMark / (4.0 * px)) * 0.20;
+      col += vec3(0.85, 0.98, 1.0) * mark * uTouched;
+    }
+
+    // Touch point beacon + impact flash (in reference pixels)
+    vec2 dRef = (w - uTouch) * (uScale / uUnit);
+    float dt = length(dRef);
+    float pulse = 1.0 + (1.0 - uStill) * 0.10 * sin(uTime * 3.4);
+    float core = exp(-dt * dt * 0.065) * (2.5 + uFlash * 3.2);
+    float halo = (0.38 + uFlash * 0.85) / (1.0 + dt * dt * 0.016);
+    vec2 qv = dRef / 46.0;
+    float star = exp(-abs(qv.x) * 28.0) * exp(-abs(qv.y) * 3.6) + exp(-abs(qv.y) * 28.0) * exp(-abs(qv.x) * 3.6);
+    star *= (0.55 + uFlash * 1.4);
+
+    vec3 beacon = mix(vec3(0.18, 0.88, 0.95), vec3(1.0, 0.96, 0.86), clamp(core * 0.45, 0.0, 1.0));
+    col += (beacon * (core + halo) + vec3(0.75, 0.97, 1.0) * star) * pulse * uTouched;
+
+    if(uFlash > 0.01){
+      float rRing = (1.0 - uFlash) * 0.24;
+      float dRing = abs(length(w - uTouch) - rRing);
+      float ring = exp(-pow(dRing / (2.6 * px), 2.0)) * uFlash * 1.6;
+      col += vec3(0.45, 0.95, 1.0) * ring;
+    }
+  }
+
+  o = vec4(col, 1.0);
+}`);
+
+let prevTouchDist = 0;
+
+const sketch = runPage({
+  spark,
+  extra: {
+    setNorm(v) { normQ = parseNorm(v); }
+  },
+  set(p) {
+    const wx = -0.8 + 1.6 * p, wy = 0.35;
+    spark.set(p, worldToNorm(wx, wy));
+    const info = touchInfo(wx, wy, normQ);
+    tau = info.dist;
+    prevTouchDist = info.dist;
+    touched = true;
+    flash = 0;
+    touchAt = performance.now();
+  },
+  frame({ now, dt, time, still }) {
+    spark.step(dt, { reduced, still, now });
+    const par = lens.step(dt);
+    const { W, H, res, scale, unit } = glow.begin();
+
+    const [sx, sy] = spark.world(W, H, scale);
+    const info = touchInfo(sx, sy, normQ);
+
+    // Moving the source restarts flood from current tau shrunk to new touch distance if smaller
+    if (Math.abs(info.dist - prevTouchDist) > 1e-4) {
+      tau = Math.min(tau, info.dist);
+      touched = tau >= info.dist - 1e-4;
+      if (touched) {
+        tau = info.dist;
+        touchAt = now;
+      }
+      prevTouchDist = info.dist;
+    }
+
+    if (reduced) {
+      tau = info.dist;
+      if (!touched) { touched = true; touchAt = now; }
+      flash = 0;
+    } else if (!touched) {
+      tau = Math.min(info.dist, tau + GROWTH_RATE * dt);
+      if (tau >= info.dist - 1e-4) {
+        tau = info.dist;
+        touched = true;
+        flash = 1.0;
+        touchAt = now;
+      }
+    } else {
+      tau = info.dist;
+    }
+
+    if (flash > 0) flash = Math.max(0, flash - dt * 1.15);
+
+    // Captions: start -> medium line on mode switch -> touch line on impact
+    const recentModeSwitch = now - modeChangedAt < 3400;
+    if (!touched && !userMoved && now - modeChangedAt > 3400 && time < 3.6) {
+      say('start');
+    } else if (!touched || recentModeSwitch) {
+      say(normQ === 2 ? 'q2' : normQ === 1 ? 'q1' : 'qinf');
+    } else {
+      say(normQ === 2 ? 'touch2' : normQ === 1 ? 'touch1' : 'qinf');
+    }
+
+    // 1. Night sky with subtle cyan arrival glow once touched
+    sky.draw({
+      p: touched ? 0.55 : 0.08,
+      time: (reduced || still) ? 0 : time,
+      unit, res,
+      arrival: [0.07, 0.71, 0.77],
+      horizon: [0.07, 0.71, 0.77, touched ? 0.03 : 0.008]
+    });
+
+    // 2. City street grid, dark blocks with faint lit windows, and dark 0.04 canal
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(cityP);
+    gl.uniform2f(cityP.u('uRes'), W, H);
+    gl.uniform2f(cityP.u('uN'), CANAL_N[0], CANAL_N[1]);
+    gl.uniform2f(cityP.u('uTouch'), info.touch[0], info.touch[1]);
+    gl.uniform1f(cityP.u('uScale'), scale);
+    gl.uniform1f(cityP.u('uTime'), (reduced || still) ? 0 : time);
+    gl.uniform1f(cityP.u('uC'), CANAL_C);
+    gl.uniform1f(cityP.u('uTouched'), touched ? 1 : 0);
+    gl.uniform1f(cityP.u('uStill'), (reduced || still) ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 3. 65,536 (36,864 phone) water motes inside ||x - s||_q < tau
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1.45 });
+    const halfWX = (W * 0.5 / scale) * 1.03;
+    const halfWY = (H * 0.5 / scale) * 1.03;
+    gl.uniform2f(moteP.u('uSource'), sx, sy);
+    gl.uniform2f(moteP.u('uHalfW'), halfWX, halfWY);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.uniform1f(moteP.u('uScale'), scale);
+    gl.uniform1f(moteP.u('uTau'), tau);
+    gl.uniform1f(moteP.u('uTime'), (reduced || still) ? 0 : time);
+    gl.uniform1f(moteP.u('uStill'), (reduced || still) ? 1 : 0);
+    gl.uniform1i(moteP.u('uSide'), SIDE);
+    gl.uniform1i(moteP.u('uMode'), modeOf(normQ));
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    // 4. Crisp front filament, projection path, right-angle mark, and touch flash
+    gl.useProgram(overlayP);
+    gl.uniform2f(overlayP.u('uRes'), W, H);
+    gl.uniform2f(overlayP.u('uSource'), sx, sy);
+    gl.uniform2f(overlayP.u('uTouch'), info.touch[0], info.touch[1]);
+    gl.uniform2f(overlayP.u('uN'), CANAL_N[0], CANAL_N[1]);
+    gl.uniform1f(overlayP.u('uScale'), scale);
+    gl.uniform1f(overlayP.u('uUnit'), unit);
+    gl.uniform1f(overlayP.u('uTau'), tau);
+    gl.uniform1f(overlayP.u('uTouched'), touched ? 1 : 0);
+    gl.uniform1f(overlayP.u('uFlash'), flash);
+    gl.uniform1f(overlayP.u('uTime'), (reduced || still) ? 0 : time);
+    gl.uniform1f(overlayP.u('uStill'), (reduced || still) ? 1 : 0);
+    gl.uniform1i(overlayP.u('uMode'), modeOf(normQ));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 5. Golden spark protagonist at the flood source s
+    spark.draw(gl, { res, unit, time: (reduced || still) ? 0 : time });
+
+    // 6. HDR composite: bloom, halation, subtle touch shafts, grain
+    const rc = [
+      clamp01(0.5 + (info.touch[0] * scale) / W),
+      clamp01(0.5 + (info.touch[1] * scale) / H)
+    ];
+    glow.finish({
+      bloom: 0.65,
+      halation: 0.35,
+      rays: touched ? 0.04 + 0.24 * flash : 0.02,
+      raysCentre: rc,
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
+  }
+});
+Object.defineProperty(sketch, 'norm', { get: () => normQ, enumerable: true });
+</script>
+</body>
+</html>

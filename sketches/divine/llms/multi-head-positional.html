@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The clocks — Rotary position</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Position of the query word" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  Rotary encoding rotates query and key pairs by angles proportional to position, at geometric frequencies <code>ω<sub>i</sub> = 10000<sup>−2i/16</sup></code>. Their dot product, <code>Σ<sub>i</sub> Re[(q<sub>i</sub> e<sup>i m ω<sub>i</sub></sup>) conj(k<sub>i</sub> e<sup>i n ω<sub>i</sub></sup>)]</code>, depends only on the offset <code>m − n</code>. (Sinusoidal encodings added to the input only roughly have this property.) Tag: exact.
+</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, tex2D, bindTex, mulberry, gaussianPairs, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+
+// ---------------------------------------------------------------- the maths
+const D = 16, NF = D / 2;                                   // d = 16 -> eight frequencies
+const OMEGA = Array.from({ length: NF }, (_, i) => Math.pow(10000, -2 * i / D));   // omega_i = 10000^(-2i/16)
+const gq = gaussianPairs(D, mulberry(16));                  // fixed q and k, Gaussian, from mulberry(16)
+const Q = Array.from(gq.slice(0, D)), K = Array.from(gq.slice(D, 2 * D));
+const WORDS = 'the keeper of the light climbs the stair to the lamp room'.split(' ');
+const NW = WORDS.length;                                    // 12
+
+// score between positions m and n: sum_i Re[(q_i e^{i m w_i}) conj(k_i e^{i n w_i})]
+function score(m, n) {
+  let s = 0;
+  for (let i = 0; i < NF; i++) {
+    const a = m * OMEGA[i], b = n * OMEGA[i];
+    const qr = Q[2 * i] * Math.cos(a) - Q[2 * i + 1] * Math.sin(a), qi = Q[2 * i] * Math.sin(a) + Q[2 * i + 1] * Math.cos(a);
+    const kr = K[2 * i] * Math.cos(b) - K[2 * i + 1] * Math.sin(b), ki = K[2 * i] * Math.sin(b) + K[2 * i + 1] * Math.cos(b);
+    s += qr * kr + qi * ki;                                  // Re[z conj(w)]
+  }
+  return s;
+}
+// softmax over the row (the query itself left out), shown relative to the strongest lamp
+function lamps(m, shift, qi, out) {
+  let mx = -1e9; const s = new Array(NW).fill(-1e9);
+  for (let j = 0; j < NW; j++) if (j !== qi) { s[j] = score(m + shift, j + shift); mx = Math.max(mx, s[j]); }
+  let z = 0, wmax = 0; const w = new Array(NW).fill(0);
+  for (let j = 0; j < NW; j++) if (j !== qi) { w[j] = Math.exp(s[j] - mx); z += w[j]; }
+  for (let j = 0; j < NW; j++) { w[j] /= z; wmax = Math.max(wmax, w[j]); }
+  for (let j = 0; j < NW; j++) out[j] = j === qi ? 0 : w[j] / wmax;
+  return out;
+}
+
+// ---------------------------------------------------------------- the glyph atlas (text in light)
+const FONT = "'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif";
+const ALPHA = 'abcdefghijklmnopqrstuvwxyz', GF = 42, CELL = 64;
+const advance = {};
+const atlasTex = (() => {
+  const c = document.createElement('canvas'); c.width = CELL * 8; c.height = CELL * 4;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#fff'; g.font = `${GF}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [...ALPHA].forEach((ch, n) => { advance[ch] = g.measureText(ch).width / GF; g.fillText(ch, (n % 8) * CELL + CELL / 2, Math.floor(n / 8) * CELL + CELL / 2 + 2); });
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+})();
+// one texel per letter: (word, centre offset in em, atlas cell, 0)
+const letters = [];
+WORDS.forEach((w, j) => {
+  const wid = [...w].reduce((a, ch) => a + advance[ch], 0); let x = -wid / 2;
+  for (const ch of w) { letters.push(j, x + advance[ch] / 2, ALPHA.indexOf(ch), 0); x += advance[ch]; }
+});
+const NL = letters.length / 4;
+const letterTex = tex2D(gl, NL, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, new Float32Array(letters));
+
+// ---------------------------------------------------------------- shared layout uniforms
+const LAYOUT_GLSL = `
+uniform float uX0, uDX, uY0, uDY, uR, uLampY, uWordY, uShift, uM, uQ, uRot, uFont, uOm[8], uB[12];
+uniform vec2 uRes2;
+float posOf(int j){ return (float(j) == uQ ? uM : float(j)) + uShift; }
+float angOf(int j, int i){ return mod(posOf(j) * uOm[i], 6.28318530718); }
+vec2 clockC(int j, int i){ return vec2(uX0 + float(j) * uDX, uY0 + float(i) * uDY); }
+vec2 handDir(float th){ return vec2(sin(th), cos(th)); }       // clockwise from twelve o'clock
+const vec3 PERI = vec3(.14, .52, 1.05), GOLD = vec3(1., .74, .38), CREAM = vec3(1., .88, .66);
+float lampE(int j){ return float(j) == uQ ? .62 : .05 + .95 * pow(uB[j], 1.25); }
+`;
+const CORNERS = `const vec2 CN[6] = vec2[6](vec2(-1.,-1.), vec2(1.,-1.), vec2(-1.,1.), vec2(-1.,1.), vec2(1.,-1.), vec2(1.,1.));`;
+
+// the clock faces: a ring, a tick at twelve, a hand at m * omega_i
+const clockP = prog(gl, head() + LAYOUT_GLSL + CORNERS + `
+out vec2 vQ; flat out int vJ; out vec2 vDir;
+void main(){
+  int id = gl_VertexID / 6, j = id / 8, i = id % 8;
+  vec2 q = CN[gl_VertexID % 6];
+  vQ = q * 1.7; vJ = j; vDir = handDir(angOf(j, i));
+  vec2 px = clockC(j, i) + q * uR * 1.7;
+  gl_Position = vec4(px / (uRes2 * .5), 0., 1.);
+}`, head() + LAYOUT_GLSL + `
+in vec2 vQ; flat in int vJ; in vec2 vDir; out vec4 o;
+void main(){
+  float r = length(vQ); bool isQ = float(vJ) == uQ;
+  float ring = exp(-pow((r - 1.) / .045, 2.)) * .55 + exp(-pow((r - 1.) / .18, 2.)) * .09;
+  float tick = exp(-pow(vQ.x / .05, 2.)) * smoothstep(.84, 1., vQ.y) * (1. - smoothstep(1.02, 1.2, vQ.y)) * .8;
+  float disc = .035 * (1. - smoothstep(.9, 1., r));
+  float t = clamp(dot(vQ, vDir), 0., .84), d = length(vQ - vDir * t);
+  float hand = exp(-d * d / .0022) * (.45 + .55 * smoothstep(0., .84, t));
+  float tip = exp(-dot(vQ - vDir * .84, vQ - vDir * .84) / .012) * 1.1;
+  float hub = exp(-r * r / .012) * .6;
+  vec3 colR = isQ ? mix(CREAM, GOLD, .4) * .55 : PERI * .30;
+  vec3 colH = isQ ? GOLD * 1.15 : PERI * (.50 + .50 * uB[vJ]);
+  o = vec4(colR * (ring + tick + disc) + colH * (hand * .9 + tip + hub), 1.);
+}`);
+
+// the query's pillar: a warm column from the spark up through its word
+const pillarP = prog(gl, FS_VS, head() + `
+in vec2 vUv; uniform vec2 uRes; uniform float uXm, uSig, uTop; out vec4 o;
+void main(){
+  vec2 px = (vUv - .5) * uRes;
+  float a = exp(-pow((px.x - uXm) / uSig, 2.)), v = smoothstep(-.5 * uRes.y, uTop, px.y) * (1. - smoothstep(uTop, .5 * uRes.y, px.y) * .0);
+  o = vec4(vec3(1., .72, .36) * a * .05 * smoothstep(-.42 * uRes.y, -.1 * uRes.y, px.y) * (1. - smoothstep(.0, .5 * uRes.y, px.y) * .6), 1.);
+}`);
+
+// the words, drawn in light
+const textP = prog(gl, head() + LAYOUT_GLSL + CORNERS + `
+uniform sampler2D uLet; out vec2 vUv; out vec3 vCol;
+void main(){
+  int id = gl_VertexID / 6; vec2 q = CN[gl_VertexID % 6] * .5;
+  vec4 L = texelFetch(uLet, ivec2(id, 0), 0); int j = int(L.x + .5), cell = int(L.z + .5);
+  float cellEm = ${CELL}. / ${GF}.;
+  vec2 loc = vec2(L.y * uFont + q.x * cellEm * uFont, q.y * cellEm * uFont);
+  if (uRot > .5) loc = vec2(-loc.y, loc.x);                       // reads upward on a narrow screen
+  vec2 px = vec2(uX0 + float(j) * uDX, uWordY) + loc;
+  gl_Position = vec4(px / (uRes2 * .5), 0., 1.);
+  vUv = (vec2(float(cell % 8), float(cell / 8)) + vec2(q.x + .5, .5 - q.y)) / vec2(8., 4.);
+  bool isQ = float(j) == uQ;
+  vCol = isQ ? GOLD * 1.5 : CREAM * (.30 + .62 * pow(uB[j], 1.25));
+}`, head() + `in vec2 vUv; in vec3 vCol; uniform sampler2D uAtl; out vec4 o;
+void main(){ o = vec4(vCol * texture(uAtl, vUv).r, 1.); }`);
+
+// the dust: hand tips, lamp flames, and the drifting vault
+const NHAND = NW * NF, NCORE = 48, LH = coarse ? 1024 : 2048;
+const N = coarse ? 36864 : 65536;
+const moteP = prog(gl, head({ NHAND, NCORE, LH, NW }) + MOTE_LIB + LENS_GLSL + LAYOUT_GLSL + `
+uniform float uTime, uScale; uniform vec2 uPar;
+void main(){
+  int id = gl_VertexID; int qi = int(uQ + .5);
+  float h0 = rnd(id,0), h1 = rnd(id,1), h2 = rnd(id,2), h3 = rnd(id,3), h4 = rnd(id,4), h5 = rnd(id,5);
+  vec2 px; float foc, rF, rS; vec3 col;
+  if (id < NHAND) {                                              // the tips of the hands
+    int j = id / 8, i = id % 8;
+    px = clockC(j, i) + handDir(angOf(j, i)) * uR * .84;
+    foc = 1.; rF = 5.; rS = 1.7;
+    col = j == qi ? GOLD * 1.5 : PERI * (.45 + .6 * uB[j]);
+  } else if (id < NHAND + NCORE) {                               // lamp cores
+    int j = (id - NHAND) % NW; float e = lampE(j);
+    px = vec2(uX0 + float(j) * uDX, uLampY);
+    foc = 1.; rF = 6.; rS = 2.4 + 1.2 * e;
+    col = mix(PERI, vec3(.8, .9, 1.), e * e * e) * (.05 + .20 * e);
+    if (j == qi) col = GOLD * .6;
+  } else if (id < NHAND + NCORE + NW * LH) {                     // lamp flames: dust gathers by the score
+    int t = id - NHAND - NCORE, j = t % NW; float e = lampE(j);
+    float rad = uDX * .3 * (.30 + .70 * e) * pow(h2, 1.6), a = 6.2831853 * h1;
+    px = vec2(uX0 + float(j) * uDX, uLampY) + rad * vec2(cos(a) * .8, sin(a) * 1.15 + .18) + 2.5 * vec2(sin(uTime * 1.3 + h4 * 40.), cos(uTime * 1.1 + h3 * 40.));
+    float lit = 1. - smoothstep(e - .05, e + .05, h0);
+    foc = .55 + .4 * h3; rF = 5. + 9. * h5; rS = 1.2 + 1.5 * h4 * h4;
+    vec3 warm = j == qi ? GOLD : mix(PERI, vec3(1., .92, .74), exp(-rad / (uDX * .12)));
+    col = mix(vec3(.05, .06, .17) * .3, warm * (.07 + .13 * e), lit);
+  } else {                                                       // vault dust
+    vec2 wsz = uRes;
+    float y = fract(h1 + uTime * (.004 + .008 * h3)) - .5;
+    px = vec2((h0 - .5) * 1.04 * wsz.x + 9. * sin(uTime * .3 + h2 * 40.) * uUnit, y * 1.04 * wsz.y);
+    foc = h4; rF = 5. + 24. * h5 * h5; rS = 1.2 + 1.6 * h2 * h2;
+    col = mix(vec3(.07, .09, .26), vec3(.30, .20, .46), h3) * (.10 + .35 * h5 * h5 * h5);
+  }
+  float z = h3 * 2. - 1.;
+  mote(lens(px / uScale, z, foc, uScale, uPar, uUnit), foc, rF, rS, col);
+}`, MOTE_FS);
+
+// ---------------------------------------------------------------- the page
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+// Shift + drag, and M, move the whole sentence together (registered before the spark so it can take the pointer first)
+let shift = 0, shiftT = 0, sd = null;
+const colCss = () => 0.72 * (canvas.clientWidth || 1) / (NW - 1);
+canvas.addEventListener('pointerdown', e => {
+  if (!e.shiftKey) return;
+  e.stopImmediatePropagation(); sd = { id: e.pointerId, x: e.clientX };
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+}, true);
+canvas.addEventListener('pointermove', e => {
+  if (!sd || e.pointerId !== sd.id) return;
+  e.stopImmediatePropagation();
+  shiftT = Math.max(-200, Math.min(200, shiftT + (e.clientX - sd.x) / colCss())); sd.x = e.clientX;
+}, true);
+const sdUp = e => { if (sd && e.pointerId === sd.id) { e.stopImmediatePropagation(); sd = null; } };
+canvas.addEventListener('pointerup', sdUp, true); canvas.addEventListener('pointercancel', sdUp, true);
+addEventListener('keydown', e => {
+  if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) shiftT = Math.min(200, shiftT + 3.37);
+});
+
+const spark = createSpark(canvas, { axis: 'x', fade: 0, y: coarse ? 0.805 : 0.84 });
+
+const say = createCaptions({
+  start: 'Each word carries clocks, each running at its own speed.',
+  slide: 'Slide a word along the sentence, and its hands turn.',
+  moved: 'Move every word together, and nothing changes. Only the distance between them counts.',
+  late: 'The fast hands tell near from very near. The slow ones tell near from far.'
+});
+let cap = 'start', capAt = 0, p0 = null, shiftSeen = 0, pSeen = 0;
+function captions(p, nowS) {
+  if (p0 === null) { p0 = pSeen = p; }
+  if (Math.abs(shiftT - shiftSeen) > 0.4) { cap = 'moved'; capAt = nowS; shiftSeen = shiftT; pSeen = p; }
+  else if (Math.abs(p - pSeen) > 0.03 && (cap !== 'start' || Math.abs(p - p0) > 0.02)) {
+    if (cap !== 'slide') { cap = 'slide'; }
+    capAt = nowS; pSeen = p;
+  }
+  if ((cap === 'slide' || cap === 'moved') && nowS - capAt > 10) cap = 'late';
+  say(cap);
+}
+
+const B = new Array(NW).fill(0), bF = new Float32Array(NW), omF = new Float32Array(OMEGA);
+const ARRIVAL = [0.14, 0.52, 1.05];
+
+function setLayout(pr, L, m, qi, rot) {
+  gl.useProgram(pr);
+  const f = (n, v) => gl.uniform1f(pr.u(n), v);
+  f('uX0', L.x0); f('uDX', L.dx); f('uY0', L.y0); f('uDY', L.dy); f('uR', L.R);
+  f('uLampY', L.lampY); f('uWordY', L.wordY); f('uShift', shift); f('uM', m); f('uQ', qi);
+  f('uRot', rot ? 1 : 0); f('uFont', L.font);
+  gl.uniform1fv(pr.u('uOm'), omF); gl.uniform1fv(pr.u('uB'), bF);
+  const r2 = pr.u('uRes2'); if (r2) gl.uniform2f(r2, L.W, L.H);
+}
+
+const sketch = runPage({
+  spark,
+  extra: { setShift(v) { shiftT = shift = +v; } },
+  frame({ now, dt, time, still }) {
+    const p = spark.step(dt, { reduced, still, now });
+    const par = lens.step(dt);
+    const tV = (reduced || still) ? 0 : time;
+    const kS = (reduced || still) ? 1 : 1 - Math.exp(-dt * 9);
+    shift += (shiftT - shift) * kS; if (Math.abs(shiftT - shift) < 1e-4) shift = shiftT;
+
+    const m = (NW - 1) * p, qi = Math.max(0, Math.min(NW - 1, Math.round(m)));
+    lamps(m, shift, qi, B); for (let j = 0; j < NW; j++) bF[j] = B[j];
+    captions(p, now / 1000);
+
+    const { res, scale, unit, dpr } = glow.begin();
+    const W = res[0], H = res[1], cw = canvas.clientWidth || W;
+    const rot = 0.72 * cw / (NW - 1) < 62;                      // narrow screen: words read upward
+    const dx = 0.72 * W / (NW - 1), dy = (rot ? 0.058 : 0.068) * H;
+    const L = {
+      W, H, dx, dy, x0: (0.14 - 0.5) * W, y0: (0.5 - (rot ? 0.565 : 0.635)) * H,
+      R: Math.min(0.44 * dx, 0.44 * dy), wordY: (0.5 - (rot ? 0.66 : 0.71)) * H, lampY: (0.5 - (rot ? 0.745 : 0.768)) * H,
+      font: rot ? Math.min(15 * dpr, 0.62 * dx) : Math.min(21 * dpr, 0.26 * dx)
+    };
+    L.dy = dy;                                                   // slow clocks sit above the fast ones (rows run upward)
+
+    sky.draw({ p: 0.3, time: tV, unit, res, arrival: ARRIVAL, horizon: [0.14, 0.52, 1.05, 0.02] });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+
+    gl.useProgram(pillarP);
+    gl.uniform2f(pillarP.u('uRes'), W, H); gl.uniform1f(pillarP.u('uXm'), L.x0 + L.dx * m);
+    gl.uniform1f(pillarP.u('uSig'), L.dx * 0.42); gl.uniform1f(pillarP.u('uTop'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    setLayout(clockP, L, m, qi, rot);
+    gl.drawArrays(gl.TRIANGLES, 0, NW * NF * 6);
+
+    setLayout(textP, L, m, qi, rot);
+    bindTex(gl, 0, letterTex); bindTex(gl, 1, atlasTex);
+    gl.uniform1i(textP.u('uLet'), 0); gl.uniform1i(textP.u('uAtl'), 1);
+    gl.drawArrays(gl.TRIANGLES, 0, NL * 6);
+
+    setLayout(moteP, L, m, qi, rot);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1.9 });
+    gl.uniform1f(moteP.u('uTime'), tV); gl.uniform1f(moteP.u('uScale'), scale);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    spark.draw(gl, { res, unit, time: tV });
+    glow.finish({ bloom: 0.6, rays: 0.03, grain: (reduced || still) ? 0 : 0.035, time: tV });
+  }
+});
+Object.defineProperty(sketch, 'shift', { get: () => shift });
+</script>
+</body>
+</html>

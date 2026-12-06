@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plankton — Genetic Algorithm</title>
+</head><body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Mutation scale" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden><summary>Codex · exact</summary>A genetic algorithm keeps a population, selects the fitter, recombines and mutates. Selection alone collapses diversity; and mutation restores it at a cost in precision. Colour shows whose starting idea a guess now holds: the founder whose ground it stands on. Tag: exact.</details>
+<script type="module">
+import { createGL, head, prog, FS_VS, drawFS, mulberry, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, tex2D } = createGL('#c');
+const POP = coarse ? 2304 : 4096;
+const MOTES_PER_IND = 16;
+const TOTAL_MOTES = POP * MOTES_PER_IND; // 65,536 desktop / 36,864 phone
+const TEX_W = 64;
+const TEX_H = POP / TEX_W; // 64 desktop / 36 phone
+const FOUNDERS = 24;
+const GEN_PERIOD = 0.4;
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, {
+  axis: 'y',
+  x: coarse ? 0.06 : 0.11,
+  y0: 0.82,
+  y1: coarse ? 0.16 : 0.18,
+  fade: 0
+});
+const lens = createLens(canvas, { reduced });
+const say = createCaptions({
+  start: 'A sea of drifting lights, each a guess at where the valley is.',
+  after2s: 'The brighter guesses have more children. Children mix their parents.',
+  collapse: 'One family has taken the whole sea. The others\' ideas are gone, right or wrong.',
+  mutation: 'Turn up mutation, and new colours return.'
+});
+
+// Shared mountain range E(x, y) from mulberry(155): c_j.x, c_j.y, A_j, s_j for j = 1..12.
+const rangeParams = (() => {
+  const rng = mulberry(155);
+  const comps = [];
+  for (let j = 0; j < 12; j++) {
+    const cx = -0.85 + 1.7 * rng();
+    const cy = -0.85 + 1.7 * rng();
+    const A = 0.3 + 0.7 * rng();
+    const s = 0.08 + 0.17 * rng();
+    comps.push({ cx, cy, A, s, inv2s2: 1 / (2 * s * s) });
+  }
+  return comps;
+})();
+
+function evalRange(x, y) {
+  let v = 0.3 * (x * x + y * y);
+  for (let j = 0; j < 12; j++) {
+    const c = rangeParams[j];
+    const dx = x - c.cx;
+    const dy = y - c.cy;
+    v -= c.A * Math.exp(-(dx * dx + dy * dy) * c.inv2s2);
+  }
+  return v;
+}
+
+// Compute global minimum and extrema on a 1024x1024 grid at load.
+const gridStats = (() => {
+  let Emin = Infinity, Emax = -Infinity, minX = 0, minY = 0;
+  for (let iy = 0; iy < 1024; iy++) {
+    const y = -1 + 2 * (iy / 1023);
+    for (let ix = 0; ix < 1024; ix++) {
+      const x = -1 + 2 * (ix / 1023);
+      const v = evalRange(x, y);
+      if (v < Emin) { Emin = v; minX = x; minY = y; }
+      if (v > Emax) Emax = v;
+    }
+  }
+  return { Emin, Emax, minX, minY };
+})();
+
+// 24 founder colours evenly around the colour wheel at saturation 0.8 (converted sRGB -> linear RGB).
+const founderColors = (() => {
+  const cols = new Float32Array(FOUNDERS * 3);
+  for (let f = 0; f < FOUNDERS; f++) {
+    const h = (f / FOUNDERS) * 6;
+    const s = 0.8;
+    const c = s;
+    const x = c * (1 - Math.abs((h % 2) - 1));
+    const m = 1 - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 1) { r = c; g = x; }
+    else if (h < 2) { r = x; g = c; }
+    else if (h < 3) { g = c; b = x; }
+    else if (h < 4) { g = x; b = c; }
+    else if (h < 5) { r = x; b = c; }
+    else { r = c; b = x; }
+    cols[f * 3 + 0] = Math.pow(r + m, 2.2);
+    cols[f * 3 + 1] = Math.pow(g + m, 2.2);
+    cols[f * 3 + 2] = Math.pow(b + m, 2.2);
+  }
+  return cols;
+})();
+
+// Population state buffers.
+let xs = new Float32Array(POP);
+let ys = new Float32Array(POP);
+let es = new Float32Array(POP);
+
+let prevXs = new Float32Array(POP);
+let prevYs = new Float32Array(POP);
+let prevCols = new Float32Array(POP * 4);
+let currCols = new Float32Array(POP * 4);
+
+let nextXs = new Float32Array(POP);
+let nextYs = new Float32Array(POP);
+let nextEs = new Float32Array(POP);
+
+const rankOrder = new Int32Array(POP);
+const rankNorm = new Float32Array(POP);
+
+const posData = new Float32Array(POP * 4);
+const colPrevData = new Float32Array(POP * 4);
+const colCurrData = new Float32Array(POP * 4);
+
+const posTex = tex2D(TEX_W, TEX_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+const colPrevTex = tex2D(TEX_W, TEX_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+const colCurrTex = tex2D(TEX_W, TEX_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, false);
+
+let genRng = mulberry(1024);
+let restartCount = 0;
+let genTimer = 0;
+let genCount = 0;
+let elapsedSinceRestart = 0;
+let prevSpread = 0.816;
+let currSpread = 0.816;
+let maxFounderShare = 1 / FOUNDERS;
+let sawLowMutation = false;
+let currentSigma = 0.002;
+
+function mutationSigma(p) {
+  return 0.002 * Math.pow(10, 2 * p);
+}
+
+function computeSpreadAndRanks() {
+  for (let i = 0; i < POP; i++) rankOrder[i] = i;
+  rankOrder.sort((a, b) => es[b] - es[a]); // descending E => rank 0 worst, POP-1 best
+  const denom = Math.max(1, POP - 1);
+  for (let r = 0; r < POP; r++) rankNorm[rankOrder[r]] = r / denom;
+
+  let mx = 0, my = 0;
+  for (let i = 0; i < POP; i++) { mx += xs[i]; my += ys[i]; }
+  mx /= POP; my /= POP;
+  let v2 = 0;
+  for (let i = 0; i < POP; i++) {
+    const dx = xs[i] - mx, dy = ys[i] - my;
+    v2 += dx * dx + dy * dy;
+  }
+  return Math.sqrt(v2 / POP);
+}
+
+// A founder owns a tile of the range: 24 tiles (6 x 4), hues in snake order so neighbours are near in hue.
+// A light's colour is the hue of the tile its genome stands in, softened by inverse-distance weights (power 4)
+// to the 4 nearest tile centres. The "one family" caption counts the share of individuals inside one tile.
+function tileOf(x, y) {
+  const col = Math.min(5, Math.floor((x + 1) * 3));
+  const row = Math.min(3, Math.floor((y + 1) * 2));
+  return row * 6 + (row % 2 ? 5 - col : col);
+}
+const tileCx = new Float32Array(FOUNDERS), tileCy = new Float32Array(FOUNDERS);
+for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+  const f = r * 6 + (r % 2 ? 5 - c : c);
+  tileCx[f] = -1 + (c + 0.5) / 3;
+  tileCy[f] = -1 + (r + 0.5) / 2;
+}
+
+function computeIndividualColors(outCols) {
+  const counts = new Float64Array(FOUNDERS);
+  const bd = [0, 0, 0, 0], bf = [0, 0, 0, 0];
+  for (let i = 0; i < POP; i++) {
+    const x = xs[i], y = ys[i];
+    counts[tileOf(x, y)]++;
+    bd.fill(1e9); bf.fill(0);
+    for (let f = 0; f < FOUNDERS; f++) {
+      const dx = x - tileCx[f], dy = y - tileCy[f];
+      const d = dx * dx + dy * dy;
+      for (let k = 0; k < 4; k++) {
+        if (d < bd[k]) {
+          for (let m = 3; m > k; m--) { bd[m] = bd[m - 1]; bf[m] = bf[m - 1]; }
+          bd[k] = d; bf[k] = f;
+          break;
+        }
+      }
+    }
+    let r = 0, g = 0, bl = 0, sum = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = 1 / (bd[k] * bd[k] + 1e-6); // distance^4
+      sum += w;
+      r += w * founderColors[bf[k] * 3 + 0];
+      g += w * founderColors[bf[k] * 3 + 1];
+      bl += w * founderColors[bf[k] * 3 + 2];
+    }
+    const o = i * 4;
+    outCols[o + 0] = r / sum;
+    outCols[o + 1] = g / sum;
+    outCols[o + 2] = bl / sum;
+    outCols[o + 3] = rankNorm[i];
+  }
+  let top = 0;
+  for (let f = 0; f < FOUNDERS; f++) if (counts[f] > top) top = counts[f];
+  maxFounderShare = top / POP;
+}
+
+function uploadGPUTextures() {
+  for (let i = 0; i < POP; i++) {
+    const o = i * 4;
+    posData[o + 0] = prevXs[i];
+    posData[o + 1] = prevYs[i];
+    posData[o + 2] = xs[i];
+    posData[o + 3] = ys[i];
+  }
+  colPrevData.set(prevCols);
+  colCurrData.set(currCols);
+
+  gl.bindTexture(gl.TEXTURE_2D, posTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, posData);
+  gl.bindTexture(gl.TEXTURE_2D, colPrevTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, colPrevData);
+  gl.bindTexture(gl.TEXTURE_2D, colCurrTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, colCurrData);
+}
+
+function restartPopulation({ initSeed = 24, evoSeed = 1024 } = {}) {
+  const initRng = mulberry(initSeed);
+  genRng = mulberry(evoSeed);
+  for (let i = 0; i < POP; i++) {
+    const x = -1 + 2 * initRng();
+    const y = -1 + 2 * initRng();
+    xs[i] = prevXs[i] = x;
+    ys[i] = prevYs[i] = y;
+    es[i] = evalRange(x, y);
+  }
+  currSpread = prevSpread = computeSpreadAndRanks();
+  computeIndividualColors(currCols);
+  prevCols.set(currCols);
+  uploadGPUTextures();
+
+  genTimer = 0;
+  genCount = 0;
+  elapsedSinceRestart = 0;
+  sawLowMutation = spark.p <= 0.6;
+  say('start');
+}
+
+function tournamentPick() {
+  const a = (genRng() * POP) | 0;
+  const b = (genRng() * POP) | 0;
+  const c = (genRng() * POP) | 0;
+  const ab = es[b] < es[a] ? b : a;
+  return es[c] < es[ab] ? c : ab;
+}
+
+function stepGeneration(sigma) {
+  const sigmaVal = sigma;
+  for (let i = 0; i < POP; i++) {
+    const p1 = tournamentPick();
+    const p2 = tournamentPick();
+    const a = genRng();
+
+    const u1 = Math.max(1e-9, genRng());
+    const u2 = genRng();
+    const r = Math.sqrt(-2 * Math.log(u1));
+    const ang = 6.28318530718 * u2;
+    const gx = r * Math.cos(ang);
+    const gy = r * Math.sin(ang);
+
+    const nx = Math.max(-1, Math.min(1, a * xs[p1] + (1 - a) * xs[p2] + sigmaVal * gx));
+    const ny = Math.max(-1, Math.min(1, a * ys[p1] + (1 - a) * ys[p2] + sigmaVal * gy));
+    nextXs[i] = nx;
+    nextYs[i] = ny;
+    nextEs[i] = evalRange(nx, ny);
+
+    // Track parent 1's position & colour as visual origin for smooth 0.4s drift
+    prevXs[i] = xs[p1];
+    prevYs[i] = ys[p1];
+    const o1 = p1 * 4, oi = i * 4;
+    prevCols[oi + 0] = currCols[o1 + 0];
+    prevCols[oi + 1] = currCols[o1 + 1];
+    prevCols[oi + 2] = currCols[o1 + 2];
+    prevCols[oi + 3] = currCols[o1 + 3];
+
+  }
+
+  let tmp = xs; xs = nextXs; nextXs = tmp;
+  tmp = ys; ys = nextYs; nextYs = tmp;
+  tmp = es; es = nextEs; nextEs = tmp;
+
+  prevSpread = currSpread;
+  currSpread = computeSpreadAndRanks();
+  computeIndividualColors(currCols);
+  uploadGPUTextures();
+  genCount++;
+}
+
+// Terrain relief program (full range shown faintly under the sea, contours every 0.1).
+const compFlat = new Float32Array(12 * 4);
+for (let j = 0; j < 12; j++) {
+  compFlat[j * 4 + 0] = rangeParams[j].cx;
+  compFlat[j * 4 + 1] = rangeParams[j].cy;
+  compFlat[j * 4 + 2] = rangeParams[j].A;
+  compFlat[j * 4 + 3] = rangeParams[j].inv2s2;
+}
+
+const reliefP = prog(gl, FS_VS, head() + `
+in vec2 vUv;
+uniform vec2 uRes;
+uniform float uHalf, uEmin, uEmax;
+uniform vec4 uComps[12];
+out vec4 o;
+void main() {
+  vec2 pos = (gl_FragCoord.xy - 0.5 * uRes) / uHalf;
+  float edge = max(abs(pos.x), abs(pos.y));
+  float mask = 1.0 - smoothstep(0.996, 1.006, edge);
+  if (mask <= 0.001) discard;
+  vec2 p = clamp(pos, -1.0, 1.0);
+  float E = 0.3 * dot(p, p);
+  for (int j = 0; j < 12; j++) {
+    vec2 d = p - uComps[j].xy;
+    E -= uComps[j].z * exp(-dot(d, d) * uComps[j].w);
+  }
+  float rel = 0.15 + 0.85 * clamp((uEmax - E) / (uEmax - uEmin), 0.0, 1.0);
+  float cVal = E * 10.0;
+  float fw = max(fwidth(cVal), 1e-4);
+  float cMinor = 1.0 - smoothstep(0.0, 1.4, abs(fract(cVal - 0.5) - 0.5) / fw);
+  float cMajorVal = E * 2.0;
+  float cMajor = 1.0 - smoothstep(0.0, 1.5, abs(fract(cMajorVal - 0.5) - 0.5) / max(fwidth(cMajorVal), 1e-4));
+  float border = smoothstep(0.992, 0.999, edge) * mask;
+  vec3 valleyTint = mix(vec3(0.004, 0.009, 0.016), vec3(0.020, 0.085, 0.056), rel);
+  vec3 lineCol = vec3(0.11, 0.42, 0.25) * (0.040 * cMinor + 0.035 * cMajor) * (0.35 + 0.65 * rel);
+  vec3 col = valleyTint * (0.28 + 0.52 * rel) + lineCol + vec3(0.08, 0.28, 0.18) * border * 0.10;
+  o = vec4(col * mask, 0.84 * mask);
+}
+`);
+
+// Plankton motes program (4,096 or 2,304 individuals * 16 motes).
+const moteP = prog(gl, head() + MOTE_LIB + LENS_GLSL + `
+uniform sampler2D uPosTex, uColPrev, uColCurr;
+uniform float uHalf, uGenT, uTime, uSway;
+uniform vec2 uPar;
+void main() {
+  int id = gl_VertexID;
+  int ind = id >> 4;
+  int m = id & 15;
+  ivec2 uv = ivec2(ind & 63, ind >> 6);
+  vec4 p4 = texelFetch(uPosTex, uv, 0);
+  vec4 c0 = texelFetch(uColPrev, uv, 0);
+  vec4 c1 = texelFetch(uColCurr, uv, 0);
+
+  float gt = smoothstep(0.0, 1.0, uGenT);
+  vec2 basePos = mix(p4.xy, p4.zw, gt);
+  vec4 cb = mix(c0, c1, gt);
+
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3);
+  float dir = h2 < 0.5 ? 1.0 : -1.0;
+  float ang = 6.2831853 * h0 + uTime * (0.35 + 0.45 * h1) * dir * uSway;
+  float pulse = 0.86 + 0.14 * sin(uTime * 1.5 + h0 * 18.0) * uSway;
+  float rad = m == 0 ? 0.0 : (0.0028 + 0.011 * h3 * h3) * pulse;
+  vec2 pos = clamp(basePos + rad * vec2(cos(ang), sin(ang)), -1.0, 1.0);
+
+  float rank01 = clamp(cb.a, 0.0, 1.0);
+  float foc = m == 0 ? 0.95 : (0.58 + 0.32 * rank01 * h1);
+  float z = (h3 * 2.0 - 1.0) * 0.65;
+  vec2 px = lens(pos, z, foc, uHalf, uPar, uUnit);
+
+  float br = (0.08 + 0.92 * pow(rank01, 2.4)) * (m == 0 ? 1.85 : (0.45 + 0.45 * h2));
+  float rFuzzy = 8.0 + 9.0 * h3;
+  float rSharp = m == 0 ? 2.2 : (1.10 + 1.25 * h3 * h3);
+  mote(px, foc, rFuzzy, rSharp, cb.rgb * br);
+}
+`, MOTE_FS);
+
+// Space restarts from fresh founders (intercept before spark.js Space autoplay).
+addEventListener('keydown', e => {
+  if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    restartCount++;
+    restartPopulation({ initSeed: 24 + restartCount, evoSeed: 1024 + restartCount * 97 });
+  }
+}, true);
+
+// Initialize population once before starting the frame loop.
+restartPopulation({ initSeed: 24, evoSeed: 1024 });
+
+runPage({
+  spark,
+  ready: true,
+  set(p) {
+    currentSigma = mutationSigma(p);
+    restartPopulation({ initSeed: 24, evoSeed: 1024 });
+  },
+  frame({ dt, time, still }) {
+    const p = spark.step(dt, { reduced, still });
+    const par = lens.step(dt);
+    currentSigma = mutationSigma(p);
+
+    if (!still) {
+      elapsedSinceRestart += dt;
+      genTimer += dt;
+      while (genTimer >= GEN_PERIOD) {
+        genTimer -= GEN_PERIOD;
+        stepGeneration(currentSigma);
+      }
+    }
+
+    if (p <= 0.6) sawLowMutation = true;
+
+    // Captions
+    if (elapsedSinceRestart < 2.0) {
+      say('start');
+    } else if (maxFounderShare > 0.90 && p <= 0.6) {
+      say('collapse');
+    } else if (p > 0.6 && (sawLowMutation || elapsedSinceRestart >= 3.5)) {
+      say('mutation');
+    } else {
+      say('after2s');
+    }
+
+    const { W, H, res, unit } = glow.begin();
+    const halfSide = 0.45 * Math.min(W, H);
+
+    // 1. Sky with world arrival green (0.20, 0.75, 0.36) and deeper night.
+    sky.draw({
+      p,
+      time,
+      unit,
+      res,
+      arrival: [0.20, 0.75, 0.36],
+      horizon: { color: [0.25, 0.85, 0.42], strength: 0.02 },
+      night: [[0.002, 0.003, 0.012], [0.008, 0.011, 0.038]]
+    });
+
+    // 2. Full terrain relief faint under the sea (contours every 0.1).
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(reliefP);
+    gl.uniform2f(reliefP.u('uRes'), res[0], res[1]);
+    gl.uniform1f(reliefP.u('uHalf'), halfSide);
+    gl.uniform1f(reliefP.u('uEmin'), gridStats.Emin);
+    gl.uniform1f(reliefP.u('uEmax'), gridStats.Emax);
+    gl.uniform4fv(reliefP.u('uComps[0]'), compFlat);
+    drawFS(gl);
+
+    // 3. Plankton motes (additive HDR).
+    const genT = (reduced || still) ? 1.0 : clamp01(genTimer / GEN_PERIOD);
+    const gtSmooth = smoothstep(0, 1, genT);
+    const spread = prevSpread + (currSpread - prevSpread) * gtSmooth;
+    const flux = (0.014 + 1.60 * Math.pow(clamp01(spread / 0.82), 2.1)) * (coarse ? 1.65 : 1.0);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, posTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, colPrevTex);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, colCurrTex);
+    gl.uniform1i(moteP.u('uPosTex'), 0);
+    gl.uniform1i(moteP.u('uColPrev'), 1);
+    gl.uniform1i(moteP.u('uColCurr'), 2);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux });
+    gl.uniform1f(moteP.u('uHalf'), halfSide);
+    gl.uniform1f(moteP.u('uGenT'), genT);
+    gl.uniform1f(moteP.u('uTime'), time);
+    gl.uniform1f(moteP.u('uSway'), (reduced || still) ? 0.0 : 1.0);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, TOTAL_MOTES);
+
+    // 4. Spark protagonist on its vertical track.
+    spark.draw(gl, { res, unit, time });
+
+    // 5. Bloom, halation, ACES, grain.
+    glow.finish({
+      bloom: 0.58,
+      halation: 0.28,
+      rays: 0.0,
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
+  }
+});
+</script>
+</body></html>

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The candle cathedral — the law of large numbers and the central limit theorem</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Number of candles, from one to a hundred thousand. Lift the spark to light more candles"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · exact</summary>
+  <div>The average of <code>n</code> independent flickers settles on their mean (the law of large numbers), with spread shrinking like <code>1 / sqrt(n)</code>, and its fluctuation, rescaled, approaches the normal distribution whatever the single flicker's shape (the central limit theorem). Each candle's brightness is <code>X = 2h</code> with <code>h</code> a uniform hash (mean 1, variance 1/3); the hall's glow is <code>M<sub>n</sub></code>, the mean of the first <code>n</code> candles, and the bell is <code>Z = (M<sub>n</sub> &minus; 1) &radic;(3n)</code>, the last 3,000 values in 40 bins. There are 100,000 candle places on a laptop and 60,000 on a phone. Tag: exact.</div>
+</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, tex2D, drawFS, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+
+// ---------------------------------------------------------------- the numbers
+const NMAX = coarse ? 60000 : 100000;     // candle places (the first n are lit, nearest first)
+const RATE = reduced ? 3 : 12;            // flicker frames per second (3 in reduced motion: no strobing)
+const NS = 73;                            // strip samples: 72 intervals = 6 s at 12 frames/s
+const NB = 40, ZMAX = 4;                  // histogram: 40 bins over [-4, 4]
+const HCAP = 3000;                        // the histogram holds the last 3,000 values of Z
+const ROWS = 48;
+
+// The candle hash. Same integer hash on the CPU (Math.imul) and the GPU (pcg), so the sum is what is drawn.
+//   h(i, t) = pcg( pcg(i + 1) + t * 0x27d4eb2f ),  X = 2 h,  h in [0, 1]
+function pcg(v) {
+  const s = (Math.imul(v, 747796405) + 2891336453) >>> 0;
+  const w = Math.imul((s >>> ((s >>> 28) + 4)) ^ s, 277803737) >>> 0;
+  return ((w >>> 22) ^ w) >>> 0;
+}
+const inner = new Uint32Array(NMAX);
+for (let i = 0; i < NMAX; i++) inner[i] = pcg(i + 1);
+
+// M_n at frame t: the mean of the first n candles' brightness X = 2h.
+function meanM(n, t) {
+  const add = Math.imul(t, 668265263) | 0;
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const v = (inner[i] + add) >>> 0;
+    const st = (Math.imul(v, 747796405) + 2891336453) >>> 0;
+    const w = Math.imul((st >>> ((st >>> 28) + 4)) ^ st, 277803737) >>> 0;
+    s += ((w >>> 22) ^ w) >>> 0;
+  }
+  return 2 * s / (4294967295 * n);
+}
+const zOf = (M, n) => (M - 1) * Math.sqrt(3 * n);       // Z = (M_n - 1) sqrt(3n)
+const nOf = p => Math.max(1, Math.min(NMAX, Math.round(Math.pow(10, 5 * p))));
+
+// ---------------------------------------------------------------- the exposure state
+const strip = new Float32Array(NS).fill(1);
+const zRing = new Float32Array(HCAP);
+const bins = new Int32Array(NB);
+const dens = new Float32Array(NB);
+let zCount = 0, zHead = 0, nRef = -1;
+let tick = 0, tickAcc = 0, Mprev = 1, Mcur = 1, tExtra = 0;
+let tAbove = 0, nNow = 1;
+
+const binOf = z => (z <= -ZMAX || z >= ZMAX) ? -1 : Math.floor((z + ZMAX) / (2 * ZMAX) * NB);
+function histClear() { zCount = 0; zHead = 0; bins.fill(0); }
+function histPush(z) {
+  if (zCount === HCAP) {                       // evict the oldest
+    const old = binOf(zRing[zHead]); if (old >= 0) bins[old]--;
+  } else zCount++;
+  zRing[zHead] = z; zHead = (zHead + 1) % HCAP;
+  const b = binOf(z); if (b >= 0) bins[b]++;
+}
+function stripPush(M) { strip.copyWithin(0, 1); strip[NS - 1] = M; }
+function stepFrame(n) {                        // one displayed frame
+  tick++; Mprev = Mcur; Mcur = meanM(n, tick);
+  stripPush(Mcur); histPush(zOf(Mcur, n));
+}
+function noteN(n) {                            // the histogram clears when n changes by more than 10%
+  if (nRef < 0 || Math.abs(n - nRef) / nRef > 0.1) { histClear(); nRef = n; }
+  nNow = n;
+}
+
+// ---------------------------------------------------------------- kit
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, { fade: 0.5 });
+const lens = createLens(canvas, { reduced });
+
+const LINES = {
+  one: 'One candle, flickering.',
+  ten: 'Ten.',
+  thousand: 'A thousand. The hall’s glow steadies.',
+  shrink: 'The flicker that remains shrinks like one over the square root of their number.',
+  bell: 'And whatever flicker is left always takes the same shape: the bell.',
+  hundred: 'A hundred thousand candles, burning steadily. Not one of them is steady.'
+};
+const say = createCaptions('#cap', LINES);
+
+const stripTex = tex2D(gl, NS, 1, gl.R32F, gl.RED, gl.FLOAT, strip, false);
+const histTex = tex2D(gl, NB, 1, gl.R32F, gl.RED, gl.FLOAT, dens, false);
+
+// ---------------------------------------------------------------- shaders
+// The sea: a darker band in the lower third, with the arrival amber on its ripples.
+const seaP = prog(gl, FS_VS, head() + `in vec2 vUv;
+uniform float uP, uTime, uM;
+out vec4 o;
+void main() {
+  float hor = 0.33;
+  float m = 1.0 - smoothstep(hor - 0.012, hor + 0.008, vUv.y);
+  if (m <= 0.001) discard;
+  float dh = max(0.0, hor - vUv.y);
+  float wave = 0.5 + 0.5 * sin(vUv.x * 150.0 + uTime * 1.0 + sin(vUv.y * 400.0 + uTime * 0.6) * 2.0);
+  float sheen = exp(-dh * 46.0) * (0.35 + 0.65 * wave) * (0.02 + 0.07 * uM * (0.4 + 0.6 * uP));
+  vec3 c = vec3(0.002, 0.004, 0.011) + vec3(1.05, 0.49, 0.10) * sheen;
+  o = vec4(c, mix(0.88, 0.96, smoothstep(0.0, 0.1, dh)) * m);
+}`);
+
+// The hall's glow: a soft fill of the vault at brightness M_n, with pillars and fan ribs lit by it.
+const hallP = prog(gl, FS_VS, head() + `in vec2 vUv;
+uniform vec2 uRes; uniform float uScale, uM, uF, uCx, uVy;
+out vec4 o;
+void main() {
+  vec2 w = (gl_FragCoord.xy - 0.5 * uRes) / uScale;
+  vec2 d = w - vec2(uCx, uVy);
+  vec2 q = vec2(d.x / (1.55 * uF), (d.y - 0.55 * uF) / (1.05 * uF));
+  float g = exp(-dot(q, q) * 0.9);
+  float a = atan(d.x, max(d.y, 1e-3));
+  float rib = smoothstep(0.92, 1.0, cos(a * 10.0)) * smoothstep(0.0, 0.06, d.y) * exp(-d.y / (1.3 * uF));
+  float pil = 0.0;
+  float dx = abs(d.x);
+  if (dx > 1e-3) {
+    float Z = uF * 4.2 / dx;
+    float k = max(floor((Z - 3.0) / 1.4 + 0.5), 0.0);
+    float Zk = 3.0 + 1.4 * k;
+    float xk = uF * 4.2 / Zk;
+    float lw = 0.0012 + 0.004 / Zk;
+    float v = exp(-pow(dx - xk, 2.0) / (2.0 * lw * lw));
+    float yb = uVy - uF / Zk, yt = uVy + 2.2 * uF / Zk;
+    v *= smoothstep(yb - 0.01, yb + 0.02, w.y) * (1.0 - smoothstep(yt - 0.03, yt + 0.0, w.y)) / Zk;
+    pil = v * step(Z, 40.0);
+  }
+  vec3 amber = vec3(1.05, 0.49, 0.10);
+  vec3 c = amber * uM * (g * 0.085 + rib * g * 0.07 + pil * 0.55);
+  o = vec4(c, 1.0);
+}`);
+
+// The long exposure of M_n over the last 6 s, scrolling left (axis 0 to 2, a faint line at 1).
+const stripP = prog(gl, FS_VS, head() + `in vec2 vUv;
+uniform vec2 uRes; uniform float uScale, uFrac, uAlpha;
+uniform vec4 uRect; uniform int uNS;
+uniform sampler2D uH;
+out vec4 o;
+void main() {
+  vec2 w = (gl_FragCoord.xy - 0.5 * uRes) / uScale;
+  vec2 sz = uRect.zw - uRect.xy;
+  vec2 uv = (w - uRect.xy) / sz;
+  if (uv.x < -0.04 || uv.x > 1.04 || uv.y < -0.1 || uv.y > 1.1) discard;
+  float ux = clamp(uv.x, 0.0, 1.0);
+  float s = min(ux * float(uNS - 1) + uFrac, float(uNS - 1));
+  int i0 = min(int(floor(s)), uNS - 2);
+  float f = s - float(i0);
+  float a = texelFetch(uH, ivec2(i0, 0), 0).r, b = texelFetch(uH, ivec2(i0 + 1, 0), 0).r;
+  float yv = mix(a, b, f) * 0.5;
+  float slope = ((b - a) * 0.5 * sz.y) / (sz.x / float(uNS - 1));
+  float dd = abs(uv.y - yv) * sz.y / sqrt(1.0 + slope * slope);
+  vec3 amber = vec3(1.05, 0.49, 0.10);
+  float line = exp(-dd * dd / (2.0 * 0.0042 * 0.0042)) + 0.22 * exp(-dd * dd / (2.0 * 0.016 * 0.016));
+  float age = mix(0.18, 1.0, smoothstep(0.0, 1.0, ux));
+  float inside = step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0);
+  vec3 c = amber * line * age * 1.35 * inside;
+  // the mean, faint
+  float dm = abs(uv.y - 0.5) * sz.y;
+  c += vec3(0.30, 0.38, 0.62) * 0.12 * exp(-dm * dm / (2.0 * 0.0016 * 0.0016)) * inside * (0.55 + 0.45 * step(0.5, fract(uv.x * 40.0)));
+  // the newest sample, a point of light at the right edge
+  float dn = length(vec2((uv.x - 1.0) * sz.x, (uv.y - texelFetch(uH, ivec2(uNS - 1, 0), 0).r * 0.5) * sz.y));
+  c += amber * 1.4 * exp(-dn * dn / (2.0 * 0.007 * 0.007));
+  o = vec4(c * uAlpha, 1.0);
+}`);
+
+// The histogram of the last 3,000 values of Z as luminous bars, with the standard normal as a faint line.
+const histP = prog(gl, FS_VS, head() + `in vec2 vUv;
+uniform vec2 uRes; uniform float uScale, uAlpha, uHave;
+uniform vec4 uRect; uniform int uNB;
+uniform sampler2D uD;
+out vec4 o;
+void main() {
+  vec2 w = (gl_FragCoord.xy - 0.5 * uRes) / uScale;
+  vec2 sz = uRect.zw - uRect.xy;
+  vec2 uv = (w - uRect.xy) / sz;
+  if (uv.x < -0.04 || uv.x > 1.04 || uv.y < -0.1 || uv.y > 1.1) discard;
+  float fx = uv.x * float(uNB);
+  int bi = int(floor(fx));
+  float lx = fx - float(bi);
+  float inRect = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y);
+  vec3 c = vec3(0.0);
+  if (bi >= 0 && bi < uNB && inRect > 0.5) {
+    float h = texelFetch(uD, ivec2(bi, 0), 0).r / 0.5;         // density axis 0 to 0.5
+    float gap = smoothstep(0.0, 0.12, lx) * (1.0 - smoothstep(0.88, 1.0, lx));
+    float body = step(uv.y, h) * gap;
+    float top = exp(-pow((uv.y - h) * sz.y / 0.006, 2.0)) * gap * step(0.002, h);
+    float grad = 0.10 + 0.50 * smoothstep(0.0, 1.0, uv.y / max(h, 0.05));
+    c += vec3(1.05, 0.49, 0.10) * (body * grad * 0.9 + top * 1.3) * uHave;
+  }
+  float z = (uv.x * 2.0 - 1.0) * ${ZMAX.toFixed(1)};
+  float yc = 0.39894228 * exp(-0.5 * z * z) / 0.5;
+  float slope = (-z * yc) * (${(2 * ZMAX).toFixed(1)} / 1.0) * 0.0 ;
+  float dc = abs(uv.y - yc) * sz.y;
+  float curve = exp(-dc * dc / (2.0 * 0.0022 * 0.0022));
+  c += vec3(0.55, 0.72, 1.0) * 0.38 * curve * step(0.0, uv.x) * step(uv.x, 1.0);
+  // axis
+  float da = abs(uv.y) * sz.y;
+  c += vec3(0.30, 0.38, 0.62) * 0.18 * exp(-da * da / (2.0 * 0.0015 * 0.0015)) * step(0.0, uv.x) * step(uv.x, 1.0);
+  o = vec4(c * uAlpha, 1.0);
+}`);
+
+// The candles: one mote each, the first n of NMAX places on stepped rows receding down the nave.
+const candleP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform float uTime, uScale, uCx, uVy, uF, uK, uSize, uFrac, uFlicker, uFew;
+uniform int uNmax, uT;
+uniform vec2 uPar;
+float hh(int i, int t) { return float(pcg(pcg(uint(i) + 1u) + uint(t) * 668265263u)) / 4294967295.; }
+void main() {
+  int id = gl_VertexID;
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  float u = (float(id) + 0.5) / float(uNmax);
+  float kRow = floor(${ROWS}.0 * sqrt(u));
+  float Z = 1.0 + 0.18 * kRow + (h1 - 0.5) * 0.15;
+  float Y = 0.12 * kRow + (h2 - 0.5) * 0.045;
+  float lat = clamp(0.18 + 0.12 * kRow, 0.18, 1.0);
+  float X = (h0 * 2.0 - 1.0) * 3.6 * lat * (id == 0 ? 0.0 : 1.0);
+  vec2 pos = vec2(uCx + X / Z * uF, uVy + (Y - 1.0) / Z * uF);
+  pos.y += uFlicker * 0.0;
+  // brightness X = 2h, blended between the previous and current frame
+  float ha = hh(id, uT - 1), hb = hh(id, uT);
+  float x = 2.0 * mix(ha, hb, uFrac);
+  float foc = mix(0.95, clamp(0.95 - 0.07 * abs(Z - 4.5), 0.4, 0.95), uFew);
+  float sc = 1.0 / pow(Z, 0.65);
+  vec2 px = lens(pos, h4 * 2.0 - 1.0, foc, uScale, uPar, uUnit);
+  vec3 warm = mix(vec3(1.0, 0.46, 0.12), vec3(1.0, 0.78, 0.40), h3);
+  mote(px, foc, (9.0 + 6.0 * h3) * sc * uSize, (1.7 + 1.0 * h3) * sc * uSize, warm * x * uK);
+}`, MOTE_FS);
+
+// The sea of candles shown through a 16:10 landscape or a phone portrait.
+function layout(res, scale) {
+  const hw = res[0] / (2 * scale), hh = res[1] / (2 * scale);
+  if (res[0] >= res[1] * 1.15) {
+    const cx = -0.45 * hw;
+    const f = Math.min(0.66, (0.55 * hw - 0.05) / 1.4);
+    const x0 = 0.1 * hw + 0.2, x1 = hw - 0.2;
+    return { cx, vy: 0.36, f,
+      strip: [x0, 0.05 * hh / 1.136, x1, 0.85 * hh / 1.136],
+      hist: [x0, -0.8 * hh / 1.136, x1, -0.12 * hh / 1.136] };
+  }
+  const f = Math.min(0.5, (hw * 0.82) / 1.7);
+  const x0 = -hw + 0.14, x1 = hw - 0.14;
+  return { cx: 0, vy: hh * 0.43, f,
+    strip: [x0, -0.38 * hh, x1, -0.12 * hh],
+    hist: [x0, -0.66 * hh, x1, -0.46 * hh] };
+}
+
+// ---------------------------------------------------------------- the spark
+function setP(p) {
+  const n = nOf(p);
+  histClear(); nRef = n; nNow = n; zCount = 0;
+  const t0 = tick + 1;
+  for (let k = 0; k < HCAP; k++) {             // 3,000 frames on the CPU, before the shot
+    const M = meanM(n, t0 + k);
+    Mprev = Mcur; Mcur = M;
+    if (k >= HCAP - NS) stripPush(M);
+    histPush(zOf(M, n));
+  }
+  tick = t0 + HCAP - 1; tickAcc = 0;
+  tAbove = n > 2000 ? 10 : 0;
+}
+
+runPage({
+  spark,
+  ready: true,
+  set: setP,
+  frame({ dt, time, still, now }) {
+    const p = spark.step(dt, { reduced, still, now });
+    const par = lens.step(dt);
+    const n = nOf(p);
+    noteN(n);
+
+    // flicker frames
+    if (!still) {
+      tickAcc += dt * RATE;
+      let guard = 0;
+      while (tickAcc >= 1 && guard++ < 4) { tickAcc -= 1; stepFrame(n); }
+      if (tickAcc > 1) tickAcc = 0;
+      // extra frames for the histogram, so that it fills in seconds rather than minutes
+      const extra = Math.max(0, Math.min(24, Math.floor(1.2e6 / n)));
+      for (let k = 0; k < extra; k++) {
+        tExtra++;
+        histPush(zOf(meanM(n, 0x20000000 + tExtra), n));
+      }
+    }
+    const frac = (reduced || still) ? 1 : Math.min(1, tickAcc);
+    const sm = frac * frac * (3 - 2 * frac);
+    const Mshow = Mprev + (Mcur - Mprev) * sm;
+
+    // captions
+    if (n > 2000) tAbove += dt; else tAbove = 0;
+    if (n > 0.9 * NMAX) say('hundred');
+    else if (n >= 800 && n <= 1500) say('thousand');
+    else if (n >= 8 && n <= 15) say('ten');
+    else if (n > 2000 && tAbove > 3) say(zCount > 2000 && tAbove > 9 ? 'bell' : 'shrink');
+    else if (n >= 5 && n <= 2000 && zCount > 2000 && !(n >= 8 && n <= 15) && !(n >= 800 && n <= 1500)) say('bell');
+    else if (n === 1) say('one');
+
+    // upload
+    for (let b = 0; b < NB; b++) dens[b] = zCount ? bins[b] / (zCount * (2 * ZMAX / NB)) : 0;
+    gl.bindTexture(gl.TEXTURE_2D, stripTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NS, 1, gl.RED, gl.FLOAT, strip);
+    gl.bindTexture(gl.TEXTURE_2D, histTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NB, 1, gl.RED, gl.FLOAT, dens);
+
+    const { res, scale, unit } = glow.begin();
+    const L = layout(res, scale);
+    const drift = (reduced || still) ? 0 : 1;
+    const tVis = (reduced || still) ? 0 : time;
+    const ln = Math.log10(n);
+    const few = smoothstep(0.0, 2.2, ln);
+
+    sky.draw({ p, time: tVis, unit, res, arrival: [1.05, 0.49, 0.10] });
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(seaP);
+    gl.uniform1f(seaP.u('uP'), p); gl.uniform1f(seaP.u('uTime'), tVis); gl.uniform1f(seaP.u('uM'), Mshow);
+    drawFS(gl);
+
+    gl.blendFunc(gl.ONE, gl.ONE);
+    // the hall's glow
+    gl.useProgram(hallP);
+    gl.uniform2f(hallP.u('uRes'), res[0], res[1]); gl.uniform1f(hallP.u('uScale'), scale);
+    gl.uniform1f(hallP.u('uM'), Mshow); gl.uniform1f(hallP.u('uF'), L.f);
+    gl.uniform1f(hallP.u('uCx'), L.cx); gl.uniform1f(hallP.u('uVy'), L.vy);
+    drawFS(gl);
+
+    // the strip and the histogram
+    gl.useProgram(stripP);
+    gl.uniform2f(stripP.u('uRes'), res[0], res[1]); gl.uniform1f(stripP.u('uScale'), scale);
+    gl.uniform1f(stripP.u('uFrac'), (reduced || still) ? 0 : frac); gl.uniform1f(stripP.u('uAlpha'), 0.8);
+    gl.uniform4f(stripP.u('uRect'), L.strip[0], L.strip[1], L.strip[2], L.strip[3]);
+    gl.uniform1i(stripP.u('uNS'), NS);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stripTex); gl.uniform1i(stripP.u('uH'), 0);
+    drawFS(gl);
+
+    gl.useProgram(histP);
+    gl.uniform2f(histP.u('uRes'), res[0], res[1]); gl.uniform1f(histP.u('uScale'), scale);
+    gl.uniform1f(histP.u('uAlpha'), 0.8); gl.uniform1f(histP.u('uHave'), zCount > 0 ? 1 : 0);
+    gl.uniform4f(histP.u('uRect'), L.hist[0], L.hist[1], L.hist[2], L.hist[3]);
+    gl.uniform1i(histP.u('uNB'), NB);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, histTex); gl.uniform1i(histP.u('uD'), 0);
+    drawFS(gl);
+
+    // the candles
+    const k = 3.2 * Math.pow(n, -0.4) * (1 + 14 * (1 - few) * (1 - few));
+    const size = (1.5 - 0.95 * smoothstep(0.0, 4.0, ln)) * (1 + 1.6 * (1 - few));
+    gl.useProgram(candleP);
+    setMoteUniforms(gl, candleP, { res, unit, maxPoint, flux: 1.3 });
+    gl.uniform1f(candleP.u('uTime'), tVis); gl.uniform1f(candleP.u('uScale'), scale);
+    gl.uniform1f(candleP.u('uCx'), L.cx); gl.uniform1f(candleP.u('uVy'), L.vy); gl.uniform1f(candleP.u('uF'), L.f);
+    gl.uniform1f(candleP.u('uK'), k); gl.uniform1f(candleP.u('uFew'), few); gl.uniform1f(candleP.u('uSize'), size);
+    gl.uniform1f(candleP.u('uFrac'), sm); gl.uniform1f(candleP.u('uFlicker'), drift);
+    gl.uniform1i(candleP.u('uNmax'), NMAX); gl.uniform1i(candleP.u('uT'), tick);
+    gl.uniform2f(candleP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, n);
+
+    spark.draw(gl, { res, unit, time: tVis });
+
+    const f = smoothstep(0.55, 1.0, p);
+    glow.finish({
+      exposure: 1.0,
+      bloom: 0.62 + 0.14 * f,
+      halation: 0.35,
+      rays: 0.03 + 0.10 * f,
+      grain: (reduced || still) ? 0 : 0.035,
+      time: tVis
+    });
+  }
+});
+</script>
+</body>
+</html>

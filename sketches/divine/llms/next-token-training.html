@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Babble to sense — Next-token training</title>
+<style>
+#plot{position:fixed;inset:auto max(4vw,18px) 16vh auto;width:min(26vw,340px);height:min(16.5vw,214px);pointer-events:none;z-index:5}
+@media (max-aspect-ratio:1/1),(max-height:520px){#plot{width:min(44vw,240px);height:min(30vw,156px);bottom:16vh}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Training progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<canvas id="plot" aria-hidden="true"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  A language model is trained to predict the next token; the loss is the cross-entropy of its guesses, <code>L = &minus;log p(next letter)</code>, averaged over the text. This one is a tiny character model (a 12-letter window, 16-number embeddings, one hidden layer of 256) trained on this site's own lessons; every frame is 240 letters it wrote from the same seed and the same prompt at temperature 0.8, at one of 30 moments of its training. Larger models follow smooth scaling laws in loss (shown plain). Tag: exact.
+</details>
+<script type="module">
+import { createGL, head, prog, smoothstep, clamp01 } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, PCG_GLSL, fluxFor, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+
+// ---------------------------------------------------------------- data
+const data = await (await fetch('../data/charlm.json')).json();
+const CK = data.checkpoints, NCK = CK.length, LAST = NCK - 1, NCH = 240;
+const vocab = data.vocab;
+const vIndex = new Map(vocab.map((c, i) => [c, i]));
+const COMMON = new Set('the and are for with out that this from can one not was has have'.split(' '));
+
+// the first checkpoint that holds a real word: three or more letters, from a short list of common words
+let K = LAST, WLO = 0, WHI = 0;
+for (let k = 0; k < NCK; k++) {
+  const m = [...CK[k].text.matchAll(/[a-z]+/g)].find(m => m[0].length >= 3 && COMMON.has(m[0]));
+  if (m) { K = k; WLO = m.index; WHI = m.index + m[0].length; break; }
+}
+const HOLD = 1.0;            // checkpoint-units of the spark held on the first word (about 3.4% of p)
+
+// all 30 texts as one R8 texture: width 240 characters, height 30 checkpoints
+const textBytes = new Uint8Array(NCH * NCK);
+for (let k = 0; k < NCK; k++) for (let i = 0; i < NCH; i++) textBytes[k * NCH + i] = vIndex.get(CK[k].text[i]) ?? 0;
+gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+const textTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, textTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, NCH, NCK, 0, gl.RED, gl.UNSIGNED_BYTE, textBytes);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+// ---------------------------------------------------------------- glyph atlas: light for letters
+const GC = 8, GR = Math.ceil(vocab.length / GC), GS = 64;
+const ac = document.createElement('canvas'); ac.width = GC * GS; ac.height = GR * GS;
+const x2 = ac.getContext('2d');
+x2.fillStyle = '#000'; x2.fillRect(0, 0, ac.width, ac.height);
+x2.fillStyle = '#fff'; x2.textAlign = 'center'; x2.textBaseline = 'alphabetic';
+x2.font = `400 46px 'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif`;
+vocab.forEach((ch, i) => { if (ch !== ' ') x2.fillText(ch, (i % GC) * GS + GS / 2, Math.floor(i / GC) * GS + 44); });
+const atlasTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ac);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+// ---------------------------------------------------------------- kit objects
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, { x: 0.05, y0: 0.78, y1: 0.20, fade: 0 });
+const say = createCaptions({
+  start: 'A tiny model, before it has read anything, writes noise.',
+  early: 'It learns which letters follow which.',
+  word: 'Its first word.',
+  late: 'It never learns meaning directly. Only, over and over, to guess the next letter.'
+});
+
+// ---------------------------------------------------------------- shaders
+const DUST_PER = coarse ? 32 : 48;                    // motes per character, for the dissolve
+const N_DUST = NCH * DUST_PER;
+const N_AMB = (coarse ? 36864 : 65536) - N_DUST;      // the rest of the vault's dust
+
+const COMMON_GLSL = `
+uniform sampler2D uText, uAtlas;
+uniform vec2 uOrigin;
+uniform float uCw, uPitch, uT;
+uniform int uCols, uCkA, uCkB;
+const int GC = ${GC}; const float GRf = ${GR}.0; const int GSZ = ${GS};
+int glyphAt(int ch, int ck) { return int(texelFetch(uText, ivec2(ch, ck), 0).r * 255.0 + 0.5); }
+vec2 cellCentre(int ch) { return uOrigin + vec2(float(ch % uCols) * uCw, -float(ch / uCols) * uPitch); }
+float winOf(int ch) { return clamp((uT - rnd(ch, 7) * 0.55) / 0.45, 0.0, 1.0); }
+`;
+
+// text quads: two per character (the old glyph and the new one), cross-faded per character
+const quadP = prog(head() + PCG_GLSL + COMMON_GLSL + `
+uniform vec2 uRes; uniform vec3 uCol, uBoostCol;
+uniform float uBright, uBoost, uSide;
+uniform int uBoostLo, uBoostHi, uBoostCk;
+out vec3 vCol; out vec2 vUv;
+void main() {
+  int id = gl_VertexID, ch = id / 12, which = (id / 6) & 1, c6 = id % 6;
+  vec2 cs[6] = vec2[6](vec2(0,0), vec2(1,0), vec2(0,1), vec2(0,1), vec2(1,0), vec2(1,1));
+  vec2 c = cs[c6];
+  int ga = glyphAt(ch, uCkA), gb = glyphAt(ch, uCkB);
+  float ls = winOf(ch);
+  bool changed = ga != gb;
+  float a = which == 0 ? (changed ? 1.0 - smoothstep(0.0, 0.4, ls) : 1.0) : (changed ? smoothstep(0.6, 1.0, ls) : 0.0);
+  int g = which == 0 ? ga : gb;
+  int ck = which == 0 ? uCkA : uCkB;
+  float boost = (ch >= uBoostLo && ch < uBoostHi && ck == uBoostCk) ? uBoost : 0.0;
+  vec3 col = mix(uCol, uBoostCol, boost) * (1.0 + 2.2 * boost);
+  vCol = col * uBright * a;
+  vec2 px = cellCentre(ch) + (c - 0.5) * vec2(1.0, -1.0) * uSide;
+  gl_Position = (a <= 0.001 || g == 0) ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(px / (uRes * 0.5), 0.0, 1.0);
+  vUv = (vec2(float(g % GC), float(g / GC)) + c) / vec2(float(GC), GRf);
+}`, head() + `
+in vec3 vCol; in vec2 vUv; uniform sampler2D uAtlas; out vec4 o;
+void main() { o = vec4(vCol * texture(uAtlas, vUv).r, 1.0); }`);
+
+// dust: a changing letter comes apart into motes along its old shape and gathers along its new one
+const dustP = prog(head() + MOTE_LIB + COMMON_GLSL + `
+uniform vec3 uCol;
+uniform float uSide, uBright, uSpread;
+vec2 glyphPoint(int g, int id, int salt) {
+  ivec2 o = ivec2((g % GC) * GSZ, (g / GC) * GSZ);
+  vec2 q = vec2(0.5);
+  for (int k = 0; k < 4; k++) {
+    q = vec2(rnd(id, salt + 2 * k), rnd(id, salt + 2 * k + 1));
+    if (texelFetch(uAtlas, o + ivec2(q * 63.0), 0).r > 0.3) break;
+  }
+  return (vec2(q.x - 0.5, 0.5 - q.y)) * uSide;
+}
+void main() {
+  int id = gl_VertexID, ch = id / ${DUST_PER};
+  int ga = glyphAt(ch, uCkA), gb = glyphAt(ch, uCkB);
+  float ls = winOf(ch);
+  float bump = (ga != gb) ? smoothstep(0.04, 0.34, ls) * (1.0 - smoothstep(0.66, 0.96, ls)) : 0.0;
+  if (bump <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float u = smoothstep(0.2, 0.8, ls);
+  vec2 pa = glyphPoint(ga, id, 8), pb = glyphPoint(gb, id, 24);
+  float ang = 6.2831853 * rnd(id, 40), rad = (0.25 + 0.75 * rnd(id, 41)) * uSpread;
+  vec2 pos = cellCentre(ch) + mix(pa, pb, u) + vec2(cos(ang), sin(ang) * 0.8 + 0.35) * rad * sin(3.14159265 * u);
+  float h = rnd(id, 42);
+  mote(pos, 0.55 + 0.4 * h, 5.0 + 9.0 * h * h, 1.1 + 0.9 * h, uCol * bump * uBright * (0.6 + 0.8 * rnd(id, 43)));
+}`, MOTE_FS);
+
+// the vault's dust: dim motes, slowly rising
+const ambP = prog(head() + MOTE_LIB + `
+uniform float uTime, uProg;
+void main() {
+  int id = gl_VertexID;
+  float h0 = rnd(id, 0), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3), h4 = rnd(id, 4);
+  float rise = fract(h1 + uTime * (0.004 + 0.012 * h2));
+  vec2 px = vec2(h0 - 0.5, rise - 0.5) * uRes * vec2(1.04, 1.08);
+  px.x += sin(uTime * (0.2 + 0.3 * h3) + h0 * 40.0) * 14.0 * uUnit;
+  float edge = smoothstep(0.0, 0.12, rise) * (1.0 - smoothstep(0.88, 1.0, rise));
+  vec3 dusk = vec3(0.16, 0.14, 0.36), arr = vec3(0.14, 0.52, 1.05);
+  vec3 col = mix(dusk, arr * 0.5, uProg * (0.3 + 0.7 * h4)) * (0.05 + 0.5 * h3 * h3 * h3) * edge;
+  mote(px, h4, 8.0 + 20.0 * h2 * h2, 1.0 + 1.6 * h3 * h3, col);
+}`, MOTE_FS);
+
+// ---------------------------------------------------------------- the loss plot (plain, on a 2D overlay)
+const pc = document.getElementById('plot'), px2 = pc.getContext('2d');
+const curve = data.lossCurve;
+const X0 = Math.log(1), X1 = Math.log(30000), Y0 = Math.log(0.7), Y1 = Math.log(4.0);
+let plotKey = '';
+function drawPlot(cShow, force) {
+  const w = pc.clientWidth, h = pc.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  const key = cShow.toFixed(3) + '|' + w + 'x' + h + '|' + dpr;
+  if (key === plotKey && !force) return; plotKey = key;
+  if (pc.width !== Math.round(w * dpr) || pc.height !== Math.round(h * dpr)) { pc.width = Math.round(w * dpr); pc.height = Math.round(h * dpr); }
+  const c = px2; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const L = 26, B = 26, T = 14, R = 8, pw = w - L - R, ph = h - T - B;
+  const X = s => L + pw * (Math.log(s) - X0) / (X1 - X0), Y = v => T + ph * (1 - (Math.log(v) - Y0) / (Y1 - Y0));
+  // marker: the displayed training moment (log-step and loss interpolated between checkpoints)
+  const a = Math.min(LAST, Math.floor(cShow)), b = Math.min(LAST, a + 1), f = cShow - a;
+  const ms = Math.exp(Math.log(CK[a].step) * (1 - f) + Math.log(CK[b].step) * f), ml = CK[a].loss * (1 - f) + CK[b].loss * f;
+  c.lineWidth = 1; c.strokeStyle = 'rgba(160,170,225,.32)';
+  c.beginPath(); c.moveTo(L + .5, T); c.lineTo(L + .5, T + ph + .5); c.lineTo(L + pw, T + ph + .5); c.stroke();
+  c.font = "9px ui-monospace,Menlo,Consolas,monospace"; c.fillStyle = 'rgba(165,175,225,.55)';
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  for (const [s, t] of [[1, '1'], [100, '100'], [10000, '10k']]) { c.fillText(t, X(s), T + ph + 4); c.fillRect(Math.round(X(s)), T + ph, 1, 3); }
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (const v of [1, 2, 3]) { c.fillText(String(v), L - 5, Y(v)); c.fillRect(L - 3, Math.round(Y(v)), 3, 1); }
+  c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillText('steps', w - R, h);
+  c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('loss', L + 2, 1);
+  // the whole curve, then the part already trained
+  const path = (pts) => { c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(X(q.step), Y(q.loss)) : c.moveTo(X(q.step), Y(q.loss))); };
+  c.lineWidth = 1; c.strokeStyle = 'rgba(150,160,215,.26)'; path(curve); c.stroke();
+  const done = curve.filter(q => q.step <= ms); done.push({ step: ms, loss: ml });
+  c.strokeStyle = 'rgba(120,175,255,.95)'; c.lineWidth = 1.25; path(done); c.stroke();
+  c.fillStyle = 'rgba(190,215,255,1)'; c.shadowColor = 'rgba(110,170,255,.9)'; c.shadowBlur = 7;
+  c.beginPath(); c.arc(X(ms), Y(ml), 2.6, 0, 6.2832); c.fill(); c.shadowBlur = 0;
+}
+
+// ---------------------------------------------------------------- layout
+function layout() {
+  const cssW = canvas.clientWidth || innerWidth, cssH = canvas.clientHeight || innerHeight;
+  const usable = cssW * (cssW < cssH ? 0.78 : 0.80);
+  let cols = 24;
+  for (const c of [80, 48, 30, 24]) { if (usable / c >= 11.5) { cols = c; break; } }
+  const cw = Math.min(usable / cols, 21);
+  return { cols, rows: NCH / cols, cw, cssW, cssH };
+}
+
+// the authored hold: the spark rests on the first word for HOLD checkpoint-units
+function remap(c) {
+  if (c < K) return c;
+  if (c < K + HOLD) return K;
+  return K + (c - K - HOLD) * (LAST - K) / (LAST - K - HOLD);
+}
+
+const ARRIVE = [0.14, 0.52, 1.05], DUSK = [0.34, 0.24, 0.62], WORDC = [1.0, 0.86, 0.62];
+
+runPage({
+  spark, back: '../index.html',
+  ready: () => true,
+  frame({ dt, time, still }) {
+    const p = spark.step(dt, { reduced, still });
+    const tV = (reduced || still) ? 0 : time;
+    const cc = remap(LAST * p);
+    const cA = Math.min(LAST, Math.floor(cc)), cB = Math.min(LAST, cA + 1);
+    const t = cA === LAST ? 0 : smoothstep(0.55, 1.0, cc - cA);
+    const cShow = cA + t;
+
+    if (cc < 1.5) say('start');
+    else if (cc < K - 0.5) say('early');
+    else if (cc < K + 2.5) say('word');
+    else if (cc < 21) say('');
+    else say('late');
+
+    const { res, scale, unit, dpr } = glow.begin();
+    sky.draw({ p: 0.12 + 0.3 * cc / LAST, time: tV, unit, res, arrival: [0.07, 0.2, 0.5], horizon: 0 });
+
+    const lay = layout(), cw = cw_(lay, dpr), pitch = cw * 2.5;
+    const clarity = smoothstep(0.08, 0.85, cc / LAST);
+    const boost = smoothstep(K - 0.45, K, cc) * (1 - smoothstep(K + 0.3, K + 0.8, cc)) * (1 + 0.12 * Math.sin(tV * 3.0));
+    const col = [0, 1, 2].map(i => DUSK[i] + (ARRIVE[i] - DUSK[i]) * clarity);
+    const bright = 0.8 + 0.6 * clarity;
+    const xShift = (coarse || lay.cssW < lay.cssH) ? 0.03 : 0.015;
+    const origin = [-(lay.cols - 1) * cw / 2 + xShift * res[0], (lay.rows - 1) * pitch / 2 + 0.02 * res[1]];
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+
+    // the vault's dust
+    gl.useProgram(ambP);
+    setMoteUniforms(gl, ambP, { res, unit, maxPoint, flux: 1.0 });
+    gl.uniform1f(ambP.u('uTime'), tV); gl.uniform1f(ambP.u('uProg'), clarity);
+    gl.drawArrays(gl.POINTS, 0, N_AMB);
+
+    const common = pr => {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, textTex); gl.uniform1i(pr.u('uText'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(pr.u('uAtlas'), 1);
+      gl.uniform2f(pr.u('uRes'), res[0], res[1]); gl.uniform2f(pr.u('uOrigin'), origin[0], origin[1]);
+      gl.uniform1f(pr.u('uCw'), cw); gl.uniform1f(pr.u('uPitch'), pitch); gl.uniform1f(pr.u('uT'), t);
+      gl.uniform1i(pr.u('uCols'), lay.cols); gl.uniform1i(pr.u('uCkA'), cA); gl.uniform1i(pr.u('uCkB'), cB);
+      gl.uniform1f(pr.u('uSide'), 1.7 * cw);
+      gl.uniform3f(pr.u('uCol'), col[0], col[1], col[2]); gl.uniform1f(pr.u('uBright'), bright);
+    };
+
+    // dust of the letters in transition
+    gl.useProgram(dustP);
+    setMoteUniforms(gl, dustP, { res, unit, maxPoint, flux: 1.0 });
+    common(dustP); gl.uniform1f(dustP.u('uSpread'), 3.2 * cw);
+    gl.uniform1f(dustP.u('uBright'), bright * 1.5);
+    gl.drawArrays(gl.POINTS, 0, N_DUST);
+
+    // the letters
+    gl.useProgram(quadP);
+    common(quadP);
+    gl.uniform3f(quadP.u('uBoostCol'), WORDC[0], WORDC[1], WORDC[2]); gl.uniform1f(quadP.u('uBoost'), boost);
+    gl.uniform1i(quadP.u('uBoostLo'), WLO); gl.uniform1i(quadP.u('uBoostHi'), WHI); gl.uniform1i(quadP.u('uBoostCk'), K);
+    gl.drawArrays(gl.TRIANGLES, 0, NCH * 12);
+
+    spark.draw(gl, { res, unit, time: tV, size: coarse ? 145 : 190 });
+    glow.finish({ bloom: 0.7, rays: 0.02, grain: (reduced || still) ? 0 : 0.035, time: tV });
+
+    drawPlot(cShow);
+  },
+  codex: undefined
+});
+
+function cw_(lay, dpr) { return lay.cw * dpr; }
+
+// keep the plot crisp after a resize
+addEventListener('resize', () => { plotKey = ''; });
+</script>
+</body>
+</html>

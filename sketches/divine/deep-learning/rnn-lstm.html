@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The infinity room - Recurrence and the LSTM</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Share of light passed on at each bounce" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; analogue</summary>
+  A recurrent network multiplies by (roughly) the same factor at every step, so signals and gradients shrink or grow like <code>r<sup>t</sup></code>. The LSTM's cell state is updated additively with a forget gate near one, so it carries information and gradients across many steps. The mirrors are an analogue: the same arithmetic, not the network itself. Tag: analogue.
+</details>
+<script type="module">
+import { createGL, head, prog, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, params } = createGL('#c');
+
+// Reflections k = 0 .. 60, each a lantern of M motes (1,000 laptop = 61,000; 600 phone).
+const K = 61, M = coarse ? 600 : 1000, ROW = K * M;
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+
+// r = 0.5 + 0.7 p. The keyboard has a notch at exactly r = 1, which is p = 5/7.
+const P1 = 0.5 / 0.7;
+const rOf = p => { const r = 0.5 + 0.7 * p; return Math.abs(r - 1) < 1e-6 ? 1 : r; };
+
+canvas.addEventListener('keydown', e => {
+  const up = ['ArrowUp', 'ArrowRight', 'PageUp'].includes(e.key), dn = ['ArrowDown', 'ArrowLeft', 'PageDown'].includes(e.key);
+  if (!up && !dn) return;
+  const cur = spark.pT, tgt = Math.max(0, Math.min(1, cur + (up ? 1 : -1) * (e.shiftKey ? 0.15 : 0.04)));
+  if ((cur < P1 - 1e-9 && tgt > P1) || (cur > P1 + 1e-9 && tgt < P1)) {
+    e.stopImmediatePropagation(); e.preventDefault(); spark.pT = P1;
+  }
+}, true);
+
+const spark = createSpark(canvas, { x: 0.93, y0: 0.84, y1: 0.24 });
+
+let gate = params.has('gate') && !['0', 'false'].includes(params.get('gate'));
+let gateA = gate ? 1 : 0;
+addEventListener('keydown', e => {
+  if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); gate = !gate; }
+});
+
+const say = createCaptions({
+  start: 'Two mirrors, facing. Each bounce passes on a share of the light.',
+  less: 'Less than all of it, and the far reflections fade into the dark. So does any lesson from far back.',
+  more: 'More than all of it, and they blow out.',
+  one: 'Only exactly one keeps the corridor even, and nothing holds a number exactly.',
+  gate: 'So build a protected path: a lantern on a rail that carries its light unchanged. That is the cell of an LSTM.'
+});
+
+const moteP = prog(gl, head() + MOTE_LIB + `
+uniform float uR, uTime, uScale, uMotion, uGateA, uHalfW;
+uniform vec2 uPar;
+const int M = ${M}, K = ${K};
+const float TAU = 6.28318530718;
+
+void main() {
+  int id = gl_VertexID;
+  int lant = id / M, j = id - lant * M;
+  int row = lant / K, k = lant - row * K;          // row 0: corridor, row 1: the rail
+  float t = float(j) / float(M);
+  float h0 = max(1e-6, rnd(id, 0)), h1 = rnd(id, 1), h2 = rnd(id, 2), h3 = rnd(id, 3);
+  vec2 g = sqrt(-2. * log(h0)) * vec2(cos(TAU * h1), sin(TAU * h1));
+  g = clamp(g, -2.2, 2.2);
+
+  // lantern in local coordinates (s = 1): body, cap, hanger, and the mirror frame / rail bar
+  vec2 loc; float w; vec3 col; float kind;
+  vec2 c = vec2(0.);
+  float sc = 0.8;
+  if (t < 0.60)      { kind = 0.; loc = c + sc * vec2(0.085, 0.130) * g; w = 1.0; col = vec3(1.0, 0.80, 0.50); }
+  else if (t < 0.70) { kind = 1.; float x = (h2 - .5) * 0.10; loc = c + sc * vec2(x, 0.18 + 0.03 * (1. - x * x / 0.0025)); w = 0.8; col = vec3(1.0, 0.90, 0.70); }
+  else if (t < 0.80) { kind = 2.; loc = row == 0 ? c + vec2(0.07 * (h2 - .5) * (1. + 4. * h3), -0.17 - 0.06 * h3) : c + sc * vec2((h2 - .5) * 0.004, 0.19 + 0.20 * h3); w = row == 0 ? 0.5 : 0.4; col = vec3(0.9, 0.70, 0.50); }
+  else if (row == 0) {
+    kind = 3.; float f = (t - 0.80) / 0.20, q = fract(f) * 4.;      // the mirror frame, a rectangle
+    const float HX = 1.25, HY = 0.78;
+    float e = floor(q), u = fract(q);
+    loc = e < 1. ? vec2(mix(-HX, HX, u), HY) : e < 2. ? vec2(HX, mix(HY, -HY, u)) : e < 3. ? vec2(mix(HX, -HX, u), -HY) : vec2(-HX, mix(-HY, HY, u));
+    w = 1.2 * pow(1. / (1. + 0.35 * float(k)), 1.0); col = vec3(0.30, 0.34, 0.95);
+  } else {
+    kind = 3.; loc = vec2(c.x + (h2 - .5) * 0.34, c.y - 0.20 + 0.004 * g.y); w = 1.0; col = vec3(0.60, 0.50, 1.15);
+  }
+  if (row == 1) { if (kind < 3.) col = vec3(0.42, 0.33, 1.06); w *= uGateA; }
+
+  // one-point perspective toward the vanishing point
+  float zk = 1. + 0.35 * float(k), s = 1. / zk;
+  vec2 vp = vec2(0., 0.06);
+  vec2 lamp = vec2(row == 0 ? -0.55 * uHalfW : 0.55 * uHalfW, -0.15);
+  bool frame = kind == 3. && row == 0;
+  vec2 pos = vp + s * (loc + (frame ? vec2(0.) : lamp)) + uPar * 0.10 * s;
+  pos += uMotion * 0.003 * s * vec2(sin(uTime * 0.7 + h2 * TAU), cos(uTime * 0.6 + h3 * TAU));
+
+  // brightness r^k (clamped so it stays inside half float; the tone map does the rest);
+  // the protected rail is always 1
+  float b = row == 0 ? min(pow(uR, float(k)), 60.) : 1.;
+  float flick = 1. - uMotion * 0.06 * (0.5 + 0.5 * sin(uTime * 1.3 + float(k) * 0.7));
+  float gain = 0.22 * w * s * b * flick;
+
+  float foc = mix(0.30, 0.95, smoothstep(0., 5., float(k)));
+  float rS = 0.9 + 1.5 * sqrt(s);
+  mote(pos * uScale, foc, 3. + 8. * s, rS, col * gain);
+}`, MOTE_FS);
+
+runPage({
+  spark,
+  ready: () => true,
+  frame({ dt, time, still, now }) {
+    const p = spark.step(dt, { reduced, still, now }), par = lens.step(dt);
+    const r = rOf(p);
+    const tg = gate ? 1 : 0;
+    gateA = (reduced || still) ? tg : gateA + (tg - gateA) * Math.min(1, dt * 2.4);
+    if (Math.abs(gateA - tg) < 1e-3) gateA = tg;
+
+    // captions
+    if (gate) say('gate');
+    else if (Math.abs(r - 1) < 0.01) say('one');
+    else if (r < 0.95) say(p < 0.02 ? 'start' : 'less');
+    else if (r > 1.05) say('more');
+
+    const { res, scale, unit } = glow.begin();
+    sky.draw({ p: 0, time, unit, res, horizon: 0, night: [[0.0035, 0.005, 0.026], [0.0, 0.002, 0.014]] });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1.0 });
+    gl.uniform1f(moteP.u('uR'), r); gl.uniform1f(moteP.u('uTime'), time);
+    gl.uniform1f(moteP.u('uScale'), scale); gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.uniform1f(moteP.u('uMotion'), (reduced || still) ? 0 : 1);
+    gl.uniform1f(moteP.u('uGateA'), gateA); gl.uniform1f(moteP.u('uHalfW'), res[0] / (2 * scale));
+    gl.drawArrays(gl.POINTS, 0, gateA > 0 ? 2 * ROW : ROW);
+    spark.draw(gl, { res, unit, time });
+    glow.finish({ bloom: 0.6, rays: 0.05, raysCentre: [0.5, 0.5 + 0.06 * 0.44 * Math.min(res[0], res[1]) / res[1]], grain: (reduced || still) ? 0 : 0.035, time });
+  }
+});
+</script>
+</body>
+</html>

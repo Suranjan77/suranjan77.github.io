@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The widest road — Support vector machines</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Road width" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<details id="codex" hidden>
+  <summary>Codex &middot; exact</summary>
+  A support vector machine finds the separating line with the widest margin; the solution depends only on the points touching the margin. A feature map such as <code>(x, y, x² + y²)</code> makes curved boundaries linear in a higher space: the kernel trick, made visible. Tag: exact.
+</details>
+<script type="module">
+import { createGL, FS_VS, head, prog, mulberry, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens, LENS_GLSL } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint, params } = createGL('#c');
+const N = coarse ? 36864 : 65536;
+const nDust = Math.floor(N * 0.45), nRoad = Math.floor(N * 0.30), nMesh = Math.floor(N * 0.25);
+const CORAL = [1.06, 0.25, 0.26], CYAN = [0.07, 0.71, 0.77], GOLD = [1, 0.62, 0.12];
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const spark = createSpark(canvas, { x: 0.93, y0: 0.78, y1: 0.22, fade: 0, size: 120 });
+const lens = createLens(canvas, { reduced });
+
+const say = createCaptions({
+  start: 'Two villages. Build the widest road between them.',
+  widen: 'Widen it until houses stop it.',
+  max: "Only the houses at the road's edge matter: the support vectors.",
+  unlit: 'Move any other house, and nothing changes.',
+  lit: 'Move a support, and the whole road swings.',
+  ring: 'No straight road parts a village from the ring around it.',
+  lift: 'Lift every house by its distance from the centre, squared. Now a flat plane parts them. Seen from above, it is a circle.'
+});
+
+/* ------------------------------------------------------------------ data */
+const rng = mulberry(31);
+function gauss() { const u = Math.max(1e-9, rng()), v = rng(), r = Math.sqrt(-2 * Math.log(u)); return [r * Math.cos(2 * Math.PI * v), r * Math.sin(2 * Math.PI * v)]; }
+const clip = v => Math.max(-1, Math.min(1, v));
+
+// Hard-margin SVM, dual QP solved by SMO (maximal violating pair) to tolerance 1e-6.
+function solveSVM(H) {
+  const n = H.length, y = H.map(h => h.c === 0 ? 1 : -1);
+  const K = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) K[i * n + j] = H[i].x * H[j].x + H[i].y * H[j].y;
+  const a = new Float64Array(n), G = new Float64Array(n).fill(-1);
+  let gap = Infinity;
+  for (let it = 0; it < 40000; it++) {
+    let mx = -Infinity, mn = Infinity, i = -1, j = -1;
+    for (let k = 0; k < n; k++) {
+      const v = -y[k] * G[k];
+      if ((y[k] > 0 || a[k] > 0) && v > mx) { mx = v; i = k; }
+      if ((y[k] < 0 || a[k] > 0) && v < mn) { mn = v; j = k; }
+    }
+    gap = mx - mn;
+    if (gap < 1e-6 || i < 0 || j < 0) break;
+    const quad = Math.max(1e-12, K[i * n + i] + K[j * n + j] - 2 * K[i * n + j]);
+    let t = (y[j] * G[j] - y[i] * G[i]) / quad;
+    if (y[i] < 0) t = Math.min(t, a[i]);
+    if (y[j] > 0) t = Math.min(t, a[j]);
+    a[i] += y[i] * t; a[j] -= y[j] * t;
+    if (a[i] < 1e-13) a[i] = 0; if (a[j] < 1e-13) a[j] = 0;
+    for (let k = 0; k < n; k++) G[k] += y[k] * t * (K[k * n + i] - K[k * n + j]);
+  }
+  if (!(gap < 1e-6)) return null;
+  let wx = 0, wy = 0;
+  for (let k = 0; k < n; k++) { wx += a[k] * y[k] * H[k].x; wy += a[k] * y[k] * H[k].y; }
+  const wn = Math.hypot(wx, wy); if (!(wn > 1e-9)) return null;
+  let bs = 0, ns = 0; const sv = [];
+  for (let k = 0; k < n; k++) { const s = a[k] > 1e-6; sv.push(s); if (s) { bs += y[k] - (wx * H[k].x + wy * H[k].y); ns++; } }
+  if (!ns) return null;
+  const b = bs / ns;
+  for (let k = 0; k < n; k++) if (y[k] * (wx * H[k].x + wy * H[k].y + b) < 1 - 1e-3) return null;
+  return { n: [wx / wn, wy / wn], bn: b / wn, rhoMax: 1 / wn, sv };
+}
+
+function village() {
+  for (let tries = 0; tries < 200; tries++) {
+    const H = [];
+    for (const [c, mx, my] of [[0, -0.4, -0.2], [1, 0.4, 0.25]])
+      for (let k = 0; k < 30; k++) { const [gx, gy] = gauss(); H.push({ x: clip(mx + 0.16 * gx), y: clip(my + 0.16 * gy), c }); }
+    const s = solveSVM(H);
+    if (s) return { H, s };
+  }
+  throw new Error('no separable village');
+}
+const blobs = village();
+let houses = blobs.H;
+let svm = blobs.s;
+
+// Ring sky: coral in the disc of radius 0.3, cyan in the ring 0.55 to 0.8.
+const ringRng = mulberry(37);
+const ringHouses = [];
+for (let k = 0; k < 30; k++) { const r = 0.3 * Math.sqrt(ringRng()), t = 2 * Math.PI * ringRng(); ringHouses.push({ x: r * Math.cos(t), y: r * Math.sin(t), c: 0 }); }
+for (let k = 0; k < 30; k++) { const r = 0.55 + 0.25 * ringRng(), t = 2 * Math.PI * ringRng(); ringHouses.push({ x: r * Math.cos(t), y: r * Math.sin(t), c: 1 }); }
+let r2c = 0, r2y = Infinity;
+for (const h of ringHouses) { const r2 = h.x * h.x + h.y * h.y; if (h.c === 0) r2c = Math.max(r2c, r2); else r2y = Math.min(r2y, r2); }
+const C_PLANE = 0.5 * (r2c + r2y);            // the separating plane z = c
+const RA = Math.sqrt(r2c), RB = Math.sqrt(r2y);
+const ZS = 0.9;                                // vertical exaggeration of the lifted view
+
+/* ----------------------------------------------------------------- state */
+const on = k => params.has(k) && params.get(k) !== '0' && params.get(k) !== 'false';
+let ringSky = params.get('sky') === 'ring';
+let liftOn = on('lift'); if (liftOn) ringSky = true;
+let liftClock = 0, liftN = 0, tiltN = 0;
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'v' || e.key === 'V') { e.preventDefault(); ringSky = !ringSky; if (!ringSky) liftOn = false; houses = ringSky ? ringHouses : blobs.H; svm = ringSky ? null : curSVM; }
+  else if (e.key === 'l' || e.key === 'L') {
+    e.preventDefault();
+    if (!liftOn) { ringSky = true; liftOn = true; liftClock = 0; houses = ringHouses; svm = null; } else liftOn = false;
+  }
+});
+let curSVM = svm;
+if (ringSky) { houses = ringHouses; svm = null; }
+let flashT = -10, atMax = false, dragIdx = -1;
+
+/* ----------------------------------------------------------------- GLSL */
+const CAM = `
+uniform float uTilt, uShift, uSc, uYoff;
+const float D3 = 3.2, ZS = ${ZS.toFixed(2)};
+vec2 proj(vec3 P, out float s){
+  float c = cos(uTilt), sn = sin(uTilt);
+  float sy = P.y * c + P.z * sn - uShift, dep = P.y * sn - P.z * c;
+  s = D3 / (D3 + dep);
+  return vec2(P.x * s, sy * s) * uSc + vec2(0., uYoff);
+}`;
+
+// full-screen analytic band: the road's soft body, its bright edges, and the gallery frame
+const bandP = prog(gl, FS_VS, head() + `
+in vec2 vUv; uniform vec2 uRes, uN; uniform float uSc, uYoff, uBn, uRho, uFlash, uAlpha, uFrame, uTime;
+out vec4 o;
+void main(){
+  vec2 q = ((vUv - .5) * uRes - vec2(0., uYoff)) / uSc;
+  float d = dot(uN, q) + uBn, ad = abs(d), m = max(abs(q.x), abs(q.y));
+  float box = 1. - smoothstep(.985, 1.0, m);
+  float inside = 1. - smoothstep(uRho - .004, uRho, ad);
+  float body = inside * .022;
+  float e = ad - uRho;
+  float edge = exp(-e * e / (2. * .0058 * .0058)) * (.42 + 1.6 * uFlash);
+  float halo = exp(-e * e / (2. * .045 * .045)) * (.035 + .10 * uFlash) * (e > 0. ? 1. : .6);
+  float mid = exp(-d * d / (2. * .004 * .004)) * .02 * inside;
+  vec3 pale = vec3(1., .93, .82), edgeC = mix(vec3(.88, .94, 1.), vec3(1., .66, .22), clamp(uFlash, 0., 1.) * .8);
+  vec3 col = (pale * (body + mid) + edgeC * (edge + halo)) * box * uAlpha;
+  float fe = (m - 1.) / .0035;
+  col += vec3(.45, .5, .8) * exp(-fe * fe) * .05 * uFrame;
+  o = vec4(col, 1.);
+}`);
+
+const dustP = prog(gl, head() + MOTE_LIB + LENS_GLSL + `
+uniform float uTime, uSc, uYoff, uArr; uniform vec2 uPar;
+void main(){
+  int id = gl_VertexID;
+  float h0 = rnd(id,0), h1 = rnd(id,1), h2 = rnd(id,2), h3 = rnd(id,3), h4 = rnd(id,4), h5 = rnd(id,5);
+  vec2 ext = uRes / uSc * .5;
+  vec2 pos = h5 < .6 ? (vec2(h0,h1) * 2. - 1.) * 1.2 : (vec2(h0,h1) * 2. - 1.) * ext;
+  pos += .03 * vec2(sin(uTime * (.11 + .1 * h2) + h3 * 40.), cos(uTime * (.09 + .1 * h3) + h2 * 40.));
+  float z = h3 * 2. - 1., foc = smoothstep(.3, .9, h4);
+  vec2 px = lens(pos, z, foc, uSc, uPar, uUnit) + vec2(0., uYoff);
+  vec3 cold = mix(vec3(.10,.12,.34), vec3(.30,.16,.46), h4);
+  vec3 col = mix(cold, vec3(1.06,.25,.26) * .5, uArr * h2) * (.5 + .9 * h3) * .3;
+  mote(px, foc, 6. + 14. * h5 * h5, 1. + 1.5 * h2 * h2, col);
+}`, MOTE_FS);
+
+const roadP = prog(gl, head() + MOTE_LIB + `
+uniform float uCnt, uRho, uFlash, uAlpha, uTime, uBn, uSc, uYoff, uTone;
+uniform vec2 uN;
+void main(){
+  int id = gl_VertexID;
+  float f = float(id) / uCnt;
+  float h0 = rnd(id,0), h1 = rnd(id,1), h2 = rnd(id,2), h3 = rnd(id,3);
+  vec2 dir = vec2(-uN.y, uN.x), c0 = -uBn * uN;
+  bool edge = f > .7;
+  float u = (h0 * 2. - 1.) * 1.5;
+  float v = edge ? (h1 < .5 ? -1. : 1.) * uRho : (h1 * 2. - 1.) * uRho;
+  vec2 P = c0 + u * dir + v * uN;
+  if (abs(P.x) > 1. || abs(P.y) > 1.) { gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 0.; vCol = vec3(0.); vFocus = 0.; vNorm = 0.; return; }
+  vec2 px = P * uSc + vec2(0., uYoff);
+  float tw = .8 + .2 * sin(uTime * 1.3 + h2 * 40.);
+  vec3 col;
+  if (edge) col = mix(vec3(.88,.94,1.), vec3(1.,.66,.22), clamp(uFlash,0.,1.) * .8) * (.7 + .5 * h3) * (.35 + 2. * uFlash);
+  else col = vec3(1., .92, .8) * (.05 + .09 * h3) * tw * clamp(uRho / .12, .35, 2.);
+  col *= uAlpha;
+  mote(px, edge ? 1. : .35 + .4 * h2, edge ? 4. : 8. + 10. * h3, edge ? 1.2 + 1.4 * h3 : 1.3, col);
+}`, MOTE_FS);
+
+const meshP = prog(gl, head() + MOTE_LIB + CAM + `
+uniform float uCnt, uLz, uC, uRA, uRB, uAMesh, uARing, uAAnn, uTime;
+void main(){
+  int id = gl_VertexID;
+  float f = float(id) / uCnt;
+  float h0 = rnd(id,0), h1 = rnd(id,1), h2 = rnd(id,2), h3 = rnd(id,3), h4 = rnd(id,6);
+  vec3 P; vec3 col; float foc = 1., rf = 4., rs = 1.4, al = 0.;
+  if (f < .40) {                      // the paraboloid, a net of light
+    float r, t;
+    if (h4 < .5) { t = floor(h0 * 28.) / 28. * 6.2831853; r = sqrt(h1); }
+    else { r = (floor(h0 * 9.) + 1.) / 9.; t = h1 * 6.2831853; }
+    P = vec3(r * cos(t), r * sin(t), uLz * ZS * r * r);
+    col = vec3(.34, .5, .95) * (.5 + .7 * h2); al = uAMesh * .55; rs = 1.1 + .8 * h3;
+  } else if (f < .78) {               // the separating sheet z = c
+    float x = (h0 * 2. - 1.) * .8, y = (h1 * 2. - 1.) * .8;
+    if (h4 < .18) { float s = h0 * 2. - 1.; if (h3 < .5) { x = s * .8; y = (h2 < .5 ? -1. : 1.) * .8; } else { y = s * .8; x = (h2 < .5 ? -1. : 1.) * .8; } col = vec3(.85,.92,1.) * 1.1; rs = 1.6; foc = 1.; }
+    else { col = vec3(.8,.9,1.) * .22 * (.6 + .8 * h2); foc = .3; rf = 9. + 7. * h3; rs = 1.2; }
+    P = vec3(x, y, uLz * ZS * uC); al = uAMesh;
+  } else if (f < .92) {               // the circle where plane meets bowl
+    float t = h0 * 6.2831853, r = sqrt(uC) + (h1 - .5) * .012;
+    P = vec3(r * cos(t), r * sin(t), uLz * ZS * uC);
+    col = vec3(.92, .96, 1.) * 1.5 * (.7 + .5 * h2); al = uARing; rs = 1.6 + 1.2 * h3;
+  } else {                            // the road between the classes, as a ring
+    float r = mix(uRA, uRB, h0), t = h1 * 6.2831853;
+    P = vec3(r * cos(t), r * sin(t), uLz * ZS * r * r);
+    col = vec3(1., .93, .84) * .3 * (.6 + .8 * h2) * (.6 + .4 * sin(uTime * 1.2 + h3 * 30.)); al = uAAnn; foc = .35; rf = 9.; rs = 1.3;
+  }
+  float s; vec2 px = proj(P, s);
+  if (al < .002) { gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 0.; vCol = vec3(0.); vFocus = 0.; vNorm = 0.; return; }
+  mote(px, foc, rf, rs * s, col * al);
+}`, MOTE_FS);
+
+const HOUSE_GLSL = `
+uniform vec4 uHouse[60]; uniform float uLz, uLit, uFlash, uPulse; uniform int uDrag;
+const vec3 SUP_GOLD = vec3(1.0, 0.46, 0.02);
+vec3 houseCol(vec4 h, float lit){
+  vec3 base = h.z < .5 ? vec3(1.06,.25,.26) : vec3(.07,.71,.77);
+  return mix(base, SUP_GOLD, h.w * lit);
+}`;
+
+const haloP = prog(gl, head() + MOTE_LIB + CAM + HOUSE_GLSL + `
+void main(){
+  vec4 h = uHouse[gl_VertexID];
+  float s, zz = uLz * ZS * (h.x * h.x + h.y * h.y);
+  vec2 px = proj(vec3(h.xy, zz), s);
+  bool sup = h.w > .5, drag = gl_VertexID == uDrag;
+  float lit = sup ? uLit : 0.;
+  vec3 col = houseCol(h, uLit);
+  if (sup) col *= (1. + 0.45 * lit + .25 * uFlash) * uPulse;
+  mote(px, sup && lit > .01 ? 0. : .55, sup ? 18. + 26. * lit : 11., 3. * s, col * (drag ? 1.5 : (sup ? mix(.5, .85, lit) : .5)));
+}`, MOTE_FS);
+
+const houseP = prog(gl, head() + CAM + `
+uniform vec2 uRes; uniform float uUnit, uMaxPt;
+` + HOUSE_GLSL + `
+out vec3 vCol; out float vSup;
+void main(){
+  vec4 h = uHouse[gl_VertexID];
+  float s, zz = uLz * ZS * (h.x * h.x + h.y * h.y);
+  vec2 px = proj(vec3(h.xy, zz), s);
+  gl_Position = vec4(px / (uRes * .5), 0., 1.);
+  bool drag = gl_VertexID == uDrag;
+  float supLit = h.w > .5 ? uLit : 0.;
+  vSup = supLit;
+  float sz = mix(10., 17., smoothstep(0.15, 0.65, supLit)) * uUnit * s * (drag ? 1.35 : 1.);
+  gl_PointSize = min(uMaxPt, max(4., sz));
+  vec3 col = houseCol(h, uLit);
+  float gain = mix(1.45, 1.30 + 0.15 * uPulse + 0.20 * uFlash, supLit) * (drag ? 1.35 : 1.);
+  vCol = col * gain;
+}`, head() + `
+in vec3 vCol; in float vSup; out vec4 o;
+void main(){
+  vec2 q = abs(gl_PointCoord * 2. - 1.);
+  float m = max(q.x, q.y);
+  float baseA = 1. - smoothstep(.72, .96, m);
+  vec3 baseC = vCol * (1. - .28 * smoothstep(0., .7, m));
+  // Lit support houses get a crisp gold square, a thin dark rim separating them from the bright road edge, and a gold outer ring
+  float core = 1. - smoothstep(.42, .52, m);
+  float rimMask = smoothstep(.42, .52, m) * (1. - smoothstep(.62, .70, m));
+  float outerRing = smoothstep(.64, .72, m) * (1. - smoothstep(.86, .95, m));
+  float supA = clamp(core + rimMask + outerRing, 0., 1.);
+  vec3 supC = vCol * (core * 1.15 + outerRing * 1.10) + vec3(0.03, 0.012, 0.0) * rimMask;
+  float k = smoothstep(0.15, 0.65, vSup);
+  float a = mix(baseA, supA, k);
+  vec3 col = mix(baseC, supC, k);
+  if (a < 0.005) discard;
+  o = vec4(col, a);
+}`);
+
+/* --------------------------------------------------------- house dragging */
+const geo = () => { const r = canvas.getBoundingClientRect(); return { w: r.width, h: r.height, sc: 0.425 * Math.min(r.width, r.height), cy: r.height / 2 - 0.05 * r.height, l: r.left, t: r.top }; };
+let grab = null;
+canvas.addEventListener('pointerdown', e => {
+  if (ringSky || liftOn || liftN > 0.01 || tiltN > 0.01) return;
+  const g = geo(), lx = e.clientX - g.l, ly = e.clientY - g.t;
+  const sx = spark.x * g.w, sy = spark.y * g.h;
+  if (Math.hypot(lx - sx, ly - sy) < 70) return;          // the spark keeps its own grip
+  let best = -1, bd = Math.max(22, 0.03 * Math.min(g.w, g.h));
+  houses.forEach((h, i) => { const d = Math.hypot(lx - (g.w / 2 + h.x * g.sc), ly - (g.cy - h.y * g.sc)); if (d < bd) { bd = d; best = i; } });
+  if (best < 0) return;
+  e.stopImmediatePropagation();
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  const h = houses[best];
+  grab = { i: best, pid: e.pointerId, dx: h.x - (lx - g.w / 2) / g.sc, dy: h.y - (g.cy - ly) / g.sc };
+  dragIdx = best;
+}, true);
+canvas.addEventListener('pointermove', e => {
+  if (!grab || e.pointerId !== grab.pid) return;
+  const g = geo(), h = houses[grab.i];
+  const nx = clip((e.clientX - g.l - g.w / 2) / g.sc + grab.dx), ny = clip((g.cy - (e.clientY - g.t)) / g.sc + grab.dy);
+  const ox = h.x, oy = h.y; h.x = nx; h.y = ny;
+  const s = solveSVM(houses);
+  if (s) { svm = curSVM = s; } else { h.x = ox; h.y = oy; }   // a move that would cross the villages is refused
+});
+const release = e => { if (grab && (!e || e.pointerId === grab.pid)) { grab = null; dragIdx = -1; } };
+canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+
+/* ---------------------------------------------------------------- frame */
+const houseData = new Float32Array(60 * 4);
+const camUniforms = (p, sc, yoff, tilt, shift) => {
+  gl.uniform1f(p.u('uTilt'), tilt); gl.uniform1f(p.u('uShift'), shift);
+  gl.uniform1f(p.u('uSc'), sc); gl.uniform1f(p.u('uYoff'), yoff);
+};
+
+runPage({
+  spark,
+  frame({ dt, time, still }) {
+    const p = spark.step(dt, { reduced, still });
+    const par = lens.step(dt);
+    const tV = reduced ? 0 : time;
+
+    // lift timeline: rise and tilt 2.5 s, hold, return overhead (cuts between held states when reduced)
+    if (liftOn) liftClock += dt;
+    const tiltTarget = liftOn && liftClock < (reduced ? 6 : 9) ? 1 : 0, liftTarget = liftOn ? 1 : 0;
+    const mv = (v, t) => reduced ? t : (v < t ? Math.min(t, v + dt / 2.5) : Math.max(t, v - dt / 2.5));
+    liftN = mv(liftN, liftTarget); tiltN = mv(tiltN, tiltTarget);
+    const lz = smoothstep(0, 1, liftN), tf = smoothstep(0, 1, tiltN), tilt = 0.9599 * tf;
+
+    // the road
+    const blob = !ringSky && svm;
+    const ratio = blob ? Math.min(1, (0.15 + 0.85 * p) / 0.85) : 0;
+    let rho, nvec, bn;
+    if (blob) { rho = svm.rhoMax * ratio; nvec = svm.n; bn = svm.bn; }
+    else { const a = 0.5 + (reduced ? 0 : 0.35 * time * 0.4); nvec = [Math.cos(a), Math.sin(a)]; bn = 0; rho = 0.04 + 0.3 * p; }
+    const nowMax = blob && ratio >= 0.9999;
+    if (nowMax && !atMax) flashT = time;
+    atMax = nowMax;
+    const flash = !atMax ? 0 : reduced ? 0.5 : Math.exp(-(time - flashT) * 2.2);
+    const lit = blob ? smoothstep(0.8, 1, ratio) : 0;
+    const pulse = atMax && !reduced ? 1 + 0.12 * Math.sin(time * 3.1) : 1;
+
+    // captions
+    if (dragIdx >= 0) say(svm && svm.sv[dragIdx] ? 'lit' : 'unlit');
+    else if (liftOn) say('lift');
+    else if (ringSky) say('ring');
+    else if (atMax) say('max');
+    else if (p < 0.1) say('start');
+    else say('widen');
+
+    const { res, unit } = glow.begin();
+    const sc = 0.425 * Math.min(res[0], res[1]) * (1 - 0.1 * tf), yoff = 0.05 * res[1], shift = 0.30 * tf;
+
+    const skyP = blob ? 0.6 * smoothstep(0.15, 1, ratio) : 0.12 + 0.46 * lz * (1 - tf * 0.4);
+    sky.draw({ p: skyP, time: tV, unit, res, arrival: CORAL, horizon: [CORAL[0], CORAL[1], CORAL[2], 0.035] });
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+
+    // dust in the gallery air
+    gl.useProgram(dustP);
+    setMoteUniforms(gl, dustP, { res, unit, maxPoint, flux: 1.0 });
+    gl.uniform1f(dustP.u('uTime'), tV); gl.uniform1f(dustP.u('uSc'), sc); gl.uniform1f(dustP.u('uYoff'), yoff);
+    gl.uniform1f(dustP.u('uArr'), blob ? smoothstep(0.3, 1, ratio) : lz * 0.6);
+    gl.uniform2f(dustP.u('uPar'), par[0], par[1]);
+    gl.drawArrays(gl.POINTS, 0, nDust);
+
+    // the road (overhead only)
+    const roadA = (1 - lz) * (ringSky ? 0.45 : 1);
+    if (roadA > 0.01) {
+      gl.useProgram(bandP);
+      gl.uniform2f(bandP.u('uRes'), res[0], res[1]); gl.uniform2f(bandP.u('uN'), nvec[0], nvec[1]);
+      gl.uniform1f(bandP.u('uSc'), sc); gl.uniform1f(bandP.u('uYoff'), yoff);
+      gl.uniform1f(bandP.u('uBn'), bn); gl.uniform1f(bandP.u('uRho'), rho);
+      gl.uniform1f(bandP.u('uFlash'), flash * pulse); gl.uniform1f(bandP.u('uAlpha'), roadA);
+      gl.uniform1f(bandP.u('uFrame'), 1 - lz); gl.uniform1f(bandP.u('uTime'), tV);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.useProgram(roadP);
+      setMoteUniforms(gl, roadP, { res, unit, maxPoint, flux: 1.0 });
+      gl.uniform1f(roadP.u('uCnt'), nRoad); gl.uniform1f(roadP.u('uRho'), rho);
+      gl.uniform1f(roadP.u('uFlash'), flash * pulse); gl.uniform1f(roadP.u('uAlpha'), roadA);
+      gl.uniform1f(roadP.u('uTime'), tV); gl.uniform1f(roadP.u('uBn'), bn);
+      gl.uniform1f(roadP.u('uSc'), sc); gl.uniform1f(roadP.u('uYoff'), yoff);
+      gl.uniform2f(roadP.u('uN'), nvec[0], nvec[1]);
+      gl.drawArrays(gl.POINTS, 0, nRoad);
+    }
+
+    // the lifted world
+    if (lz > 0.002) {
+      gl.useProgram(meshP);
+      setMoteUniforms(gl, meshP, { res, unit, maxPoint, flux: 1.0 });
+      camUniforms(meshP, sc, yoff, tilt, shift);
+      gl.uniform1f(meshP.u('uCnt'), nMesh); gl.uniform1f(meshP.u('uLz'), lz);
+      gl.uniform1f(meshP.u('uC'), C_PLANE); gl.uniform1f(meshP.u('uRA'), RA); gl.uniform1f(meshP.u('uRB'), RB);
+      gl.uniform1f(meshP.u('uAMesh'), smoothstep(0.05, 0.6, lz) * smoothstep(0, 0.5, tf));
+      gl.uniform1f(meshP.u('uARing'), smoothstep(0.05, 0.6, lz));
+      gl.uniform1f(meshP.u('uAAnn'), smoothstep(0.05, 0.6, lz) * (0.3 + 0.7 * (1 - tf)));
+      gl.uniform1f(meshP.u('uTime'), tV);
+      gl.drawArrays(gl.POINTS, 0, nMesh);
+    }
+
+    // the houses (halos additive, house bodies alpha-blended so support gold separates cleanly from the bright road edge)
+    const sv = svm ? svm.sv : null;
+    houses.forEach((h, i) => { houseData.set([h.x, h.y, h.c, sv && sv[i] ? 1 : 0], i * 4); });
+    for (const hp of [haloP, houseP]) {
+      gl.useProgram(hp);
+      if (hp === haloP) {
+        gl.blendFunc(gl.ONE, gl.ONE);
+        setMoteUniforms(gl, hp, { res, unit, maxPoint, flux: 1.0 });
+      } else {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform2f(hp.u('uRes'), res[0], res[1]); gl.uniform1f(hp.u('uUnit'), unit); gl.uniform1f(hp.u('uMaxPt'), maxPoint);
+      }
+      camUniforms(hp, sc, yoff, tilt, shift);
+      gl.uniform4fv(hp.u('uHouse'), houseData);
+      gl.uniform1f(hp.u('uLz'), lz); gl.uniform1f(hp.u('uLit'), lit);
+      gl.uniform1f(hp.u('uFlash'), flash); gl.uniform1f(hp.u('uPulse'), pulse);
+      gl.uniform1i(hp.u('uDrag'), dragIdx);
+      gl.drawArrays(gl.POINTS, 0, houses.length);
+    }
+    gl.blendFunc(gl.ONE, gl.ONE);
+
+    spark.draw(gl, { res, unit, time: tV });
+    glow.finish({ bloom: 0.65, rays: 0.04, grain: (reduced || still) ? 0 : 0.035, time: tV });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vectors and dot product: The solar field at dawn</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider"
+  aria-label="Sun elevation and azimuth. Raise the spark above the horizon to light the solar field"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · exact</summary>
+  <div>For unit arrows, <code>n &middot; l = cos(angle)</code>. A panel's power is exactly this, clipped at zero: Lambert's cosine law. The brightest panels are the best matches to the sun. Embeddings and attention use the same measure. Tag: exact.</div>
+</details>
+<script type="module">
+import { createGL, head, prog, tex2D, mulberry, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { createLens } from '../kit/lens.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const PANELS_W = 200, PANELS_H = 100, PANEL_N = PANELS_W * PANELS_H;
+const HAZE_N = coarse ? 16864 : 45536;
+const TOTAL_N = PANEL_N + HAZE_N;
+const ARRIVAL = [0.07, 0.71, 0.77];
+
+// Camera: height 1.6, looking down 12 deg, vertical FOV 40 deg.
+const DEG = Math.PI / 180;
+const CAM_POS = [0, 1.6, 0];
+const PITCH = 12 * DEG;
+const FWD = [0, -Math.sin(PITCH), Math.cos(PITCH)];
+const UP = [0, Math.cos(PITCH), Math.sin(PITCH)];
+const TAN_HALF_FOV = Math.tan(20 * DEG);
+
+// Sky region spark mapping: x in [0.04, 0.96] -> az in [-90, 90] deg;
+// y in [0.03, 0.23] -> e in [90, -10] deg (horizon e = 0 at y = 0.210, matching tan(12)/tan(20)).
+const MIN_X = 0.04, MAX_X = 0.96, Y_LOW = 0.23, Y_HIGH = 0.03;
+const X_AZ30 = MIN_X + (MAX_X - MIN_X) * ((30 + 90) / 180);
+
+// Deterministic panel positions & unit normals from mulberry(101).
+const rng = mulberry(101);
+const panelTexData = new Float32Array(PANEL_N * 4);
+const panelX = new Float32Array(PANEL_N);
+const panelZ = new Float32Array(PANEL_N);
+const panelNx = new Float32Array(PANEL_N);
+const panelNy = new Float32Array(PANEL_N);
+const panelNz = new Float32Array(PANEL_N);
+
+for (let i = 0; i < PANEL_N; i++) {
+  const th = rng() * (70 * DEG);
+  const ph = rng() * (2 * Math.PI);
+  const jx = (rng() - 0.5) * 0.6;
+  const jz = (rng() - 0.5) * 0.6;
+  const ix = i % PANELS_W;
+  const iz = Math.floor(i / PANELS_W);
+  const x = (ix - 99.5 + jx) * 0.1;
+  const z = 0.5 + (iz + 0.5 + jz) * 0.1;
+  const sinTh = Math.sin(th), cosTh = Math.cos(th);
+  panelX[i] = x;
+  panelZ[i] = z;
+  panelNx[i] = sinTh * Math.cos(ph);
+  panelNy[i] = cosTh;
+  panelNz[i] = sinTh * Math.sin(ph);
+  panelTexData[i * 4] = x;
+  panelTexData[i * 4 + 1] = z;
+  panelTexData[i * 4 + 2] = th;
+  panelTexData[i * 4 + 3] = ph;
+}
+const panelTex = tex2D(PANELS_W, PANELS_H, gl.RGBA32F, gl.RGBA, gl.FLOAT, panelTexData, false);
+
+const glow = createGlow(gl, { coarse });
+const sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+const say = createCaptions('#cap', {
+  start: 'Twenty thousand panels, each facing its own way.',
+  raise: 'Raise the sun.',
+  up: 'Each panel catches the light in proportion to how closely it faces the sun.',
+  hover: 'What it catches is the dot product of two arrows: where it faces, and where the sun is.',
+  hoverDark: 'Facing away, it catches nothing. The dot product is negative, and light cannot be.'
+});
+
+let hasMoved = false;
+let autoPlaying = false;
+const sunFromSpark = () => {
+  const pElev = clamp01((Y_LOW - spark.y) / (Y_LOW - Y_HIGH));
+  const azFrac = clamp01((spark.x - MIN_X) / (MAX_X - MIN_X));
+  const eDeg = -10 + 100 * pElev;
+  const azDeg = -90 + 180 * azFrac;
+  const e = eDeg * DEG, az = azDeg * DEG;
+  const ce = Math.cos(e);
+  return {
+    pElev, eDeg, azDeg,
+    l: [ce * Math.sin(az), Math.sin(e), ce * Math.cos(az)]
+  };
+};
+
+// Sync pT and cancel autoplay cleanly before spark.js's keydown listener runs.
+canvas.addEventListener('keydown', e => {
+  const k = e.key;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Enter'].includes(k)) {
+    hasMoved = true;
+  }
+  if (k === ' ' || k === 'Enter') {
+    if (!autoPlaying) spark.pT = sunFromSpark().pElev;
+    autoPlaying = true;
+  } else if (k === 'Home' || k === 'End') {
+    autoPlaying = false;
+  } else if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'PageUp' || k === 'PageDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+    if (autoPlaying) {
+      spark.set(sunFromSpark().pElev, [spark.x, spark.y]);
+      autoPlaying = false;
+    }
+  }
+});
+
+const spark = createSpark(canvas, {
+  axis: 'xy',
+  minX: MIN_X, maxX: MAX_X,
+  minY: Y_HIGH, maxY: Y_LOW,
+  y0: Y_LOW, y1: Y_HIGH,
+  fade: 0,
+  path: p => [X_AZ30, Y_LOW + (Y_HIGH - Y_LOW) * p],
+  onDown: () => { hasMoved = true; autoPlaying = false; },
+  onUp: () => { spark.pT = sunFromSpark().pElev; }
+});
+
+// Desert ground horizon occluder (hides underground stars & adds subtle horizon rim).
+const groundP = prog(head() + `
+uniform vec3 uFwd, uUp, uSun; uniform float uTanHalf, uAspect, uElev;
+out vec2 vNdc;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vNdc = p * 2. - 1.;
+  gl_Position = vec4(vNdc, 0., 1.);
+}`, head() + `
+in vec2 vNdc; uniform vec3 uFwd, uUp, uSun; uniform float uTanHalf, uAspect, uElev;
+out vec4 o;
+void main() {
+  vec3 dir = normalize(uFwd + vec3(vNdc.x * uTanHalf * uAspect, 0., 0.) + uUp * (vNdc.y * uTanHalf));
+  float gMask = 1. - smoothstep(-0.004, 0.008, dir.y);
+  if (gMask <= 0.001) discard;
+  float sunUp = max(0., uSun.y);
+  float horAtm = exp(-abs(dir.y) * 55.) * (0.015 + 0.045 * sunUp);
+  vec3 gCol = vec3(0.003, 0.004, 0.008) + vec3(0.015, 0.010, 0.006) * sunUp
+            + mix(vec3(0.07, 0.71, 0.77), vec3(0.42, 0.36, 0.28), 0.35 * sunUp) * horAtm * smoothstep(0., 0.35, uElev);
+  o = vec4(gCol, gMask);
+}`);
+
+// Solar panels + sand haze motes.
+const moteP = prog(head() + MOTE_LIB + `
+uniform sampler2D uPanels;
+uniform vec3 uCamPos, uFwd, uUp, uSun;
+uniform float uTanHalf, uAspect, uTime, uDrift, uPanelGain;
+uniform vec2 uPar;
+uniform int uHoverId;
+
+vec2 proj(vec3 p, out float cz, out bool ok) {
+  vec3 d = p - uCamPos;
+  cz = dot(d, uFwd);
+  if (cz <= 0.05) { ok = false; return vec2(0.); }
+  vec2 ndc = vec2(d.x / (cz * uTanHalf * uAspect), dot(d, uUp) / (cz * uTanHalf));
+  ok = abs(ndc.x) <= 1.06 && abs(ndc.y) <= 1.06;
+  return ndc * (uRes * 0.5);
+}
+
+void main() {
+  int id = gl_VertexID;
+  if (id < ${PANEL_N}) {
+    vec4 pd = texelFetch(uPanels, ivec2(id % ${PANELS_W}, id / ${PANELS_W}), 0);
+    vec3 pos = vec3(pd.x, 0.0, pd.y);
+    float cz; bool ok;
+    vec2 px = proj(pos, cz, ok);
+    if (!ok) { gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 0.; vCol = vec3(0.); vFocus = 1.; vNorm = 1.; return; }
+    vec3 n = vec3(sin(pd.z) * cos(pd.w), cos(pd.z), sin(pd.z) * sin(pd.w));
+    float I = max(0.0, dot(n, uSun));
+    float r = mix(2.7, 0.95, smoothstep(2.0, 10.5, pd.y));
+    float dim = (uHoverId >= 0 && id != uHoverId) ? 0.40 : 1.0;
+    vec3 col = vec3(0.07, 0.71, 0.77) * I * dim * (r * r) * uPanelGain;
+    mote(px, 1.0, r, r, col);
+  } else {
+    int sid = id - ${PANEL_N};
+    float h0 = rnd(sid, 0), h1 = rnd(sid, 1), h2 = rnd(sid, 2), h3 = rnd(sid, 3), h4 = rnd(sid, 4);
+    float invZ = mix(1.0 / 120.0, 1.0 / 2.2, h0);
+    float z = 1.0 / invZ;
+    float xSpan = max(1.8, z * uTanHalf * uAspect * 1.12);
+    float x = (h1 * 2.0 - 1.0) * xSpan + uDrift * 0.05 * sin(uTime * 0.35 + h3 * 6.28318);
+    float y = 0.15 * pow(h2, 2.2);
+    float cz; bool ok;
+    vec2 px = proj(vec3(x, y, z), cz, ok);
+    if (!ok) { gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 0.; vCol = vec3(0.); vFocus = 0.; vNorm = 1.; return; }
+    float foc = 0.12 + 0.30 * h3;
+    vec2 pxl = px + uPar * (h3 * 2.0 - 1.0) * (1.0 - foc) * uUnit * 16.0;
+    float rF = 11.0 + 11.0 * h4;
+    float rS = 2.4 + 2.0 * h4;
+    float distFade = smoothstep(120.0, 6.0, z);
+    vec3 dust = vec3(1.0, 0.64, 0.32) * (0.15 * max(0.0, uSun.y)) * (0.7 + 0.6 * h4) * distFade;
+    mote(pxl, foc, rF, rS, dust);
+  }
+}`, MOTE_FS);
+
+// Anti-aliased glowing line-of-light segments for hovered panel normal & sun vector.
+const vecP = prog(head() + `
+uniform vec2 uP0, uP1, uRes; uniform float uHalfW; uniform vec3 uCol;
+out vec2 vLine; out float vLen;
+void main() {
+  vec2 d = uP1 - uP0;
+  float len = max(1.0, length(d));
+  vec2 dir = d / len, perp = vec2(-dir.y, dir.x);
+  float u = float(gl_VertexID & 1);
+  float s = float((gl_VertexID >> 1) & 1) * 2. - 1.;
+  vec2 along = mix(uP0 - dir * uHalfW, uP1 + dir * uHalfW, u);
+  vec2 pos = along + perp * (s * uHalfW);
+  vLine = vec2(mix(-uHalfW, len + uHalfW, u), s * uHalfW);
+  vLen = len;
+  gl_Position = vec4(pos / (uRes * 0.5), 0., 1.);
+}`, head() + `
+in vec2 vLine; in float vLen; uniform float uHalfW; uniform vec3 uCol;
+out vec4 o;
+void main() {
+  float along = vLine.x, across = abs(vLine.y);
+  float cap = along < 0. ? -along : (along > vLen ? along - vLen : 0.);
+  float dist = hypot_fix(across, cap);
+  float core = exp(-dist * dist / max(0.25, uHalfW * uHalfW * 0.055));
+  float halo = 0.20 * exp(-dist / max(0.7, uHalfW * 0.30));
+  float tip = exp(-((along - vLen) * (along - vLen) + across * across) / max(0.8, uHalfW * uHalfW * 0.16)) * 0.75;
+  float base = exp(-(along * along + across * across) / max(0.8, uHalfW * uHalfW * 0.12)) * 0.15;
+  o = vec4(uCol * (core + halo + tip + base), 1.);
+}`.replace('hypot_fix(across, cap)', 'length(vec2(across, cap))'));
+
+function projectToGLPx(p3, W, H) {
+  const dx = p3[0] - CAM_POS[0], dy = p3[1] - CAM_POS[1], dz = p3[2] - CAM_POS[2];
+  const cz = dx * FWD[0] + dy * FWD[1] + dz * FWD[2];
+  if (cz <= 0.05) return null;
+  const cy = dx * UP[0] + dy * UP[1] + dz * UP[2];
+  const aspect = W / H;
+  const ndcX = dx / (cz * TAN_HALF_FOV * aspect);
+  const ndcY = cy / (cz * TAN_HALF_FOV);
+  return [ndcX * (W * 0.5), ndcY * (H * 0.5), cz];
+}
+
+function clipAndProjectSegment(a, b, W, H) {
+  const za = (a[0] - CAM_POS[0]) * FWD[0] + (a[1] - CAM_POS[1]) * FWD[1] + (a[2] - CAM_POS[2]) * FWD[2];
+  const zb = (b[0] - CAM_POS[0]) * FWD[0] + (b[1] - CAM_POS[1]) * FWD[1] + (b[2] - CAM_POS[2]) * FWD[2];
+  if (za <= 0.05 && zb <= 0.05) return null;
+  let pa = a, pb = b;
+  if (zb <= 0.05) {
+    const t = (za - 0.05) / (za - zb);
+    pb = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+  } else if (za <= 0.05) {
+    const t = (0.05 - za) / (zb - za);
+    pa = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+  }
+  const p0 = projectToGLPx(pa, W, H), p1 = projectToGLPx(pb, W, H);
+  return (p0 && p1) ? [p0, p1] : null;
+}
+
+function findHoveredPanel(W, H) {
+  const ptr = lens.ptr;
+  if (!ptr || spark.dragging) return -1;
+  const cw = canvas.clientWidth || W, ch = canvas.clientHeight || H;
+  const aspect = W / H;
+  let bestId = -1, bestD2 = 144; // 12 CSS px squared
+  for (let i = 0; i < PANEL_N; i++) {
+    const dx = panelX[i] - CAM_POS[0], dy = -CAM_POS[1], dz = panelZ[i] - CAM_POS[2];
+    const cz = dx * FWD[0] + dy * FWD[1] + dz * FWD[2];
+    if (cz <= 0.05) continue;
+    const cy = dx * UP[0] + dy * UP[1] + dz * UP[2];
+    const ndcX = dx / (cz * TAN_HALF_FOV * aspect);
+    const ndcY = cy / (cz * TAN_HALF_FOV);
+    if (Math.abs(ndcX) > 1.02 || Math.abs(ndcY) > 1.02) continue;
+    const sx = (ndcX * 0.5 + 0.5) * cw;
+    const sy = (0.5 - ndcY * 0.5) * ch;
+    const d2 = (sx - ptr.x) * (sx - ptr.x) + (sy - ptr.y) * (sy - ptr.y);
+    if (d2 <= bestD2) { bestD2 = d2; bestId = i; }
+  }
+  return bestId;
+}
+
+runPage({
+  spark,
+  set: () => { autoPlaying = false; },
+  p: () => sunFromSpark().pElev,
+  codex: "For unit arrows, <code>n &middot; l = cos(angle)</code>. A panel's power is exactly this, clipped at zero: Lambert's cosine law. The brightest panels are the best matches to the sun. Embeddings and attention use the same measure. Tag: exact.",
+  frame({ dt, time, still }) {
+    spark.step(dt, { reduced, still });
+    if (autoPlaying && (reduced || spark.pT <= 0 || spark.pT >= 1)) autoPlaying = false;
+    const par = lens.step(dt);
+    const { pElev, eDeg, l } = sunFromSpark();
+    if (!autoPlaying) spark.pT = pElev;
+    canvas.setAttribute('aria-valuenow', String(Math.round(pElev * 100)));
+
+    const { W, H, res, unit } = glow.begin();
+    const hoverId = findHoveredPanel(W, H);
+
+    // Captions
+    if (hoverId >= 0) {
+      const iDot = panelNx[hoverId] * l[0] + panelNy[hoverId] * l[1] + panelNz[hoverId] * l[2];
+      say(eDeg > 0 && iDot <= 0.001 ? 'hoverDark' : 'hover');
+    } else if (eDeg > 0.5 || pElev > 0.105) {
+      say('up');
+    } else if (!hasMoved && time > 3.5) {
+      say('raise');
+    } else {
+      say('start');
+    }
+
+    // 1. Sky
+    sky.draw({ p: pElev, time, unit, res, arrival: ARRIVAL });
+
+    // 2. Dark desert ground mask below horizon
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(groundP);
+    gl.uniform3f(groundP.u('uFwd'), FWD[0], FWD[1], FWD[2]);
+    gl.uniform3f(groundP.u('uUp'), UP[0], UP[1], UP[2]);
+    gl.uniform3f(groundP.u('uSun'), l[0], l[1], l[2]);
+    gl.uniform1f(groundP.u('uTanHalf'), TAN_HALF_FOV);
+    gl.uniform1f(groundP.u('uAspect'), W / H);
+    gl.uniform1f(groundP.u('uElev'), pElev);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 3. 20,000 panels + sand haze motes
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(moteP);
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1.0 });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, panelTex);
+    gl.uniform1i(moteP.u('uPanels'), 0);
+    gl.uniform3f(moteP.u('uCamPos'), CAM_POS[0], CAM_POS[1], CAM_POS[2]);
+    gl.uniform3f(moteP.u('uFwd'), FWD[0], FWD[1], FWD[2]);
+    gl.uniform3f(moteP.u('uUp'), UP[0], UP[1], UP[2]);
+    gl.uniform3f(moteP.u('uSun'), l[0], l[1], l[2]);
+    gl.uniform1f(moteP.u('uTanHalf'), TAN_HALF_FOV);
+    gl.uniform1f(moteP.u('uAspect'), W / H);
+    gl.uniform1f(moteP.u('uTime'), time);
+    gl.uniform1f(moteP.u('uDrift'), (still || reduced) ? 0 : 1);
+    gl.uniform1f(moteP.u('uPanelGain'), 0.78);
+    gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
+    gl.uniform1i(moteP.u('uHoverId'), hoverId);
+    gl.drawArrays(gl.POINTS, 0, TOTAL_N);
+
+    // 4. Hovered panel normal n_i and sun direction l
+    if (hoverId >= 0) {
+      const p0 = [panelX[hoverId], 0, panelZ[hoverId]];
+      const cz = (p0[0] - CAM_POS[0]) * FWD[0] + (-CAM_POS[1]) * FWD[1] + (p0[2] - CAM_POS[2]) * FWD[2];
+      const len3D = Math.max(0.25, cz * 0.11);
+      const pNormal = [p0[0] + len3D * panelNx[hoverId], len3D * panelNy[hoverId], p0[2] + len3D * panelNz[hoverId]];
+      const pSun = [p0[0] + len3D * l[0], len3D * l[1], p0[2] + len3D * l[2]];
+      const segN = clipAndProjectSegment(p0, pNormal, W, H);
+      const segL = clipAndProjectSegment(p0, pSun, W, H);
+      gl.useProgram(vecP);
+      gl.uniform2f(vecP.u('uRes'), res[0], res[1]);
+      gl.uniform1f(vecP.u('uHalfW'), 5.5 * unit);
+      if (segN) {
+        gl.uniform2f(vecP.u('uP0'), segN[0][0], segN[0][1]);
+        gl.uniform2f(vecP.u('uP1'), segN[1][0], segN[1][1]);
+        gl.uniform3f(vecP.u('uCol'), 0.10, 0.85, 0.95);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      if (segL) {
+        gl.uniform2f(vecP.u('uP0'), segL[0][0], segL[0][1]);
+        gl.uniform2f(vecP.u('uP1'), segL[1][0], segL[1][1]);
+        gl.uniform3f(vecP.u('uCol'), 0.96, 0.80, 0.48);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+
+    // 5. Sun spark & HDR composite
+    const sunVis = 0.72 + 0.28 * smoothstep(-10, 5, eDeg);
+    spark.draw(gl, { res, unit, time, dim: sunVis });
+    const rayAmt = 0.04 + 0.16 * smoothstep(0, 45, eDeg);
+    glow.finish({
+      bloom: 0.65,
+      rays: rayAmt,
+      raysCentre: [spark.x, 1 - spark.y],
+      raysThreshold: 0.22,
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
+  }
+});
+</script>
+</body>
+</html>

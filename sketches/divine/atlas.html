@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The atlas: a night sky with eight lights</title>
+<style>
+.w{position:fixed;z-index:6;border-radius:50%;margin:0;padding:0;border:0;background:transparent;transform:translate(-50%,-50%);cursor:pointer;outline:none;color:#efe8f6;-webkit-tap-highlight-color:transparent}
+.w.off{display:none}
+.w:focus-visible{box-shadow:0 0 0 2px var(--w),0 0 22px 4px var(--w)}
+.w .nm,.c .nm{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:italic 300 clamp(15px,2vw,22px)/1.4 'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;letter-spacing:.045em;text-shadow:0 0 22px #000,0 0 6px #000}
+.w .nm{top:calc(100% + 4px);opacity:0;transition:opacity .5s ease;pointer-events:none}
+.w:hover .nm,.w:focus-visible .nm,.w.hot .nm{opacity:.92}
+.c{position:fixed;z-index:6;display:block;text-decoration:none;color:#efe8f6;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;outline:none;opacity:0;pointer-events:none;transition:opacity 1.2s ease;-webkit-tap-highlight-color:transparent}
+.c.on{opacity:1;pointer-events:auto}
+.c:focus-visible{box-shadow:0 0 0 1.5px var(--w),0 0 14px 2px var(--w)}
+.c .nm{white-space:normal;width:max-content;max-width:min(10.5em,42vw);text-align:center;font-size:clamp(13px,1.45vw,17px);line-height:1.3;opacity:.86;transition:opacity .4s}
+.c .nm i{display:block;font-size:.78em;opacity:.65}
+.c:hover .nm,.c:focus-visible .nm{opacity:1}
+.c.fl .nm{opacity:1;font-weight:400;color:#fff6e5}
+.c.up .nm{bottom:calc(50% + 16px)}.c.dn .nm{top:calc(50% + 16px)}
+.c.side .nm{left:calc(50% + 18px);top:50%;transform:translateY(-50%);text-align:left;width:max-content;max-width:min(14.5em,64vw)}
+@media (prefers-reduced-motion:reduce){.c,.w .nm{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="The atlas. Arrow keys move between worlds, Enter opens one, Escape returns to the sky"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<a id="back" href="index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · plain</summary>
+  <div>Eight Gaussian star clouds, 6,000 motes each, one per world, in the world's arrival colour, on a loose ellipse; 17,536 more motes make the galactic band. Choosing a world moves a 2D camera on a damped spring until the cloud fills the screen; its chapters are the lit points, in the order of the plan, and the flagship burns brightest. Nothing here is computed; it is a map.</div>
+</details>
+<script type="module">
+import { createGL, head, prog, smoothstep } from './kit/gl.js';
+import { createGlow } from './kit/glow.js';
+import { createSky } from './kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from './kit/motes.js';
+import { createCaptions } from './kit/captions.js';
+import { createLens, LENS_GLSL } from './kit/lens.js';
+import { runPage } from './kit/page.js';
+
+const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
+const NCLOUD = coarse ? 3584 : 6000, NW = 8, NBAND = (coarse ? 36864 : 65536) - NW * NCLOUD, NTOT = NW * NCLOUD + NBAND;
+const NCH = 48; // motes per chapter point
+
+// [slug, name, world, arrival (linear RGB), premise, chapters [slug, name, scene, flagship]]
+const WORLDS = [
+  ['diffusion', 'Diffusion', 'The Hour Before Dawn', [1.05, 0.30, 0.55], 'Noise is dusk, where nothing can be identified. Meaning is dawn.', [
+    ['forward-noising', 'Forward noising', 'Dusk'], ['score-and-denoising', 'Score and denoising', 'Where did you come from?'],
+    ['reverse-sampling', 'Reverse sampling', 'Refocus', 1], ['guidance', 'Guidance', 'Two windows'], ['training-objective', 'Training objective', 'Many ways back']]],
+  ['linear-algebra', 'Linear algebra', 'The Glass Sky', [0.07, 0.71, 0.77], 'A hundred thousand stars you turn with your hand. A matrix is where the whole sky goes.', [
+    ['vectors-and-dot-product', 'Vectors and the dot product', 'The solar field at dawn'], ['norms-and-projections', 'Norms and projections', 'A flood in a city'],
+    ['matrices-as-transformations', 'Matrices as transformations', 'Turn the sky', 1], ['eigenvectors', 'Eigenvectors', 'The sky has a spine'], ['svd-low-rank', 'SVD and low rank', 'The window from layers']]],
+  ['calculus', 'Calculus', 'The Observatory', [0.62, 0.73, 0.06], 'Clockwork and wind. Derivatives live in the things that move.', [
+    ['derivatives', 'Derivatives', 'The stretch'], ['gradients', 'Gradients', 'Embers on the mountain'], ['chain-rule-computational-graphs', 'Chain rule and computational graphs', 'The orrery'],
+    ['jacobians', 'Jacobians', 'The pool floor'], ['taylor-and-curvature', 'Taylor and curvature', 'Where the model lies'], ['gradient-descent-optimisers', 'Gradient descent optimisers', 'A hundred thousand embers', 1]]],
+  ['optimisation', 'Optimisation and search', "The Fireflies' Mountain", [0.20, 0.75, 0.36], 'A mountain range in the dark. Search is lighting the dark.', [
+    ['landscapes-and-local-search', 'Landscapes and local search', 'Fog of war'], ['genetic-algorithm', 'Genetic algorithm', 'Plankton'],
+    ['particle-swarm', 'Particle swarm', 'Murmuration'], ['simulated-annealing', 'Simulated annealing', 'The forge', 1]]],
+  ['probability', 'Probability', 'The Long Exposure', [1.05, 0.49, 0.10], 'Photography at night. Samples are photons; a histogram is an exposure that develops.', [
+    ['distributions-and-sampling', 'Distributions and sampling', 'Light rain'], ['bayes-rule', "Bayes' rule", 'The lantern census'], ['lln-and-clt', 'Law of large numbers and CLT', 'The candle cathedral'],
+    ['entropy-cross-entropy-kl', 'Entropy, cross-entropy, KL', 'Surprise has depth'], ['maximum-likelihood', 'Maximum likelihood', 'The lighthouse', 1]]],
+  ['classical-ml', 'Classical machine learning', 'The Gallery', [1.06, 0.25, 0.26], 'A gallery of rooms, each a different way of dividing a plane.', [
+    ['regression', 'Regression', 'The springs'], ['bias-variance-overfitting', 'Bias, variance, overfitting', 'The multiverse braid'], ['k-nearest-neighbours', 'k-nearest neighbours', 'Stained-glass territories'],
+    ['support-vector-machines', 'Support vector machines', 'The widest road'], ['decision-trees', 'Decision trees', 'Mondrian'], ['random-forests', 'Random forests', 'A thousand Mondrians', 1]]],
+  ['deep-learning', 'Deep learning', 'The Dive', [0.42, 0.33, 1.06], 'Depth is a descent. A trained network untangles what was knotted above.', [
+    ['universal-approximation', 'Universal approximation', 'The ribbon'], ['backpropagation', 'Backpropagation', 'Blame goes upstream, then the dive', 1], ['convolutions', 'Convolutions', 'The searchlight'],
+    ['rnn-lstm', 'RNNs and LSTMs', 'The infinity room'], ['residuals-and-normalisation', 'Residuals and normalisation', 'The beacon chain'], ['autoencoders-vae', 'Autoencoders and VAEs', 'The hourglass'], ['gans', 'GANs', 'The duel']]],
+  ['llms', 'Large language models', 'The Library of Light', [0.14, 0.52, 1.05], 'Language is light that learns to be written.', [
+    ['tokenisation-bpe', 'Tokenisation and BPE', 'Dust condenses into words'], ['embeddings', 'Embeddings', 'A galaxy of meaning'], ['self-attention', 'Self-attention', 'The gaze'],
+    ['multi-head-positional', 'Multi-head and positional', 'The clocks'], ['transformer-block', 'The transformer block', 'The nave and the procession', 1], ['next-token-training', 'Next-token training', 'Babble to sense'],
+    ['sampling-and-decoding', 'Sampling and decoding', 'The garden of forking paths'], ['rlhf', 'RLHF', 'The kite']]]
+];
+const SLUGS = WORLDS.map(w => w[0]);
+const capLines = { sky: 'Eight worlds, one sky.' };
+WORLDS.forEach(w => { capLines[w[0]] = `${w[2]}. ${w[4]}`; });
+const say = createCaptions('#cap', capLines);
+
+const glow = createGlow(gl, { coarse }), sky = createSky(gl);
+const lens = createLens(canvas, { reduced });
+const wCol = new Float32Array(24); WORLDS.forEach((w, i) => wCol.set(w[3], i * 3));
+const srgb = c => Math.round(255 * Math.min(1, Math.pow(Math.min(1, c), 1 / 2.2)));
+const cssCol = c => `rgb(${srgb(c[0] * 1.2)},${srgb(c[1] * 1.2)},${srgb(c[2] * 1.2)})`;
+
+// ---- shaders -------------------------------------------------------------------------------------------------
+const cloudP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform float uScale, uTime, uF, uZoom; uniform vec2 uPar, uCam;
+uniform vec2 uCen[8]; uniform vec3 uCol[8]; uniform float uFoc[8], uVis[8]; uniform float uBand;
+vec2 gauss(int id, int k){ float a=max(1e-6,rnd(id,k)), b=rnd(id,k+1); return sqrt(-2.*log(a))*vec2(cos(6.2831853*b),sin(6.2831853*b)); }
+void main(){
+  int id=gl_VertexID; float h2=rnd(id,2), h3=rnd(id,3), h4=rnd(id,4), z=h3*2.-1.;
+  vec2 pos; vec3 col; float foc, rF, rS, vis=1.;
+  if(id<${NW * NCLOUD}){
+    int c=id/${NCLOUD};
+    float ch=float(c), ah=rnd(c*977+13,0), sh=rnd(c*977+13,1), rh=rnd(c*977+13,2);
+    float rot=ah*3.14159, sx=.15+.07*sh, sy=.10+.06*rh;
+    vec2 g=gauss(id,0); vec2 l=vec2(g.x*sx,g.y*sy);
+    float cr_=cos(rot), sr_=sin(rot); l=vec2(cr_*l.x-sr_*l.y, sr_*l.x+cr_*l.y);
+    pos=uCen[c]+l;
+    foc=uFoc[c]; vis=uVis[c];
+    col=uCol[c]*(.55+.6*h4)*mix(1.,.55,smoothstep(.2,.6,length(l)));
+    rF=10.+16.*h2*h2; rS=1.3+1.6*h4*h4;
+  } else {
+    int j=id-${NW * NCLOUD};
+    vec2 g=gauss(id,0); float u=(rnd(id,6)*2.-1.), band=g.y*.17*(1.+.5*smoothstep(.5,1.,abs(u)));
+    float lx=u*uBand, tilt=-.34; pos=vec2(lx*cos(tilt)-band*sin(tilt), lx*sin(tilt)+band*cos(tilt));
+    foc=.6+.4*h2; vis=.55;
+    col=mix(vec3(.16,.2,.5),vec3(.55,.42,.7),h4)*(.5+.5*rnd(id,8)*rnd(id,9))*(1.-.5*abs(g.y)/3.)*.7;
+    rF=8.+10.*h2; rS=1.2+1.4*h4*h4;
+  }
+  float tw=1.+.15*sin(uTime*1.9+h2*60.);
+  pos=(pos-uCam)*uZoom;
+  vec2 px=lens(pos,z,foc,uScale,uPar,uUnit);
+  mote(px,foc,rF,rS,col*vis*tw);
+}`, MOTE_FS);
+
+const chapP = prog(head() + MOTE_LIB + LENS_GLSL + `
+uniform float uScale, uTime, uZoom, uA; uniform vec2 uPar, uCam;
+uniform vec2 uPt[8]; uniform int uN, uFlag; uniform vec3 uTint;
+vec2 gauss(int id, int k){ float a=max(1e-6,rnd(id,k)), b=rnd(id,k+1); return sqrt(-2.*log(a))*vec2(cos(6.2831853*b),sin(6.2831853*b)); }
+void main(){
+  int id=gl_VertexID, ch=id/${NCH}, k=id%${NCH};
+  if(ch>=uN){ gl_Position=vec4(3.,3.,0.,1.); gl_PointSize=0.; vCol=vec3(0.); vFocus=1.; vNorm=1.; return; }
+  bool fl=(ch==uFlag);
+  vec2 pos=uPt[ch]; vec3 col; float rF, rS, foc;
+  if(k<4){
+    pos+=gauss(id,0)*.0025;
+    col=mix(uTint,vec3(1.,.96,.86),.72)*(fl?22.:9.5);
+    rS=fl?2.5:1.85; rF=rS; foc=1.;
+  } else if(k<16){
+    pos+=gauss(id,0)*(fl?.014:.009);
+    col=mix(uTint,vec3(1.,.94,.82),.58)*(fl?9.5:3.8);
+    rS=fl?4.8:3.4; rF=rS; foc=.35;
+  } else {
+    pos+=gauss(id,0)*(fl?.034:.022); float h=rnd(id,4);
+    col=mix(uTint,vec3(1.,.92,.76),.35)*(.55+.65*h)*(fl?2.4:1.1);
+    rS=1.35+1.35*h*h; rF=rS; foc=1.;
+  }
+  float tw=1.+.12*sin(uTime*2.3+float(ch)*1.7+float(k));
+  pos=(pos-uCam)*uZoom;
+  vec2 px=lens(pos,0.,1.,uScale,uPar,uUnit);
+  mote(px,foc,rF,rS,col*uA*tw);
+}`, MOTE_FS);
+
+// ---- layout (aspect aware) -----------------------------------------------------------------------------------
+const cen = WORLDS.map(() => [0, 0]);
+function layoutCentres(W, H) {
+  const hx = W / (2 * 0.44 * Math.min(W, H)), hy = H / (2 * 0.44 * Math.min(W, H));
+  const rx = hx * (hx > hy ? 0.58 : 0.55), ry = hy * (hx > hy ? 0.50 : 0.46);
+  // loose ellipse: clockwise from upper left, with a fixed wobble per world
+  WORLDS.forEach((w, i) => {
+    const a = Math.PI * 0.625 - i * Math.PI / 4, wob = [1.0, 0.86, 1.1, 0.92, 1.05, 0.88, 1.08, 0.94][i], aw = [0.06, -0.09, 0.1, -0.05, 0.08, -0.1, 0.05, -0.07][i];
+    cen[i][0] = rx * wob * Math.cos(a + aw); cen[i][1] = ry * wob * Math.sin(a + aw) + (hx > hy ? 0.05 : 0.08);
+  });
+  return { hx, hy, portrait: hy > hx };
+}
+const ZOOM = 2.0;
+const pts = new Float32Array(16);
+function chapterLayout(i, portrait) {
+  const chs = WORLDS[i][5], n = chs.length, out = [];
+  const step = portrait ? Math.min(0.21, 1.15 / Math.max(1, n - 1)) : Math.min(0.215, 1.45 / Math.max(1, n - 1));
+  for (let k = 0; k < n; k++) {
+    const t = k - (n - 1) / 2, zig = (k % 2 ? 1 : -1);
+    out.push(portrait ? [cen[i][0] - 0.22 + zig * 0.055, cen[i][1] - t * step] : [cen[i][0] + t * step, cen[i][1] + zig * 0.12 + 0.02 * t]);
+  }
+  return out;
+}
+
+// ---- DOM: world buttons and chapter links ------------------------------------------------------------------------------
+const wBtns = WORLDS.map((w, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'w'; b.setAttribute('aria-label', `${w[1]}: ${w[2]}`);
+  b.style.setProperty('--w', cssCol(w[3]));
+  const n = document.createElement('span'); n.className = 'nm'; n.textContent = w[1]; b.appendChild(n);
+  b.addEventListener('click', e => openWorld(i, false, e.detail === 0));
+  b.addEventListener('pointerenter', () => { hover = i; }); b.addEventListener('pointerleave', () => { if (hover === i) hover = -1; });
+  b.addEventListener('focus', () => { hover = i; }); b.addEventListener('blur', () => { if (hover === i) hover = -1; });
+  document.body.appendChild(b); return b;
+});
+const cLinks = WORLDS.map((w, i) => w[5].map(([slug, name, scene, flag]) => {
+  const a = document.createElement('a'); a.className = 'c' + (flag ? ' fl' : ''); a.href = `${w[0]}/${slug}.html`; a.tabIndex = -1; a.setAttribute('aria-hidden', 'true');
+  a.style.setProperty('--w', cssCol(w[3]));
+  const n = document.createElement('span'); n.className = 'nm'; n.append(name); const s = document.createElement('i'); s.textContent = scene; n.appendChild(s); a.appendChild(n);
+  document.body.appendChild(a); return a;
+}));
+
+// ---- state -------------------------------------------------------------------------------------------------------
+let sel = -1, openViaKey = false;                 // the opened world, or -1 for the sky
+let f = 0, fv = 0, fT = 0;    // flight 0 (sky) to 1 (inside the opened world), spring-driven
+let focusI = 0, hover = -1;   // keyboard cursor and pointer hover over the clouds
+let last = 0;                 // the world the camera last pointed at (kept while flying out)
+const vis = new Float32Array(NW).fill(1), foc = new Float32Array(NW).fill(0.14);
+const back = document.getElementById('back');
+
+function setHash(slug) { try { history.replaceState(null, '', location.pathname + location.search + (slug ? '#' + slug : '')); } catch { /* ignore */ } }
+function openWorld(i, snap = false, viaKey = false) {
+  sel = i; last = i; fT = 1; openViaKey = viaKey;
+  if (snap || reduced) {
+    f = 1; fv = 0;
+    for (let j = 0; j < NW; j++) { foc[j] = j === i ? 1 : 0.1; vis[j] = j === i ? 0.65 : 0.18; }
+  }
+  setHash(SLUGS[i]); back.innerHTML = '&larr; the sky'; say(SLUGS[i]);
+}
+function closeWorld() {
+  if (sel < 0) return; const i = sel; sel = -1; fT = 0; focusI = i; if (reduced) { f = 0; fv = 0; }
+  setHash(''); back.innerHTML = '&larr; sketches'; say('sky');
+  setTimeout(() => wBtns[i]?.focus({ preventScroll: true }), 0);
+}
+back.addEventListener('click', e => { if (sel >= 0) { e.preventDefault(); closeWorld(); } });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && sel >= 0 && !document.getElementById('codex').open) { e.preventDefault(); closeWorld(); return; }
+  if (sel >= 0 || e.target.closest?.('a,button') && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+  if (sel < 0 && dir) { e.preventDefault(); focusI = (focusI + dir + NW) % NW; wBtns[focusI].focus({ preventScroll: true }); }
+  else if (sel < 0 && e.key === 'Enter' && e.target === canvas) { e.preventDefault(); openWorld(focusI, false, true); }
+});
+// pointer: hover by nearest cloud (the buttons cover them, so this also works in the gaps)
+let ptr = null;
+addEventListener('pointermove', e => { ptr = [e.clientX, e.clientY]; });
+document.addEventListener('pointerleave', () => { ptr = null; });
+canvas.addEventListener('click', () => { if (sel < 0 && hoverPtr >= 0) openWorld(hoverPtr); });
+let hoverPtr = -1;
+function onHash() { const h = decodeURIComponent(location.hash.slice(1)), i = SLUGS.indexOf(h); if (i >= 0 && i !== sel) openWorld(i); else if (i < 0 && sel >= 0) closeWorld(); }
+addEventListener('hashchange', onHash);
+let initOpen = false, setUsed = false;
+{
+  const q = new URLSearchParams(location.search).get('open') || decodeURIComponent(location.hash.slice(1)), i = SLUGS.indexOf(q);
+  initOpen = i >= 0;
+  if (i >= 0) openWorld(i, true); else say('sky');
+}
+
+let chOn = false, wOn = true, layKey = '';
+const sketch = runPage({
+  back: 'index.html', p: () => Math.max(0, Math.min(1, f)),
+  set: v => {
+    if (initOpen && !setUsed && v <= 0) { setUsed = true; return; }
+    setUsed = true;
+    if (v <= 0) { sel = -1; fT = 0; f = 0; fv = 0; setHash(''); back.innerHTML = '&larr; sketches'; say('sky'); }
+    else { if (sel < 0) openWorld(last >= 0 ? last : 0, true); f = Math.min(1, v); fv = 0; fT = 1; }
+  },
+  frame({ dt, time, still }) {
+    const { W, H, res, scale, unit, dpr } = glow.begin();
+    const { portrait } = layoutCentres(W, H);
+    // spring (critically damped enough to settle without a visible bounce)
+    if (reduced) { f = fT; fv = 0; }
+    else { const w0 = 7.5, z = 0.9; fv += (-w0 * w0 * (f - fT) - 2 * z * w0 * fv) * dt; f += fv * dt; }
+    const ff = Math.max(0, Math.min(1, f)), par = lens.step(dt), cur = sel >= 0 ? sel : last;
+    const zoom = Math.exp(ff * Math.log(ZOOM)), camX = cen[cur][0] * ff, camY = cen[cur][1] * ff;
+    canvas.setAttribute('aria-valuenow', String(Math.round(ff * 100)));
+    canvas.setAttribute('aria-valuetext', sel >= 0 ? WORLDS[sel][2] : (hover >= 0 ? WORLDS[hover][2] : 'the sky'));
+
+    // hover: nearest cloud to the pointer within a radius (world units, before the camera)
+    hoverPtr = -1;
+    if (sel < 0 && ptr && ff < 0.3) {
+      const r = canvas.getBoundingClientRect(), k = scale / (W / r.width);
+      const wx = (ptr[0] - r.left - r.width / 2) / k, wy = -(ptr[1] - r.top - r.height / 2) / k;
+      let best = 0.42;
+      cen.forEach((c, i) => { const d = Math.hypot(c[0] - wx, c[1] - wy); if (d < best) { best = d; hoverPtr = i; } });
+    }
+    const hot = sel < 0 ? (hover >= 0 ? hover : hoverPtr) : -1;
+    wBtns.forEach((b, i) => b.classList.toggle('hot', i === hot));
+    canvas.style.cursor = hoverPtr >= 0 ? 'pointer' : 'default';
+    for (let i = 0; i < NW; i++) {
+      const tf = sel === i ? 1 : i === hot ? 1 : sel >= 0 ? 0.1 : 0.14, tv = sel === i ? 0.65 : sel >= 0 ? 0.18 : 1;
+      const a = reduced ? 1 : Math.min(1, dt * 4); foc[i] += (tf - foc[i]) * a; vis[i] += (tv - vis[i]) * a;
+    }
+
+    // DOM positions: world buttons and chapter links
+    const cw = canvas.clientWidth, chh = canvas.clientHeight, k = scale / (W / cw);
+    const toX = x => cw / 2 + (x - camX) * zoom * k, toY = y => chh / 2 - (y - camY) * zoom * k;
+    const key = [cw, chh, ff.toFixed(4), cur].join();
+    if (key !== layKey) {
+      layKey = key;
+      const dia = Math.max(60, 0.62 * zoom * k);
+      wBtns.forEach((b, i) => { b.style.left = toX(cen[i][0]) + 'px'; b.style.top = toY(cen[i][1]) + 'px'; b.style.width = b.style.height = dia + 'px'; });
+      const lay = chapterLayout(cur, portrait);
+      cLinks[cur].forEach((a, j) => {
+        const x = toX(lay[j][0]), y = toY(lay[j][1]);
+        a.style.left = x + 'px'; a.style.top = y + 'px';
+        const zig = j % 2;
+        a.classList.toggle('side', portrait); a.classList.toggle('up', !portrait && !zig); a.classList.toggle('dn', !portrait && !!zig);
+        if (!portrait) a.classList.toggle('up', lay[j][1] > cen[cur][1] + 0.02), a.classList.toggle('dn', lay[j][1] <= cen[cur][1] + 0.02);
+      });
+    }
+    const wantW = sel < 0 && ff < 0.4, wantC = sel >= 0 && ff > 0.9;
+    if (wantW !== wOn) { wOn = wantW; wBtns.forEach(b => { b.classList.toggle('off', !wOn); }); }
+    if (wantC !== chOn || (wantC && layKey && cLinks[cur][0].dataset.w !== String(cur))) {
+      chOn = wantC;
+      cLinks.forEach((arr, i) => arr.forEach(a => { const on = wantC && i === sel; a.classList.toggle('on', on); a.tabIndex = on ? 0 : -1; a.setAttribute('aria-hidden', on ? 'false' : 'true'); a.dataset.w = String(i); }));
+      if (wantC && openViaKey) { openViaKey = false; setTimeout(() => cLinks[sel]?.[0]?.focus({ preventScroll: true }), 50); }
+    }
+
+    // draw
+    sky.draw({ p: 0.0, time, unit, res, stars: 0.99 });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    const tm = (reduced || still) ? 0 : time, flux = 1.25;
+    gl.useProgram(cloudP);
+    setMoteUniforms(gl, cloudP, { res, unit, maxPoint, flux });
+    gl.uniform1f(cloudP.u('uScale'), scale); gl.uniform1f(cloudP.u('uTime'), tm); gl.uniform1f(cloudP.u('uZoom'), zoom);
+    gl.uniform2f(cloudP.u('uCam'), camX, camY); gl.uniform2f(cloudP.u('uPar'), par[0], par[1]);
+    gl.uniform2fv(cloudP.u('uCen[0]'), Float32Array.from(cen.flat())); gl.uniform3fv(cloudP.u('uCol[0]'), wCol);
+    gl.uniform1fv(cloudP.u('uFoc[0]'), foc); gl.uniform1fv(cloudP.u('uVis[0]'), vis);
+    gl.uniform1f(cloudP.u('uBand'), Math.max(W, H) / (0.44 * 2 * Math.min(W, H)) * 1.25);
+    gl.uniform1f(cloudP.u('uF'), ff);
+    gl.drawArrays(gl.POINTS, 0, NTOT);
+
+    // chapter points
+    const a = smoothstep(0.55, 0.97, ff) * (sel >= 0 ? 1 : 0.0) + (sel < 0 ? smoothstep(0.0, 0.5, ff) * 0 : 0);
+    if (a > 0.001 && cur >= 0) {
+      const lay = chapterLayout(cur, portrait); pts.fill(0); lay.forEach((p, j) => { pts[j * 2] = p[0]; pts[j * 2 + 1] = p[1]; });
+      const fl = WORLDS[cur][5].findIndex(c => c[3]);
+      gl.useProgram(chapP);
+      setMoteUniforms(gl, chapP, { res, unit, maxPoint, flux: 1.3 });
+      gl.uniform1f(chapP.u('uScale'), scale); gl.uniform1f(chapP.u('uTime'), tm); gl.uniform1f(chapP.u('uZoom'), zoom); gl.uniform1f(chapP.u('uA'), a);
+      gl.uniform2f(chapP.u('uCam'), camX, camY); gl.uniform2f(chapP.u('uPar'), par[0], par[1]);
+      gl.uniform2fv(chapP.u('uPt[0]'), pts); gl.uniform1i(chapP.u('uN'), lay.length); gl.uniform1i(chapP.u('uFlag'), fl);
+      gl.uniform3f(chapP.u('uTint'), WORLDS[cur][3][0], WORLDS[cur][3][1], WORLDS[cur][3][2]);
+      gl.drawArrays(gl.POINTS, 0, NW * NCH);
+    }
+    glow.finish({ exposure: 1.0, bloom: 0.7, halation: 0.3, rays: 0.0, grain: (reduced || still) ? 0 : 0.035, time });
+  }
+});
+</script>
+</body>
+</html>

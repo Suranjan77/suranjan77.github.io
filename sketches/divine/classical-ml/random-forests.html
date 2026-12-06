@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Random forests: a thousand Mondrians</title>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Number of trees. Lift the spark to grow the forest"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="1 tree"></canvas>
+<a id="back" href="../index.html">&larr; sketches</a>
+<div id="cap" aria-live="polite"></div>
+<div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
+<details id="codex" hidden>
+  <summary>Codex · exact</summary>
+  <div>A random forest averages many deep trees, each trained on a bootstrap sample with random feature choices. Each tree is overconfident; their disagreement, averaged, becomes calibrated uncertainty, and the average generalises far better than any one tree. Tag: exact.</div>
+</details>
+<script type="module">
+import { createGL, head, prog, tex2D, bindVAO, mulberry, clamp01, smoothstep } from '../kit/gl.js';
+import { createGlow } from '../kit/glow.js';
+import { createSky } from '../kit/sky.js';
+import { MOTE_LIB, MOTE_FS, setMoteUniforms } from '../kit/motes.js';
+import { createSpark } from '../kit/spark.js';
+import { createCaptions } from '../kit/captions.js';
+import { runPage } from '../kit/page.js';
+
+const { gl, canvas, coarse, reduced, still, maxPoint } = createGL('#c');
+
+// ---------------------------------------------------------------- the gallery
+// gallery(n = 240, seed = 3): three classes of 80; Box-Muller from mulberry, drawn in the spec's order.
+function gallery(n = 240, seed = 3) {
+  const rnd = mulberry(seed), per = n / 3;
+  const pair = () => { const u = Math.max(1e-9, rnd()), v = rnd(), r = Math.sqrt(-2 * Math.log(u)); return [r * Math.cos(2 * Math.PI * v), r * Math.sin(2 * Math.PI * v)]; };
+  const clip = v => Math.max(-1, Math.min(1, v));
+  const P = [];
+  for (let i = 0; i < per; i++) { const [a, b] = pair(); P.push([clip(-0.45 + 0.36 * a), clip(0.35 + 0.36 * b), 0]); }
+  for (let i = 0; i < per; i++) {
+    const ang = (200 + 140 * rnd()) * Math.PI / 180, r = 0.55 + 0.12 * pair()[0];
+    P.push([clip(0.05 + r * Math.cos(ang)), clip(0.25 + r * Math.sin(ang)), 1]);
+  }
+  for (let i = 0; i < per - 10; i++) { const [a, b] = pair(); P.push([clip(0.45 + 0.30 * a), clip(0.45 + 0.30 * b), 2]); }
+  for (let i = 0; i < 10; i++) { const [a, b] = pair(); P.push([clip(-0.2 + 0.20 * a), clip(-0.6 + 0.20 * b), 2]); }
+  return P;
+}
+const PTS = gallery(240, 3);
+
+// ---------------------------------------------------------------- the forest (Web Worker)
+const TREES = 1000, GRID = 256, PREFIX = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000], FLASHED = 20;
+
+function forestWorker() {
+  const mulberry = a => () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  self.onmessage = e => {
+    const { pts, cls, T, G, prefixes, flashed } = e.data;
+    const n = cls.length, G2 = G * G, LOG3 = Math.log(3);
+    const out = new Float32Array(prefixes.length * G2 * 4);
+    const S = new Float32Array(G2 * 3);
+    const segsAll = [];
+    let slot = 0;
+    const gini = (c0, c1, c2, m) => m ? 1 - (c0 * c0 + c1 * c1 + c2 * c2) / (m * m) : 0;
+    const lo = v => v <= -1 ? 0 : Math.max(0, Math.min(G, Math.ceil((v + 1) * G / 2 - 0.5)));
+    const hi = v => v >= 1 ? G : Math.max(0, Math.min(G, Math.ceil((v + 1) * G / 2 - 0.5)));
+
+    for (let t = 0; t < T; t++) {
+      const rng = mulberry(500 + t);
+      const boot = new Int32Array(n);
+      for (let i = 0; i < n; i++) boot[i] = Math.floor(rng() * n);
+      const segs = [];
+
+      const bestSplit = (ids, f) => {
+        const m = ids.length, s = Array.from(ids).sort((a, b) => pts[2 * a + f] - pts[2 * b + f]);
+        const tot = [0, 0, 0]; for (const id of s) tot[cls[id]]++;
+        const l = [0, 0, 0]; let best = Infinity, thr = null;
+        for (let k = 0; k < m - 1; k++) {
+          l[cls[s[k]]]++;
+          const a = pts[2 * s[k] + f], b = pts[2 * s[k + 1] + f];
+          if (b <= a) continue;
+          const nl = k + 1, nr = m - nl;
+          const g = (nl * gini(l[0], l[1], l[2], nl) + nr * gini(tot[0] - l[0], tot[1] - l[1], tot[2] - l[2], nr)) / m;
+          if (g < best) { best = g; thr = 0.5 * (a + b); }
+        }
+        return thr;
+      };
+
+      const grow = (ids, x0, x1, y0, y1) => {
+        const c = [0, 0, 0]; for (const id of ids) c[cls[id]]++;
+        const m = ids.length;
+        let f = -1, thr = null;
+        if (c[0] < m && c[1] < m && c[2] < m) {
+          f = rng() < 0.5 ? 0 : 1; thr = bestSplit(ids, f);
+          if (thr === null) { f = 1 - f; thr = bestSplit(ids, f); }
+        }
+        if (thr === null) {                              // a leaf: pure (or inseparable)
+          const ia = lo(x0), ib = hi(x1), ja = lo(y0), jb = hi(y1);
+          const p0 = c[0] / m, p1 = c[1] / m, p2 = c[2] / m;
+          for (let j = ja; j < jb; j++) for (let i = ia, q = j * G + ia; i < ib; i++, q++) { S[3 * q] += p0; S[3 * q + 1] += p1; S[3 * q + 2] += p2; }
+          return;
+        }
+        const L = [], R = [];
+        for (const id of ids) (pts[2 * id + f] < thr ? L : R).push(id);
+        if (f === 0) { if (t < flashed) segs.push(thr, Math.max(-1, y0), thr, Math.min(1, y1)); grow(L, x0, thr, y0, y1); grow(R, thr, x1, y0, y1); }
+        else { if (t < flashed) segs.push(Math.max(-1, x0), thr, Math.min(1, x1), thr); grow(L, x0, x1, y0, thr); grow(R, x0, x1, thr, y1); }
+      };
+      grow(boot, -Infinity, Infinity, -Infinity, Infinity);
+      if (t < flashed) segsAll.push(new Float32Array(segs));
+
+      if (t + 1 === prefixes[slot]) {                   // snapshot: mean proportions and normalised entropy
+        const base = slot * G2 * 4, inv = 1 / (t + 1);
+        for (let q = 0; q < G2; q++) {
+          const a = S[3 * q] * inv, b = S[3 * q + 1] * inv, c = S[3 * q + 2] * inv;
+          let h = 0;
+          if (a > 1e-9) h -= a * Math.log(a);
+          if (b > 1e-9) h -= b * Math.log(b);
+          if (c > 1e-9) h -= c * Math.log(c);
+          out[base + 4 * q] = a; out[base + 4 * q + 1] = b; out[base + 4 * q + 2] = c; out[base + 4 * q + 3] = h / LOG3;
+        }
+        slot++;
+      }
+    }
+    self.postMessage({ out, segs: segsAll }, [out.buffer]);
+  };
+}
+
+const worker = new Worker(URL.createObjectURL(new Blob(['(' + forestWorker.toString() + ')()'], { type: 'text/javascript' })));
+let forestTex = null, segs = [], ready = false;
+worker.onmessage = e => {
+  forestTex = tex2D(gl, GRID, GRID * PREFIX.length, gl.RGBA32F, gl.RGBA, gl.FLOAT, e.data.out, false);
+  segs = e.data.segs; ready = true; worker.terminate();
+};
+worker.postMessage({
+  pts: Float32Array.from(PTS.flatMap(p => [p[0], p[1]])), cls: Uint8Array.from(PTS.map(p => p[2])),
+  T: TREES, G: GRID, prefixes: PREFIX, flashed: FLASHED
+});
+
+// ---------------------------------------------------------------- the light
+const G = coarse ? 192 : 256, N = G * G;       // motes on a grid
+const CORAL = [1.06, 0.25, 0.26], CYAN = [0.07, 0.71, 0.77], GOLD = [1, 0.62, 0.12];
+const glow = createGlow(gl, { coarse }), sky = createSky(gl);
+const spark = createSpark(canvas, { x: 0.93, y0: 0.80, y1: 0.20, fade: 0 });
+
+const say = createCaptions('#cap', {
+  a: 'One tree paints a hard, overconfident Mondrian.',
+  b: 'Grow another on a resampled gallery, with a random choice of cut at every step.',
+  c: 'Lay them over one another.',
+  d: 'The hard edges melt into a sunset. Where the trees disagree, the glass turns pale: that is the honest uncertainty.'
+});
+
+const moteP = prog(head() + MOTE_LIB + `
+uniform sampler2D uTex;
+uniform int uA, uB, uG;
+uniform float uF, uHalf, uYoff, uL, uRs, uShim, uTime;
+uniform vec3 uC0, uC1, uC2;
+void main(){
+  int id=gl_VertexID; int i=id%uG, j=id/uG;
+  vec2 pos=(vec2(float(i),float(j))+.5)/float(uG)*2.-1.;
+  ivec2 t=ivec2(int(floor((float(i)+.5)*256./float(uG))), int(floor((float(j)+.5)*256./float(uG))));
+  vec4 a=texelFetch(uTex,t+ivec2(0,256*uA),0), b=texelFetch(uTex,t+ivec2(0,256*uB),0);
+  vec4 m=mix(a,b,uF);
+  vec3 col=m.r*uC0+m.g*uC1+m.b*uC2+vec3(.7*m.a);        // white added 0.7 x uncertainty
+  col*=uL*(1.+uShim*m.a*sin(uTime*1.7+rnd(id,0)*6.283));
+  mote(vec2(pos.x*uHalf,pos.y*uHalf+uYoff),1.,uRs,uRs,col);
+}`, MOTE_FS);
+
+const dotP = prog(head() + `
+uniform vec2 uRes; uniform float uHalf, uYoff, uSize; uniform vec3 uP[240];
+out float vCls;
+void main(){
+  vec3 p=uP[gl_VertexID];
+  gl_Position=vec4(vec2(p.x*uHalf,p.y*uHalf+uYoff)/(uRes*.5),0.,1.);
+  gl_PointSize=uSize; vCls=p.z;
+}`, head() + `
+in float vCls; uniform vec3 uC0, uC1, uC2; out vec4 o;
+void main(){
+  float d=length(gl_PointCoord*2.-1.); if(d>1.) discard;
+  vec3 c=vCls<.5?uC0:(vCls<1.5?uC1:uC2);
+  float rim=smoothstep(.50,.62,d);
+  vec3 col=mix(c*2.4+.25,vec3(.01,.01,.02),rim);
+  float a=1.-smoothstep(.88,1.,d); a*=mix(1.,.9,rim);
+  o=vec4(col*a,a);
+}`);
+const dotData = new Float32Array(240 * 3);
+PTS.forEach((p, i) => { dotData[3 * i] = p[0]; dotData[3 * i + 1] = p[1]; dotData[3 * i + 2] = p[2]; });
+
+const lineP = prog(head() + `
+layout(location=0) in vec3 aP; uniform vec2 uRes; out float vA;
+void main(){ gl_Position=vec4(aP.xy/(uRes*.5),0.,1.); vA=aP.z; }`, head() + `
+in float vA; out vec4 o;
+void main(){ o=vec4(vec3(1.5,1.25,.85)*vA,1.); }`);
+const lineVao = gl.createVertexArray(), lineBuf = gl.createBuffer();
+gl.bindVertexArray(lineVao); gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+bindVAO(gl);
+
+// ---------------------------------------------------------------- state: trees, cross-fade, flashes
+const treesOf = p => Math.max(1, Math.min(TREES, Math.round(Math.pow(TREES, p))));
+const nearest = T => { let k = 0, b = Infinity; PREFIX.forEach((v, i) => { const d = Math.abs(Math.log(T) - Math.log(v)); if (d < b) { b = d; k = i; } }); return k; };
+let shown = 0, tgt = 0, fade = 1, lastT = 1, tNow = 1, initDone = false;
+const flashes = [];                               // { tree, start }
+let nextSlot = 0;
+
+function onTrees(T, now, instant) {
+  const k = nearest(T);
+  if (k !== tgt) {
+    if (fade >= 1 || fade > 0.5) shown = tgt;      // a fade past halfway counts as arrived
+    tgt = k; fade = instant ? 1 : 0;
+    if (instant) shown = k;
+  }
+  if (T > lastT && !(reduced || still)) {
+    const first = Math.max(lastT, Math.min(FLASHED, T) - 12);
+    for (let t = first; t < Math.min(T, FLASHED); t++) {
+      const start = Math.max(now, nextSlot); nextSlot = start + 140; flashes.push({ tree: t, start });
+    }
+  }
+  lastT = T;
+}
+
+// ---------------------------------------------------------------- the frame
+const sketch = runPage({
+  spark, ready: () => ready,
+  extra: { get trees() { return tNow; } },
+  frame({ now, dt, time, still: isStill }) {
+    const pe = spark.step(dt, { now, reduced, still: isStill });
+    const T = treesOf(pe); tNow = T;
+    const instant = reduced || isStill;
+    if (ready && !initDone) {
+      initDone = true;
+      shown = tgt = nearest(T); fade = 1; lastT = T;
+      if (!instant && T < 2) flashes.push({ tree: 0, start: now + 300 });
+    }
+    if (ready && initDone) onTrees(T, now, instant);
+    fade = Math.min(1, fade + dt / 0.7);
+    canvas.setAttribute('aria-valuetext', T + (T === 1 ? ' tree' : ' trees'));
+
+    const { W, H, res, unit } = glow.begin();
+    const half = 0.425 * Math.min(W, H), yOff = 0.045 * H;
+    say(!ready ? '' : T === 1 ? 'a' : T < 20 ? 'b' : T < 500 ? 'c' : 'd');
+
+    sky.draw({ p: 0.7 * pe, time, unit, res, arrival: CORAL });
+
+    if (ready) {
+      const cellRef = 2 * half / G / unit;
+      const ease = fade * fade * (3 - 2 * fade);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(moteP);
+      setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: cellRef * cellRef });
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, forestTex); gl.uniform1i(moteP.u('uTex'), 0);
+      gl.uniform1i(moteP.u('uA'), shown); gl.uniform1i(moteP.u('uB'), tgt); gl.uniform1i(moteP.u('uG'), G);
+      gl.uniform1f(moteP.u('uF'), shown === tgt ? 1 : ease);
+      gl.uniform1f(moteP.u('uHalf'), half); gl.uniform1f(moteP.u('uYoff'), yOff);
+      gl.uniform1f(moteP.u('uL'), 0.2); gl.uniform1f(moteP.u('uRs'), 1.7 * cellRef);
+      gl.uniform1f(moteP.u('uShim'), (reduced || isStill) ? 0 : 0.1); gl.uniform1f(moteP.u('uTime'), reduced ? 0 : time);
+      gl.uniform3fv(moteP.u('uC0'), CORAL); gl.uniform3fv(moteP.u('uC1'), CYAN); gl.uniform3fv(moteP.u('uC2'), GOLD);
+      gl.drawArrays(gl.POINTS, 0, N);
+
+      // the points: bright dots with a dark rim
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(dotP);
+      gl.uniform2f(dotP.u('uRes'), res[0], res[1]);
+      gl.uniform1f(dotP.u('uHalf'), half); gl.uniform1f(dotP.u('uYoff'), yOff); gl.uniform1f(dotP.u('uSize'), Math.min(maxPoint, 11 * unit));
+      gl.uniform3fv(dotP.u('uP'), dotData);
+      gl.uniform3fv(dotP.u('uC0'), CORAL); gl.uniform3fv(dotP.u('uC1'), CYAN); gl.uniform3fv(dotP.u('uC2'), GOLD);
+      gl.drawArrays(gl.POINTS, 0, 240);
+
+      // the newest trees' split lines, each flashing for 0.4 s
+      const v = [], w = 1.2 * unit;
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i], age = (now - f.start) / 1000;
+        if (age > 0.4) { flashes.splice(i, 1); continue; }
+        if (age < 0) continue;
+        const a = Math.min(1, age / 0.05) * Math.pow(1 - age / 0.4, 1.5);
+        const s = segs[f.tree];
+        for (let k = 0; k < s.length; k += 4) {
+          const x0 = s[k] * half - w, y0 = s[k + 1] * half + yOff - w, x1 = s[k + 2] * half + w, y1 = s[k + 3] * half + yOff + w;
+          v.push(x0, y0, a, x1, y0, a, x0, y1, a, x1, y0, a, x1, y1, a, x0, y1, a);
+        }
+      }
+      if (v.length) {
+        gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(lineP); gl.uniform2f(lineP.u('uRes'), res[0], res[1]);
+        gl.bindVertexArray(lineVao); gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, v.length / 3);
+        bindVAO(gl);
+      }
+    }
+
+    spark.draw(gl, { res, unit, time, dim: ready ? 1 : 0.35 });
+    glow.finish({ exposure: 1.0, bloom: 0.3, rays: 0.0, grain: (reduced || isStill) ? 0 : 0.035, time });
+  }
+});
+</script>
+</body>
+</html>
