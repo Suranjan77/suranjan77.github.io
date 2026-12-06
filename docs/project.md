@@ -6,7 +6,7 @@ reversed: add a row to the decision log, change the direction section, and
 bump the date below. Detailed specs live in their own documents and are linked
 from here; this page should stay readable on its own.
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## What it is
 
@@ -29,8 +29,8 @@ it with something the reader can touch.
 | --- | --- |
 | Curriculum | 46 lessons in 8 tracks; 30 live, 16 planned (LLMs and optimisation not started). See [remaining-lessons.md](remaining-lessons.md). |
 | Site design | "Night Observatory" redesign, on branch `redesign/night-observatory`, not merged. |
-| Visualisations | Moving from per-lesson SVG and canvas figures to one persistent WebGL particle field. One lesson (matrices as transformations) is converted, as a pilot. |
-| The law | Built into the engine (borrow, release, track clouds) and the pilot, with its cues. Not yet judged on a phone or a projector. |
+| Visualisations | Direction changed on 2026-12-05 from a particle field to instruments of light; every lesson is planned in [light-plan.md](light-plan.md). Three standalone sketches in `sketches/light/`. The particle pilot (matrices) stays until its light version passes the bar. |
+| The law | Built into the engine (borrow, release, track clouds) and carried over to light. Not yet judged on a phone or a projector. |
 | Quiz | v1 built. |
 
 Live lessons per track (working tree, 2026-12-05):
@@ -66,79 +66,114 @@ rest came with the visualisation rework.
 4. **Light pages.** Static, budgeted, nothing loaded that a page does not use.
 5. **Awe and touch together.** Beautiful at rest, and the reader's hands are
    on the maths.
-6. **Sculpt, with physical intuition.** Reshape the object itself; things have
-   mass, momentum and light.
+6. **Pull the result.** The reader grabs an outcome and the instrument gives
+   way by the real maths. (Until 2026-12-05: "sculpt".)
 7. **The world is the page.** Full-bleed WebGL with a game-style HUD on top,
    not a page with a figure box.
-8. **One grammar.** Each visual channel means one thing on every page.
+8. **One grammar.** Each light cue means one thing on every page.
 9. **The law:** nothing is created, nothing is destroyed (below).
+10. **Honest optics.** Light is used where it is the true maths or a faithful
+    analogue, and each lesson says which; elsewhere, plain geometry.
 
 ## The direction
 
+> **Updated 2026-12-06.** The manner is now the Refocus style (a cloud of light carried by a map, the reader's hand on a spark, dusk to dawn), planned as eight worlds in [worlds-plan.md](worlds-plan.md). The text below is the 2026-12-05 direction; its content, the law and the grammar still hold.
+
+Since 2026-12-05 the medium is **instruments of light**, and the core verb is
+**pull the result**. The full plan, for every lesson, is
+[light-plan.md](light-plan.md); the reasoning is in
+[vision-review.md](vision-review.md). The particle-field spec in
+[world-vision.md](world-vision.md) still holds for the architecture and the
+law.
+
+### Instruments of light
+
+Light is the site's physical medium and visual grammar — not a cookie-cutter
+prop forcing every algorithm into a row of lenses on a rail. Each algorithm gets
+the spatial form native to its own mathematics (grazing tangent lasers,
+wavefront media, stained-glass room slicers, 16-tree voting amphitheatres,
+concentric RNN/LSTM memory rings, 3D receptive-field pyramids, gossamer GAN
+sheets, laminar diffusion time-tunnels, fusing BPE letter-crystals, clockwork
+RoPE dials, fog-of-war lanterns), while all 46 obey the same laws of conserved
+light. Beams in flight scatter faintly as smooth mist ribbons (zero-latency
+trajectory cues), while quantitative meaning is read on flat surfaces or
+waterline reliefs so perspective never distorts density. Light is used only
+where it is the true maths or a faithful analogue, and the codex says which.
+
+### Pull the result
+
+The reader grabs an outcome (a star's image, a word's brightness, the edge of
+a shadow) and drags; the parameters follow by an exact solve or by gradient
+steps. Which parts move, and how stiffly, is the lesson. The pull replaces
+most HUD controls.
+
 ### One world, from noise to meaning
 
-The whole site is one particle field. Noise is its resting state (a deep 3D
-nebula), and each lesson is a meaning the field condenses into. The field
-never unmounts: moving between pages makes the particles flow from one form to
-the next, and the camera glides through the nebula. "From noise to meaning"
-stops being a tagline and becomes the navigation.
+The whole site is one field of light. At rest the nebula is out of focus, and
+entering a lesson brings its instrument into focus. The field never unmounts:
+moving between pages makes the light flow from one instrument to the next,
+and the camera glides through the nebula. "From noise to meaning" stops being
+a tagline and becomes the navigation.
 
 ### The law
 
-A visit has a fixed pool of particles. Everything visible borrows from it and
-gives the particles back:
+A visit has a fixed pool of photons. Everything visible borrows from it and
+gives the photons back:
 
-- Nothing fades in or out, ever. Not even for reduced motion, where particles
+- Nothing fades in or out, ever. Not even for reduced motion, where photons
   jump instead of flying.
-- Every arrival has a visible source: the nearest haze, the lattice, or the
-  lesson's track cloud.
-- Collapse is merging: points land on one spot, the count is kept, identity
-  is lost, and the loss is shown.
-- The HUD, observation log and codex are the observer's instruments, outside
-  the law.
+- Every arrival has a visible source: the nearest haze or the lesson's track
+  cloud. Blocked light scatters back into the haze.
+- Collapse is merging: photons land on one spot, the count is kept, and where
+  two identities land together their colours mix to white.
+- The HUD, observation log, codex and the exposures on plates are the
+  observer's records, outside the law. A plate is never faded; a fresh one
+  slides in.
 
-This is what makes the site different from other particle and maths
-animations, and it suits the subject: determinants, probability, softmax,
-attention, diffusion and transport are all about conserving something.
+With light the law is physics: passive optics only move light. It suits the
+subject: determinants, probability, softmax, attention, diffusion and
+transport are all about conserving something.
 
-### Channel grammar
+### The grammar
 
-| Channel | Means |
+| The reader sees | It means |
 | --- | --- |
-| Position | The value |
-| Density (brightness of a region) | Measure: volume, probability, weight |
-| Hue, accent against counter | Identity: class, token, source |
-| Inside against outside colour | Sign or orientation |
-| Flicker | Error |
-| Jitter | Uncertainty, temperature, noise |
-| Trails | Change over time |
-| Sparks | Information lost |
-| Ripple | A threshold crossed (rare) |
-| Size | Held in reserve |
+| Brightness | Measure: probability, weight, density, area scale |
+| Glare halo (blaze) | Extreme concentration: caustics, sharp focus, mode collapse |
+| Colour of light, accent against counter | Identity: class, source, or sign (never two things in one lesson) |
+| Pearl white | Both identities together: merged, unsure, indistinguishable |
+| Shadow | A projection; a lost dimension |
+| Mirror image | Orientation flipped |
+| Blur + waist arcs | Uncertainty: possible worlds disagree |
+| Focus | Certainty; noise turning into meaning |
+| Long exposure | Change over time; samples accumulating |
+| Light in the wrong place | Error |
+| Edge of light and shadow | A threshold; a decision boundary (penumbra for smooth probabilities) |
+| Stops of darkness (with step-wedge) | Bits: surprise ($-\log_2 q$), the loss |
+| Light in the return lane | The pull: a gradient |
+| Haze | Light not in use |
 
 ### Track clouds
 
 Each track has its own tinted cloud in the nebula. A lesson borrows its
-particles from its track's cloud and returns them when the reader leaves.
-Home and the atlas become maps of the clouds.
+photons from its track's cloud and returns them when the reader leaves.
 
 ### Lesson content
 
-Lessons are rewritten for the field, not ported:
+Lessons are rewritten, not ported:
 
-- **Subject:** data a layer reshapes. Every lesson shows its idea acting on
-  data.
+- **Subject:** data the instrument acts on. Every lesson shows its idea
+  acting on data.
 - **Voice:** an observation log. Short present-tense notes, a challenge per
   observation, and live notes that react to what the reader did.
-- **Interface:** an instrument HUD of gauges, dials and switches, not web
-  forms.
-- **Maths:** the equation of the moment condenses from particles on stage;
-  the rest lives in a codex drawer.
-- **3D:** full 3D where the idea allows, with a guided camera per step and
-  free orbit and zoom on top.
-
-The full spec, architecture and conversion steps are in
-[world-vision.md](world-vision.md).
+- **Interface:** the pull, in the world (with quiet optical reticles, waist
+  calipers and tension filaments); empty right-hand HUD panels collapse, and
+  sequential benches rotate top-to-bottom on portrait phones.
+- **Maths:** the active step's equation renders in crisp build-time KaTeX in
+  the observer HUD (replacing 1,600-particle `glyphs.ts` dot clouds); the full
+  derivations and honesty tags live in the codex drawer.
+- **3D:** the apparatus in 3D, with a guided camera per observation (subtle
+  orbit on desktop, no free orbit on phones so touches always pull).
 
 ## Roadmap
 
@@ -151,16 +186,25 @@ In order. Each step is judged before the next starts.
    background dimming fixed.
 4. ~~**The pilot's cues.**~~ Done: conserved ink, inside out, null-space
    beam, sparks, wall ripples, equations from haze.
-5. **Judge the pilot.** On desktop, phone and a projector. Then lock the
-   grammar.
-6. **Home and atlas** as maps of the track clouds; the home hero's 2D canvas
-   becomes part of the field.
-7. **Convert the live lessons**, track by track.
-8. **Build the planned lessons** directly as field lessons (LLMs and
-   optimisation first need their own forms; the optimisers lesson needs a
-   loss surface).
-9. **Merge the redesign** once the converted site meets the quality bar and
-   the budgets.
+5. ~~**Judge the pilot.**~~ Judged 2026-12-05: well made, but the standard
+   diagram in dots. Replaced by instruments of light
+   ([vision-review.md](vision-review.md)); three sketches tested it.
+6. ~~**Record the new direction.**~~ Done 2026-12-05:
+   [light-plan.md](light-plan.md) plans all 46 lessons.
+7. **Engine HDR fix & the optics kit:** linear `HalfFloatType` accumulation,
+   max-norm hue-preserving tone map + glare skirt, ≤ 65% pool borrow cap,
+   responsive HUD/portrait layout, mist ribbons, SDF apparatus, pure tracer,
+   `usePull`, photometer and step-wedge. Done when the three sketches look as
+   good or better inside the site.
+8. **The pilot in light:** matrices, all six observations. Judge on a laptop,
+   a phone and a projector, then lock the grammar.
+9. **Home and atlas:** the resting nebula as defocused light; entering a
+   lesson focuses its instrument. The home hero's 2D canvas goes.
+10. **Tracks, in order:** linear algebra, calculus, probability, deep
+    learning, classical machine learning, diffusion, large language models,
+    optimisation. Planned lessons are built in light directly.
+11. **Merge the redesign** once the converted site meets the quality bar and
+    the budgets.
 
 ## Decision log
 
@@ -169,6 +213,15 @@ one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-05 | Give every algorithm its own conceptually native light form in [light-plan.md](light-plan.md) instead of forcing all 46 lessons onto a uniform lens-and-plate rail (e.g. grazing tangent lasers & parabolic headlights in calculus instead of double-angle mirrors; ReLU wedges, XOR chord+sheet webs, 3D conv pyramids, concentric RNN/LSTM echo rings, 100-frame residual tunnels & gossamer GAN sheets in deep learning; $t \in [1,0]$ flow tunnels in diffusion; fusing letter-crystals, semicircular attention, clockwork RoPE dials & bridges-vs-vaults columns in LLMs; stained-glass shutters & 16-tree amphitheatres in classical ML) | One shared grammar of light should unify the site without making 46 distinct algorithms look monotonous or hiding simple maths behind indirect optical tricks |
+| 2026-12-05 | Review and revise [light-plan.md](light-plan.md): scene-wide linear `HalfFloatType` accumulation with max-norm tone mapping + glare skirt (replacing per-sprite sRGB gamma and flat 2-channel clamping); mist ribbons for zero-latency beam visibility; $2\times 2$ transverse lenses on a 3D rail for `matrices`; signed quenching at detectors for SVD and convolutions; helical lamp-and-tile mounts instead of polarisation for RoPE; series-product MLE plate; HUD KaTeX instead of particle equations; ≤ 65% pool borrow cap; portrait top-to-bottom benches and collapsed empty right HUD panels | Caught visual, optical and mathematical flaws in the first light-plan draft before starting engine work |
+| 2026-12-06 | Adopt the Refocus art style for every track, as eight worlds with a chapter per lesson, built on a shared kit extracted from Refocus ([worlds-plan.md](worlds-plan.md)); new scenes per lesson, not restyled ones | The user saw Refocus on a second device, loved it, and asked for a plan that thinks out of the box |
+| 2026-12-06 | Pause lesson conversion until the art direction is settled through hero pieces ([art-direction.md](art-direction.md)); the light-plan's content stays, its manner (diagram on a bench) is under review | The user: the converted lessons are "not art", "generic like any math book"; the aim is to "reach the divine" |
+| 2026-12-06 | Build the eight worlds as self-contained packages handed to cheaper agents, each from a full spec, with one final review instead of per-world judging ([worlds-work.md](worlds-work.md)); flagships included; the kit lives in `sketches/divine/kit/` until an integration decision after the review | The user: write the plan so cheaper sub-agents can pick it up and work separately, with just a final review |
+| 2026-12-05 | Lessons are built from a written spec by a cheaper model (Sonnet), with a standalone sketch first when a lesson needs a new instrument; the lead reviews visually and the user judges each track on devices | The user's preference; the three sketches showed the loop works |
+| 2026-12-05 | Screens that carry meaning use per-colour exposure: each colour saturates at its own hue, and white appears only where both arrive | In the sketches, one dense colour turned white and blurred the meaning of mixing |
+| 2026-12-05 | Light is used only where it is the true maths or a faithful analogue, and each lesson's codex says which; elsewhere plain geometry and the pull | Guards against metaphor creep |
+| 2026-12-05 | Replace the particle field's medium with instruments of light, the ten-channel grammar with the light grammar, and sculpting with pulling the result, for every lesson. Keep the world, the law, track clouds, the content language and the architecture | The pilot read as the standard diagram in dots ([vision-review.md](vision-review.md)); sketches of matrices, backprop and decoding read with no legend |
 | 2026-12-05 | The Flatten preset crushes across the slabs' gap (rows at right angles to their normal) | The sparks showed the old preset kept the classes 0.61 apart, contradicting the observation text |
 | 2026-12-05 | Inside out is shown by a double skin offset along cofactor normals, not by recolouring on the sign of det | The swap then happens in the geometry, continuously through det = 0 |
 | 2026-12-05 | No new libraries for the law's machinery; three.js plus small pure modules | Each piece is a few dozen lines and runs once per form; a dependency would add weight without saving work |
@@ -184,26 +237,38 @@ one.
 
 ## Open questions
 
+Open questions remaining after the light-plan review (when to merge the branch,
+and the atlas view) are listed at the end of [light-plan.md](light-plan.md).
+Still open from the field:
+
 - The layout of the eight track clouds, and how a lesson shows inside its
   cloud on the atlas.
 - Whether points very close to the camera keep softening (observer optics) or
   are pushed aside instead.
-- On phones the stage takes touches for orbiting, so the page scrolls only
-  outside it. Is that acceptable?
-- The particle count is fixed per device (9k, 14k or 20k). A GPU path would
+- The photon count is fixed per device (9k, 14k or 20k). A GPU path would
   allow far more if a lesson needs them.
-- How LLM lessons (tokens, attention) map onto the grammar: size is held in
-  reserve for attention weight.
-- On phones a lesson's form borrows nearly the whole pool (about 8,960 of
-  9,000), so the nebula all but empties while a lesson shows. Is that the
-  right look, or should forms thin themselves on small devices?
 - The track clouds are faint haze; whether they should read more strongly as
   landmarks will be clearer once home and the atlas use them.
 
+Resolved by the revised light plan: how LLM lessons map onto the grammar
+(vanes, helical rotary mounts, fixed-power spotlights, a plate of words);
+phone stage touches (no free orbit on phones, vertical bench rotation below
+640 px); phone nebula depletion (active borrow capped at 65% of pool); and
+negative values on scalar maps (signed quenching at the collector).
+
 ## Related documents
 
-- [world-vision.md](world-vision.md): the field's full spec, architecture,
-  pilot and conversion steps.
+- [worlds-plan.md](worlds-plan.md): the plan for all eight tracks and 46 lessons in the Refocus style: a world per track, a chapter per lesson, the shared kit and the order of work.
+- [worlds-work.md](worlds-work.md): the plan cut into work packages for agents: the package table, the rules, the page contract, the headless self-check, the report and the final review. The specs are in `sketches/divine/specs/`.
+- [art-direction.md](art-direction.md): research on anime, Disney, VFX and light art, the bar v2, and the *Refocus* hero piece (under review).
+- [light-plan.md](light-plan.md): instruments of light, the plan for every
+  lesson, the engine work and the order.
+- [vision-review.md](vision-review.md): why the particle pilot read as
+  generic, and the proposal that became the light plan.
+- [../sketches/light/](../sketches/light/README.md): the three standalone
+  sketches and their specs.
+- [world-vision.md](world-vision.md): the field's architecture, the law and
+  the particle pilot (its medium and grammar are superseded).
 - [remaining-lessons.md](remaining-lessons.md): the lessons still to build.
 - [classroom-quiz.md](classroom-quiz.md): the quiz's design notes.
 - [../README.md](../README.md) and [../CONTRIBUTING.md](../CONTRIBUTING.md):

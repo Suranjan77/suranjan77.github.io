@@ -2,6 +2,15 @@
 
 Agreed 2026-12-05. Replaces the per-lesson SVG/canvas figures.
 
+> **Partly superseded, 2026-12-05.** The medium (a particle field of dots), the
+> channel grammar, sculpting as the core verb, particle equations (`glyphs.ts`),
+> and the pilot's cues (sparks, the inside-out skin, the null-space beam,
+> flicker, ripples) are replaced by instruments of light: see
+> [light-plan.md](light-plan.md) and [vision-review.md](vision-review.md). Still
+> in force: one persistent world, the law, track clouds, the observation-log
+> content language, and the engine foundation (`FieldForm` extended by
+> `OpticalForm`, the allocator, the camera, the HUD).
+
 ## The idea
 
 The whole site is **one particle field**: tens of thousands of points of
