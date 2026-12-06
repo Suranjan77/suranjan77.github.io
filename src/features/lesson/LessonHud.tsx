@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useField } from "@/features/field/FieldProvider";
 import { LessonScene } from "@/viz/registry";
 import { LessonContext } from "./context";
 import type { StageStep } from "./LessonStage";
@@ -28,8 +29,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
  */
 export default function LessonHud({ slug, title, question, breadcrumb, codex, steps }: LessonHudProps) {
   const { step, setStep, ready, status, context } = useLessonSteps(slug, steps.length);
+  const field = useField();
+  const [projector, setProjector] = useState(false);
   const codexRef = useRef<HTMLDialogElement | null>(null);
   const current = steps[step];
+
+  const toggleProjector = () => {
+    const next = !projector;
+    setProjector(next);
+    field?.setProjectorMode(next);
+  };
 
   return (
     <LessonContext.Provider value={context}>
@@ -38,12 +47,21 @@ export default function LessonHud({ slug, title, question, breadcrumb, codex, st
           {breadcrumb}
           <h1 className="mt-3 font-display text-[clamp(1.7rem,2.6vw,2.4rem)] leading-none tracking-tight text-balance">{title}</h1>
           <p className="mt-2 text-sm text-accent text-pretty">{question}</p>
-          <button type="button" className="instrument-button mt-4" onClick={() => codexRef.current?.showModal()}>
-            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-              <path d="M3 2.5h7.5L13 5v8.5H3z M10.5 2.5V5H13 M5.5 8h5 M5.5 10.5h5" fill="none" stroke="currentColor" strokeWidth="1.1" />
-            </svg>
-            Codex
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="instrument-button" onClick={() => codexRef.current?.showModal()}>
+              <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                <path d="M3 2.5h7.5L13 5v8.5H3z M10.5 2.5V5H13 M5.5 8h5 M5.5 10.5h5" fill="none" stroke="currentColor" strokeWidth="1.1" />
+              </svg>
+              Codex
+            </button>
+            <button type="button" className="instrument-button" aria-pressed={projector} onClick={toggleProjector} title="Boost line contrast and exposure for classroom projectors">
+              <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4" stroke="currentColor" strokeWidth="1.1" />
+              </svg>
+              Projector
+            </button>
+          </div>
         </header>
 
         {current ? (

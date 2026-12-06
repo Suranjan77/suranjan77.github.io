@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch · Sampling and decoding</title>
+<style>
+  :root {
+    --void: #030713; --ink: #eef1f8; --muted: #b3bccc; --faint: #808aa0;
+    --line: rgba(200, 210, 235, 0.12); --accent: #69bfff; --amber: #ffb95b;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+    --sans: ui-sans-serif, system-ui, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--void); overflow: hidden; }
+  canvas#stage {
+    position: fixed; left: 0; top: 0; width: 100vw; height: 100dvh;
+    display: block; touch-action: none; outline: none; background: var(--void);
+  }
+  canvas#stage:focus-visible { box-shadow: inset 0 0 0 1px rgba(105, 191, 255, 0.35); }
+  .top {
+    position: fixed; left: 16px; top: 14px; z-index: 2;
+    font: 12px/1.6 var(--mono); color: var(--faint);
+    display: flex; flex-direction: column; align-items: flex-start;
+  }
+  .top a { color: var(--faint); text-decoration: none; }
+  .top a:hover, .top a:focus-visible { color: var(--muted); text-decoration: underline; }
+  .card {
+    position: fixed; left: 16px; bottom: 16px; z-index: 2;
+    width: calc(100% - 32px); max-width: 360px; padding: 16px;
+    background: rgba(10, 16, 32, 0.82); border: 1px solid var(--line);
+    border-radius: 12px; color: var(--muted);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+  @media (max-width: 639px) { .card { right: 16px; max-width: none; } }
+  .card .over { font: 12px/1.4 var(--mono); color: var(--faint); letter-spacing: 0.04em; }
+  .card h2 { margin: 6px 0 8px; font: 400 22px/1.2 var(--serif); color: var(--ink); }
+  .card p { margin: 0 0 10px; font: 14px/1.5 var(--sans); color: var(--muted); }
+  .card .chal { font: 13px/1.45 var(--mono); color: var(--muted); margin: 0 0 8px; }
+  .card .chal.met { color: var(--accent); }
+  .card .readout { font: 13px/1.4 var(--mono); color: var(--ink); margin: 0 0 8px; }
+  .card .nav { display: flex; gap: 8px; margin-top: 10px; }
+  .card button {
+    font: 13px/1 var(--sans); color: var(--muted); background: transparent;
+    border: 1px solid rgba(179, 188, 204, 0.4); border-radius: 999px;
+    padding: 7px 15px; cursor: pointer;
+  }
+  .card button:hover:not(:disabled), .card button:focus-visible { color: var(--ink); border-color: var(--muted); }
+  .card button:disabled { opacity: 0.35; cursor: default; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="Stage: a lamp sends twelve beams of light down to twelve candidate next words. Each beam's brightness shows that word's probability. Below the words is a plate where sampled photons stack."></canvas>
+<div class="top"><span>Sketch · Sampling and decoding</span><a href="index.html">← All sketches</a></div>
+<section class="card" id="card" aria-label="Observation">
+  <div class="over" id="over"></div>
+  <h2 id="title"></h2>
+  <p id="text"></p>
+  <div class="chal" id="chal"></div>
+  <div class="readout" id="readout" hidden></div>
+  <div class="nav"><button type="button" id="back">Back</button><button type="button" id="next">Next</button></div>
+  <div class="sr" id="live" aria-live="polite" role="status"></div>
+</section>
+<script>
+"use strict";
+
+/* ============================================================
+   MATHS (pure functions, no DOM access). Copied verbatim by the
+   scratch tests: keep everything between the markers self-contained.
+   ============================================================ */
+/*MATHS-BEGIN*/
+// Softmax of logits / T, computed stably.
+function softmax(logits, T) {
+  const n = logits.length, out = new Array(n);
+  let m = -Infinity;
+  for (let i = 0; i < n; i++) m = Math.max(m, logits[i] / T);
+  let s = 0;
+  for (let i = 0; i < n; i++) { out[i] = Math.exp(logits[i] / T - m); s += out[i]; }
+  for (let i = 0; i < n; i++) out[i] /= s;
+  return out;
+}
+
+// Largest-remainder rounding of weights * total, so counts sum to exactly total.
+function largestRemainder(weights, total) {
+  const n = weights.length;
+  let s = 0;
+  for (let i = 0; i < n; i++) s += weights[i];
+  const exact = new Array(n), out = new Array(n), idx = [];
+  let used = 0;
+  for (let i = 0; i < n; i++) {
+    exact[i] = weights[i] / s * total;
+    out[i] = Math.floor(exact[i]);
+    used += out[i];
+    idx.push(i);
+  }
+  idx.sort((a, b) => (exact[b] - out[b]) - (exact[a] - out[a]) || a - b);
+  let rem = total - used;
+  for (let k = 0; rem > 0; k = (k + 1) % n, rem--) out[idx[k]]++;
+  return out;
+}
+
+// Top-p set: the smallest set of words, taken in order of probability, whose total is at least p.
+function topPSet(ps, p) {
+  const order = ps.map((_, i) => i).sort((a, b) => ps[b] - ps[a] || a - b);
+  const set = [];
+  let cum = 0;
+  for (const i of order) {
+    set.push(i);
+    cum += ps[i];
+    if (cum >= p - 1e-12) break;
+  }
+  return set;
+}
+
+// Probabilities renormalised over a set of indices (zero elsewhere).
+function renormalise(ps, set) {
+  const q = new Array(ps.length).fill(0);
+  let s = 0;
+  for (const i of set) s += ps[i];
+  for (const i of set) q[i] = ps[i] / s;
+  return q;
+}
+
+// Inverse-CDF sampling: u in [0,1) -> index.
+function sampleIndex(q, u) {
+  let c = 0, last = 0;
+  for (let i = 0; i < q.length; i++) {
+    if (q[i] > 0) last = i;
+    c += q[i];
+    if (u < c) return i;
+  }
+  return last;
+}
+
+// Layout: the likeliest word in the centre, then alternating right and left.
+// Returns colOfRank[r] for r = 0 (likeliest) .. n-1.
+function centreOutColumns(n) {
+  const mid = Math.floor(n / 2), out = [mid];
+  for (let d = 1; out.length < n; d++) {
+    if (mid + d < n) out.push(mid + d);
+    if (mid - d >= 0 && out.length < n) out.push(mid - d);
+  }
+  return out;
+}
+
+// Moves that turn current beam counts into wanted counts: surplus (left to right)
+// is paired with deficit (left to right), so light mostly slides to near neighbours.
+function planMoves(cnt, want) {
+  const sur = [], def = [];
+  for (let i = 0; i < cnt.length; i++) {
+    const d = cnt[i] - want[i];
+    if (d > 0) sur.push([i, d]); else if (d < 0) def.push([i, -d]);
+  }
+  const moves = [];
+  let a = 0, b = 0;
+  while (a < sur.length && b < def.length) {
+    const n = Math.min(sur[a][1], def[b][1]);
+    moves.push({ from: sur[a][0], to: def[b][0], n });
+    sur[a][1] -= n; def[b][1] -= n;
+    if (!sur[a][1]) a++;
+    if (!def[b][1]) b++;
+  }
+  return moves;
+}
+/*MATHS-END*/
+
+/* ============================================================
+   CONSTANTS
+   ============================================================ */
+const POOL = 2800, N_BEAM = 1400, KNOT0 = 1400, N_KNOT = 90, HAZE0 = 1490, SAMP0 = 2000, COLS = 12;
+const VOID = "#030713", INK = "#eef1f8", MUTED = "#b3bccc", FAINT = "#808aa0";
+const ACCENT = "#69bfff", AMBER = "#ffb95b";
+const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif';
+const MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+const RANKED = [["mat", 3.2], ["floor", 2.5], ["sofa", 2.1], ["bed", 1.9], ["chair", 1.7], ["rug", 1.5],
+                ["roof", 0.9], ["table", 0.8], ["window", 0.4], ["keyboard", 0.2], ["moon", -0.5], ["piano", -0.9]];
+const COL_OF_RANK = centreOutColumns(COLS);
+const WORD = new Array(COLS), BASE = new Float64Array(COLS);
+RANKED.forEach(([w, l], r) => { WORD[COL_OF_RANK[r]] = w; BASE[COL_OF_RANK[r]] = l; });
+
+// photon modes
+const M_HAZE = 0, M_BEAM = 1, M_KNOT = 2, M_TOLAMP = 3, M_DOWN = 4, M_DROP = 5, M_LANDED = 6;
+const TONES = 12;
+const CHAL = [null,
+  "Pull a word brighter and watch where its light comes from.",
+  "Focus nearly all the light on one word.",
+  "Expose 200 photons and compare the plate with the beams.",
+  "Close the iris until only three words get light."];
+const TITLES = [null, "A fixed budget of light", "Temperature focuses the beams",
+  "Each photon is one continuation", "Top-p is an iris"];
+const TEXTS = [null,
+  "The model has one lamp's worth of light to share among the words it could say next. Each beam's brightness is that word's probability.",
+  "Temperature focuses the light. Cool it and the light gathers into the likeliest word; heat it and the light spreads over every word.",
+  "Each photon that leaves the lamp is one thing the model might say. Press and hold on the plate to let them fly: one by one the plate develops into the picture of the beams.",
+  "Top-p sampling keeps the likeliest words until they hold p of the light. Here it is an iris: close it and the blocked beams bounce back into the words that remain, so those grow brighter."];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const cv = document.getElementById("stage");
+const ctx = cv.getContext("2d");
+const card = document.getElementById("card");
+let W = 800, H = 600, dpr = 1;
+let reduced = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+if (window.matchMedia) {
+  const mq = matchMedia("(prefers-reduced-motion: reduce)");
+  const onMq = () => { reduced = mq.matches; };
+  if (mq.addEventListener) mq.addEventListener("change", onMq); else if (mq.addListener) mq.addListener(onMq);
+}
+
+let obs = 1;
+const logits = new Float64Array(COLS);
+let T = 1, pIris = 0.9;
+const met = [false, false, false, false, false];
+let sel = 6, kbdVis = false;
+let curP = [], curQ = [], admitted = [];
+const cnt = new Int32Array(COLS);           // photons now assigned to each beam
+let landedN = 0, landedSince = 0, lastWord = -1;
+const colCount = new Int32Array(COLS);      // stack slots reserved per plate column
+let pitchCur = 4, knotR = 11;
+let tNow = 0;
+
+// layout (target G, smoothed current L)
+const KEYS = ["cx", "sp", "fs", "sentY", "lampY", "slotY", "plateBase", "plateAvail"];
+const G = {}, L = {};
+let rot = false, labelH = 24;
+let bladeL = 0, bladeR = 0, bladesInit = false;
+
+// photon pool (typed arrays)
+const X = new Float32Array(POOL), Y = new Float32Array(POOL);
+const FX = new Float32Array(POOL), FY = new Float32Array(POOL);
+const PROG = new Float32Array(POOL).fill(1), DUR = new Float32Array(POOL).fill(1);
+const BOWX = new Float32Array(POOL), BOWY = new Float32Array(POOL);
+const TONE = new Float32Array(POOL), TTONE = new Float32Array(POOL);
+const HX = new Float32Array(POOL), HY = new Float32Array(POOL);
+const BVX = new Float32Array(POOL), BVY = new Float32Array(POOL);
+const BOX = new Float32Array(POOL), BOY = new Float32Array(POOL);
+const U0 = new Float32Array(POOL), PO = new Float32Array(POOL), PH = new Float32Array(POOL), PH2 = new Float32Array(POOL);
+const SR = new Float32Array(POOL), SA = new Float32Array(POOL), SW = new Float32Array(POOL);
+const MODE = new Uint8Array(POOL), SLOTF = new Uint8Array(POOL), FAM = new Uint8Array(POOL);
+const BEAMC = new Int8Array(POOL).fill(-1), SCOL = new Int8Array(POOL);
+const STK = new Int16Array(POOL);
+let tgx = 0, tgy = 0;
+
+/* ============================================================
+   PHOTON POOL
+   ============================================================ */
+function slotX(c) { return L.cx + (c - (COLS - 1) / 2) * L.sp; }
+
+function begin(i, mode, dur) {
+  MODE[i] = mode; FX[i] = X[i]; FY[i] = Y[i]; BOWX[i] = 0; BOWY[i] = 0;
+  if (reduced || dur <= 0) { PROG[i] = 1; DUR[i] = 1; } else { PROG[i] = 0; DUR[i] = dur; }
+}
+
+function beamTarget(i, c, t) {
+  const sx = slotX(c), sy = L.slotY, wob = reduced ? 0 : 1;
+  if (SLOTF[i]) {
+    const a = SA[i] + wob * SW[i] * t, r = SR[i] * Math.min(9, L.sp * 0.34);
+    tgx = sx + Math.cos(a) * r; tgy = sy + Math.sin(a) * r * 0.7;
+  } else {
+    const dx = sx - L.cx, dy = sy - L.lampY, len = Math.hypot(dx, dy) || 1;
+    const u = U0[i] * 0.92 + 0.01 + wob * 0.012 * Math.sin(t * 0.7 + PH[i]);
+    const off = PO[i] + wob * 1.2 * Math.sin(t * 1.1 + PH2[i]);
+    tgx = L.cx + dx * u - dy / len * off; tgy = L.lampY + dy * u + dx / len * off;
+  }
+}
+
+function target(i, t) {
+  switch (MODE[i]) {
+    case M_HAZE: tgx = HX[i]; tgy = HY[i]; break;
+    case M_BEAM: beamTarget(i, BEAMC[i], t); break;
+    case M_KNOT: {
+      const a = SA[i] + SW[i] * 1.6 * t * (reduced ? 0 : 1), r = knotR * (0.25 + 0.75 * SR[i]);
+      tgx = L.cx + Math.cos(a) * r; tgy = L.lampY + Math.sin(a) * r * 0.85; break;
+    }
+    case M_TOLAMP: tgx = L.cx + Math.cos(SA[i]) * 3; tgy = L.lampY + Math.sin(SA[i]) * 3; break;
+    case M_DOWN: tgx = slotX(SCOL[i]); tgy = L.slotY; break;
+    default: { // M_DROP, M_LANDED: a cell on the plate
+      const k = STK[i], row = (k / 3) | 0;
+      tgx = slotX(SCOL[i]) + (k % 3 - 1) * 4; tgy = L.plateBase + 3 + row * pitchCur; break;
+    }
+  }
+}
+
+// Send beam photon i to beam c, from wherever it is now.
+function setBeam(i, c, t) {
+  if (BEAMC[i] >= 0) cnt[BEAMC[i]]--;
+  cnt[c]++; BEAMC[i] = c;
+  beamTarget(i, c, t);
+  const ax = tgx, ay = tgy;
+  begin(i, M_BEAM, reduced ? 0 : 0.9 * (0.85 + Math.random() * 0.3));
+  TTONE[i] = 1;
+  const dx = ax - X[i], dy = ay - Y[i], d = Math.hypot(dx, dy) || 1;
+  let px = -dy / d, py = dx / d;
+  if (py > 0) { px = -px; py = -py; }             // always bow upward, away from the slots and blades
+  const k = (obs === 4 ? 0.22 : 0.1) * (0.5 + Math.random() * 0.5) * d;
+  BOWX[i] = px * k; BOWY[i] = py * k;
+}
+
+const lists = Array.from({ length: COLS }, () => new Int16Array(N_BEAM)), listN = new Int16Array(COLS);
+function applyMoves(moves, t) {
+  listN.fill(0);
+  for (let i = 0; i < N_BEAM; i++) if (MODE[i] === M_BEAM) { const c = BEAMC[i]; lists[c][listN[c]++] = i; }
+  for (const mv of moves) {
+    const arr = lists[mv.from];
+    let n = listN[mv.from];
+    for (let k = 0; k < mv.n && n > 0; k++) {
+      const j = (Math.random() * n) | 0, pi = arr[j];
+      arr[j] = arr[--n];
+      setBeam(pi, mv.to, t);
+    }
+    listN[mv.from] = n;
+  }
+}
+
+function sendToHaze(i) {
+  MODE[i] = M_HAZE; HX[i] = X[i]; HY[i] = Y[i]; PROG[i] = 1; BOWX[i] = BOWY[i] = 0;
+  TTONE[i] = 0;
+  if (!reduced) { BOX[i] = (Math.random() - 0.5) * 16; BOY[i] = -(30 + Math.random() * 40); }
+}
+
+function initPool() {
+  for (let i = 0; i < POOL; i++) {
+    X[i] = HX[i] = Math.random() * W; Y[i] = HY[i] = Math.random() * H;
+    const a = Math.random() * 6.2832, sp = 4 + Math.random() * 9;
+    BVX[i] = Math.cos(a) * sp; BVY[i] = Math.sin(a) * sp;
+    U0[i] = (i * 0.6180339887 + 0.13) % 1;
+    PO[i] = (Math.random() * 2 - 1) * 3;
+    PH[i] = Math.random() * 6.2832; PH2[i] = Math.random() * 6.2832;
+    SR[i] = Math.sqrt(Math.random()); SA[i] = Math.random() * 6.2832; SW[i] = (Math.random() - 0.5) * 1.6;
+    SLOTF[i] = Math.random() < 0.3 ? 1 : 0;
+    FAM[i] = i >= SAMP0 ? 1 : 0;
+    MODE[i] = M_HAZE; TONE[i] = TTONE[i] = 0;
+  }
+  // the lamp's knot borrows 90 haze photons
+  for (let i = KNOT0; i < KNOT0 + N_KNOT; i++) { begin(i, M_KNOT, reduced ? 0 : 0.9 + Math.random() * 0.5); TTONE[i] = 1; }
+  // the beams borrow 1,400
+  computeDist();
+  const want = largestRemainder(curQ, N_BEAM);
+  let i = 0;
+  for (let c = 0; c < COLS; c++) for (let k = 0; k < want[c]; k++) setBeam(i++, c, 0);
+}
+
+/* ---- samples ---- */
+function idleSample() {
+  let best = -1, bd = Infinity;
+  for (let i = SAMP0; i < POOL; i++) {
+    if (MODE[i] !== M_HAZE) continue;
+    const d = (X[i] - L.cx) * (X[i] - L.cx) + (Y[i] - L.lampY) * (Y[i] - L.lampY);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function fireSample() {
+  const i = idleSample();
+  if (i < 0) return false;
+  SCOL[i] = sampleIndex(curQ, Math.random());
+  const d = Math.sqrt((X[i] - L.cx) * (X[i] - L.cx) + (Y[i] - L.lampY) * (Y[i] - L.lampY));
+  begin(i, M_TOLAMP, Math.min(1, 0.3 + d / 1300));
+  TTONE[i] = 1;
+  return true;
+}
+function clearPlate() {
+  for (let i = SAMP0; i < POOL; i++) if (MODE[i] === M_DROP || MODE[i] === M_LANDED) sendToHaze(i);
+  colCount.fill(0); landedN = 0; lastWord = -1;
+}
+function advanceLeg(i) {
+  switch (MODE[i]) {
+    case M_TOLAMP: begin(i, M_DOWN, 0.55); break;
+    case M_DOWN: { STK[i] = colCount[SCOL[i]]++; begin(i, M_DROP, 0.4); break; }
+    case M_DROP: MODE[i] = M_LANDED; PROG[i] = 1; landedN++; landedSince++; lastWord = SCOL[i]; break;
+  }
+}
+
+function posUpdate(i, dt) {
+  target(i, tNow);
+  if (PROG[i] < 1) {
+    const p = PROG[i] = Math.min(1, PROG[i] + dt / DUR[i]);
+    const e = p * p * (3 - 2 * p), b = Math.sin(Math.PI * e);
+    X[i] = FX[i] + (tgx - FX[i]) * e + BOWX[i] * b;
+    Y[i] = FY[i] + (tgy - FY[i]) * e + BOWY[i] * b;
+  } else { X[i] = tgx; Y[i] = tgy; }
+}
+
+function stepPhotons(dt) {
+  const decay = Math.exp(-dt * 0.7), tr = dt * 2.5;
+  for (let i = 0; i < POOL; i++) {
+    if (MODE[i] === M_HAZE && !reduced) {
+      HX[i] += (BVX[i] + BOX[i]) * dt; HY[i] += (BVY[i] + BOY[i]) * dt;
+      BOX[i] *= decay; BOY[i] *= decay;
+      if (HX[i] < 0) { HX[i] = 0; BVX[i] = Math.abs(BVX[i]); BOX[i] = Math.abs(BOX[i]); }
+      else if (HX[i] > W) { HX[i] = W; BVX[i] = -Math.abs(BVX[i]); BOX[i] = -Math.abs(BOX[i]); }
+      if (HY[i] < 0) { HY[i] = 0; BVY[i] = Math.abs(BVY[i]); BOY[i] = Math.abs(BOY[i]); }
+      else if (HY[i] > H) { HY[i] = H; BVY[i] = -Math.abs(BVY[i]); BOY[i] = -Math.abs(BOY[i]); }
+    }
+    let step = dt;
+    for (let g = 0; g < 4; g++) {
+      posUpdate(i, step); step = 0;
+      const m = MODE[i];
+      if (PROG[i] >= 1 && (m === M_TOLAMP || m === M_DOWN || m === M_DROP)) advanceLeg(i); else break;
+    }
+    const dtone = TTONE[i] - TONE[i];
+    TONE[i] = reduced ? TTONE[i] : (dtone > tr ? TONE[i] + tr : dtone < -tr ? TONE[i] - tr : TTONE[i]);
+  }
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+let sprites = [[], []];
+function lerp(a, b, u) { return a + (b - a) * u; }
+function makeSprite(col, r, a) {
+  const s = r * 2, px = Math.max(2, Math.ceil(s * dpr));
+  const c = document.createElement("canvas"); c.width = c.height = px;
+  const g = c.getContext("2d");
+  const gr = g.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2);
+  const rgb = (k) => "rgba(" + (col[0] | 0) + "," + (col[1] | 0) + "," + (col[2] | 0) + "," + (a * k).toFixed(4) + ")";
+  gr.addColorStop(0, rgb(1)); gr.addColorStop(0.3, rgb(0.55)); gr.addColorStop(0.65, rgb(0.14)); gr.addColorStop(1, rgb(0));
+  g.fillStyle = gr; g.fillRect(0, 0, px, px);
+  return { c, s, h: s / 2 };
+}
+function buildSprites() {
+  const haze = [128, 138, 160], hazeR = 2.1, hazeA = 0.4;
+  const fams = [{ c: [105, 191, 255], r: 4.6, a: 0.19 }, { c: [255, 185, 91], r: 3.0, a: 0.55 }];
+  sprites = [[], []];
+  for (let f = 0; f < 2; f++) for (let k = 0; k < TONES; k++) {
+    const u = k / (TONES - 1), F = fams[f];
+    sprites[f].push(makeSprite([lerp(haze[0], F.c[0], u), lerp(haze[1], F.c[1], u), lerp(haze[2], F.c[2], u)],
+                               lerp(hazeR, F.r, u), lerp(hazeA, F.a, u)));
+  }
+}
+
+function drawSentence() {
+  const fs = L.fs;
+  ctx.font = fs + "px " + SERIF; ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  const pre = "The cat sat on the ", w1 = ctx.measureText(pre).width, bw = fs * 3.4;
+  const x0 = L.cx - (w1 + bw) / 2, y = L.sentY;
+  ctx.fillStyle = INK; ctx.fillText(pre, x0, y);
+  ctx.strokeStyle = FAINT; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0 + w1 + 3, y + 5); ctx.lineTo(x0 + w1 + bw - 3, y + 5); ctx.stroke();
+  if (lastWord >= 0) { ctx.fillStyle = AMBER; ctx.textAlign = "center"; ctx.fillText(WORD[lastWord], x0 + w1 + bw / 2, y - 1); }
+}
+
+function drawObjects() {
+  // slots and labels
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(128,138,160,0.7)";
+  ctx.font = "12px " + MONO; ctx.textBaseline = "middle";
+  const blocked = (c) => obs === 4 && admitted.indexOf(c) < 0;
+  for (let c = 0; c < COLS; c++) {
+    const sx = slotX(c), sy = L.slotY;
+    ctx.beginPath(); ctx.moveTo(sx - 8, sy + 3); ctx.lineTo(sx - 8, sy + 7); ctx.lineTo(sx + 8, sy + 7); ctx.lineTo(sx + 8, sy + 3); ctx.stroke();
+    ctx.fillStyle = blocked(c) ? FAINT : MUTED;
+    if (rot) { ctx.save(); ctx.translate(sx, sy + 16); ctx.rotate(Math.PI / 2); ctx.textAlign = "left"; ctx.fillText(WORD[c], 0, 0); ctx.restore(); }
+    else { ctx.textAlign = "center"; ctx.fillText(WORD[c], sx, sy + 22); }
+  }
+  // plate
+  const pb = L.plateBase, x0 = slotX(0) - L.sp * 0.5, x1 = slotX(COLS - 1) + L.sp * 0.5;
+  ctx.strokeStyle = "rgba(200,210,235,0.22)";
+  ctx.beginPath(); ctx.moveTo(x0, pb + 0.5); ctx.lineTo(x1, pb + 0.5); ctx.stroke();
+  ctx.strokeStyle = "rgba(200,210,235,0.14)";
+  for (let c = 0; c <= COLS; c++) { const x = x0 + c * L.sp; ctx.beginPath(); ctx.moveTo(x, pb - 4); ctx.lineTo(x, pb); ctx.stroke(); }
+  // keyboard selection ring
+  if (obs === 1 && kbdVis && sel >= 0) {
+    ctx.strokeStyle = MUTED; ctx.beginPath(); ctx.arc(slotX(sel), L.slotY, Math.min(14, L.sp * 0.45), 0, 6.2832); ctx.stroke();
+  }
+}
+
+function openEdges() { return [slotX(0) - L.sp * 0.5 - L.sp * 0.1, slotX(COLS - 1) + L.sp * 0.5 + L.sp * 0.1]; }
+function drawBlades() {
+  const o = openEdges(), bw = Math.max(L.sp * 3.2, 60);
+  if (!(obs === 4 || Math.abs(bladeL - o[0]) > 1 || Math.abs(bladeR - o[1]) > 1)) return;
+  const yt = L.slotY - 40, yb = L.slotY - 20;
+  ctx.fillStyle = VOID; ctx.strokeStyle = "rgba(179,188,204,0.7)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(bladeL - bw, yt); ctx.lineTo(bladeL - 10, yt); ctx.lineTo(bladeL, yb); ctx.lineTo(bladeL - bw, yb); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bladeR + bw, yt); ctx.lineTo(bladeR + 10, yt); ctx.lineTo(bladeR, yb); ctx.lineTo(bladeR + bw, yb); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (obs === 4 && admitted.length) {
+    const lo = admitted[0], hi = admitted[admitted.length - 1];
+    for (let c = lo + 1; c < hi; c++) {
+      if (admitted.indexOf(c) >= 0) continue;
+      const x = slotX(c), w = L.sp * 0.45;
+      ctx.beginPath(); ctx.rect(x - w, yt, w * 2, yb - yt); ctx.fill(); ctx.stroke();
+    }
+  }
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = VOID; ctx.fillRect(0, 0, W, H);
+  drawSentence(); drawObjects(); drawBlades();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < POOL; i++) {
+    let k = (TONE[i] * (TONES - 1) + 0.5) | 0;
+    if (k < 0) k = 0; else if (k > TONES - 1) k = TONES - 1;
+    const s = sprites[FAM[i]][k];
+    ctx.drawImage(s.c, X[i] - s.h, Y[i] - s.h, s.s, s.s);
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+function layout(snap) {
+  const wide = W >= 900, left = wide ? 392 : 0, availW = W - left - 24;
+  G.cx = left + (W - left) / 2;
+  G.sp = Math.min(76, availW / COLS);
+  G.fs = Math.min(30, Math.max(18, availW / 15));
+  G.sentY = Math.min(110, Math.max(80, H * 0.11));
+  G.lampY = G.sentY + Math.max(40, Math.min(66, H * 0.07));
+  rot = G.sp < 64; labelH = rot ? 64 : 24;
+  const cardH = card.offsetHeight || 0;
+  const bottomY = H - (wide ? 24 : cardH + 32);
+  let slotY = Math.min(0.62 * H, bottomY - labelH - 20 - 90);
+  slotY = Math.max(slotY, G.lampY + 90);
+  G.slotY = slotY;
+  G.plateBase = slotY + labelH + 16;
+  G.plateAvail = Math.max(50, bottomY - G.plateBase);
+  if (snap || L.cx === undefined) for (const k of KEYS) L[k] = G[k];
+}
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  const nd = Math.min(2, window.devicePixelRatio || 1);
+  if (nd !== dpr || !sprites[0].length) { dpr = nd; buildSprites(); }
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  layout(true);
+}
+
+/* ============================================================
+   OBSERVATIONS (state, challenges)
+   ============================================================ */
+let drag = null, ptrFiring = false, keyFiring = false, holdT = 0, acc = 0;
+const live = document.getElementById("live");
+let sayTimer = 0, sayText = "";
+function say(s) {
+  sayText = s;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { live.textContent = sayText; }, 350);
+}
+
+function pct(x) { return Math.round(x * 100); }
+function describe() {
+  const order = curQ.map((_, i) => i).sort((a, b) => curQ[b] - curQ[a]).slice(0, 3);
+  const top = order.map((i) => WORD[i] + " " + pct(curQ[i]) + " percent").join(", ");
+  if (obs === 1) return "Light now shared as: " + top + ".";
+  if (obs === 2) return "Temperature " + T.toFixed(2) + ". Likeliest: " + top + ".";
+  if (obs === 3) return landedN + " photons on the plate. Beams: " + top + ".";
+  return "Top p " + pIris.toFixed(2) + ": " + admitted.length + " words get light, " + admitted.map((i) => WORD[i]).join(", ") + ".";
+}
+
+function computeDist() {
+  const ps = softmax(logits, T);
+  curP = ps;
+  if (obs === 4) {
+    const set = topPSet(ps, pIris);
+    curQ = renormalise(ps, set);
+    admitted = set.slice().sort((a, b) => a - b);
+  } else {
+    curQ = ps;
+    admitted = []; for (let c = 0; c < COLS; c++) admitted.push(c);
+  }
+}
+
+function checkChallenge() {
+  if (met[obs]) return;
+  let ok = false;
+  if (obs === 1) { for (let c = 0; c < COLS; c++) if (Math.abs(logits[c] - BASE[c]) > 1.5) ok = true; }
+  else if (obs === 2) ok = Math.max.apply(null, curQ) > 0.95;
+  else if (obs === 3) ok = landedSince >= 200;
+  else ok = admitted.length === 3;
+  if (ok) { met[obs] = true; renderCard(); say("Challenge met. " + describe()); }
+}
+
+const el = (id) => document.getElementById(id);
+function renderCard() {
+  el("over").textContent = "Observation 0" + obs + " / 04";
+  el("title").textContent = TITLES[obs];
+  el("text").textContent = TEXTS[obs];
+  const ch = el("chal");
+  ch.textContent = (met[obs] ? "✓ " : "→ ") + CHAL[obs];
+  ch.classList.toggle("met", met[obs]);
+  el("readout").hidden = !(obs === 2 || obs === 4);
+  el("back").disabled = obs <= 1; el("next").disabled = obs >= 4;
+  lastReadout = "";
+}
+let lastReadout = "";
+function updateReadout() {
+  let s = "";
+  if (obs === 2) s = "T = " + T.toFixed(2); else if (obs === 4) s = "p = " + pIris.toFixed(2);
+  if (s !== lastReadout) { lastReadout = s; el("readout").textContent = s; }
+}
+
+function enter(n) {
+  n = Math.max(1, Math.min(4, n | 0 || 1));
+  obs = n;
+  if (n === 1 || n === 2 || n === 4) logits.set(BASE);
+  if (n === 1 || n === 4) T = 1;
+  if (n === 4) pIris = 0.9;
+  clearPlate(); landedSince = 0;
+  drag = null; ptrFiring = false; keyFiring = false; holdT = 0; acc = 0;
+  computeDist();
+  renderCard();
+  layout(false);
+  say(TITLES[n] + ". " + describe());
+}
+function parseHash() { const m = /^#(\d)$/.exec(location.hash); return m ? +m[1] : 1; }
+window.addEventListener("hashchange", () => enter(parseHash()));
+el("back").addEventListener("click", () => { location.hash = "#" + Math.max(1, obs - 1); });
+el("next").addEventListener("click", () => { location.hash = "#" + Math.min(4, obs + 1); });
+
+/* ============================================================
+   INTERACTION
+   ============================================================ */
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+function pickBeam(x, y, reach) {
+  let best = -1, bd = reach;
+  for (let c = 0; c < COLS; c++) {
+    const sx = slotX(c), sy = L.slotY, dx = sx - L.cx, dy = sy - L.lampY, len2 = dx * dx + dy * dy;
+    let u = ((x - L.cx) * dx + (y - L.lampY) * dy) / len2;
+    u = clamp(u, 0.12, 1.02);
+    const d = Math.hypot(x - (L.cx + dx * u), y - (L.lampY + dy * u));
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+function inPlate(x, y) {
+  return y > L.slotY + 16 && y < L.plateBase + L.plateAvail + 40 && Math.abs(x - L.cx) < (COLS / 2) * L.sp + 30;
+}
+function modeAt(x, y, touch) {
+  if (obs === 1) { const c = pickBeam(x, y, touch ? 26 : 16); return c >= 0 ? { mode: "logit", col: c } : null; }
+  if (obs === 2) return y < L.slotY + 8 ? { mode: "temp" } : null;
+  if (obs === 3 || obs === 4) {
+    if (inPlate(x, y)) return { mode: "plate" };
+    if (obs === 4 && y > L.lampY + 20) return { mode: "iris" };
+  }
+  return null;
+}
+
+cv.addEventListener("pointerdown", (e) => {
+  cv.focus({ preventScroll: true }); kbdVis = false;
+  const m = modeAt(e.clientX, e.clientY, e.pointerType === "touch");
+  if (!m) return;
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  drag = { id: e.pointerId, mode: m.mode, col: m.col, lx: e.clientX, ly: e.clientY, sx: e.clientX, sy: e.clientY,
+           t0: performance.now() / 1000, moved: 0, fire: false };
+  if (m.mode === "logit") sel = m.col;
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) {
+    if (!drag) {
+      const m = modeAt(e.clientX, e.clientY, false);
+      cv.style.cursor = !m ? "default" : m.mode === "logit" ? "ns-resize" : m.mode === "plate" ? "pointer" : "ew-resize";
+    }
+    return;
+  }
+  const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
+  drag.lx = e.clientX; drag.ly = e.clientY;
+  drag.moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+  if (drag.mode === "logit") logits[drag.col] = clamp(logits[drag.col] - dy / 60, -8, 12);
+  else if (drag.mode === "temp") T = clamp(T * Math.exp(dx / 200), 0.05, 4);
+  else if (drag.mode === "iris") pIris = clamp(pIris + dx / 400, 0.05, 1);
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.mode === "plate") {
+    if (!drag.fire && drag.moved < 8) { clearPlate(); say("Plate cleared."); }
+    else say(describe());
+    ptrFiring = false;
+  } else say(describe());
+  drag = null;
+}
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+cv.addEventListener("lostpointercapture", endDrag);
+
+cv.addEventListener("keydown", (e) => {
+  const k = e.key;
+  let used = true;
+  if (obs === 1 && (k === "[" || k === "]")) { sel = (sel + (k === "]" ? 1 : COLS - 1)) % COLS; kbdVis = true; say(WORD[sel] + " selected."); }
+  else if (obs === 1 && (k === "ArrowUp" || k === "ArrowDown")) {
+    kbdVis = true; logits[sel] = clamp(logits[sel] + (k === "ArrowUp" ? 0.25 : -0.25), -8, 12); computeDist(); say(describe());
+  }
+  else if (obs === 2 && (k === "ArrowLeft" || k === "ArrowRight")) {
+    T = clamp(T * Math.exp(k === "ArrowRight" ? 0.08 : -0.08), 0.05, 4); computeDist(); say(describe());
+  }
+  else if (obs === 4 && (k === "ArrowLeft" || k === "ArrowRight")) {
+    pIris = clamp(pIris + (k === "ArrowRight" ? 0.02 : -0.02), 0.05, 1); computeDist(); say(describe());
+  }
+  else if ((obs === 3 || obs === 4) && (k === " " || k === "Spacebar")) {
+    if (!keyFiring) { keyFiring = true; holdT = 0; acc = 1; }
+  }
+  else if ((obs === 3 || obs === 4) && (k === "c" || k === "C")) { clearPlate(); say("Plate cleared."); }
+  else used = false;
+  if (used) e.preventDefault();
+});
+cv.addEventListener("keyup", (e) => {
+  if (e.key === " " || e.key === "Spacebar") { if (keyFiring) { keyFiring = false; say(describe()); } }
+});
+cv.addEventListener("blur", () => { keyFiring = false; });
+
+/* ============================================================
+   FRAME LOOP
+   ============================================================ */
+let last = 0, raf = 0, t0 = 0;
+function update(dt) {
+  // smooth layout (so card-driven changes never teleport the world)
+  const a = Math.min(1, dt * 7);
+  for (const k of KEYS) L[k] += (G[k] - L[k]) * a;
+
+  computeDist();
+  const want = largestRemainder(curQ, N_BEAM);
+  const moves = planMoves(cnt, want);
+  if (moves.length) applyMoves(moves, tNow);
+
+  const kt = 3.5 + 8 * Math.sqrt(T);
+  knotR = reduced ? kt : knotR + (kt - knotR) * Math.min(1, dt * 4);
+
+  // plate pitch: 4 px cells, compressed only when a column would overflow
+  let maxc = 0; for (let c = 0; c < COLS; c++) if (colCount[c] > maxc) maxc = colCount[c];
+  const rows = Math.max(1, Math.ceil(maxc / 3));
+  const pt = Math.min(4, Math.max(0.3, (L.plateAvail - 10) / rows));
+  pitchCur = reduced ? pt : pitchCur + (pt - pitchCur) * Math.min(1, dt * 6);
+
+  // iris blades
+  const o = openEdges();
+  let tl = o[0], tr = o[1];
+  if (obs === 4 && admitted.length) {
+    tl = slotX(admitted[0]) - L.sp * 0.5; tr = slotX(admitted[admitted.length - 1]) + L.sp * 0.5;
+  }
+  if (!bladesInit) { bladeL = o[0]; bladeR = o[1]; bladesInit = true; }
+  const ba = reduced ? 1 : Math.min(1, dt * 6);
+  bladeL += (tl - bladeL) * ba; bladeR += (tr - bladeR) * ba;
+
+  // firing
+  if (drag && drag.mode === "plate" && !drag.fire && drag.moved < 14 && performance.now() / 1000 - drag.t0 > 0.22) {
+    drag.fire = true; ptrFiring = true; holdT = 0; acc = 1;
+  }
+  if ((ptrFiring || keyFiring) && (obs === 3 || obs === 4)) {
+    holdT += dt;
+    const s = Math.min(1, holdT / 3), rate = 8 + 52 * s * s * (3 - 2 * s);
+    acc += rate * dt;
+    while (acc >= 1) { acc -= 1; if (!fireSample()) { acc = 0; break; } }
+  } else { holdT = 0; acc = 0; }
+
+  stepPhotons(dt);
+  checkChallenge();
+  updateReadout();
+}
+
+function frame(ts) {
+  raf = requestAnimationFrame(frame);
+  const t = ts / 1000;
+  let dt = Math.min(0.05, Math.max(0, t - last)); last = t;
+  tNow = t - t0;
+  update(dt);
+  draw();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+  else if (!raf) { last = performance.now() / 1000; raf = requestAnimationFrame(frame); }
+});
+
+/* ============================================================
+   START
+   ============================================================ */
+window.addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(() => layout(false)).observe(card);
+resize();
+obs = parseHash();
+logits.set(BASE);
+if (obs === 4) pIris = 0.9;
+computeDist();
+initPool();
+enter(obs);
+last = performance.now() / 1000;
+raf = requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch · Chain rule and backprop</title>
+<style>
+  :root {
+    --void: #030713; --ink: #eef1f8; --muted: #b3bccc; --faint: #808aa0;
+    --line: rgba(200, 210, 235, 0.12); --accent: #ad9cff;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+    --sans: ui-sans-serif, system-ui, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--void); color: var(--ink); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; outline: none; cursor: default; }
+  canvas:focus-visible { box-shadow: inset 0 0 0 1px rgba(173, 156, 255, 0.45); }
+  #tag { position: fixed; top: 14px; left: 16px; font: 12px/1.4 var(--mono); color: var(--faint); display: flex; gap: 14px; flex-wrap: wrap; }
+  #tag a { color: var(--faint); text-decoration: underline; text-underline-offset: 3px; }
+  #tag a:hover { color: var(--muted); }
+  #card {
+    position: fixed; left: 16px; bottom: 16px; max-width: 360px;
+    background: rgba(10, 16, 32, 0.82); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  }
+  @media (max-width: 639px) { #card { right: 16px; max-width: none; } }
+  #ov { font: 12px/1.4 var(--mono); color: var(--faint); letter-spacing: 0.04em; }
+  #title { font: 22px/1.25 var(--serif); color: var(--ink); margin: 4px 0 8px; font-weight: 400; }
+  #txt { font: 14px/1.5 var(--sans); color: var(--muted); margin: 0 0 12px; }
+  #chal { font: 13px/1.45 var(--mono); color: var(--muted); margin: 0 0 14px; }
+  #chal.met { color: var(--accent); }
+  .nav { display: flex; gap: 8px; }
+  .nav button {
+    font: 13px var(--sans); color: var(--muted); background: transparent;
+    border: 1px solid rgba(200, 210, 235, 0.28); border-radius: 999px; padding: 6px 16px; cursor: pointer;
+  }
+  .nav button:hover:not(:disabled) { color: var(--ink); border-color: rgba(200, 210, 235, 0.5); }
+  .nav button:disabled { opacity: 0.35; cursor: default; }
+  .nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="An optical bench: a lamp on the left, a train of lenses, and a screen on the right. The brightness of the beam after each lens is the intensity at that point. Drag a lens up or down to reshape it; press and hold the screen to pull the output toward the reference."></canvas>
+<div id="tag"><span>Sketch · Chain rule and backprop</span><a href="index.html">← All sketches</a></div>
+<div id="card">
+  <div id="ov"></div>
+  <h1 id="title"></h1>
+  <p id="txt"></p>
+  <div id="chal"></div>
+  <div class="nav"><button id="back" type="button">Back</button><button id="next" type="button">Next</button></div>
+  <div id="live" class="sr" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================== constants ============================== */
+const N = 2400;                 // the whole pool, made once
+const RHO_MAX = 1.0;            // photons per pixel of beam at intensity 1 (reduced if the pool would run short)
+const BAND = 12, PW = 44, PH = 70;  // beam half-scatter; photometer panel width and half height
+const LANE = 30;                // lime lane below the forward beam
+const SUMMON_T = 0.35;          // seconds to fly in from haze
+const REST_SCREEN = 0.4, REST_SHUT = 1.0;
+const ETA = 0.055;              // learning rate
+const HAZE = 0, SUMMON = 1, FWD = 2, BWD = 3, REST = 4, SHED = 5;
+const RGB = { haze: [128, 138, 160], violet: [173, 156, 255], lime: [206, 221, 70] };
+
+const OBS = [
+  { title: 'Light flows forward',
+    text: 'Light leaves the lamp and passes five lenses. A bulging lens gathers light and the beam after it glows brighter; a hollow one spills light and the beam dims. What reaches the screen is the product of all five.',
+    chal: 'Reshape a lens and watch everything after it change.',
+    g: [1.6, 0.6, 1.4, 0.8, 1.2], ref: null, boost: 1 },
+  { title: 'Pull on the result',
+    text: 'The lower half of the screen shows the brightness you want. Press on the screen and hold: your pull travels back as the lime light, through the same lenses, and every lens shifts a little.',
+    chal: 'Pull until the two halves match.',
+    g: [1.6, 0.6, 1.4, 0.8, 1.2], ref: function (y) { return 2 * y; }, boost: 1 },
+  { title: 'A long train goes dark',
+    text: 'Twelve lenses that saturate: each passes light, but a change in the light barely changes what comes out. The forward light still reaches the screen, but your pull shrinks at every lens on its way back, and the first lenses hardly move. This is a vanishing gradient.',
+    chal: 'Pull for a few seconds and watch the first lens.',
+    g: [1.15, 1.15, 1.15, 1.15, 1.15, 1.15, 1.15, 1.15, 1.15, 1.15, 1.15, 1.15],
+    ref: function () { return 0.75; }, boost: 6, sat: true },
+  { title: 'A shutter is shut',
+    text: 'One lens is a shut shutter, like a unit stuck at zero. No light gets through, and none of your pull gets back: the lenses before it never move. Tap the shutter to open it.',
+    chal: 'Open the shutter, then pull until the halves match.',
+    g: [1.6, 0.6, 0, 0.8, 1.2], ref: function () { return 1; }, boost: 1 }
+];
+
+/* ================================ maths ================================ */
+/* MATHS-BEGIN */
+const GMIN = 0.2, GMAX = 3;
+function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+// Lens k (0-based) has gain g[k]. I[k] is the intensity arriving at lens k.
+// Plain lens: I[k+1] = g[k] I[k]. Saturating lens (sat): I[k+1] = tanh(g[k] I[k]).
+function forwardI(g, sat) {
+  const I = [1];
+  for (let k = 0; k < g.length; k++) { const x = g[k] * I[k]; I.push(sat ? Math.tanh(x) : x); }
+  return I;                                   // I[n] = y
+}
+// effective forward ratio I[k+1]/I[k] (what the photons see at lens k)
+function effF(g, sat, I) {
+  return g.map(function (gk, k) { return !sat ? gk : (I[k] > 1e-12 ? I[k + 1] / I[k] : gk); });
+}
+// effective backward ratio: g for a plain lens, g (1 - I[k+1]^2) for a saturating one
+function effB(g, sat, I) {
+  return g.map(function (gk, k) { return sat ? gk * (1 - I[k + 1] * I[k + 1]) : gk; });
+}
+// B[k+1] is the backward light arriving at lens k from the right;
+// B[n] = bn at the screen, B[k] = B[k+1] * effB[k] after passing lens k.
+function backwardB(g, bn, sat) {
+  const n = g.length, I = forwardI(g, sat), eb = effB(g, sat, I), B = new Array(n + 1);
+  B[n] = bn;
+  for (let k = n - 1; k >= 0; k--) B[k] = B[k + 1] * eb[k];
+  return B;
+}
+// Change of every gain over dt: eta * (forward light in) * (local slope) * (backward light in).
+// With bn = 1, sign = 1, dt = 1, eta = 1 this is dy/dg_k exactly. A shutter (g = 0) never changes.
+function learnDelta(g, eta, sign, dt, bn, sat) {
+  const I = forwardI(g, sat), B = backwardB(g, bn, sat);
+  return g.map(function (gk, k) {
+    if (gk <= 0) return 0;
+    const slope = sat ? 1 - I[k + 1] * I[k + 1] : 1;
+    return eta * I[k] * slope * B[k + 1] * sign * dt;
+  });
+}
+function gradient(g, sat) { return learnDelta(g, 1, 1, 1, 1, sat); }
+function learnStep(g, eta, sign, dt, bn, sat) {
+  const d = learnDelta(g, eta, sign, dt, bn, sat);
+  return g.map(function (gk, k) { return gk <= 0 ? 0 : clamp(gk + d[k], GMIN, GMAX); });
+}
+// One photon meets a lens. outcome: 0 stopped by shutter, 1 passes, 2 shed.
+// pa carries the pass fraction (g < 1); cr is the credit of photons to summon (g > 1).
+function lensCross(g, pa, cr) {
+  if (g <= 0) return { out: 0, pa: pa, cr: cr };
+  if (g < 1) { pa += g; if (pa >= 1) return { out: 1, pa: pa - 1, cr: cr }; return { out: 2, pa: pa, cr: cr }; }
+  return { out: 1, pa: pa, cr: cr + (g - 1) };
+}
+function relErr(y, ys) { return (ys - y) / ys; }
+/* MATHS-END */
+
+/* ============================== state / DOM ============================== */
+const cv = document.getElementById('stage');
+const ctx = cv.getContext('2d');
+const $ = function (id) { return document.getElementById(id); };
+const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+let REDUCED = reduceMQ.matches;
+
+let W = 0, H = 0, dpr = 1;
+let yb = 0, lampX = 0, scrX = 0, v = 200, spacing = 60, lensH = 90;
+let xs = [];
+let obsIdx = 0, obs = OBS[0], n = 5;
+let gains = OBS[0].g.slice(), g0 = OBS[0].g.slice();
+let ystar = 1;
+let pass = [], cred = [], bpass = [], bcred = [];
+let accL = 0, accB = 0, accR = 0;
+let rho = RHO_MAX, sat = false, effFw = [], effBw = [];
+let pullTime = 0, pulled = false;
+let dragPull = false, kbPull = false;
+let sel = 0, selShown = false;
+let hoverCursor = '';
+const met = [false, false, false, false];
+let tClock = 0;
+
+/* ============================== photon pool ============================== */
+const st = new Uint8Array(N), hue = new Uint8Array(N), nx = new Uint8Array(N), lk = new Int8Array(N);
+const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
+const s0x = new Float32Array(N), s0y = new Float32Array(N), tx = new Float32Array(N), ty = new Float32Array(N);
+const tm = new Float32Array(N), col = new Float32Array(N), oy = new Float32Array(N), rr = new Float32Array(N);
+const dvx = new Float32Array(N), dvy = new Float32Array(N);
+
+function setDrift(i) {
+  if (REDUCED) { dvx[i] = 0; dvy[i] = 0; return; }
+  const a = Math.random() * 6.2832, sp = 5 + Math.random() * 10;
+  dvx[i] = Math.cos(a) * sp; dvy[i] = Math.sin(a) * sp;
+}
+function initPool() {
+  for (let i = 0; i < N; i++) {
+    st[i] = HAZE; px[i] = Math.random() * (W || 800); py[i] = Math.random() * (H || 600);
+    rr[i] = Math.random(); oy[i] = Math.random() * 2 - 1; col[i] = 0; hue[i] = 0;
+    setDrift(i); vx[i] = dvx[i]; vy[i] = dvy[i];
+  }
+}
+
+/* A free haze photon (the nearest one) flies to (tX, tY) and then takes a role. */
+function summon(tX, tY, next, h, lkv, amp) {
+  let best = -1, bd = 1e18;
+  for (let i = 0; i < N; i++) {
+    if (st[i] !== HAZE) continue;
+    const dx = px[i] - tX, dy = py[i] - tY, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) return false;                 // none free: the summon waits
+  const i = best;
+  oy[i] = Math.random() * 2 - 1;
+  st[i] = SUMMON; s0x[i] = px[i]; s0y[i] = py[i]; tx[i] = tX; ty[i] = tY + amp * oy[i];
+  tm[i] = 0; nx[i] = next; hue[i] = h; lk[i] = lkv;
+  return true;
+}
+function shed(i, kind) {                      // 0 forward, 1 backward, 2 from rest
+  if (REDUCED) { st[i] = HAZE; vx[i] = dvx[i]; vy[i] = dvy[i]; col[i] = 0; return; }
+  st[i] = SHED; tm[i] = 1.3;
+  const sgn = Math.random() < 0.5 ? -1 : 1;
+  vy[i] = sgn * (90 + 110 * Math.random());
+  vx[i] = kind === 0 ? v * 0.3 * Math.random() : kind === 1 ? -v * 0.3 * Math.random() : (Math.random() - 0.5) * 140;
+}
+function releaseAll() {                       // anything busy goes back to haze (layout changed)
+  for (let i = 0; i < N; i++) {
+    if (st[i] === HAZE || st[i] === SHED) continue;
+    if (st[i] === SUMMON) { vx[i] = 0; vy[i] = 0; }
+    shed(i, 2);
+  }
+  accL = accB = accR = 0;
+}
+
+/* ================================ layout ================================ */
+function layout() {
+  W = cv.clientWidth || window.innerWidth; H = cv.clientHeight || window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  yb = H * (W < 640 ? 0.30 : 0.36);
+  lampX = Math.max(34, W * 0.07);
+  scrX = W - Math.max(34, W * 0.05);
+  const Lb = scrX - lampX;
+  v = clamp(Lb / 3, 150, 380);
+  spacing = (Lb - PW) / (n + 1);
+  xs = [];
+  for (let k = 0; k < n; k++) xs.push(lampX + spacing * (k + 1));
+  lensH = clamp(spacing * 2.6, 60, 96);
+  buildSprites();
+}
+
+/* ============================== sprites ============================== */
+const STEPS = 12;
+let SP = [];
+function makeSprite(rgb, r, a) {
+  const px_ = Math.ceil(2 * r * dpr) + 2;
+  const c = document.createElement('canvas'); c.width = c.height = px_;
+  const x = c.getContext('2d'), m = px_ / 2;
+  const gr = x.createRadialGradient(m, m, 0, m, m, m);
+  const s = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',';
+  gr.addColorStop(0, s + a + ')'); gr.addColorStop(0.35, s + (a * 0.5) + ')');
+  gr.addColorStop(0.7, s + (a * 0.12) + ')'); gr.addColorStop(1, s + '0)');
+  x.fillStyle = gr; x.fillRect(0, 0, px_, px_);
+  return { c: c, r: px_ / dpr / 2 };
+}
+function buildSprites() {
+  SP = [];
+  [RGB.violet, RGB.lime].forEach(function (hv) {
+    const row = [];
+    for (let s = 0; s <= STEPS; s++) {
+      const t = s / STEPS, rgb = [0, 1, 2].map(function (q) { return Math.round(RGB.haze[q] + (hv[q] - RGB.haze[q]) * t); });
+      row.push(makeSprite(rgb, 2.2 + 2.3 * t, 0.24 + 0.26 * t));
+    }
+    SP.push(row);
+  });
+}
+
+/* ============================== rendering ============================== */
+function lensProfile(g) {                      // pure shape numbers for drawing
+  const d = Math.min(12 * Math.abs(Math.log(g)), 14, spacing * 0.3);
+  return g >= 1 ? { te: 2, tmid: 2 + d } : { te: 1.5 + d, tmid: 1.5 };
+}
+function drawLens(x, g, ring, frosted) {
+  const top = yb - lensH / 2, bot = yb + lensH / 2;
+  ctx.lineCap = 'butt';
+  if (g <= 0) {
+    ctx.strokeStyle = '#b3bccc'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, yb - 1.5); ctx.moveTo(x, yb + 1.5); ctx.lineTo(x, bot); ctx.stroke();
+  } else {
+    const p = lensProfile(g), te = p.te, tmi = p.tmid, c = 2 * tmi - te;
+    ctx.beginPath();
+    ctx.moveTo(x - te, top); ctx.lineTo(x + te, top);
+    ctx.quadraticCurveTo(x + c, yb, x + te, bot);
+    ctx.lineTo(x - te, bot);
+    ctx.quadraticCurveTo(x - c, yb, x - te, top);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(173,156,255,0.035)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(128,138,160,0.95)'; ctx.lineWidth = 1.2; ctx.stroke();
+    if (frosted) {                              // frosted glass: short diagonal hatching
+      ctx.strokeStyle = 'rgba(128,138,160,0.8)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let q = 0; q < 4; q++) {
+        const hy = yb + lensH * (-0.3 + 0.2 * q);
+        ctx.moveTo(x - 6, hy + 4); ctx.lineTo(x + 6, hy - 4);
+      }
+      ctx.stroke();
+    }
+  }
+  if (ring) {
+    ctx.strokeStyle = 'rgba(179,188,204,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, yb, lensH / 2 + 8, 0, 6.2832); ctx.stroke();
+  }
+}
+function draw(y) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#030713'; ctx.fillRect(0, 0, W, H);
+
+  // lamp
+  ctx.strokeStyle = 'rgba(128,138,160,0.95)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(lampX - 6, yb, 9, 0, 6.2832); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(lampX - 6, yb + 9); ctx.lineTo(lampX - 6, yb + 22); ctx.moveTo(lampX - 14, yb + 22); ctx.lineTo(lampX + 2, yb + 22); ctx.stroke();
+
+  // lenses
+  for (let k = 0; k < n; k++) drawLens(xs[k], gains[k] <= 0 ? 0 : (effFw[k] || gains[k]), selShown && sel === k, sat);
+
+  // screen: a panel, top half lit by the beam, bottom half by the reference
+  const pl = scrX - PW, refOn = !!obs.ref;
+  ctx.strokeStyle = 'rgba(179,188,204,0.55)'; ctx.lineWidth = 1;
+  ctx.strokeRect(pl, yb - PH / 2, PW, refOn ? 2 * PH : PH);
+  if (refOn) {
+    ctx.beginPath(); ctx.moveTo(pl - 5, yb + PH / 2); ctx.lineTo(pl, yb + PH / 2); ctx.moveTo(scrX, yb + PH / 2); ctx.lineTo(scrX + 5, yb + PH / 2); ctx.stroke();
+  }
+
+  // light
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < N; i++) {
+    let idx = (col[i] * STEPS + 0.5) | 0; if (idx > STEPS) idx = STEPS; else if (idx < 0) idx = 0;
+    const s = SP[idx === 0 ? 0 : hue[i]][idx];
+    ctx.drawImage(s.c, px[i] - s.r, py[i] - s.r, 2 * s.r, 2 * s.r);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ============================== simulation ============================== */
+function ampF(x) {                             // scatter widens from the beam band to the whole top half
+  const u = clamp((x - (scrX - PW - 90)) / 90, 0, 1);
+  return BAND + (PH / 2 - BAND) * (u * u * (3 - 2 * u));
+}
+function update(dt) {
+  tClock += dt;
+  const I = forwardI(gains, sat), y = I[n];
+  effFw = effF(gains, sat, I); effBw = effB(gains, sat, I);
+  const refOn = !!obs.ref;
+  // photons per pixel: 1 if the pool allows, else less so that beams never need more than pool - 500
+  {
+    let need = 0;
+    const B1 = refOn ? backwardB(gains, 1, sat) : null;
+    for (let k = 0; k <= n; k++) { need += I[k] * spacing; if (B1) need += B1[k] * spacing; }
+    need += v * (0.4 * y + (refOn ? 0.75 * ystar : 0)) ;
+    rho = clamp((N - 500) / Math.max(need, 1), 0.02, RHO_MAX);
+  }
+  const pullActive = refOn && (dragPull || kbPull);
+
+  // learning: forward light in times backward light in, along the true gradient
+  let sign = 0, s = 0;
+  if (refOn) {
+    const rel = relErr(y, ystar);
+    if (Math.abs(rel) > 0.025) { sign = rel > 0 ? 1 : -1; s = clamp(1.6 * Math.abs(rel), 0.35, 1); }
+  }
+  if (pullActive) {
+    pullTime += dt; if (pullTime > 0.25) pulled = true;
+    if (sign !== 0) gains = learnStep(gains, ETA * obs.boost, sign, dt, s, sat);
+  }
+  const limeOn = pullActive && sign !== 0;
+
+  // emission: lamp, pull, reference
+  accL = Math.min(accL + rho * v * dt, 3);
+  while (accL >= 1) { if (!summon(lampX + 14, yb, FWD, 0, 0, BAND)) break; accL -= 1; }
+  if (limeOn) {
+    accB = Math.min(accB + rho * v * s * dt, 3);
+    while (accB >= 1) { if (!summon(scrX - PW - 6, yb + LANE, BWD, 1, n - 1, BAND)) break; accB -= 1; }
+  } else accB = 0;
+  if (refOn) {
+    accR = Math.min(accR + rho * v * ystar * dt, 4);
+    while (accR >= 1) {
+      if (!summon(scrX - PW * Math.random(), yb + PH, REST, 0, 0, PH / 2)) break;
+      accR -= 1;
+    }
+  } else accR = 0;
+  // lenses that brighten summon photons just after (forward) or before (backward) themselves
+  for (let k = 0; k < n; k++) {
+    if (cred[k] > 12) cred[k] = 12;
+    while (cred[k] >= 1) { if (!summon(xs[k] + 9, yb, FWD, 0, k + 1, BAND)) break; cred[k] -= 1; }
+    if (bcred[k] > 12) bcred[k] = 12;
+    while (bcred[k] >= 1) { if (!summon(xs[k] - 9, yb + LANE, BWD, 1, k - 1, BAND)) break; bcred[k] -= 1; }
+  }
+
+  const relax = 1 - Math.exp(-dt * 1.8), fade = dt / 0.9;
+  for (let i = 0; i < N; i++) {
+    switch (st[i]) {
+      case HAZE:
+      case SHED: {
+        vx[i] += (dvx[i] - vx[i]) * relax; vy[i] += (dvy[i] - vy[i]) * relax;
+        px[i] += vx[i] * dt; py[i] += vy[i] * dt;
+        if (col[i] > 0) { col[i] -= fade; if (col[i] < 0) col[i] = 0; }
+        if (px[i] < -8) px[i] += W + 16; else if (px[i] > W + 8) px[i] -= W + 16;
+        if (py[i] < -8) py[i] += H + 16; else if (py[i] > H + 8) py[i] -= H + 16;
+        if (st[i] === SHED) { tm[i] -= dt; if (tm[i] <= 0) st[i] = HAZE; }
+        break;
+      }
+      case SUMMON: {
+        tm[i] += dt;
+        const dur = REDUCED ? 0.0001 : SUMMON_T, u = tm[i] / dur;
+        if (u >= 1) {
+          px[i] = tx[i]; py[i] = ty[i]; col[i] = 1; st[i] = nx[i];
+          if (st[i] === REST) { tm[i] = REST_SCREEN; vx[i] = 0; vy[i] = 0; }
+        } else {
+          const e = 1 - (1 - u) * (1 - u) * (1 - u);
+          px[i] = s0x[i] + (tx[i] - s0x[i]) * e; py[i] = s0y[i] + (ty[i] - s0y[i]) * e; col[i] = u;
+        }
+        break;
+      }
+      case FWD: {
+        px[i] += v * dt;
+        const k = lk[i];
+        if (k < n) {
+          if (px[i] >= xs[k]) {
+            const r = lensCross(gains[k] <= 0 ? 0 : effFw[k], pass[k], cred[k]);
+            pass[k] = r.pa; cred[k] = r.cr;
+            if (r.out === 0) { st[i] = REST; tm[i] = REST_SHUT; px[i] = xs[k] - 3 - 4 * rr[i]; vx[i] = vy[i] = 0; }
+            else if (r.out === 1) lk[i] = k + 1;
+            else shed(i, 0);
+          }
+        } else if (px[i] >= scrX - PW * rr[i]) {
+          st[i] = REST; tm[i] = REST_SCREEN; vx[i] = vy[i] = 0;
+        }
+        if (st[i] === FWD) py[i] = yb + ampF(px[i]) * oy[i];
+        else if (st[i] === REST) py[i] = yb + ampF(px[i]) * oy[i];
+        break;
+      }
+      case BWD: {
+        px[i] -= v * dt;
+        const k = lk[i];
+        if (k >= 0) {
+          if (px[i] <= xs[k]) {
+            const r = lensCross(gains[k] <= 0 ? 0 : effBw[k], bpass[k], bcred[k]);
+            bpass[k] = r.pa; bcred[k] = r.cr;
+            if (r.out === 0) { st[i] = REST; tm[i] = REST_SHUT; px[i] = xs[k] + 3 + 4 * rr[i]; vx[i] = vy[i] = 0; }
+            else if (r.out === 1) lk[i] = k - 1;
+            else shed(i, 1);
+          }
+        } else if (px[i] <= lampX + 10) shed(i, 1);
+        if (st[i] === BWD) py[i] = yb + LANE + BAND * oy[i];
+        break;
+      }
+      case REST: {
+        tm[i] -= dt;
+        if (tm[i] <= 0) shed(i, 2);
+        break;
+      }
+    }
+  }
+  return y;
+}
+
+/* ============================ observations / UI ============================ */
+const elOv = $('ov'), elTitle = $('title'), elTxt = $('txt'), elChal = $('chal'), elLive = $('live');
+const btnBack = $('back'), btnNext = $('next');
+function announce(msg) { elLive.textContent = msg; }
+function fmt(x) { return x.toFixed(2); }
+function renderCard() {
+  elOv.textContent = 'Observation 0' + (obsIdx + 1) + ' / 04';
+  elTitle.textContent = obs.title; elTxt.textContent = obs.text;
+  elChal.textContent = (met[obsIdx] ? '✓ ' : '→ ') + obs.chal;
+  elChal.className = met[obsIdx] ? 'met' : '';
+  btnBack.disabled = obsIdx === 0; btnNext.disabled = obsIdx === OBS.length - 1;
+}
+function enterObs(i, initial) {
+  const oldN = n;
+  obsIdx = clamp(i, 0, OBS.length - 1); obs = OBS[obsIdx];
+  n = obs.g.length; gains = obs.g.slice(); g0 = obs.g.slice(); sat = !!obs.sat;
+  pass = []; cred = []; bpass = []; bcred = [];
+  for (let k = 0; k < n; k++) { pass.push(Math.random()); cred.push(0); bpass.push(Math.random()); bcred.push(0); }
+  pullTime = 0; pulled = false; dragPull = false; kbPull = false; drag = null;
+  sel = Math.min(sel, n - 1); selShown = false;
+  if (obsIdx === 3) { sel = 2; }
+  if (W) { layout(); if (n !== oldN) releaseAll(); }
+  const y = forwardI(gains, sat)[n];
+  if (obs.ref) ystar = obs.ref(y);
+  renderCard();
+  if (!initial) announce('Observation ' + (obsIdx + 1) + ': ' + obs.title + '. ' + obs.chal);
+  try { history.replaceState(null, '', '#' + (obsIdx + 1)); } catch (e) { /* file:// quirks */ }
+}
+btnBack.addEventListener('click', function () { enterObs(obsIdx - 1); });
+btnNext.addEventListener('click', function () { enterObs(obsIdx + 1); });
+window.addEventListener('hashchange', function () {
+  const h = parseInt(location.hash.slice(1), 10);
+  if (h >= 1 && h <= OBS.length && h - 1 !== obsIdx) enterObs(h - 1);
+});
+
+function checkChallenge(y) {
+  if (met[obsIdx]) return;
+  let ok = false;
+  const matched = obs.ref ? Math.abs(y - ystar) < 0.04 * ystar : false;
+  if (obsIdx === 0) { for (let k = 0; k < n; k++) if (Math.abs(gains[k] - g0[k]) > 0.3) ok = true; }
+  else if (obsIdx === 1) ok = pulled && matched;
+  else if (obsIdx === 2) ok = pullTime >= 2;
+  else ok = gains[2] > 0 && matched;
+  if (ok) {
+    met[obsIdx] = true; renderCard();
+    announce('Challenge met. Output brightness ' + fmt(y) + '.');
+  }
+}
+
+/* ============================== interaction ============================== */
+let drag = null, lastSpeak = 0;
+function ptr(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function lensAt(x, yy) {
+  const hw = Math.max(14, Math.min(24, spacing * 0.5));
+  for (let k = 0; k < n; k++) if (Math.abs(x - xs[k]) <= hw && Math.abs(yy - yb) <= lensH / 2 + 14) return k;
+  return -1;
+}
+function onScreen(x, yy) { return !!obs.ref && x >= scrX - PW - 30 && x <= scrX + 30 && yy >= yb - PH / 2 - 30 && yy <= yb + 1.5 * PH + 30; }
+function speakGains(prefix) {
+  const y = forwardI(gains, sat)[n];
+  announce((prefix || '') + 'Output brightness ' + fmt(y) + (obs.ref ? ', target ' + fmt(ystar) : '') + '. Gains ' + gains.map(fmt).join(', ') + '.');
+}
+cv.addEventListener('pointerdown', function (e) {
+  if (e.button !== undefined && e.button > 0) return;
+  cv.focus({ preventScroll: true });
+  const p = ptr(e), x = p[0], yy = p[1];
+  if (onScreen(x, yy)) { drag = { type: 'pull', id: e.pointerId, lastY: yy }; dragPull = true; }
+  else {
+    const k = lensAt(x, yy);
+    if (k >= 0) { drag = { type: 'lens', id: e.pointerId, k: k, lastY: yy, travel: 0 }; sel = k; }
+  }
+  if (drag) { try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } e.preventDefault(); }
+});
+cv.addEventListener('pointermove', function (e) {
+  const p = ptr(e), x = p[0], yy = p[1];
+  if (!drag) {
+    const c = onScreen(x, yy) ? 'pointer' : lensAt(x, yy) >= 0 ? 'ns-resize' : '';
+    if (c !== hoverCursor) { hoverCursor = c; cv.style.cursor = c || 'default'; }
+    return;
+  }
+  if (e.pointerId !== drag.id) return;
+  const dy = yy - drag.lastY; drag.lastY = yy;
+  if (drag.type === 'lens') {
+    drag.travel += Math.abs(dy);
+    const k = drag.k;
+    if (gains[k] > 0) gains[k] = clamp(gains[k] * Math.exp(-dy / 120), GMIN, GMAX);
+  } else {
+    ystar = clamp(ystar * Math.exp(-dy / 150), 0.02, 8);
+  }
+  const now = performance.now();
+  if (now - lastSpeak > 1200) { lastSpeak = now; speakGains(); }
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.type === 'lens') {
+    if (gains[drag.k] <= 0 && drag.travel < 6) { gains[drag.k] = 1; speakGains('Shutter opened. '); }
+    else speakGains('Lens ' + (drag.k + 1) + ' reshaped. ');
+  } else { dragPull = false; speakGains('Pull released. '); }
+  drag = null;
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+
+cv.addEventListener('keydown', function (e) {
+  const key = e.key; let used = true;
+  if (key === '[') { sel = (sel + n - 1) % n; selShown = true; announce('Lens ' + (sel + 1) + ' selected, gain ' + fmt(gains[sel]) + '.'); }
+  else if (key === ']') { sel = (sel + 1) % n; selShown = true; announce('Lens ' + (sel + 1) + ' selected, gain ' + fmt(gains[sel]) + '.'); }
+  else if (key === 'Enter' || key === 'o' || key === 'O') {
+    if (gains[sel] <= 0) { gains[sel] = 1; selShown = true; speakGains('Shutter opened. '); } else used = false;
+  }
+  else if (key === ' ') { if (obs.ref) { if (!kbPull) announce('Pulling.'); kbPull = true; } else used = false; }
+  else if (key === 'ArrowLeft' || key === 'ArrowRight' || ((key === 'ArrowUp' || key === 'ArrowDown') && !obs.ref)) {
+    const up = (key === 'ArrowRight' || key === 'ArrowUp');
+    selShown = true;
+    if (gains[sel] > 0) gains[sel] = clamp(gains[sel] * Math.exp(up ? 0.08 : -0.08), GMIN, GMAX);
+    speakGains('Lens ' + (sel + 1) + ' gain ' + fmt(gains[sel]) + '. ');
+  }
+  else if ((key === 'ArrowUp' || key === 'ArrowDown') && obs.ref) {
+    ystar = clamp(ystar * Math.exp(key === 'ArrowUp' ? 0.08 : -0.08), 0.02, 8);
+    announce('Target brightness ' + fmt(ystar) + '.');
+  }
+  else used = false;
+  if (used) e.preventDefault();
+});
+cv.addEventListener('keyup', function (e) { if (e.key === ' ') { if (kbPull) announce('Pull released.'); kbPull = false; } });
+cv.addEventListener('blur', function () { kbPull = false; });
+
+/* ================================== loop ================================== */
+let last = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = 0; return; }
+  if (!last) last = ts;
+  const dt = Math.min(0.05, Math.max(0.001, (ts - last) / 1000)); last = ts;
+  const y = update(dt);
+  checkChallenge(y);
+  draw(y);
+}
+function onResize() {
+  const ow = W, oh = H;
+  layout();
+  if (ow && (Math.abs(ow - W) > 0.5 || Math.abs(oh - H) > 0.5)) {
+    for (let i = 0; i < N; i++) if (st[i] === HAZE || st[i] === SHED) { px[i] *= W / ow; py[i] *= H / oh; }
+    releaseAll();
+  }
+}
+window.addEventListener('resize', onResize);
+function onMotion() {
+  REDUCED = reduceMQ.matches;
+  for (let i = 0; i < N; i++) setDrift(i);
+}
+if (reduceMQ.addEventListener) reduceMQ.addEventListener('change', onMotion);
+
+(function start() {
+  const h = parseInt(location.hash.slice(1), 10);
+  W = cv.clientWidth || window.innerWidth; H = cv.clientHeight || window.innerHeight;
+  initPool();
+  enterObs(h >= 1 && h <= OBS.length ? h - 1 : 0, true);
+  layout();
+  requestAnimationFrame(frame);
+})();
+
+})();
+</script>
+</body>
+</html>

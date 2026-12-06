@@ -3,6 +3,7 @@
  * Pure types: no three.js, no DOM.
  */
 import type { Pose, Rig, Vec3 } from "./camera";
+import type { OpticsDraw } from "./optics/types";
 
 /** A colour as linear-light RGB in [0, 1]. */
 export type Linear = readonly [number, number, number];
@@ -52,7 +53,11 @@ export interface FieldForm {
    * particles nearest where they appear (a wall, an equation).
    */
   readonly source?: Uint8Array;
+  /** Spring damping ratio for this form (default 0.68; use 1.0 for critically damped optical motion). */
+  readonly damping?: number;
   write(frame: FormFrame): void;
+  /** Optional analytical optics pass (mist ribbons, SDF hairlines, glass panes, additive cells). */
+  writeOptics?(draw: OpticsDraw, frame: FormFrame): void;
   /**
    * Where the camera should be while this form shows; leave it out (or return
    * null) for the flat page view. The engine eases towards it.
@@ -66,6 +71,9 @@ export interface FieldHandle {
   readonly capacity: number;
   /** Replace the active form; null lets the field fall back to noise. */
   setForm(form: FieldForm | null, paletteSource?: Element): void;
+  /** Toggle high-contrast Classroom Projector Mode (wider hairlines, lifted exposure). */
+  setProjectorMode(on: boolean): void;
+  readonly projectorMode: boolean;
   /** A touch: pushes particles near (x, y) in CSS pixels outwards. */
   impulse(x: number, y: number, radius?: number, strength?: number): void;
   /** Where a point of the forms' frame is on screen right now, and how many pixels a unit spans there. */

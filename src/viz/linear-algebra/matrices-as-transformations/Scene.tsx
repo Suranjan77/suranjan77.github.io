@@ -1,625 +1,488 @@
 "use client";
 
 /**
- * Matrices as transformations, drawn by the field in three dimensions: a
- * layer reshaping data. Two classes of points float in a lattice of light. A
- * 3×3 matrix A moves î, ĵ and k̂ and every point follows; a readout neuron
- * behind a wall at x′ = 0 calls each point by its side. The observations walk
- * from the basis to separability, volume, collapse, composition and finally a
- * shell no matrix can cut.
+ * Matrices as transformations — the Light Pilot.
  *
- * The camera follows a guided pose per observation; drag empty space to orbit,
- * pinch or scroll to zoom, double-click to return. Drag an arrow's tip to move
- * it across the screen at its depth. This file is the HUD and the input
- * surface; the particles come from ./form.
+ * A 2×2 anamorphic lens A (joined by B on step 5) on a 3D optical rail
+ * projects a two-class constellation onto a flat 2D screen, with a 1D neuron
+ * shadow strip below. The reader pulls the result directly on the screen:
+ *   1. Pin two stars and try pulling a third (linearity = rigidity).
+ *   2. Turn space until the cyan and coral 1D shadows part cleanly.
+ *   3. Stretch/squeeze the letter F (brightness = 1/|det A|, det < 0 mirrors).
+ *   4. Collapse space onto a blazing 1D caustic line (det = 0, white overlap).
+ *   5. Slide Lens A past Lens B on the 3D rail (AB ≠ BA).
+ *   6. Try separating a cyan core inside a coral ring (stubborn white shadow).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
-import { LIMITS } from "@/features/field/camera";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useField, useFieldForm } from "@/features/field/FieldProvider";
-import { sampleText } from "@/features/field/glyphs";
+import { solveMat2Pins } from "@/features/field/optics/solvers";
 import { useLesson } from "@/features/lesson/context";
 import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
 import { useAnimationLoop, useReducedMotion, useThrottledValue } from "@/viz/kit/hooks";
-import { Gauge, InstrumentButton, InstrumentSection, MatrixReadout, ModeSwitch, Scrubber, TransformGlyph } from "@/viz/kit/instrument";
-import { apply3, column3, det3, fromColumns3, identity3, lerpMat3, withColumn3, type Mat3, type Vec3 } from "@/viz/kit/math/mat3";
-import { formatNumber } from "@/viz/kit/scale";
-import { enumParam, useUrlState, vectorParam } from "@/viz/kit/useUrlState";
-import { readout, shells, slabs, type Dataset } from "./data";
-import { buildMatrixLayout, fromFrame, MatrixForm, mergedPairs, toFrame, viewFor, WALL_REACH, type CameraAim, type Equation, type StageView } from "./form";
-import { composed, describeDeterminant, FLAT, presetIds, presets, type Order, type PresetId } from "./model";
+import { apply, det, identity, lerpMat, mul, rotation, scaling, type Mat2 } from "@/viz/kit/math/mat2";
+import type { Vec2 } from "@/viz/kit/math/vec";
+import { bands, coreRing, letterF, readout, type Dataset } from "./data";
+import { buildMatrixLayout, fromFrame, MatrixForm, toFrame, viewFor, type CameraAim, type PinMarker, type StageView, type TensionLine } from "./form";
+import { composed, describeDeterminant, FLAT, presets, type Order } from "./model";
 
-const fmt = (v: Vec3) => `(${formatNumber(v[0])}, ${formatNumber(v[1])}, ${formatNumber(v[2])})`;
-const pct = (v: number) => `${Math.round(v * 100)}%`;
-const round2 = (v: number) => Math.round(v * 100) / 100;
-const MORPH_SECONDS = 1.4;
-/** How close (CSS px) a press must be to an arrow tip to pick it up. */
-const TIP_RADIUS = 30;
-/** Arrow tips stay within this many units of the origin on every axis. */
-const LIMIT = 2.6;
-/** Accuracy that counts as the neuron being right. */
-const PERFECT = 0.99;
-/** Radians of orbit per pixel dragged. */
-const ORBIT_SPEED = 0.008;
-
-/** The equation that condenses out of the field at each observation. */
-const EQUATIONS = ["A x = x î′ + y ĵ′ + z k̂′", "x′ = a x + b y + c z", "det A = volume", "det A = 0  ⇒  no A⁻¹", "A B ≠ B A", "flat walls only"] as const;
-/** Where the camera looks from at each observation. */
-const GUIDED: readonly CameraAim[] = [
-  // The slabs' normal is (−0.6, 1, 0.8); these angles look along their faces, so the gap shows.
-  { yaw: 1.15, pitch: 0.28, zoom: 1 },
-  // Along the wall x′ = 0, so its two sides read as left and right.
-  { yaw: 0.35, pitch: 0.18, zoom: 1.05 },
-  { yaw: 0.75, pitch: 0.42, zoom: 1.05 },
-  { yaw: 1.5, pitch: 0.3, zoom: 1 },
-  { yaw: 0.95, pitch: 0.3, zoom: 1 },
-  { yaw: 0.6, pitch: 0.5, zoom: 1 },
-];
-const COMPOSE_STEP = 4;
-const SHELLS_STEP = 5;
-const ARROWS = [
-  { name: "î", label: "î′", tone: "text-ink", ring: "border-ink" },
-  { name: "ĵ", label: "ĵ′", tone: "text-ink-muted", ring: "border-ink-muted" },
-  { name: "k̂", label: "k̂′", tone: "text-ink-faint", ring: "border-ink-faint" },
+const EQUATIONS = [
+  "A x = x î′ + y ĵ′",
+  "x′ = a x + b y",
+  "brightness ∝ 1 / |det A|",
+  "det A = 0  ⇒  no A⁻¹",
+  "A·B ≠ B·A",
+  "flat walls only",
 ] as const;
 
-type Drag = { kind: "tip"; column: 0 | 1 | 2 } | { kind: "orbit"; x: number; y: number } | null;
+const GUIDED: readonly CameraAim[] = [
+  { yaw: 0, pitch: 0.06, zoom: 1 },
+  { yaw: 0, pitch: 0.06, zoom: 1 },
+  { yaw: 0, pitch: 0.06, zoom: 1 },
+  { yaw: 0, pitch: 0.06, zoom: 1 },
+  { yaw: -0.38, pitch: 0.14, zoom: 0.96 },
+  { yaw: 0, pitch: 0.06, zoom: 1 },
+];
 
-const clampAim = (aim: CameraAim): CameraAim => ({
-  yaw: Math.atan2(Math.sin(aim.yaw), Math.cos(aim.yaw)),
-  pitch: Math.max(-LIMITS.pitch, Math.min(LIMITS.pitch, aim.pitch)),
-  zoom: Math.max(LIMITS.zoomMin, Math.min(LIMITS.zoomMax, aim.zoom)),
-});
-const clampTip = (v: Vec3): Vec3 => v.map((x) => Math.max(-LIMIT, Math.min(LIMIT, x))) as unknown as Vec3;
+const PICK_PX = 20;
+const PERFECT = 0.99;
 
-function useSize(ref: RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return size;
-}
+type Drag =
+  | { kind: "star"; index: number; x0: number; y0: number; travel: number; active: boolean }
+  | { kind: "turn"; lx: number; ly: number }
+  | { kind: "stretch"; lx: number; ly: number }
+  | { kind: "rail"; x0: number }
+  | null;
 
-/** Field notes, newest first, at most three, cleared when the observation changes. */
 function useNotes(step: number) {
   const [notes, setNotes] = useState<readonly string[]>([]);
   useEffect(() => setNotes([]), [step]);
-  const log = useCallback((note: string) => setNotes((current) => (current[0] === note ? current : [note, ...current.filter((n) => n !== note)].slice(0, 3))), []);
+  const log = useCallback(
+    (note: string) => setNotes((cur) => (cur[0] === note ? cur : [note, ...cur.filter((n) => n !== note)].slice(0, 3))),
+    [],
+  );
   return { notes, log };
 }
 
-const stageView = (element: HTMLElement | null): StageView | null => {
-  if (!element) return null;
-  const r = element.getBoundingClientRect();
+const stageView = (el: HTMLElement | null): StageView | null => {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
   return viewFor(r.left, r.top, r.width, r.height);
 };
+
+const clampScale = (v: number) => Math.max(-2.4, Math.min(2.4, v));
+const maxAbs2 = (m: Mat2) => Math.max(Math.abs(m[0]), Math.abs(m[1]), Math.abs(m[2]), Math.abs(m[3]));
 
 export default function MatricesScene() {
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
   const { step, report } = useLesson();
-  const [state, set, reset] = useUrlState({
-    i: vectorParam([1, 0, 0]),
-    j: vectorParam([0, 1, 0]),
-    k: vectorParam([0, 0, 1]),
-    b: enumParam<PresetId>("turn", presetIds),
-    order: enumParam<Order>("off", ["off", "AB", "BA"]),
-  });
-  const [t, setTState] = useState(1);
-  const tRef = useRef(1);
-  const setT = (value: number) => {
-    tRef.current = value;
-    setTState(value);
-  };
-  const [playing, setPlaying] = useState(false);
-  const drag = useRef<Drag>(null);
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
 
-  // The camera: a guided pose per observation, which the reader may orbit away from.
-  const [aim, setAimState] = useState<CameraAim>(GUIDED[0]);
-  const aimRef = useRef(aim);
-  const setAim = useCallback((next: CameraAim) => {
-    const clamped = clampAim(next);
-    aimRef.current = clamped;
-    setAimState(clamped);
+  const [a, setAState] = useState<Mat2>(identity);
+  const aRef = useRef<Mat2>(a);
+  const setA = useCallback((next: Mat2) => {
+    aRef.current = next;
+    setAState(next);
   }, []);
-  useEffect(() => setAim(GUIDED[Math.min(step, GUIDED.length - 1)]), [step, setAim]);
 
-  // Composition belongs to its own observation; the others show A alone.
+  const [scaleXY, setScaleXY] = useState<[number, number]>([1, 1]);
+  const scaleRef = useRef<[number, number]>([1, 1]);
+  const [order, setOrder] = useState<Order>("off");
+  const [swapT, setSwapT] = useState(0);
+  const swapRef = useRef(0);
+  const [pins, setPins] = useState<readonly PinMarker[]>([]);
+  const pinsRef = useRef<readonly PinMarker[]>([]);
+  const [tension, setTension] = useState<TensionLine | null>(null);
+
+  const drag = useRef<Drag>(null);
+  const { notes, log } = useNotes(step);
+  const [met, setMet] = useState(false);
+  const [ordersSeen, setOrdersSeen] = useState<readonly Order[]>([]);
+  const [tries, setTries] = useState(0);
+  const rotTotalRef = useRef(0);
+
+  const datasets = useMemo(() => ({ bands: bands(), letterF: letterF(), coreRing: coreRing() }), []);
+  const dataset: Dataset = step === 2 ? datasets.letterF : step === 5 ? datasets.coreRing : datasets.bands;
+
+  // Reset per observation cleanly
   useEffect(() => {
-    if (step === COMPOSE_STEP && state.order === "off") set("order", "AB");
-    if (step !== COMPOSE_STEP && state.order !== "off") set("order", "off");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+    setMet(false);
+    setPins([]);
+    pinsRef.current = [];
+    setTension(null);
+    setTries(0);
+    setOrdersSeen(step === 4 ? ["AB"] : []);
+    rotTotalRef.current = 0;
+    scaleRef.current = [1, 1];
+    setScaleXY([1, 1]);
+    if (step === 4) {
+      setA(presets.shear.matrix);
+      setOrder("AB");
+      swapRef.current = 0;
+      setSwapT(0);
+    } else {
+      setA(identity);
+      setOrder("off");
+      swapRef.current = 0;
+      setSwapT(0);
+    }
+  }, [step, setA]);
 
-  const a = fromColumns3(state.i as unknown as Vec3, state.j as unknown as Vec3, state.k as unknown as Vec3);
-  // The latest A, also between a drag's moves and the re-render they cause.
-  const aRef = useRef<Mat3>(a);
-  useLayoutEffect(() => {
-    aRef.current = a;
-  });
-  const b = presets[state.b].matrix;
-  const full = composed(a, b, state.order);
-  const eased = 1 - Math.pow(1 - t, 3);
-  const m = lerpMat3(identity3, full, eased);
-  const mRef = useRef<Mat3>(m);
-  useLayoutEffect(() => {
-    mRef.current = m;
-  });
-  const otherFull = state.order === "AB" ? composed(a, b, "BA") : state.order === "BA" ? composed(a, b, "AB") : null;
-  const other = otherFull ? lerpMat3(identity3, otherFull, eased) : null;
-  const d = det3(full);
-  const flipped = d < -FLAT;
-  const flat = Math.abs(d) < FLAT;
+  const b = presets.turn.matrix;
+  const targetM = step === 4 ? composed(a, b, order) : a;
+  const mRef = useRef<Mat2>(targetM);
 
-  const data = useMemo(() => ({ slabs: slabs(), shells: shells() }), []);
-  const dataset: Dataset = step === SHELLS_STEP ? data.shells : data.slabs;
-  const showReadout = step >= 1;
-  const score = readout(full, dataset);
+  // Smoothly animate rail lens swap (AB <-> BA) on step 5
+  const swapGoal = order === "BA" ? 1 : 0;
+  useAnimationLoop(
+    (dt) => {
+      if (reduced) {
+        swapRef.current = swapGoal;
+        setSwapT(swapGoal);
+        return false;
+      }
+      const next = swapRef.current + (swapGoal - swapRef.current) * Math.min(1, dt * 6);
+      if (Math.abs(next - swapGoal) < 0.004) {
+        swapRef.current = swapGoal;
+        setSwapT(swapGoal);
+        return false;
+      }
+      swapRef.current = next;
+      setSwapT(next);
+      return true;
+    },
+    Math.abs(swapRef.current - swapGoal) > 0.004,
+    surfaceRef,
+  );
 
-  // The field draws the world wherever the surface sits on screen.
+  const displayM = step === 4 ? lerpMat(composed(a, b, "AB"), composed(a, b, "BA"), swapT) : targetM;
+  mRef.current = displayM;
+
+  const d = det(targetM);
+  const score = useMemo(() => readout(targetM, dataset), [targetM, dataset]);
+  const showStrip = step === 1 || step === 3 || step === 5;
+  const showUnitSquare = step === 2;
+  const showRail = step === 4;
+  const camera = GUIDED[Math.min(step, GUIDED.length - 1)];
+
   const field = useField();
   const form = useMemo(() => {
     if (!field) return null;
-    return new MatrixForm(buildMatrixLayout(field.capacity), () => stageView(surfaceRef.current), { data: data.slabs, camera: GUIDED[0] });
-  }, [field, data]);
-
-  // The observation's equation, condensed from particles once the display face has loaded.
-  const size = useSize(surfaceRef);
-  const [equation, setEquation] = useState<Equation | null>(null);
-  useEffect(() => {
-    if (!size.w) return;
-    let live = true;
-    const text = EQUATIONS[Math.min(step, EQUATIONS.length - 1)];
-    void document.fonts.ready.then(() => {
-      if (!live) return;
-      const family = getComputedStyle(surfaceRef.current ?? document.body).getPropertyValue("--font-display").trim() || "serif";
-      setEquation({ points: sampleText(text, { family, maxWidth: Math.min(size.w * 0.8, 560), size: 50 }) });
-    });
-    return () => {
-      live = false;
-    };
-  }, [step, size.w]);
+    return new MatrixForm(buildMatrixLayout(field.capacity), () => stageView(surfaceRef.current), { data: datasets.bands, camera: GUIDED[0] });
+  }, [field, datasets]);
 
   useLayoutEffect(() => {
-    if (form) form.state = { m, other, data: dataset, polarity: score.polarity, showReadout, equation, camera: aim };
+    if (!form) return;
+    form.state = {
+      a,
+      b,
+      order,
+      swapT,
+      m: displayM,
+      data: dataset,
+      showStrip,
+      showUnitSquare,
+      showRail,
+      pins,
+      tension,
+      camera,
+    };
   });
   useFieldForm(form, surfaceRef);
 
-  useAnimationLoop(
-    (dt) => {
-      const next = Math.min(1, tRef.current + dt / MORPH_SECONDS);
-      setT(next);
-      if (next < 1) return true;
-      setPlaying(false);
-      return false;
-    },
-    playing,
-    surfaceRef,
-  );
-
-  // Handles and labels follow the arrows on screen, frame by frame, as the camera moves.
-  const handleRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const wallRef = useRef<HTMLSpanElement | null>(null);
-  useAnimationLoop(
-    () => {
-      const surface = surfaceRef.current;
-      if (!field || !surface) return;
-      const r = surface.getBoundingClientRect();
-      const view = viewFor(r.left, r.top, r.width, r.height);
-      const place = (element: HTMLElement | null | undefined, p: Vec3, dx = 0, dy = 0) => {
-        if (!element) return;
-        const s = field.project(toFrame(view, p));
-        element.style.transform = `translate(${s.x - r.left + dx}px, ${s.y - r.top + dy}px)`;
-        element.style.visibility = s.scale > 0 ? "visible" : "hidden";
-      };
-      for (const c of [0, 1, 2] as const) {
-        place(handleRefs.current[c], column3(aRef.current, c));
-        place(labelRefs.current[c], column3(mRef.current, c), 12, -6);
+  // Live notes & challenge checks
+  const prevD = useRef(d);
+  useEffect(() => {
+    const before = prevD.current;
+    prevD.current = d;
+    if (step === 1 && !met && score.accuracy >= PERFECT) {
+      setMet(true);
+      log("The shadows parted cleanly into cyan and coral — the neuron is right on every star.");
+    } else if (step === 2) {
+      if (before >= -FLAT && d < -FLAT) log("det A crossed zero: the F flipped into a mirror image.");
+      if (!met && Math.abs(Math.abs(d) - 2) < 0.15) {
+        setMet(true);
+        log(`det A = ${d.toFixed(2)}: double the area, half the brightness.`);
       }
-      place(wallRef.current, [0, -WALL_REACH, 0], 0, 10);
-    },
-    Boolean(field),
-    surfaceRef,
-  );
-
-  const play = () => {
-    if (reduced) {
-      setT(1);
-      return;
+    } else if (step === 3 && !met && Math.abs(d) < FLAT) {
+      setMet(true);
+      log("Space collapsed onto a blazing 1D caustic line — mixed cyan and coral turned white.");
+    } else if (step === 4 && !met && ordersSeen.includes("AB") && ordersSeen.includes("BA")) {
+      setMet(true);
+      log("Swapping the lenses on the rail changed the image: A·B ≠ B·A.");
+    } else if (step === 5 && !met && (tries >= 3 || rotTotalRef.current > Math.PI * 0.85)) {
+      setMet(true);
+      log("Every turn and stretch leaves the core's shadow inside the ring's — white stays in the middle.");
     }
-    setT(0);
-    setPlaying(true);
-  };
+  }, [d, score.accuracy, step, met, ordersSeen, tries, log]);
 
-  const setA = (next: Mat3) => {
-    aRef.current = next;
-    set("i", column3(next, 0).map(round2));
-    set("j", column3(next, 1).map(round2));
-    set("k", column3(next, 2).map(round2));
-  };
-
-  // ---- The observation log: notes on what just happened, and each observation's challenge.
-  const { notes, log } = useNotes(step);
-  const [met, setMet] = useState(false);
-  const [tries, setTries] = useState(0);
-  const [best, setBest] = useState(0);
-  const [ordersSeen, setOrdersSeen] = useState<readonly Order[]>([]);
-  useEffect(() => {
-    setMet(false);
-    setTries(0);
-    setBest(0);
-    setOrdersSeen([]);
-  }, [step]);
-
-  // Notes react to the reader, not to a link restoring its state on load.
-  const touched = useRef(false);
-  const touch = () => {
-    touched.current = true;
-  };
-  const previous = useRef({ d, accuracy: score.accuracy, step });
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = { d, accuracy: score.accuracy, step };
-    if (before.step !== step || !touched.current) return;
-    if (before.d >= -FLAT && d < -FLAT) log("det A turns negative: the cube passes through flat and comes back inside out, its warm inner skin showing.");
-    else if (before.d < -FLAT && d > FLAT) log("det A is positive again: space rights itself.");
-    if (Math.abs(before.d) >= FLAT && Math.abs(d) < FLAT) {
-      const merged = mergedPairs(dataset.points.map((x) => apply3(full, x)), dataset.labels, 1).length > 0;
-      log(
-        merged
-          ? "det A ≈ 0: space is flat. Sparks: points from both classes now share spots, and no later layer can tell them apart."
-          : "det A ≈ 0: space is flat, but crushed along the classes, not across them: they still lie apart. Information was lost, just not the class.",
-      );
-    }
-    else if (Math.abs(before.d) < FLAT && Math.abs(d) >= FLAT) log("Space fills out again; A can be undone.");
-    if (Math.abs(before.d) < 1.85 && Math.abs(d) >= 1.85 && Math.abs(d) <= 2.15) log(`Volumes ×${formatNumber(Math.abs(d))}: the cube's ink spreads thinner.`);
-    if (showReadout && dataset.id === "slabs") {
-      if (before.accuracy < PERFECT && score.accuracy >= PERFECT) log("The neuron is right: one flat wall splits the slabs, because you turned space to meet it.");
-      else if (before.accuracy < 0.85 && score.accuracy >= 0.85 && score.accuracy < PERFECT) log(`The neuron is right ${pct(score.accuracy)} of the time.`);
-    }
-  }, [d, full, score.accuracy, step, showReadout, dataset, log]);
-
-  /** A deliberate attempt: a drag let go, a key nudge, a preset pressed. */
-  const attempt = (next: Mat3) => {
-    setTries((n) => n + 1);
-    if (step !== SHELLS_STEP) return;
-    const accuracy = readout(composed(next, b, state.order), dataset).accuracy;
-    if (accuracy > best + 0.005) {
-      setBest(accuracy);
-      log(`Best so far ${pct(accuracy)}. A flat wall through the centre halves the ball and the shell alike.`);
-    }
-  };
-
-  useEffect(() => {
-    if (state.order !== "off") setOrdersSeen((seen) => (seen.includes(state.order) ? seen : [...seen, state.order]));
-  }, [state.order, step]);
-  const challenges = [
-    a.some((v, k) => Math.abs(v - identity3[k]) > 0.25),
-    dataset.id === "slabs" && score.accuracy >= PERFECT,
-    Math.abs(Math.abs(d) - 2) < 0.15,
-    flat,
-    ordersSeen.includes("AB") && ordersSeen.includes("BA"),
-    tries >= 3,
-  ];
-  const meeting = Boolean(challenges[step]);
-  useEffect(() => {
-    if (meeting) setMet(true);
-  }, [meeting, step]);
   useEffect(() => report({ met, notes }), [met, notes, report]);
 
-  // ---- Input.
-  const zoomBy = useCallback((factor: number) => setAim({ ...aimRef.current, zoom: aimRef.current.zoom * factor }), [setAim]);
-  useEffect(() => {
-    const element = surfaceRef.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      touched.current = true;
-      zoomBy(Math.exp(-event.deltaY * 0.0012));
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [zoomBy]);
+  const swapOrder = useCallback(() => {
+    if (step !== 4) return;
+    const next: Order = order === "AB" ? "BA" : "AB";
+    setOrder(next);
+    setOrdersSeen((s) => (s.includes(next) ? s : [...s, next]));
+    log(next === "AB" ? "Lens B acts first, then Lens A (A·B)." : "Lens A acts first, then Lens B (B·A).");
+  }, [step, order, log]);
 
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    touch();
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    event.currentTarget.setPointerCapture(event.pointerId);
-    if (pointers.current.size === 2) {
-      // A second finger: pinch to zoom.
-      const [p, q] = [...pointers.current.values()];
-      pinch.current = { distance: Math.hypot(p.x - q.x, p.y - q.y), zoom: aimRef.current.zoom };
-      drag.current = null;
-      return;
+  const resetStep = useCallback(() => {
+    setPins([]);
+    pinsRef.current = [];
+    setTension(null);
+    scaleRef.current = [1, 1];
+    setScaleXY([1, 1]);
+    if (step === 4) {
+      setA(presets.shear.matrix);
+      setOrder("AB");
+    } else {
+      setA(identity);
     }
-    setPlaying(false);
-    setT(1);
+    log("Bench reset.");
+  }, [step, setA, log]);
+
+  const screenToWorld2 = (clientX: number, clientY: number): Vec2 | null => {
     const view = stageView(surfaceRef.current);
-    if (field && view) {
-      let nearest: { column: 0 | 1 | 2; distance: number } | null = null;
-      for (const c of [0, 1, 2] as const) {
-        const s = field.project(toFrame(view, column3(aRef.current, c)));
-        const distance = Math.hypot(s.x - event.clientX, s.y - event.clientY);
-        if (s.scale > 0 && distance < TIP_RADIUS && (!nearest || distance < nearest.distance)) nearest = { column: c, distance };
-      }
-      if (nearest) {
-        drag.current = { kind: "tip", column: nearest.column };
-        return;
-      }
-    }
-    drag.current = { kind: "orbit", x: event.clientX, y: event.clientY };
+    if (!view || !field) return null;
+    const p3 = fromFrame(view, field.unprojectAt(clientX, clientY, toFrame(view, [0, 0, 0])));
+    return [p3[0], p3[1]];
   };
 
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!pointers.current.has(event.pointerId)) return;
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pinch.current && pointers.current.size >= 2) {
-      const [p, q] = [...pointers.current.values()];
-      const distance = Math.hypot(p.x - q.x, p.y - q.y);
-      setAim({ ...aimRef.current, zoom: (pinch.current.zoom * distance) / Math.max(1, pinch.current.distance) });
-      return;
-    }
-    const current = drag.current;
-    if (!current) return;
-    if (current.kind === "orbit") {
-      const dx = event.clientX - current.x;
-      const dy = event.clientY - current.y;
-      drag.current = { kind: "orbit", x: event.clientX, y: event.clientY };
-      setAim({ ...aimRef.current, yaw: aimRef.current.yaw - dx * ORBIT_SPEED, pitch: aimRef.current.pitch + dy * ORBIT_SPEED * 0.75 });
-      return;
-    }
+  const pickStar = (clientX: number, clientY: number): number => {
     const view = stageView(surfaceRef.current);
-    if (!field || !view) return;
-    // Slide the tip across the screen at its own depth.
-    const anchor = toFrame(view, column3(aRef.current, current.column));
-    const moved = clampTip(fromFrame(view, field.unprojectAt(event.clientX, event.clientY, anchor)));
-    setA(withColumn3(aRef.current, current.column, moved));
+    if (!view || !field) return -1;
+    let best = -1;
+    let bestD = PICK_PX * PICK_PX;
+    const curM = mRef.current;
+    for (let i = 0; i < dataset.points.length; i++) {
+      const [wx, wy] = apply(curM, dataset.points[i]);
+      const s = field.project(toFrame(view, [wx, wy, 0]));
+      const dx = s.x - clientX;
+      const dy = s.y - clientY;
+      const dist2 = dx * dx + dy * dy;
+      if (dist2 < bestD) {
+        bestD = dist2;
+        best = i;
+      }
+    }
+    return best;
   };
 
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    pointers.current.delete(event.pointerId);
-    if (pointers.current.size < 2) pinch.current = null;
-    if (drag.current?.kind === "tip") attempt(aRef.current);
+  const togglePin = (index: number) => {
+    const cur = pinsRef.current;
+    const exists = cur.findIndex((p) => p.index === index);
+    if (exists >= 0) {
+      const next = cur.filter((_, k) => k !== exists);
+      pinsRef.current = next;
+      setPins(next);
+      log(`Star unpinned (${next.length}/2 pinned).`);
+      return;
+    }
+    const p = dataset.points[index];
+    const t = apply(aRef.current, p);
+    const next = [...cur, { index, p, t }].slice(-2);
+    pinsRef.current = next;
+    setPins(next);
+    log(`Star pinned (${next.length}/2 pinned).`);
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
+    if (step === 4) {
+      drag.current = { kind: "rail", x0: e.clientX };
+      return;
+    }
+    if (step === 2) {
+      drag.current = { kind: "stretch", lx: e.clientX, ly: e.clientY };
+      return;
+    }
+    const star = pickStar(e.clientX, e.clientY);
+    if (star >= 0 && (step === 0 || step === 1 || step === 3 || step === 5)) {
+      drag.current = { kind: "star", index: star, x0: e.clientX, y0: e.clientY, travel: 0, active: false };
+      return;
+    }
+    if (step === 1 || step === 5) {
+      drag.current = { kind: "turn", lx: e.clientX, ly: e.clientY };
+    }
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const cur = drag.current;
+    if (!cur) return;
+    if (cur.kind === "rail") {
+      if (Math.abs(e.clientX - cur.x0) > 48) {
+        swapOrder();
+        cur.x0 = e.clientX;
+      }
+      return;
+    }
+    if (cur.kind === "stretch") {
+      const dx = e.clientX - cur.lx;
+      const dy = e.clientY - cur.ly;
+      cur.lx = e.clientX;
+      cur.ly = e.clientY;
+      const sx = clampScale(scaleRef.current[0] + dx / 130);
+      const sy = clampScale(scaleRef.current[1] - dy / 130);
+      scaleRef.current = [sx, sy];
+      setScaleXY([sx, sy]);
+      setA(scaling(sx, sy));
+      return;
+    }
+    if (cur.kind === "turn") {
+      const dx = e.clientX - cur.lx;
+      cur.lx = e.clientX;
+      cur.ly = e.clientY;
+      const dTheta = dx * 0.008;
+      rotTotalRef.current += Math.abs(dTheta);
+      setA(mul(rotation(dTheta), aRef.current));
+      return;
+    }
+    if (cur.kind === "star") {
+      cur.travel = Math.max(cur.travel, Math.hypot(e.clientX - cur.x0, e.clientY - cur.y0));
+      if (cur.travel < 6) return;
+      cur.active = true;
+      const target = screenToWorld2(e.clientX, e.clientY);
+      if (!target) return;
+      const pList: Vec2[] = [];
+      const tList: Vec2[] = [];
+      const wList: number[] = [];
+      for (const pin of pinsRef.current) {
+        pList.push(pin.p);
+        tList.push(pin.t);
+        wList.push(120);
+      }
+      const draggedP = dataset.points[cur.index];
+      pList.push(draggedP);
+      tList.push(target);
+      wList.push(1);
+      const solved = solveMat2Pins(aRef.current, pList, tList, wList, 0.015);
+      if (solved && maxAbs2(solved) < 5) {
+        setA(solved);
+        const actual = apply(solved, draggedP);
+        if (Math.hypot(actual[0] - target[0], actual[1] - target[1]) > 0.08) {
+          setTension({ from: actual, to: target });
+        } else {
+          setTension(null);
+        }
+      }
+      if (step === 0 && !met && pinsRef.current.length === 2 && cur.travel > 35 && !pinsRef.current.some((p) => p.index === cur.index)) {
+        setMet(true);
+        log("Two pins locked the entire plane — pulling a third star stretches the filament without moving space.");
+      }
+    }
+  };
+
+  const onPointerUp = () => {
+    const cur = drag.current;
+    if (cur?.kind === "star" && !cur.active && cur.travel < 6 && step === 0) {
+      togglePin(cur.index);
+    } else if (cur && step === 5) {
+      setTries((n) => n + 1);
+    }
+    setTension(null);
     drag.current = null;
   };
 
-  const nudge = (column: 0 | 1 | 2) => (event: KeyboardEvent<HTMLButtonElement>) => {
-    const moves: Record<string, Vec3> = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], PageUp: [0, 0, 1], PageDown: [0, 0, -1] };
-    const move = moves[event.key];
-    if (!move) return;
-    event.preventDefault();
-    touch();
-    const by = event.shiftKey ? 0.25 : 0.05;
-    const v = column3(aRef.current, column);
-    const next = withColumn3(aRef.current, column, clampTip([v[0] + move[0] * by, v[1] + move[1] * by, v[2] + move[2] * by]));
-    setPlaying(false);
-    setT(1);
-    setA(next);
-    attempt(next);
-  };
-
-  const orbit = (yaw: number, pitch: number) => () => {
-    touch();
-    setAim({ ...aimRef.current, yaw: aimRef.current.yaw + yaw, pitch: aimRef.current.pitch + pitch });
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const k = e.key;
+    const mult = e.shiftKey ? 3 : 1;
+    if (k === "r" || k === "R") {
+      e.preventDefault();
+      resetStep();
+      return;
+    }
+    if (step === 4 && (k === " " || k === "Enter" || k === "ArrowLeft" || k === "ArrowRight")) {
+      e.preventDefault();
+      swapOrder();
+      return;
+    }
+    if (step === 2) {
+      const ds = 0.08 * mult;
+      let [sx, sy] = scaleRef.current;
+      if (k === "ArrowRight") sx = clampScale(sx + ds);
+      else if (k === "ArrowLeft") sx = clampScale(sx - ds);
+      else if (k === "ArrowUp") sy = clampScale(sy + ds);
+      else if (k === "ArrowDown") sy = clampScale(sy - ds);
+      else return;
+      e.preventDefault();
+      scaleRef.current = [sx, sy];
+      setScaleXY([sx, sy]);
+      setA(scaling(sx, sy));
+      return;
+    }
+    if (k === "ArrowLeft" || k === "ArrowRight") {
+      e.preventDefault();
+      const dTheta = (k === "ArrowRight" ? 0.1 : -0.1) * mult;
+      rotTotalRef.current += Math.abs(dTheta);
+      setA(mul(rotation(dTheta), aRef.current));
+      if (step === 5) setTries((n) => n + 1);
+    }
   };
 
   const description = useThrottledValue(
-    `î lands on ${fmt(column3(full, 0))}, ĵ on ${fmt(column3(full, 1))} and k̂ on ${fmt(column3(full, 2))}. Determinant ${formatNumber(d)}. ${describeDeterminant(full)}${
-      showReadout ? ` The readout neuron is right about ${pct(score.accuracy)} of the ${dataset.id === "shells" ? "ball and shell" : "two slabs"}.` : ""
+    `2×2 optical bench: determinant ${d.toFixed(2)}. ${describeDeterminant(targetM)}${
+      showStrip ? ` 1D neuron shadow accuracy ${Math.round(score.accuracy * 100)}%.` : ""
     }`,
   );
-  const name = state.order === "off" ? "A" : state.order === "AB" ? "AB" : "BA";
+
+  const hint =
+    step === 0
+      ? "drag any star to pull space · tap up to 2 stars to pin them"
+      : step === 1
+        ? "drag space or a star to turn the bands until the shadows part"
+        : step === 2
+          ? "drag horizontally or vertically to stretch, squeeze, or mirror F"
+          : step === 3
+            ? "drag a star onto the opposite band to collapse space into a caustic line"
+            : step === 4
+              ? "drag horizontally across the lenses (or press Space) to swap A·B and B·A"
+              : "drag to turn or shear the core and ring · watch the shadow bar below";
 
   return (
     <HudSceneLayout
-      label="A layer reshaping two classes of data in three dimensions"
+      label="Optical bench showing a 2×2 linear map reshaping two classes of starlight"
       description={description}
       surfaceRef={surfaceRef}
       surface={
         <div
-          className="absolute inset-0 cursor-grab active:cursor-grabbing"
+          tabIndex={0}
+          role="application"
+          aria-label={hint}
+          className="absolute inset-0 cursor-grab outline-none active:cursor-grabbing focus-visible:ring-1 focus-visible:ring-accent/40"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          onDoubleClick={() => setAim(GUIDED[Math.min(step, GUIDED.length - 1)])}
+          onKeyDown={onKeyDown}
         >
-          {field && size.w > 0 ? (
-            <>
-              {ARROWS.map((arrow, c) => (
-                <span
-                  key={`label-${arrow.name}`}
-                  ref={(element) => {
-                    labelRefs.current[c] = element;
-                  }}
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute top-0 left-0 font-display text-2xl italic ${arrow.tone}`}
-                >
-                  {arrow.label}
-                </span>
-              ))}
-              {showReadout ? (
-                <span
-                  ref={wallRef}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 font-mono text-[0.65rem] tracking-[0.18em] whitespace-nowrap text-ink-faint uppercase"
-                >
-                  neuron wall · x′ = 0
-                </span>
+          {/* Minimal floating formula & status strip (observer layer, outside the law) */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="rounded-pill border border-line bg-void/70 px-3 py-1 font-display text-base italic text-ink backdrop-blur-sm">
+              {EQUATIONS[Math.min(step, EQUATIONS.length - 1)]}
+            </p>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <span className="rounded-pill border border-line bg-void/70 px-3 py-1 font-mono text-xs text-ink-muted tabular-nums backdrop-blur-sm">
+                det = {Math.abs(d) < 0.005 ? "0.00" : d.toFixed(2)}
+                {step === 0 ? ` · pins ${pins.length}/2` : ""}
+                {step === 2 ? ` · ${scaleXY[0].toFixed(1)}×${scaleXY[1].toFixed(1)}` : ""}
+                {step === 1 || step === 5 ? ` · neuron ${Math.round(score.accuracy * 100)}%` : ""}
+              </span>
+              {step === 4 ? (
+                <button type="button" className="instrument-button !min-h-7 !px-3" onClick={swapOrder}>
+                  {order === "AB" ? "A·B → swap" : "B·A → swap"}
+                </button>
               ) : null}
-              {ARROWS.map((arrow, c) => (
-                <button
-                  key={`handle-${arrow.name}`}
-                  ref={(element) => {
-                    handleRefs.current[c] = element;
-                  }}
-                  type="button"
-                  data-keys
-                  aria-label={`Where A sends ${arrow.name}: ${fmt(column3(a, c as 0 | 1 | 2))}. Arrow keys move it across and up; Page Up and Page Down move it in depth; hold Shift for bigger steps.`}
-                  onKeyDown={nudge(c as 0 | 1 | 2)}
-                  className={`absolute top-0 left-0 -mt-[18px] -ml-[18px] size-9 rounded-pill border-2 bg-transparent transition-shadow hover:shadow-[0_0_24px_var(--accent-glow)] focus-visible:shadow-[0_0_24px_var(--accent-glow)] ${arrow.ring}`}
-                />
-              ))}
-            </>
-          ) : null}
-          <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center font-mono text-[0.7rem] tracking-wide text-ink-faint">
-            drag a tip to move it · drag space to orbit · scroll or pinch to zoom
-          </p>
-        </div>
-      }
-      readouts={
-        <>
-          <MatrixReadout name={name} m={full} />
-          <div className={`grid gap-2 ${showReadout ? "grid-cols-2" : "grid-cols-1 justify-items-start"}`}>
-            <Gauge
-              label="det"
-              value={d}
-              min={-3}
-              max={3}
-              origin={0}
-              tone={flipped ? "counter" : flat ? "ink" : "accent"}
-              format={(v) => formatNumber(v)}
-              caption={flat ? "flat" : flipped ? "inside out" : `volume ×${formatNumber(Math.abs(d))}`}
-            />
-            {showReadout ? <Gauge label="neuron" value={score.accuracy} min={0.5} max={1} format={pct} tone={score.accuracy >= PERFECT ? "accent" : "ink"} caption={dataset.id} /> : null}
-          </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.7rem] text-ink-faint" aria-label="Legend">
-            <li className="flex items-center gap-1.5">
-              <span className="size-2 rounded-pill bg-accent shadow-[0_0_6px_var(--accent)]" aria-hidden="true" />
-              {dataset.id === "shells" ? "ball" : "upper slab"}
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span className="size-2 rounded-pill bg-counter shadow-[0_0_6px_var(--counter)]" aria-hidden="true" />
-              {dataset.id === "shells" ? "shell" : "lower slab"}
-            </li>
-            {showReadout ? <li>flicker = neuron wrong</li> : null}
-          </ul>
-        </>
-      }
-      controls={
-        <>
-          <InstrumentSection label="Morph">
-            <Scrubber
-              label="identity to matrix"
-              value={t}
-              playing={playing}
-              onPlay={play}
-              onChange={(v) => {
-                touch();
-                setPlaying(false);
-                setT(v);
-              }}
-            />
-          </InstrumentSection>
-          <InstrumentSection
-            label="Set A"
-            aside={
-              <button
-                type="button"
-                className="font-mono text-[0.65rem] tracking-[0.18em] text-ink-faint uppercase hover:text-ink"
-                onClick={() => {
-                  reset();
-                  if (step === COMPOSE_STEP) set("order", "AB");
-                  setT(1);
-                }}
-              >
+              <button type="button" className="instrument-button !min-h-7 !px-2.5" onClick={resetStep} title="Reset (R)">
                 Reset
               </button>
-            }
-          >
-            <div className="grid grid-cols-3 gap-2">
-              {presetIds.map((id) => (
-                <InstrumentButton
-                  key={id}
-                  label={`Set A to ${presets[id].label.toLowerCase()}`}
-                  onClick={() => {
-                    touch();
-                    setA(presets[id].matrix);
-                    attempt(presets[id].matrix);
-                    play();
-                  }}
-                >
-                  <TransformGlyph m={presets[id].matrix} />
-                  <span>{presets[id].label}</span>
-                </InstrumentButton>
-              ))}
             </div>
-          </InstrumentSection>
-          {step === COMPOSE_STEP ? (
-            <InstrumentSection label="Compose">
-              <ModeSwitch
-                label="Order"
-                value={state.order}
-                options={[
-                  { value: "AB", label: "A·B" },
-                  { value: "BA", label: "B·A" },
-                  { value: "off", label: "A" },
-                ]}
-                onChange={(value) => {
-                  touch();
-                  set("order", value);
-                  play();
-                }}
-              />
-              <ModeSwitch
-                label="B"
-                value={state.b}
-                options={presetIds.map((id) => ({ value: id, label: presets[id].label }))}
-                onChange={(value) => {
-                  touch();
-                  set("b", value);
-                }}
-              />
-            </InstrumentSection>
-          ) : null}
-          <InstrumentSection
-            label="View"
-            aside={
-              <button
-                type="button"
-                className="font-mono text-[0.65rem] tracking-[0.18em] text-ink-faint uppercase hover:text-ink"
-                onClick={() => setAim(GUIDED[Math.min(step, GUIDED.length - 1)])}
-              >
-                Guided
-              </button>
-            }
-          >
-            <div className="grid grid-cols-6 gap-1.5">
-              <InstrumentButton label="Orbit left" onClick={orbit(0.25, 0)}>
-                ◀
-              </InstrumentButton>
-              <InstrumentButton label="Orbit right" onClick={orbit(-0.25, 0)}>
-                ▶
-              </InstrumentButton>
-              <InstrumentButton label="Orbit up" onClick={orbit(0, 0.2)}>
-                ▲
-              </InstrumentButton>
-              <InstrumentButton label="Orbit down" onClick={orbit(0, -0.2)}>
-                ▼
-              </InstrumentButton>
-              <InstrumentButton label="Zoom in" onClick={() => zoomBy(1.15)}>
-                +
-              </InstrumentButton>
-              <InstrumentButton label="Zoom out" onClick={() => zoomBy(1 / 1.15)}>
-                −
-              </InstrumentButton>
-            </div>
-          </InstrumentSection>
-        </>
-      }
-      note={
-        step === COMPOSE_STEP
-          ? "The faint cloud is the other order. A·B applies B first, then A."
-          : step === SHELLS_STEP
-            ? "Every matrix keeps flat things flat and the centre fixed."
-            : "The glowing box is the unit cube after A; its volume is det A."
+          </div>
+
+          <p className="pointer-events-none absolute inset-x-3 bottom-2.5 text-center font-mono text-[0.7rem] tracking-wide text-ink-faint">
+            {hint}
+          </p>
+        </div>
       }
     />
   );

@@ -1,45 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { identity3, type Mat3 } from "@/viz/kit/math/mat3";
-import { correct, PER_CLASS, readout, shells, SLAB_NORMAL, slabs } from "./data";
+import { identity, type Mat2 } from "@/viz/kit/math/mat2";
+import { BAND_NORMAL, bands, coreRing, letterF, PER_CLASS, readout, shadowHistogram } from "./data";
 
-/** A matrix whose first row reads straight across the slabs. */
-const across: Mat3 = [SLAB_NORMAL[0], SLAB_NORMAL[1], SLAB_NORMAL[2], 0, 1, 0, 0, 0, 1];
+/** A 2×2 matrix whose top row reads straight across the bands' normal. */
+const across: Mat2 = [BAND_NORMAL[0], BAND_NORMAL[1], -BAND_NORMAL[1], BAND_NORMAL[0]];
 
-describe("the data a layer reshapes", () => {
-  it("is seeded and balanced", () => {
-    const a = slabs();
-    expect(slabs().points).toEqual(a.points);
-    expect(a.labels.filter((l) => l === 0).length).toBe(PER_CLASS);
-    expect(a.labels.filter((l) => l === 1).length).toBe(PER_CLASS);
+describe("2D constellations for matrices in light", () => {
+  it("is seeded and balanced across all three datasets", () => {
+    for (const ds of [bands(), letterF(), coreRing()]) {
+      expect(ds.labels.filter((l) => l === 0).length).toBe(PER_CLASS);
+      expect(ds.labels.filter((l) => l === 1).length).toBe(PER_CLASS);
+    }
+    expect(bands().points).toEqual(bands().points);
   });
 
-  it("tangles the slabs along x but lets a matrix separate them", () => {
-    const data = slabs();
-    expect(readout(identity3, data).accuracy).toBeLessThan(0.8);
+  it("overlaps slanted bands along x′ at identity, and separates them cleanly when turned", () => {
+    const data = bands();
+    expect(readout(identity, data).accuracy).toBeLessThan(0.75);
     const score = readout(across, data);
     expect(score.accuracy).toBeGreaterThanOrEqual(0.995);
-    expect(correct(across, data, 0, score.polarity)).toBe(true);
   });
 
-  it("reports the polarity that suits the neuron and the same accuracy either way", () => {
-    const data = slabs();
-    const flipped = across.map((v, k) => (k < 3 ? -v : v)) as unknown as Mat3;
-    expect(readout(across, data).polarity).toBe(-readout(flipped, data).polarity);
-    expect(readout(flipped, data).accuracy).toBeCloseTo(readout(across, data).accuracy, 12);
-  });
-
-  it("merges the classes when the layer flattens the separating direction away", () => {
-    // x′ reads only within the slabs' own plane: the gap between them is gone.
-    const flat: Mat3 = [-SLAB_NORMAL[1], SLAB_NORMAL[0], 0, 0, 1, 0, 0, 0, 1];
-    expect(readout(flat, slabs()).accuracy).toBeLessThan(0.7);
-  });
-
-  it("keeps the shells near a coin toss under any matrix", () => {
-    const data = shells();
+  it("keeps the core-in-ring near a coin toss under every linear map", () => {
+    const data = coreRing();
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2;
-      const m: Mat3 = [Math.cos(a) * (1 + k / 10), Math.sin(a), 0.3 * Math.cos(3 * a), -Math.sin(a), 2 - k / 20, 0.4, 0.2, -0.5, 1];
-      expect(readout(m, data).accuracy).toBeLessThan(0.62);
+      const m: Mat2 = [Math.cos(a) * (1 + k / 12), Math.sin(a), -Math.sin(a), 1.6 - k / 24];
+      expect(readout(m, data).accuracy).toBeLessThan(0.58);
     }
+  });
+
+  it("bins the 1D shadow histogram accurately with overlap at identity and separation when turned", () => {
+    const data = bands();
+    const h0 = shadowHistogram(identity, data, 48, -2, 2);
+    let overlap0 = 0;
+    for (let i = 0; i < 48; i++) if (h0.cyan[i] > 0 && h0.coral[i] > 0) overlap0++;
+    expect(overlap0).toBeGreaterThan(8);
+
+    const h1 = shadowHistogram(across, data, 48, -2, 2);
+    let overlap1 = 0;
+    for (let i = 0; i < 48; i++) if (h1.cyan[i] > 0 && h1.coral[i] > 0) overlap1++;
+    expect(overlap1).toBe(0);
   });
 });

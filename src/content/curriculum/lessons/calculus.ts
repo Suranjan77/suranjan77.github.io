@@ -12,7 +12,7 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "The derivative is the slope of the tangent line: the limit of secant slopes as the gap shrinks to nothing. Plotting it at every point gives a new function, f′.",
     interaction: "Drag a point and shrink h until the secant becomes the tangent; watch f′ trace itself below.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: [],
     status: "live",
     phase: 3,
@@ -70,7 +70,7 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "A partial derivative is the slope along one axis with the others held still. Stack them into a vector and you get the gradient: it points uphill, its length is the steepness and it is perpendicular to the contour lines.",
     interaction: "Drag a point on a contour map and watch the gradient arrow and the slices along each axis.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["derivatives", "vectors-and-dot-product"],
     status: "live",
     phase: 3,
@@ -129,7 +129,7 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "Break a function into small operations on a graph. Forward, compute the values; backward, multiply local derivatives along every path. That is the chain rule, and it is all backpropagation does.",
     interaction: "Step the forward values, then the backward derivatives, through one neuron's squared error, and check them against finite differences.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["derivatives"],
     status: "live",
     phase: 3,
@@ -188,7 +188,7 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "Zoom in far enough on a smooth map and it looks linear. The Jacobian is that local matrix: it sends a tiny square to a tiny parallelogram, and its determinant is the local area scale.",
     interaction: "Warp the plane with a nonlinear map and zoom on a point to see the tiny square become the Jacobian's parallelogram.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["gradients", "matrices-as-transformations"],
     status: "live",
     phase: 3,
@@ -248,7 +248,7 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "Near a point, a function is approximately a constant, plus a slope, plus a curvature term. The curvature, captured by the Hessian, decides how far a gradient step can go before it overshoots.",
     interaction: "Fit 0th, 1st and 2nd order approximations around a draggable point; watch a step diverge once η passes 2/λ.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["gradients", "eigenvectors"],
     status: "live",
     phase: 3,
@@ -307,7 +307,7 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "Gradient descent takes small steps downhill. Momentum remembers past directions to roll through ravines; RMSProp and Adam rescale each coordinate by its recent gradient size.",
     interaction: "Race SGD, momentum, RMSProp and Adam on a ravine, Rosenbrock's valley and a saddle.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["gradients", "taylor-and-curvature"],
     status: "live",
     phase: 3,

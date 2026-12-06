@@ -161,8 +161,15 @@ a {
     height: calc(100dvh - var(--spacing-header));
     min-height: 36rem;
     padding: 1.25rem;
-    grid-template-columns: minmax(14rem, 21vw) minmax(0, 1fr) minmax(16rem, 21vw);
+    grid-template-columns: minmax(15rem, 22vw) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title stage"
+      ".     stage"
+      "steps stage";
+  }
+  .hud-frame:has([data-hud-panel]) {
+    grid-template-columns: minmax(14rem, 21vw) minmax(0, 1fr) minmax(16rem, 21vw);
     grid-template-areas:
       "title stage panel"
       ".     stage panel"

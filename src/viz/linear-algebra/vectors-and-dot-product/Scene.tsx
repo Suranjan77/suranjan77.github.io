@@ -1,216 +1,221 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useField, useFieldForm } from "@/features/field/FieldProvider";
+import { fromFrame, toFrame, viewFor, type StageView } from "@/features/field/optics/stage";
 import { useLesson } from "@/features/lesson/context";
-import { ActionButton, ControlGroup, Readout, ReadoutGrid, Segmented, Toggle } from "@/viz/kit/controls";
-import { formatNumber } from "@/viz/kit/scale";
-import { SceneLayout } from "@/viz/kit/SceneLayout";
-import { ArrowMarker, Handle } from "@/viz/kit/svg";
-import { boolParam, useUrlState, vectorParam } from "@/viz/kit/useUrlState";
+import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
 import { useThrottledValue } from "@/viz/kit/hooks";
 import type { Vec2 } from "@/viz/kit/math/vec";
+import { VectorsLightForm } from "./form";
 import { analysePair, rankBySimilarity, words } from "./model";
 
-const SIZE = 600;
-const C = SIZE / 2;
-const UNIT = 104;
-const LIMIT = 2.7;
+const EQUATIONS = [
+  "a · b = |a| |b| cos θ",
+  "proj_b(a) = (a · b / |b|²) b",
+  "cos θ = (a · b) / (|a| |b|)",
+  "score(q, w) = cos(q, w)",
+] as const;
 
-const toX = (x: number) => C + x * UNIT;
-const toY = (y: number) => C - y * UNIT;
-const fromSvg = (px: number, py: number): Vec2 => [clamp((px - C) / UNIT), clamp((C - py) / UNIT)];
-const clamp = (v: number) => Math.round(Math.max(-LIMIT, Math.min(LIMIT, v)) * 100) / 100;
-
-/** A number as a factor in a product: negatives in brackets. */
-const term = (v: number) => (v < 0 ? `(${formatNumber(v)})` : formatNumber(v));
-
-const queryOptions = ["cat", "dog", "car", "apple"] as const;
+const stageView = (el: HTMLElement | null): StageView | null => {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return viewFor(r.left, r.top, r.width, r.height, 2.5, 2.1);
+};
 
 export default function VectorsScene() {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const { step } = useLesson();
-  const [state, set, reset] = useUrlState({
-    a: vectorParam([1.8, 1.1]),
-    b: vectorParam([2.2, -0.3]),
-    words: boolParam(false),
-  });
-  const a = state.a as unknown as Vec2;
-  const b = state.b as unknown as Vec2;
-  const r = analysePair(a, b);
-  const showWords = state.words || step === 3;
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const { step, report } = useLesson();
+  const field = useField();
+
+  const [a, setA] = useState<Vec2>([1.45, 0.85]);
+  const [b, setB] = useState<Vec2>([1.3, -0.35]);
+  const [normalise, setNormalise] = useState(false);
+  const [met, setMet] = useState(false);
+  const [notes, setNotes] = useState<readonly string[]>([]);
+  const drag = useRef<"a" | "b" | null>(null);
+  const signFlipRef = useRef({ pos: false, neg: false });
+
+  const log = useCallback(
+    (note: string) => setNotes((cur) => (cur[0] === note ? cur : [note, ...cur.filter((n) => n !== note)].slice(0, 3))),
+    [],
+  );
 
   useEffect(() => {
-    if (step === 3 && !state.words) set("words", true);
-    // Only react to entering the word step.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setMet(false);
+    setNotes([]);
+    signFlipRef.current = { pos: false, neg: false };
+    setNormalise(step === 2);
+    if (step === 3) setA([1.5, 0.45]);
   }, [step]);
 
-  const ranking = useMemo(() => rankBySimilarity(a), [a]);
-  const top = new Set(ranking.slice(0, 3).map((w) => w.word));
+  const form = useMemo(() => {
+    if (!field) return null;
+    return new VectorsLightForm(field.capacity, () => stageView(surfaceRef.current), { a: [1.45, 0.85], b: [1.3, -0.35], step: 0, normalise: false });
+  }, [field]);
 
-  const description = useThrottledValue(
-    `Vector a is (${formatNumber(a[0])}, ${formatNumber(a[1])}) and b is (${formatNumber(b[0])}, ${formatNumber(b[1])}). ` +
-      `Their dot product is ${formatNumber(r.dot)}; the angle between them is ${Number.isFinite(r.angleDeg) ? Math.round(r.angleDeg) : "undefined"} degrees` +
-      (showWords ? `; the words most similar to a are ${ranking.slice(0, 3).map((w) => w.word).join(", ")}.` : "."),
-  );
+  useLayoutEffect(() => {
+    if (form) form.state = { a, b, step, normalise };
+  });
+  useFieldForm(form, surfaceRef);
 
-  // Line through b, extended across the plane.
-  const bLength = Math.hypot(b[0], b[1]) || 1;
-  const bHat: Vec2 = [b[0] / bLength, b[1] / bLength];
-  const [px, py] = r.projection;
-  const arcRadius = 38;
-  const angleB = Math.atan2(b[1], b[0]);
-  const arcEnd = angleB + r.signedAngle;
-  const largeArc = Math.abs(r.signedAngle) > Math.PI ? 1 : 0;
-  const sweep = r.signedAngle > 0 ? 0 : 1;
-  const arcPath =
-    r.normA > 0.05 && r.normB > 0.05
-      ? `M ${C + arcRadius * Math.cos(angleB)} ${C - arcRadius * Math.sin(angleB)} A ${arcRadius} ${arcRadius} 0 ${largeArc} ${sweep} ${C + arcRadius * Math.cos(arcEnd)} ${C - arcRadius * Math.sin(arcEnd)}`
-      : "";
-  const mid = angleB + r.signedAngle / 2;
+  const aUse: Vec2 = normalise ? unit2(a) : a;
+  const bUse: Vec2 = normalise ? unit2(b) : b;
+  const info = useMemo(() => analysePair(aUse, bUse), [aUse, bUse]);
+  const ranked = useMemo(() => rankBySimilarity(a), [a]);
 
-  const grid = [];
-  for (let v = -2.5; v <= 2.5001; v += 0.5) {
-    const major = Math.abs(v) < 1e-9;
-    grid.push(
-      <line key={`x${v}`} x1={toX(v)} y1={0} x2={toX(v)} y2={SIZE} stroke={major ? "var(--color-line-strong)" : "var(--viz-grid)"} />,
-      <line key={`y${v}`} x1={0} y1={toY(v)} x2={SIZE} y2={toY(v)} stroke={major ? "var(--color-line-strong)" : "var(--viz-grid)"} />,
+  useEffect(() => {
+    if (info.dot > 0.2) signFlipRef.current.pos = true;
+    if (info.dot < -0.2) signFlipRef.current.neg = true;
+    if (step === 0 && !met && signFlipRef.current.pos && signFlipRef.current.neg) {
+      setMet(true);
+      log("Past 90° the beam left the cyan front face and lit the coral back face.");
+    } else if (step === 1 && !met && Math.abs(info.cosine) < 0.08) {
+      setMet(true);
+      log("At 90° the vane sits edge-on: shadow and caught light vanish together.");
+    } else if (step === 2 && !met && Math.hypot(a[0], a[1]) > 1.8) {
+      setMet(true);
+      log("With unit power, stretching a leaves cosine similarity untouched.");
+    } else if (step === 3 && !met && ranked[0]?.word !== "cat") {
+      setMet(true);
+      log(`Query now lights "${ranked[0]?.word}" brightest (cos = ${ranked[0]?.cosine.toFixed(2)}).`);
+    }
+  }, [info, step, met, a, ranked, log]);
+
+  useEffect(() => report({ met, notes }), [met, notes, report]);
+
+  const worldFromPointer = (clientX: number, clientY: number): Vec2 | null => {
+    const v = stageView(surfaceRef.current);
+    if (!v || !field) return null;
+    const p = fromFrame(v, field.unprojectAt(clientX, clientY, toFrame(v, 0, 0, 0)));
+    return [Math.max(-2.2, Math.min(2.2, p[0])), Math.max(-1.85, Math.min(1.85, p[1]))];
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
+    const p = worldFromPointer(e.clientX, e.clientY);
+    if (!p) return;
+    if (step === 3) {
+      drag.current = "a";
+      setA(p);
+      return;
+    }
+    const da = Math.hypot(p[0] - aUse[0], p[1] - aUse[1]);
+    const db = Math.hypot(p[0] - bUse[0], p[1] - bUse[1]);
+    drag.current = da <= db ? "a" : "b";
+    if (drag.current === "a") setA(p);
+    else setB(p);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    const p = worldFromPointer(e.clientX, e.clientY);
+    if (!p) return;
+    if (drag.current === "a") setA(p);
+    else setB(p);
+  };
+
+  const onPointerUp = () => {
+    drag.current = null;
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const s = e.shiftKey ? 0.25 : 0.1;
+    if (e.key === "ArrowRight") setA(([x, y]) => [Math.min(2.2, x + s), y]);
+    else if (e.key === "ArrowLeft") setA(([x, y]) => [Math.max(-2.2, x - s), y]);
+    else if (e.key === "ArrowUp") setA(([x, y]) => [x, Math.min(1.85, y + s)]);
+    else if (e.key === "ArrowDown") setA(([x, y]) => [x, Math.max(-1.85, y - s)]);
+    else if (e.key === "r" || e.key === "R") {
+      setA([1.45, 0.85]);
+      setB([1.3, -0.35]);
+    } else return;
+    e.preventDefault();
+  };
+
+  // Word label screen positions on Step 4
+  const [labelPos, setLabelPos] = useState<{ word: string; x: number; y: number; cos: number }[]>([]);
+  useEffect(() => {
+    if (step !== 3 || !field || !surfaceRef.current) {
+      setLabelPos([]);
+      return;
+    }
+    const r = surfaceRef.current.getBoundingClientRect();
+    const v = viewFor(r.left, r.top, r.width, r.height, 2.5, 2.1);
+    const qa = unit2(a);
+    setLabelPos(
+      words.map((w) => {
+        const s = field.project(toFrame(v, w.vector[0], w.vector[1], 0));
+        const uw = unit2(w.vector);
+        return { word: w.word, x: s.x - r.left, y: s.y - r.top, cos: qa[0] * uw[0] + qa[1] * uw[1] };
+      }),
     );
-  }
+  }, [step, field, a]);
 
-  const perpendicular = Math.hypot(a[0] - px, a[1] - py) > 0.04;
+  const desc = useThrottledValue(
+    step === 3
+      ? `Query lamp aimed at "${ranked[0]?.word}" with cosine ${ranked[0]?.cosine.toFixed(2)}.`
+      : `Dot product ${info.dot.toFixed(2)}, angle ${Number.isFinite(info.angleDeg) ? Math.round(info.angleDeg) : 0} degrees.`,
+  );
 
   return (
-    <SceneLayout
-      label="Two draggable vectors with the projection of a onto b"
-      description={description}
-      stage={
-        <svg ref={svgRef} viewBox={`0 0 ${SIZE} ${SIZE}`} className="block aspect-square h-auto w-full touch-none select-none" role="img" aria-label="Vector plane">
-          <defs>
-            <ArrowMarker id="arrow-a" colour="var(--accent)" />
-            <ArrowMarker id="arrow-b" colour="var(--counter)" />
-          </defs>
-          {grid}
-          <line
-            x1={toX(-4 * bHat[0])}
-            y1={toY(-4 * bHat[1])}
-            x2={toX(4 * bHat[0])}
-            y2={toY(4 * bHat[1])}
-            stroke="var(--counter)"
-            strokeOpacity="0.22"
-            strokeDasharray="4 6"
-          />
-          {showWords
-            ? words.map((w) => (
-                <g key={w.word} opacity={top.has(w.word) ? 1 : 0.55}>
-                  <circle cx={toX(w.vector[0])} cy={toY(w.vector[1])} r={top.has(w.word) ? 5 : 3.5} fill={top.has(w.word) ? "var(--color-ink)" : "var(--color-ink-faint)"} />
-                  <text x={toX(w.vector[0]) + 9} y={toY(w.vector[1]) + 4} className="font-mono text-[13px] max-sm:text-[19px]" fill={top.has(w.word) ? "var(--color-ink)" : "var(--color-ink-faint)"}>
-                    {w.word}
-                  </text>
-                </g>
+    <HudSceneLayout
+      label="Collimated lamp beam shining onto a tilting two-sided solar vane"
+      description={desc}
+      surfaceRef={surfaceRef}
+      surface={
+        <div
+          tabIndex={0}
+          role="application"
+          aria-label="Drag the white lamp tip or cyan vane tip to change angle and power"
+          className="absolute inset-0 cursor-grab outline-none active:cursor-grabbing"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onKeyDown={onKeyDown}
+        >
+          <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="rounded-pill border border-line bg-void/70 px-3 py-1 font-display text-base italic text-ink backdrop-blur-sm">
+              {EQUATIONS[Math.min(step, EQUATIONS.length - 1)]}
+            </p>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <span className="rounded-pill border border-line bg-void/70 px-3 py-1 font-mono text-xs text-ink-muted tabular-nums backdrop-blur-sm">
+                {step === 3
+                  ? `top match: ${ranked[0]?.word ?? "—"} (${(ranked[0]?.cosine ?? 0).toFixed(2)})`
+                  : `a·b = ${info.dot.toFixed(2)} · cos θ = ${Number.isFinite(info.cosine) ? info.cosine.toFixed(2) : "—"}`}
+              </span>
+              {step === 2 ? (
+                <button type="button" className="instrument-button !min-h-7 !px-2.5" aria-pressed={normalise} onClick={() => setNormalise((n) => !n)}>
+                  {normalise ? "Unit power: ON" : "Unit power: OFF"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {step === 3
+            ? labelPos.map((l) => (
+                <span
+                  key={l.word}
+                  style={{ transform: `translate(${l.x + 10}px, ${l.y - 8}px)` }}
+                  className={`pointer-events-none absolute top-0 left-0 font-mono text-xs ${l.cos > 0.7 ? "text-ink" : "text-ink-faint"}`}
+                >
+                  {l.word}
+                </span>
               ))
             : null}
-          {/* The shadow: a's projection onto b. */}
-          <line x1={C} y1={C} x2={toX(px)} y2={toY(py)} stroke="var(--accent)" strokeOpacity="0.4" strokeWidth="10" strokeLinecap="round" />
-          {perpendicular ? (
-            <line x1={toX(a[0])} y1={toY(a[1])} x2={toX(px)} y2={toY(py)} stroke="var(--accent)" strokeOpacity="0.7" strokeDasharray="3 5" />
-          ) : null}
-          {arcPath ? (
-            <>
-              <path d={arcPath} fill="none" stroke="var(--color-ink-muted)" strokeWidth="1.5" />
-              <text x={C + (arcRadius + 16) * Math.cos(mid)} y={C - (arcRadius + 16) * Math.sin(mid) + 5} textAnchor="middle" className="font-display text-[18px] max-sm:text-[24px] italic" fill="var(--color-ink-muted)">
-                θ
-              </text>
-            </>
-          ) : null}
-          <line x1={C} y1={C} x2={toX(b[0])} y2={toY(b[1])} stroke="var(--counter)" strokeWidth="3" markerEnd="url(#arrow-b)" />
-          <line x1={C} y1={C} x2={toX(a[0])} y2={toY(a[1])} stroke="var(--accent)" strokeWidth="3" markerEnd="url(#arrow-a)" />
-          <text x={toX(b[0]) + 14} y={toY(b[1]) - 12} className="font-display text-[24px] max-sm:text-[30px] italic" fill="var(--counter)">
-            b
-          </text>
-          <text x={toX(a[0]) + 14} y={toY(a[1]) - 12} className="font-display text-[24px] max-sm:text-[30px] italic" fill="var(--accent)">
-            a
-          </text>
-          <Handle
-            x={toX(b[0])}
-            y={toY(b[1])}
-            svgRef={svgRef}
-            colour="var(--counter)"
-            label="Tip of vector b"
-            valueText={`b = (${formatNumber(b[0])}, ${formatNumber(b[1])})`}
-            keyStep={UNIT * 0.05}
-            r={7}
-            onMove={(x, y) => set("b", [...fromSvg(x, y)])}
-          />
-          <Handle
-            x={toX(a[0])}
-            y={toY(a[1])}
-            svgRef={svgRef}
-            label="Tip of vector a"
-            valueText={`a = (${formatNumber(a[0])}, ${formatNumber(a[1])})`}
-            keyStep={UNIT * 0.05}
-            r={7}
-            onMove={(x, y) => set("a", [...fromSvg(x, y)])}
-          />
-        </svg>
-      }
-      readouts={
-        <ReadoutGrid>
-          <Readout label="a · b" value={formatNumber(r.dot)} tone="accent" />
-          <Readout label="cos θ" value={formatNumber(r.cosine, 3)} />
-          <Readout label="|a|" value={formatNumber(r.normA)} />
-          <Readout label="|b|" value={formatNumber(r.normB)} />
-          <Readout label="θ" value={Number.isFinite(r.angleDeg) ? `${Math.round(r.angleDeg)}°` : "—"} />
-          <Readout label="shadow" value={formatNumber(r.shadow)} tone="muted" />
-        </ReadoutGrid>
-      }
-      controls={
-        <>
-          <p className="rounded-[4px] bg-raised/60 px-3 py-2 font-mono text-xs text-ink-muted">
-            a · b = {term(a[0])}×{term(b[0])} + {term(a[1])}×{term(b[1])} = <span className="text-accent">{formatNumber(r.dot)}</span>
+
+          <p className="pointer-events-none absolute inset-x-3 bottom-2.5 text-center font-mono text-[0.7rem] tracking-wide text-ink-faint">
+            {step === 3 ? "drag the white query beam around the ring of words" : "drag the white lamp tip or the cyan vane tip · arrow keys move the lamp"}
           </p>
-          <ControlGroup title="Change a">
-            <div className="flex flex-wrap gap-2">
-              <ActionButton onClick={() => set("a", [clamp(a[0] * 2), clamp(a[1] * 2)])}>Double a</ActionButton>
-              <ActionButton onClick={() => set("a", [clamp(a[0] / 2), clamp(a[1] / 2)])}>Halve a</ActionButton>
-              <ActionButton onClick={() => set("a", [clamp(-a[0]), clamp(-a[1])])}>Flip a</ActionButton>
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Similarity search">
-            <Toggle label="Show word vectors" checked={showWords} onChange={(value) => set("words", value)} />
-            {showWords ? (
-              <>
-                <Segmented
-                  label="Point a at a word"
-                  value={(queryOptions.find((q) => {
-                    const v = words.find((w) => w.word === q)!.vector;
-                    return v[0] === a[0] && v[1] === a[1];
-                  }) ?? "") as (typeof queryOptions)[number]}
-                  options={queryOptions.map((q) => ({ value: q, label: q }))}
-                  onChange={(q) => {
-                    const target = words.find((w) => w.word === q)!;
-                    set("a", [...target.vector]);
-                  }}
-                />
-                <ol className="grid gap-1 text-sm" aria-label="Words ranked by cosine similarity to a">
-                  {ranking.slice(0, 5).map((w, i) => (
-                    <li key={w.word} className="flex items-center gap-3">
-                      <span className="w-4 font-mono text-xs text-ink-faint">{i + 1}</span>
-                      <span className="flex-1 text-ink">{w.word}</span>
-                      <span className="relative h-1.5 w-20 overflow-hidden rounded-pill bg-raised" aria-hidden="true">
-                        <span className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${Math.max(0, w.cosine) * 100}%` }} />
-                      </span>
-                      <span className="w-12 text-right font-mono text-xs tabular-nums text-ink-muted">{formatNumber(w.cosine, 2)}</span>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
-          </ControlGroup>
-          <ActionButton onClick={reset}>Reset</ActionButton>
-        </>
+        </div>
       }
-      note="Drag the arrow tips, or focus one and use the arrow keys (Shift for bigger steps)."
     />
   );
+}
+
+function unit2(v: Vec2): Vec2 {
+  const n = Math.hypot(v[0], v[1]);
+  return n < 1e-6 ? [1, 0] : [v[0] / n, v[1] / n];
 }

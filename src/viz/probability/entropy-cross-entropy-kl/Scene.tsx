@@ -1,197 +1,110 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useLesson } from "@/features/lesson/context";
-import { ActionButton, ControlGroup, Readout, ReadoutGrid } from "@/viz/kit/controls";
-import { useElementWidth, useThrottledValue } from "@/viz/kit/hooks";
-import { formatNumber, linearScale } from "@/viz/kit/scale";
-import { SceneLayout } from "@/viz/kit/SceneLayout";
-import { Handle } from "@/viz/kit/svg";
-import { useUrlState, vectorParam } from "@/viz/kit/useUrlState";
-import { crossEntropy, entropy, FLOOR, kl, normalise, oneHot, outcomes, perplexity, setProbability, surprisal } from "./model";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useField, useFieldForm } from "@/features/field/FieldProvider";
+import { viewFor, type StageView } from "@/features/field/optics/stage";
+import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
+import { ActionButton, Slider } from "@/viz/kit/controls";
+import { EntropyLightForm, type EntropyLightState } from "./form";
+import { crossEntropy, entropy, FLOOR, kl, outcomes, perplexity, setProbability } from "./model";
 
-const BITS_MAX = 6;
-
-/** Geometry for a chart `w` units wide (700 on desktop, 440 on phones). */
-function geometry(w: number) {
-  const narrow = w < 600;
-  const CHART = { left: 56, right: w - 10, top: 40, bottom: 300 };
-  return {
-    narrow,
-    W: w,
-    H: narrow ? 550 : 520,
-    CHART,
-    y: linearScale([0, 1], [CHART.bottom, CHART.top]),
-    groupW: (CHART.right - CHART.left) / outcomes.length,
-    BAR: narrow ? 26 : 34,
-    bitsX: linearScale([0, BITS_MAX], [CHART.left, CHART.right]),
-  };
-}
-
-const P0 = [0.5, 0.2, 0.15, 0.1, 0.05];
-const Q0 = [0.3, 0.3, 0.2, 0.1, 0.1];
+const DEFAULT_P = [0.45, 0.25, 0.2, 0.07, 0.03];
+const DEFAULT_Q = [0.2, 0.2, 0.2, 0.2, 0.2];
 
 export default function EntropyScene() {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const width = useElementWidth(svgRef);
-  const { narrow, W, H, CHART, y, groupW, BAR, bitsX } = geometry(width > 0 && width < 520 ? 440 : 700);
-  const { step } = useLesson();
-  const [state, set, reset] = useUrlState({ p: vectorParam(P0, 3), q: vectorParam(Q0, 3) });
-  const p = normalise(state.p);
-  const q = normalise(state.q.map((v) => Math.max(FLOOR, v)));
+  const [p, setP] = useState<number[]>(DEFAULT_P);
+  const [q, setQ] = useState<number[]>(DEFAULT_Q);
+  const [stageRect, setStageRect] = useState<DOMRect | null>(null);
+  const stageElRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (step === 3) set("p", oneHot(0));
-    else if (step === 0) set("p", P0);
-    // Step 4 is the classification-loss view; the others start from a soft p.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
-
-  const hp = entropy(p);
-  const hpq = crossEntropy(p, q);
-  const dkl = kl(p, q);
-  const reverse = kl(q, p.map((v) => Math.max(v, 1e-12)));
-  const bits = surprisal(q);
-
-  const description = useThrottledValue(
-    `Truth p and model q over five next words. Entropy H(p) is ${formatNumber(hp)} bits; cross-entropy H(p, q) is ${formatNumber(hpq)} bits; the KL gap is ${formatNumber(dkl)} bits. ` +
-      outcomes.map((w, i) => `${w}: p ${formatNumber(p[i], 2)}, q ${formatNumber(q[i], 2)}`).join("; ") +
-      ".",
+  const view = useMemo<StageView | null>(
+    () => (stageRect ? viewFor(stageRect.left, stageRect.top, stageRect.width, stageRect.height, 3.6, 2.3) : null),
+    [stageRect],
   );
+  const viewRef = useRef<StageView | null>(null);
+  viewRef.current = view;
+
+  const stateRef = useRef<EntropyLightState>({ p, q });
+  stateRef.current = { p, q };
+
+  const field = useField();
+  const form = useMemo(
+    () => (field ? new EntropyLightForm(field.capacity, () => viewRef.current, stateRef.current) : null),
+    [field],
+  );
+  useLayoutEffect(() => {
+    if (form) form.state = { p, q };
+  }, [form, p, q]);
+  useFieldForm(form, stageElRef);
+
+  const measure = useCallback(() => {
+    const el = stageElRef.current;
+    if (el) setStageRect(el.getBoundingClientRect());
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro && stageElRef.current) ro.observe(stageElRef.current);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, [measure]);
+
+  const H = entropy(p);
+  const CE = crossEntropy(p, q);
+  const KL = kl(p, q);
+  const ppl = perplexity(p, q);
 
   return (
-    <SceneLayout
-      label="Two distributions over the next word and the bits between them"
-      description={description}
+    <HudSceneLayout
       stage={
-        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full touch-none select-none" role="img" aria-label="Bars for p and q, and the cross-entropy bar">
-          <text x={CHART.left} y={22} className="font-mono text-[13px]" fill="var(--color-ink-muted)">
-            the cat sat on the …
-          </text>
-          <text x={CHART.left - 8} y={CHART.bottom + 42} textAnchor="end" className="font-mono text-[11px]" fill="var(--color-ink-faint)">
-            −log₂q
-          </text>
-          <g aria-hidden="true">
-            {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-              <g key={t}>
-                <line x1={CHART.left} y1={y(t)} x2={CHART.right} y2={y(t)} stroke="var(--viz-grid)" />
-                <text x={CHART.left - 10} y={y(t) + 4} textAnchor="end" className="font-mono text-[11px]" fill="var(--color-ink-faint)">
-                  {t}
-                </text>
-              </g>
-            ))}
-          </g>
-          {outcomes.map((word, i) => {
-            const cx = CHART.left + groupW * (i + 0.5);
-            const px = cx - BAR - 3;
-            const qx = cx + 3;
+        <div ref={stageElRef} className="relative h-full w-full select-none">
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-hairline/70 bg-paper/55 px-4 py-1.5 backdrop-blur-md">
+            <span className="font-display text-xs italic text-ink/90">
+              {`H(p) = ${H.toFixed(2)} bits  ·  H(p, q) = ${CE.toFixed(2)} bits  ·  KL(p‖q) = ${KL.toFixed(2)}  ·  perplexity = ${ppl.toFixed(2)}`}
+            </span>
+          </div>
+
+          {view && stageRect && outcomes.map((word, k) => {
+            const wx = -2.4 + k * 1.2;
+            const px = (view.cx - stageRect.left) + wx * view.unit;
+            const py = (view.cy - stageRect.top) + 1.72 * view.unit;
             return (
-              <g key={word}>
-                <rect x={px} y={y(p[i])} width={BAR} height={CHART.bottom - y(p[i])} fill="var(--accent)" fillOpacity="0.75" rx="2" />
-                <rect x={qx} y={y(q[i])} width={BAR} height={CHART.bottom - y(q[i])} fill="var(--counter)" fillOpacity="0.75" rx="2" />
-                <text x={cx} y={CHART.bottom + 22} textAnchor="middle" className="font-mono text-[14px]" fill="var(--color-ink)">
-                  {word}
-                </text>
-                <text x={cx} y={CHART.bottom + 42} textAnchor="middle" className="font-mono text-[12px]" fill="var(--color-ink-muted)">
-                  {formatNumber(bits[i], 2)}
-                </text>
-                <Handle
-                  svgRef={svgRef}
-                  x={px + BAR / 2}
-                  y={y(p[i])}
-                  axis="y"
-                  r={6}
-                  keyStep={(CHART.bottom - CHART.top) * 0.02}
-                  label={`Truth p of “${word}”`}
-                  valueText={formatNumber(p[i], 2)}
-                  onMove={(_x, py) => set("p", setProbability(p, i, y.invert(py)).map((v) => Math.round(v * 1000) / 1000))}
-                />
-                <Handle
-                  svgRef={svgRef}
-                  x={qx + BAR / 2}
-                  y={y(q[i])}
-                  axis="y"
-                  r={6}
-                  colour="var(--counter)"
-                  keyStep={(CHART.bottom - CHART.top) * 0.02}
-                  label={`Model q of “${word}”`}
-                  valueText={formatNumber(q[i], 2)}
-                  onMove={(_x, py) => set("q", setProbability(q, i, y.invert(py), FLOOR).map((v) => Math.round(v * 1000) / 1000))}
-                />
-              </g>
+              <div
+                key={word}
+                style={{ left: `${px}px`, top: `${py}px` }}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center"
+              >
+                <div className="font-display text-xs text-ink">{word}</div>
+                <div className="font-mono text-[10px] text-ink-soft/80">
+                  {`${Math.round(p[k] * 100)}% / ${Math.round(q[k] * 100)}%`}
+                </div>
+              </div>
             );
           })}
-          {/* Cross-entropy = entropy + KL, as one bar of bits. */}
-          <g>
-            <text x={CHART.left} y={392} className="font-mono text-[12px]" fill="var(--color-ink-muted)">
-              {narrow ? "average bits per word, coding p with q" : "average bits per word when reality is p but you code with q"}
-            </text>
-            <rect x={bitsX(0)} y={404} width={bitsX(Math.min(hp, BITS_MAX)) - bitsX(0)} height={30} fill="var(--accent)" fillOpacity="0.75" />
-            <rect
-              x={bitsX(Math.min(hp, BITS_MAX))}
-              y={404}
-              width={Math.max(0, bitsX(Math.min(hpq, BITS_MAX)) - bitsX(Math.min(hp, BITS_MAX)))}
-              height={30}
-              fill="var(--counter)"
-              fillOpacity="0.75"
-            />
-            {hpq > BITS_MAX ? (
-              <text x={CHART.right} y={424} textAnchor="end" className="font-mono text-[12px]" fill="var(--color-void)">
-                → {formatNumber(hpq)}
-              </text>
-            ) : null}
-            {Array.from({ length: BITS_MAX + 1 }, (_, b) => (
-              <g key={b}>
-                <line x1={bitsX(b)} y1={436} x2={bitsX(b)} y2={442} stroke="var(--color-line-strong)" />
-                <text x={bitsX(b)} y={456} textAnchor={b === BITS_MAX ? "end" : "middle"} className="font-mono text-[11px]" fill="var(--color-ink-faint)">
-                  {b === BITS_MAX ? `${b} bits` : b}
-                </text>
-              </g>
-            ))}
-            <g className="font-mono text-[12px]">
-              <rect x={CHART.left} y={474} width={12} height={12} fill="var(--accent)" />
-              <text x={CHART.left + 18} y={485} fill="var(--color-ink)">
-                H(p) = {formatNumber(hp)} : unavoidable surprise
-              </text>
-              <rect x={narrow ? CHART.left : CHART.left + 340} y={narrow ? 502 : 474} width={12} height={12} fill="var(--counter)" />
-              <text x={narrow ? CHART.left + 18 : CHART.left + 358} y={narrow ? 513 : 485} fill="var(--color-ink)">
-                KL(p‖q) = {formatNumber(dkl)} : cost of a wrong q
-              </text>
-            </g>
-          </g>
-        </svg>
-      }
-      readouts={
-        <ReadoutGrid>
-          <Readout label="H(p)" value={`${formatNumber(hp, 3)} bits`} tone="accent" />
-          <Readout label="KL(p ‖ q)" value={`${formatNumber(dkl, 3)} bits`} tone="counter" />
-          <Readout label="H(p, q)" value={`${formatNumber(hpq, 3)} bits`} />
-          <Readout label="KL(q ‖ p)" value={Number.isFinite(reverse) && reverse < 1e3 ? `${formatNumber(reverse, 3)} bits` : "∞"} tone="muted" />
-          <Readout label="perplexity 2^H(p,q)" value={formatNumber(perplexity(p, q), 2)} />
-        </ReadoutGrid>
+        </div>
       }
       controls={
-        <>
-          <ControlGroup title="Set the model q">
-            <div className="flex flex-wrap gap-2">
-              <ActionButton variant="primary" onClick={() => set("q", [...p].map((v) => Math.max(FLOOR, v)))}>
-                Copy p into q
-              </ActionButton>
-              <ActionButton onClick={() => set("q", normalise([1, 1, 1, 1, 1]))}>Uniform q</ActionButton>
-              <ActionButton onClick={() => set("q", normalise([0.01, 0.02, 0.02, 0.05, 0.9]))}>Confident and wrong</ActionButton>
+        <div className="flex flex-wrap items-center gap-3">
+          {outcomes.slice(0, 4).map((word, idx) => (
+            <div key={word} className="w-28">
+              <Slider
+                label={`q(${word})`}
+                value={q[idx]}
+                min={FLOOR}
+                max={0.95}
+                step={0.01}
+                onChange={(val) => setQ((prev) => setProbability(prev, idx, val, FLOOR))}
+                format={(v) => `${Math.round(v * 100)}%`}
+              />
             </div>
-          </ControlGroup>
-          <ControlGroup title="Set the truth p">
-            <div className="flex flex-wrap gap-2">
-              <ActionButton onClick={() => set("p", P0)}>Soft</ActionButton>
-              <ActionButton onClick={() => set("p", normalise([1, 1, 1, 1, 1]))}>Uniform</ActionButton>
-              <ActionButton onClick={() => set("p", oneHot(0))}>One-hot: “mat”</ActionButton>
-            </div>
-          </ControlGroup>
-          <ActionButton onClick={reset}>Reset</ActionButton>
-        </>
+          ))}
+          <ActionButton onClick={() => setQ([...p])}>Match q = p</ActionButton>
+          <ActionButton onClick={() => { setP(DEFAULT_P); setQ(DEFAULT_Q); }}>Reset</ActionButton>
+        </div>
       }
-      note="Drag the top of any bar (amber p is the truth, blue q is the model), or focus one and use ↑/↓. The other bars rescale so each side still sums to one."
     />
   );
 }

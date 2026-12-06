@@ -1,216 +1,146 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useField, useFieldForm } from "@/features/field/FieldProvider";
+import { pointerToStage, viewFor, type StageView } from "@/features/field/optics/stage";
 import { useLesson } from "@/features/lesson/context";
-import { ActionButton, ControlGroup, Readout, ReadoutGrid, Segmented, Toggle } from "@/viz/kit/controls";
-import { FieldStage, fieldScales } from "@/viz/kit/field";
-import { useThrottledValue } from "@/viz/kit/hooks";
-import { formatNumber, linearScale } from "@/viz/kit/scale";
-import { SceneLayout } from "@/viz/kit/SceneLayout";
-import { ArrowMarker, Handle } from "@/viz/kit/svg";
-import { boolParam, enumParam, numberParam, useUrlState, vectorParam } from "@/viz/kit/useUrlState";
-import { contourDirection, directionalDerivative, slice, steepestPath, surfaceIds, surfaces, unit, type SurfaceId } from "./model";
+import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
+import { GradientsLightForm, type GradientsLightState } from "./form";
+import { directionalDerivative, surfaceIds, surfaces, unit, type SurfaceId } from "./model";
 
-const S = 600;
-const RING = 78;
-const PER_UNIT = 90;
+const EQUATIONS = [
+  "∂f/∂x,  ∂f/∂y  (orthogonal slices)",
+  "∇f = (∂f/∂x, ∂f/∂y)ᵀ",
+  "∇f ⊥ contour",
+  "D_u f = ∇f · u = ‖∇f‖ cos θ",
+  "follow ±∇f across every contour",
+] as const;
 
 export default function GradientsScene() {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const { step } = useLesson();
-  const [state, set, reset] = useUrlState({
-    surface: enumParam<SurfaceId>("rolling", surfaceIds),
-    p: vectorParam([1.2, 1.4]),
-    theta: numberParam(2.4, -Math.PI, Math.PI, 3),
-    grad: boolParam(false),
-    contour: boolParam(false),
-    paths: boolParam(false),
-  });
+  const { step, report } = useLesson();
+  const [surfaceId, setSurfaceId] = useState<SurfaceId>("rolling");
+  const [x, setX] = useState(1.2);
+  const [y, setY] = useState(0.8);
+  const [theta, setTheta] = useState(0.45);
+  const [met, setMet] = useState(false);
+  const [stageRect, setStageRect] = useState<DOMRect | null>(null);
+  const stageElRef = useRef<HTMLDivElement | null>(null);
+  const dragKindRef = useRef<"pt" | "dir" | null>(null);
 
-  useEffect(() => {
-    const show = [
-      [false, false, false],
-      [true, false, false],
-      [true, true, false],
-      [true, false, false],
-      [true, false, true],
-    ][Math.min(step, 4)];
-    set("grad", show[0]);
-    set("contour", show[1]);
-    set("paths", show[2]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  useEffect(() => { setMet(false); }, [step]);
+  useEffect(() => { report({ met, notes: [] }); }, [report, met]);
 
-  const l = surfaces[state.surface];
-  const { toX, toY, fromSvg } = fieldScales(l.domain, S, S);
-  const [px, py] = [Math.max(l.domain.x[0], Math.min(l.domain.x[1], state.p[0])), Math.max(l.domain.y[0], Math.min(l.domain.y[1], state.p[1]))];
-  const [gx, gy] = l.grad(px, py);
-  const gLen = Math.hypot(gx, gy);
-  const u = unit(state.theta);
-  const du = directionalDerivative(l, px, py, u);
-  const tangent = contourDirection(l, px, py);
-  const cx = toX(px);
-  const cy = toY(py);
-
-  const arrowLen = Math.min(170, gLen * PER_UNIT);
-  const gEnd: [number, number] = gLen > 1e-6 ? [cx + (gx / gLen) * arrowLen, cy - (gy / gLen) * arrowLen] : [cx, cy];
-  const dirHandle: [number, number] = [cx + u[0] * RING, cy - u[1] * RING];
-  const cosine = gLen > 1e-9 ? du / gLen : 0;
-
-  const down = state.paths ? steepestPath(l, [px, py], -1) : [];
-  const up = state.paths ? steepestPath(l, [px, py], 1) : [];
-  const pathD = (pts: readonly (readonly [number, number])[]) => pts.map(([x, y], i) => `${i ? "L" : "M"} ${toX(x).toFixed(1)} ${toY(y).toFixed(1)}`).join(" ");
-
-  // Slices.
-  const sx = slice(l, px, py, "x");
-  const sy = slice(l, px, py, "y");
-  const vals = [...sx, ...sy].map(([, v]) => v);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const PW = 270;
-  const PH = 130;
-  const panels = [
-    { axis: "x" as const, left: 20, data: sx, at: px, slope: gx, dom: l.domain.x, label: "∂f/∂x: slice along x" },
-    { axis: "y" as const, left: 310, data: sy, at: py, slope: gy, dom: l.domain.y, label: "∂f/∂y: slice along y" },
-  ];
-  const vy = linearScale([lo - 0.08 * (hi - lo), hi + 0.08 * (hi - lo)], [36 + PH, 36]);
-
-  const description = useThrottledValue(
-    `At (${formatNumber(px)}, ${formatNumber(py)}) on the ${l.label.toLowerCase()} surface, ∂f/∂x = ${formatNumber(gx, 3)} and ∂f/∂y = ${formatNumber(gy, 3)}, so the gradient has length ${formatNumber(gLen, 3)}. Along the chosen direction the slope is ${formatNumber(du, 3)}.`,
+  const surface = surfaces[surfaceId];
+  const view = useMemo<StageView | null>(
+    () => (stageRect ? viewFor(stageRect.left, stageRect.top, stageRect.width, stageRect.height, 3.2, 2.5) : null),
+    [stageRect],
   );
+  const viewRef = useRef<StageView | null>(null);
+  viewRef.current = view;
 
-  const ticks = (dom: readonly [number, number]) => {
-    const out: number[] = [];
-    for (let t = Math.ceil(dom[0]); t <= Math.floor(dom[1]); t++) out.push(t);
-    return out;
-  };
+  const stateRef = useRef<GradientsLightState>({ step, surfaceId, x, y, theta });
+  stateRef.current = { step, surfaceId, x, y, theta };
+
+  const field = useField();
+  const form = useMemo(
+    () => (field ? new GradientsLightForm(field.capacity, () => viewRef.current, stateRef.current) : null),
+    [field],
+  );
+  useLayoutEffect(() => {
+    if (form) form.state = { step, surfaceId, x, y, theta };
+  }, [form, step, surfaceId, x, y, theta]);
+  useFieldForm(form, stageElRef);
+
+  const measure = useCallback(() => {
+    const el = stageElRef.current;
+    if (el) setStageRect(el.getBoundingClientRect());
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro && stageElRef.current) ro.observe(stageElRef.current);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, [measure]);
+
+  const toDomain = useCallback((clientX: number, clientY: number): [number, number] => {
+    const v = viewRef.current;
+    if (!v) return [x, y];
+    const [wx, wy] = pointerToStage(v, clientX, clientY);
+    const [x0, x1] = surface.domain.x;
+    const [y0, y1] = surface.domain.y;
+    return [
+      x0 + Math.max(0.03, Math.min(0.97, wx / 4.8 + 0.5)) * (x1 - x0),
+      y0 + Math.max(0.03, Math.min(0.97, wy / 4.0 + 0.5)) * (y1 - y0),
+    ];
+  }, [surface, x, y]);
+
+  const [gx, gy] = surface.grad(x, y);
+  const gNorm = Math.hypot(gx, gy);
+  const du = directionalDerivative(surface, x, y, unit(theta));
 
   return (
-    <SceneLayout
-      label="A contour map with the gradient at a draggable point, and slices along each axis"
-      description={description}
-      stage={
-        <div>
-          <FieldStage f={l.f} domain={l.domain} version={state.surface} svgRef={svgRef} label={`Contour map of the ${l.label.toLowerCase()} surface, brighter is higher`}>
-            <defs>
-              <ArrowMarker id="g-accent" colour="var(--accent)" />
-              <ArrowMarker id="g-counter" colour="var(--counter)" />
-            </defs>
-            {ticks(l.domain.x).map((t) => (
-              <line key={`x${t}`} x1={toX(t)} y1={0} x2={toX(t)} y2={S} stroke="var(--viz-grid)" strokeOpacity={t === 0 ? 1 : 0.35} />
+    <HudSceneLayout
+      label="Gradients 3D contour terrain"
+      description={`Gradient (${gx.toFixed(2)}, ${gy.toFixed(2)}) at (${x.toFixed(2)}, ${y.toFixed(2)})`}
+      surface={
+        <div
+          ref={stageElRef}
+          onPointerDown={(e) => {
+            const [dx, dy] = toDomain(e.clientX, e.clientY);
+            const u = unit(theta);
+            const distToDir = Math.hypot(dx - (x + u[0]), dy - (y + u[1]));
+            dragKindRef.current = step >= 3 && distToDir < 0.7 ? "dir" : "pt";
+            (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+            if (dragKindRef.current === "dir") setTheta(Math.atan2(dy - y, dx - x));
+            else { setX(Math.round(dx * 50) / 50); setY(Math.round(dy * 50) / 50); }
+          }}
+          onPointerMove={(e) => {
+            if (!dragKindRef.current) return;
+            const [dx, dy] = toDomain(e.clientX, e.clientY);
+            if (dragKindRef.current === "dir") {
+              setTheta(Math.atan2(dy - y, dx - x));
+              setMet(true);
+            } else {
+              setX(Math.round(dx * 50) / 50);
+              setY(Math.round(dy * 50) / 50);
+              if (step !== 3) setMet(true);
+            }
+          }}
+          onPointerUp={() => { dragKindRef.current = null; }}
+          className="relative h-full w-full cursor-move select-none touch-none"
+        >
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-hairline/70 bg-paper/55 px-4 py-1.5 backdrop-blur-md">
+            <span className="font-display text-xs italic text-ink/90">
+              {EQUATIONS[step] ?? EQUATIONS[0]}
+              {`  ·  ‖∇f‖ = ${gNorm.toFixed(2)}${step >= 3 ? ` · D_u f = ${du.toFixed(2)}` : ""}`}
+            </span>
+          </div>
+
+          <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-hairline/60 bg-paper/55 px-2.5 py-1 backdrop-blur-md">
+            {surfaceIds.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setSurfaceId(id);
+                  const s = surfaces[id];
+                  setX(s.start[0]);
+                  setY(s.start[1]);
+                }}
+                className={`rounded-full px-2.5 py-0.5 text-xs transition-colors ${
+                  surfaceId === id ? "bg-accent text-void" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {surfaces[id].label}
+              </button>
             ))}
-            {ticks(l.domain.y).map((t) => (
-              <line key={`y${t}`} x1={0} y1={toY(t)} x2={S} y2={toY(t)} stroke="var(--viz-grid)" strokeOpacity={t === 0 ? 1 : 0.35} />
-            ))}
-            {down.length > 1 ? <path d={pathD(down)} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeDasharray="5 4" /> : null}
-            {up.length > 1 ? <path d={pathD(up)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="5 4" /> : null}
-            {state.contour ? (
-              <line
-                x1={cx - tangent[0] * 120}
-                y1={cy + tangent[1] * 120}
-                x2={cx + tangent[0] * 120}
-                y2={cy - tangent[1] * 120}
-                stroke="var(--color-ink)"
-                strokeOpacity="0.8"
-                strokeWidth="2"
-              />
-            ) : null}
-            {/* Direction ring and its arrow. */}
-            <circle cx={cx} cy={cy} r={RING} fill="none" stroke="var(--color-ink)" strokeOpacity="0.15" strokeDasharray="2 5" />
-            <line x1={cx} y1={cy} x2={dirHandle[0]} y2={dirHandle[1]} stroke="var(--counter)" strokeWidth="2.5" markerEnd="url(#g-counter)" />
-            {state.grad && gLen > 1e-3 ? (
-              <>
-                <line x1={cx} y1={cy} x2={gEnd[0]} y2={gEnd[1]} stroke="var(--accent)" strokeWidth="4" markerEnd="url(#g-accent)" />
-                <text x={gEnd[0] + (gx >= 0 ? 10 : -10)} y={gEnd[1] - 8} textAnchor={gx >= 0 ? "start" : "end"} className="font-display text-[22px] max-sm:text-[30px] italic" fill="var(--accent)">
-                  ∇f
-                </text>
-              </>
-            ) : null}
-            <Handle
-              svgRef={svgRef}
-              x={dirHandle[0]}
-              y={dirHandle[1]}
-              r={7}
-              colour="var(--counter)"
-              label="Direction u"
-              valueText={`angle ${Math.round((state.theta * 180) / Math.PI)} degrees, slope ${formatNumber(du, 3)}`}
-              keyStep={8}
-              onMove={(hx, hy) => set("theta", Math.round(Math.atan2(cy - hy, hx - cx) * 1000) / 1000)}
-            />
-            <Handle
-              svgRef={svgRef}
-              x={cx}
-              y={cy}
-              r={9}
-              colour="var(--color-ink)"
-              label="Point on the surface"
-              valueText={`x ${formatNumber(px)}, y ${formatNumber(py)}, f ${formatNumber(l.f(px, py))}`}
-              keyStep={6}
-              onMove={(hx, hy) => {
-                const [nx, ny] = fromSvg(hx, hy);
-                set("p", [Math.round(nx * 100) / 100, Math.round(ny * 100) / 100]);
-              }}
-            />
-          </FieldStage>
-          <svg viewBox={`0 0 ${S} 200`} className="block h-auto w-full border-t border-line" role="img" aria-label="Slices of the surface along x and along y through the point">
-            {panels.map((pn) => {
-              const px2 = linearScale(pn.dom, [pn.left, pn.left + PW]);
-              const d = pn.data.map(([t, v], i) => `${i ? "L" : "M"} ${px2(t).toFixed(1)} ${vy(v).toFixed(1)}`).join(" ");
-              const f0 = pn.axis === "x" ? l.f(pn.at, py) : l.f(px, pn.at);
-              const span = (pn.dom[1] - pn.dom[0]) * 0.18;
-              return (
-                <g key={pn.axis}>
-                  <text x={pn.left} y={22} className="font-mono text-[12px] max-sm:text-[18px]" fill="var(--color-ink-muted)">
-                    {pn.label}
-                  </text>
-                  <rect x={pn.left} y={36} width={PW} height={PH} fill="none" stroke="var(--viz-grid)" />
-                  <path d={d} fill="none" stroke="var(--color-ink)" strokeWidth="2" />
-                  <line
-                    x1={px2(pn.at - span)}
-                    y1={vy(f0 - pn.slope * span)}
-                    x2={px2(pn.at + span)}
-                    y2={vy(f0 + pn.slope * span)}
-                    stroke="var(--accent)"
-                    strokeWidth="2.5"
-                  />
-                  <circle cx={px2(pn.at)} cy={vy(f0)} r={5} fill="var(--accent)" />
-                  <text x={pn.left + PW} y={192} textAnchor="end" className="font-mono text-[12px] max-sm:text-[18px]" fill="var(--accent)">
-                    slope {formatNumber(pn.slope, 2)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+          </div>
         </div>
       }
-      readouts={
-        <ReadoutGrid>
-          <Readout label="∂f/∂x" value={formatNumber(gx, 3)} tone="accent" />
-          <Readout label="∂f/∂y" value={formatNumber(gy, 3)} tone="accent" />
-          <Readout label="|∇f|" value={formatNumber(gLen, 3)} />
-          <Readout label="f(x, y)" value={formatNumber(l.f(px, py), 3)} />
-          <Readout label="slope along u" value={formatNumber(du, 3)} tone="counter" />
-          <Readout label="cos(u, ∇f)" value={formatNumber(cosine, 3)} tone="muted" />
-        </ReadoutGrid>
-      }
-      controls={
-        <>
-          <Segmented label="Surface" value={state.surface} options={surfaceIds.map((id) => ({ value: id, label: surfaces[id].label }))} onChange={(value) => set("surface", value)} />
-          <ControlGroup title="Show">
-            <Toggle label="Gradient arrow" checked={state.grad} onChange={(value) => set("grad", value)} />
-            <Toggle label="Contour through the point" checked={state.contour} onChange={(value) => set("contour", value)} />
-            <Toggle label="Steepest paths up and down" checked={state.paths} onChange={(value) => set("paths", value)} />
-          </ControlGroup>
-          <ControlGroup title="Direction u">
-            <div className="flex flex-wrap gap-2">
-              <ActionButton onClick={() => set("theta", Math.round(Math.atan2(gy, gx) * 1000) / 1000)}>Along ∇f</ActionButton>
-              <ActionButton onClick={() => set("theta", Math.round(Math.atan2(tangent[1], tangent[0]) * 1000) / 1000)}>Along the contour</ActionButton>
-            </div>
-          </ControlGroup>
-          <ActionButton onClick={reset}>Reset</ActionButton>
-        </>
-      }
-      note="Drag the white point across the map, and the blue handle around it to choose a direction. Brighter regions are higher. The strips below slice the surface along each axis; their slopes are the two partial derivatives."
     />
   );
 }

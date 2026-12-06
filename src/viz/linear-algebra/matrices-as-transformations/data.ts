@@ -1,99 +1,136 @@
 /**
- * The data a layer reshapes, in three dimensions. A 3×3 matrix A is a layer
- * without its bias or nonlinearity; after it, a single readout neuron looks
- * only at the first coordinate x′ of each point and calls it one class or the
- * other by its sign: a flat wall at x′ = 0 splits the output space. Whether A
- * can make that neuron right depends on the data.
- *
- * Pure and seeded.
+ * 2D constellations for "matrices as transformations" on the optical bench.
+ * Each dataset is pure, seeded, and balanced between two classes (0 = cyan,
+ * 1 = coral). A single readout neuron sees only the 1D shadow along x′.
  */
-import { apply3, type Mat3, type Vec3 } from "@/viz/kit/math/mat3";
+import { apply, type Mat2 } from "@/viz/kit/math/mat2";
 import { createRng } from "@/viz/kit/math/rng";
+import type { Vec2 } from "@/viz/kit/math/vec";
 
-export type DatasetId = "slabs" | "shells";
+export type DatasetId = "bands" | "letterF" | "coreRing";
 
 export interface Dataset {
   id: DatasetId;
-  points: readonly Vec3[];
-  /** 0 or 1 per point. */
+  points: readonly Vec2[];
+  /** 0 (accent / cyan) or 1 (counter / coral) per star. */
   labels: readonly (0 | 1)[];
 }
 
-export const PER_CLASS = 260;
+export const PER_CLASS = 600;
 
-const normalise = (v: Vec3): Vec3 => {
-  const n = Math.hypot(v[0], v[1], v[2]);
-  return [v[0] / n, v[1] / n, v[2] / n];
-};
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** Normal across the two slanted bands: at A = I their x′ shadows overlap heavily. */
+export const BAND_NORMAL: Vec2 = (() => {
+  const nx = 0.36;
+  const ny = 0.933;
+  const len = Math.hypot(nx, ny);
+  return [nx / len, ny / len];
+})();
 
-/** The direction straight across the slabs: a neuron reading x′ = n · x splits them cleanly. */
-export const SLAB_NORMAL: Vec3 = normalise([-0.6, 1, 0.8]);
-
-/**
- * Two wide, thin, parallel slabs on a slant. Read straight off the x axis they
- * overlap almost completely; across their normal they are cleanly apart, so
- * some matrix makes them separable by the sign of x′.
- */
-export function slabs(perClass = PER_CLASS, seed = 31): Dataset {
+/** Two parallel slanted bands of stars that a rotation/shear can separate along x′. */
+export function bands(perClass = PER_CLASS, seed = 31): Dataset {
   const rng = createRng(seed);
-  const n = SLAB_NORMAL;
-  const u = normalise(cross(n, [0, 0, 1]));
-  const w = cross(n, u);
-  const clamp = (v: number) => Math.max(-1.5, Math.min(1.5, v));
-  const points: Vec3[] = [];
+  const [nx, ny] = BAND_NORMAL;
+  const tx = -ny;
+  const ty = nx;
+  const points: Vec2[] = [];
   const labels: (0 | 1)[] = [];
   for (const label of [0, 1] as const) {
-    const offset = label === 0 ? 0.55 : -0.55;
+    const offset = label === 0 ? 0.38 : -0.38;
     for (let i = 0; i < perClass; i++) {
-      const a = clamp(rng.normal(0, 0.62));
-      const b = clamp(rng.normal(0, 0.62));
-      const c = offset + rng.normal(0, 0.08);
-      points.push([a * u[0] + b * w[0] + c * n[0], a * u[1] + b * w[1] + c * n[1], a * u[2] + b * w[2] + c * n[2]]);
+      const along = (rng.next() * 2 - 1) * 1.05;
+      const across = offset + (rng.next() * 2 - 1) * 0.14;
+      points.push([along * tx + across * nx, along * ty + across * ny]);
       labels.push(label);
     }
   }
-  return { id: "slabs", points, labels };
+  return { id: "bands", points, labels };
 }
 
-/** A ball inside a shell: no wall through the origin, before or after any matrix, splits them. */
-export function shells(perClass = PER_CLASS, seed = 32): Dataset {
+/**
+ * An asymmetric two-colour block letter F (cyan stem, coral top & middle arms).
+ * Uniformly filled so area brightness is exact 1/|det A|, and det A < 0 mirrors
+ * it cleanly into ꟻ.
+ */
+export function letterF(perClass = PER_CLASS, seed = 33): Dataset {
   const rng = createRng(seed);
-  const points: Vec3[] = [];
+  const points: Vec2[] = [];
   const labels: (0 | 1)[] = [];
-  const direction = (): Vec3 => normalise([rng.normal(0, 1), rng.normal(0, 1), rng.normal(0, 1)]);
-  for (const label of [0, 1] as const) {
-    for (let i = 0; i < perClass; i++) {
-      const d = direction();
-      const r = label === 0 ? 0.62 * Math.cbrt(rng.next()) : 1.35 + rng.normal(0, 0.07);
-      points.push([d[0] * r, d[1] * r, d[2] * r]);
-      labels.push(label);
-    }
+  // Stem: [-0.55, -0.25] × [-0.85, 0.85]
+  for (let i = 0; i < perClass; i++) {
+    points.push([-0.55 + rng.next() * 0.3, -0.85 + rng.next() * 1.7]);
+    labels.push(0);
   }
-  return { id: "shells", points, labels };
+  // Top arm [-0.25, 0.65] × [0.55, 0.85] (area 0.27), middle arm [-0.25, 0.40] × [-0.05, 0.25] (area 0.195)
+  const topShare = 0.27 / (0.27 + 0.195);
+  for (let i = 0; i < perClass; i++) {
+    if (rng.next() < topShare) {
+      points.push([-0.25 + rng.next() * 0.9, 0.55 + rng.next() * 0.3]);
+    } else {
+      points.push([-0.25 + rng.next() * 0.65, -0.05 + rng.next() * 0.3]);
+    }
+    labels.push(1);
+  }
+  return { id: "letterF", points, labels };
+}
+
+/**
+ * A 2D cyan core inside a coral ring: whatever 2×2 matrix A reshapes the plane,
+ * the core's 1D shadow always lands inside the ring's (stubborn white centre).
+ */
+export function coreRing(perClass = PER_CLASS, seed = 32): Dataset {
+  const rng = createRng(seed);
+  const points: Vec2[] = [];
+  const labels: (0 | 1)[] = [];
+  for (let i = 0; i < perClass; i++) {
+    const angle = rng.next() * Math.PI * 2;
+    const r = 0.46 * Math.sqrt(rng.next());
+    points.push([Math.cos(angle) * r, Math.sin(angle) * r]);
+    labels.push(0);
+  }
+  for (let i = 0; i < perClass; i++) {
+    const angle = rng.next() * Math.PI * 2;
+    const r = Math.sqrt(0.88 * 0.88 + rng.next() * (1.08 * 1.08 - 0.88 * 0.88));
+    points.push([Math.cos(angle) * r, Math.sin(angle) * r]);
+    labels.push(1);
+  }
+  return { id: "coreRing", points, labels };
 }
 
 export interface Readout {
-  /** Fraction the neuron gets right, with whichever sign convention suits it best. */
+  /** Fraction the neuron gets right, with whichever sign suits it best. */
   accuracy: number;
   /** +1 if class 1 is read as x′ > 0, −1 if as x′ < 0. */
   polarity: 1 | -1;
 }
 
-/** How well a neuron reading only the sign of x′ classifies the data after A. */
-export function readout(m: Mat3, data: Dataset): Readout {
+/** How well a 1D readout neuron (reading only the sign of x′) classifies data after A. */
+export function readout(m: Mat2, data: Dataset): Readout {
   let agree = 0;
   for (let i = 0; i < data.points.length; i++) {
-    const [x] = apply3(m, data.points[i]);
+    const [x] = apply(m, data.points[i]);
     if ((x > 0 ? 1 : 0) === data.labels[i]) agree++;
   }
   const n = data.points.length || 1;
   return agree >= n - agree ? { accuracy: agree / n, polarity: 1 } : { accuracy: (n - agree) / n, polarity: -1 };
 }
 
-/** Whether point i is on the correct side of x′ = 0 for the given polarity. */
-export function correct(m: Mat3, data: Dataset, i: number, polarity: 1 | -1): boolean {
-  const [x] = apply3(m, data.points[i]);
-  const said = polarity * x > 0 ? 1 : 0;
-  return said === data.labels[i];
+/** Binned 1D shadow energy along x′ ∈ [xMin, xMax] for the neuron shadow strip. */
+export function shadowHistogram(
+  m: Mat2,
+  data: Dataset,
+  bins: number,
+  xMin: number,
+  xMax: number,
+): { cyan: Float32Array; coral: Float32Array } {
+  const cyan = new Float32Array(bins);
+  const coral = new Float32Array(bins);
+  const span = xMax - xMin;
+  for (let i = 0; i < data.points.length; i++) {
+    const [x] = apply(m, data.points[i]);
+    const b = Math.floor(((x - xMin) / span) * bins);
+    if (b < 0 || b >= bins) continue;
+    if (data.labels[i] === 0) cyan[b]++;
+    else coral[b]++;
+  }
+  return { cyan, coral };
 }

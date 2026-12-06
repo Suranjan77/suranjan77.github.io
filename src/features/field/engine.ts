@@ -13,6 +13,8 @@ import { readPalette, type Rgba } from "@/viz/kit/tokens";
 import { clampPose, easePose, idlePose, project, rigFor, unprojectAt, type Pose, type Rig, type Vec3 } from "./camera";
 import { allocate, permute } from "./allocate";
 import { createNoiseLayout, NO_CLOUD, writeNoise, type NoiseLayout } from "./noise";
+import { HdrPipeline } from "./optics/hdr";
+import { OpticsRenderer } from "./optics/primitives";
 import { easeTowards, radialImpulse, stepSprings } from "./physics";
 import type { FieldForm, FieldHandle, FieldPalette, FormFrame, Linear } from "./types";
 
@@ -56,11 +58,10 @@ const fragmentShader = /* glsl */ `
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
-    // A solid core with a soft rim: small points still light whole pixels.
-    float a = (smoothstep(1.0, 0.45, d) * 0.8 + smoothstep(0.5, 0.0, d) * 0.4) * vAlpha;
+    // Soft luminous core accumulated in linear RGB; tone mapping and sRGB
+    // encoding happen once in HdrPipeline so additive light stays conserved.
+    float a = (smoothstep(1.0, 0.35, d) * 0.72 + smoothstep(0.45, 0.0, d) * 0.38) * vAlpha;
     gl_FragColor = vec4(vColour * a, a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
   }
 `;
 
@@ -87,6 +88,8 @@ export class FieldEngine implements FieldHandle {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(FOV, 1, 1, 10000);
   private points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private hdr: HdrPipeline;
+  private optics = new OpticsRenderer();
   private timer = new THREE.Timer();
 
   private pos: Float32Array;
@@ -153,7 +156,9 @@ export class FieldEngine implements FieldHandle {
     const root = readPalette(document.documentElement);
     this.trackColours = trackIds.map((id) => linear(root.track[id] ?? root.accent));
     const ground = root.ground;
-    this.renderer.setClearColor(new THREE.Color().setRGB(ground.r / 255, ground.g / 255, ground.b / 255, THREE.SRGBColorSpace));
+    const groundColor = new THREE.Color().setRGB(ground.r / 255, ground.g / 255, ground.b / 255, THREE.SRGBColorSpace);
+    this.renderer.setClearColor(groundColor);
+    this.hdr = new HdrPipeline(groundColor);
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(this.world, 3).setUsage(THREE.DynamicDrawUsage));
@@ -173,6 +178,8 @@ export class FieldEngine implements FieldHandle {
       }),
     );
     this.points.frustumCulled = false;
+    this.points.renderOrder = 2;
+    this.scene.add(this.optics.group);
     this.scene.add(this.points);
 
     this.reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -275,6 +282,15 @@ export class FieldEngine implements FieldHandle {
     this.route = hashSeed(path);
   }
 
+  setProjectorMode(on: boolean): void {
+    this.hdr.setProjectorMode(on);
+    this.optics.setProjectorMode(on);
+  }
+
+  get projectorMode(): boolean {
+    return this.hdr.projectorMode;
+  }
+
   impulse(x: number, y: number, radius = 140, strength = 420): void {
     if (this.reduced) return;
     radialImpulse(this.pos, this.vel, this.capacity, x, y, radius, strength);
@@ -285,6 +301,8 @@ export class FieldEngine implements FieldHandle {
     window.removeEventListener("resize", this.onResize);
     this.reducedQuery.removeEventListener("change", this.onReducedChange);
     this.timer.dispose();
+    this.hdr.dispose();
+    this.optics.dispose();
     this.points.geometry.dispose();
     this.points.material.dispose();
     this.renderer.dispose();
@@ -300,6 +318,8 @@ export class FieldEngine implements FieldHandle {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(this.width, this.height, false);
+    this.hdr.resize(this.width * dpr, this.height * dpr);
+    this.optics.setViewport(this.width, this.height);
     // One world unit is one CSS pixel on the plane z = 0.
     const dist = this.height / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     this.camera.aspect = this.width / this.height;
@@ -316,11 +336,15 @@ export class FieldEngine implements FieldHandle {
     const used = form ? form.count : 0;
     const owned = this.owned;
     owned.fill(0);
+    this.optics.beginFrame();
     if (form) {
       this.free.fill(0, 0, used);
-      form.write(this.frameFor(time, dt));
+      const formFrame = this.frameFor(time, dt);
+      form.write(formFrame);
+      form.writeOptics?.(this.optics, formFrame);
       for (let i = 0; i < used; i++) owned[i] = this.free[i] ? 0 : 1;
     }
+    this.optics.commit();
     // The nebula draws back while a form shows, so the form reads first; nothing dims.
     const goal = form ? RECEDE : 0;
     this.recede = this.reduced ? goal : this.recede + (goal - this.recede) * (1 - Math.exp(-RECEDE_RATE * dt));
@@ -362,7 +386,8 @@ export class FieldEngine implements FieldHandle {
       this.size.set(this.sizeTarget);
       this.alpha.set(this.alphaTarget);
     } else {
-      stepSprings(this.pos, this.vel, this.target, this.stiffness, n, step, { zeta: ZETA });
+      const zeta = this.form?.damping ?? ZETA;
+      stepSprings(this.pos, this.vel, this.target, this.stiffness, n, step, { zeta });
       easeTowards(this.colour, this.colourTarget, n * 3, step, STYLE_RATE);
       easeTowards(this.size, this.sizeTarget, n, step, STYLE_RATE);
       easeTowards(this.alpha, this.alphaTarget, n, step, STYLE_RATE);
@@ -382,7 +407,7 @@ export class FieldEngine implements FieldHandle {
     geometry.attributes.aSize.needsUpdate = true;
     geometry.attributes.aAlpha.needsUpdate = true;
 
-    this.renderer.render(this.scene, this.camera);
+    this.hdr.render(this.renderer, this.scene, this.camera);
     if (this.form) this.adapt(step);
   };
 
@@ -417,6 +442,7 @@ export class FieldEngine implements FieldHandle {
     if (this.slowFrames > 45) {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(this.width, this.height, false);
+      this.hdr.resize(this.width, this.height);
       this.points.material.uniforms.uDpr.value = 1;
     }
   }

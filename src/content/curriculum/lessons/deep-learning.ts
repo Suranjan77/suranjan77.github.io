@@ -12,7 +12,7 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "A ReLU unit is a hinge. A layer of hinges, weighted and summed, is a piecewise-linear curve that can follow any continuous target as closely as you like, given enough hinges.",
     interaction: "Add ReLU hinges one at a time and drag their kinks to fit a curve by hand, then let gradient descent move them.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["regression"],
     status: "live",
     phase: 5,
@@ -72,7 +72,7 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "Run the network forward, measure the loss, then send derivatives backward along every edge with the chain rule. Each weight gets its share of the blame and moves a little.",
     interaction: "Step a 2-2-1 network through XOR: values flow forward, gradients flow back along the edges, weights update.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["chain-rule-computational-graphs", "universal-approximation"],
     status: "live",
     phase: 5,
@@ -133,7 +133,7 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "A convolution slides one small set of weights over the whole image, so a pattern is detected wherever it appears. Stride and pooling shrink the map; stacking layers grows the receptive field.",
     interaction: "Drag a kernel across an image, edit its weights, change stride and padding, then pool and stack layers to grow the receptive field.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["backpropagation"],
     status: "live",
     phase: 5,
@@ -193,7 +193,7 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "A recurrent network carries a hidden state from step to step. Gradients through many steps multiply the same Jacobian again and again, and vanish or explode; LSTM gates protect a cell state that lets information flow.",
     interaction: "Unroll a sequence, watch the gradient norm shrink through time, then open and close LSTM gates.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["backpropagation", "jacobians"],
     status: "live",
     phase: 5,
@@ -254,7 +254,7 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "Without help, signals and gradients shrink or blow up with depth. A residual connection adds a layer's input back to its output; normalisation rescales activations. Together they keep the signal alive.",
     interaction: "Raise the depth and the initial weight scale, and compare how activations and gradients grow or fade with and without residuals and LayerNorm.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["backpropagation", "jacobians"],
     status: "live",
     phase: 5,
@@ -317,7 +317,7 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "An autoencoder squeezes data through a small latent space and rebuilds it. A variational autoencoder makes that space smooth by encoding distributions and paying a KL penalty, so every point decodes to something plausible.",
     interaction: "Drag through a 2D latent space and watch the decoded image; compare the holes of a plain autoencoder with a VAE's smooth map.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["backpropagation", "entropy-cross-entropy-kl", "svd-low-rank"],
     status: "live",
     phase: 5,
@@ -380,13 +380,33 @@ export const deepLearningLessons: readonly Lesson[] = [
     summary:
       "A generator tries to fool a discriminator that tries to tell real from fake. In one dimension you can watch the generated density chase the data, and see mode collapse when it gives up on part of it.",
     interaction: "Step GAN training in 1D: the generator's density, the discriminator's curve and the moment of mode collapse.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["autoencoders-vae"],
-    status: "planned",
+    status: "live",
     phase: 6,
     inAI:
       "GANs set the standard for image realism before diffusion; adversarial losses still sharpen the decoders of image and audio models.",
     minutes: 8,
     tags: ["gan", "generator", "discriminator", "mode collapse", "adversarial"],
+    maths: [
+      { label: "Minimax game", tex: tex`\min_G \max_D \; \mathbb{E}_{x\sim p_{\text{data}}}[\log D(x)] + \mathbb{E}_{z\sim p_z}[\log(1 - D(G(z)))]` },
+      { label: "Optimal discriminator", tex: tex`D^*(x) = \frac{p_{\text{data}}(x)}{p_{\text{data}}(x) + p_g(x)}` },
+    ],
+    steps: [
+      {
+        title: "Chasing the two peaks",
+        prompt: "Press Train with Mode collapse at 0.",
+        observe: "The amber generator splits to cover both cyan data peaks while the white discriminator flattens onto D(x) = 0.5.",
+      },
+      {
+        title: "Mode collapse",
+        prompt: "Raise Mode collapse to 1.0.",
+        observe: "The generator piles all its mass onto one peak; the discriminator stays near 1.0 over the abandoned peak.",
+      },
+    ],
+    assumptions: ["1D bimodal target with analytic Bayes-optimal discriminator D*(x)."],
+    references: [
+      { label: "Goodfellow et al., Generative Adversarial Nets (2014)", href: "https://arxiv.org/abs/1406.2661" },
+    ],
   },
 ];

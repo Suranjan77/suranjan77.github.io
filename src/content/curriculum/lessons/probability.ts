@@ -12,7 +12,7 @@ export const probabilityLessons: readonly Lesson[] = [
     summary:
       "A distribution assigns probability to ranges of values; its area is probability. Push uniform random numbers through the inverse of the cumulative distribution and you get samples from any shape you like.",
     interaction: "Drop uniform dots through the CDF and watch them pile up into the density.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: [],
     status: "live",
     phase: 1,
@@ -67,7 +67,7 @@ export const probabilityLessons: readonly Lesson[] = [
     summary:
       "Bayes' rule turns a prior and a likelihood into a posterior. Counting people in a grid makes base rates visible; flipping coins updates a Beta distribution one observation at a time.",
     interaction: "Drag prior, sensitivity and specificity on a 1,000-person grid, then flip coins to update a posterior.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
     phase: 2,
@@ -122,7 +122,7 @@ export const probabilityLessons: readonly Lesson[] = [
     summary:
       "The law of large numbers says sample means converge to the expectation; the central limit theorem says their fluctuations become Gaussian, with a width that shrinks like one over the square root of n.",
     interaction: "Draw any distribution freehand and raise n to watch the mean of n draws turn Gaussian.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
     phase: 2,
@@ -175,7 +175,7 @@ export const probabilityLessons: readonly Lesson[] = [
     summary:
       "Entropy measures the surprise of a distribution; cross-entropy measures the surprise when you code with the wrong one; the gap between them is the KL divergence.",
     interaction: "Drag the bars of p and q and watch H(p), H(p, q) and the KL gap in bits.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
     phase: 2,
@@ -229,7 +229,7 @@ export const probabilityLessons: readonly Lesson[] = [
     summary:
       "Maximum likelihood picks the parameters under which the observed data are most probable. Minimising the negative log-likelihood is the same as minimising cross-entropy to the data.",
     interaction: "Drag μ and σ against the data and watch per-point log-likelihoods and the NLL surface.",
-    technique: "svg",
+    technique: "webgl",
     prerequisites: ["bayes-rule", "entropy-cross-entropy-kl"],
     status: "live",
     phase: 2,

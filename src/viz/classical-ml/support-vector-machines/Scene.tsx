@@ -1,166 +1,108 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { useLesson } from "@/features/lesson/context";
-import { ActionButton, ControlGroup, Readout, ReadoutGrid, Segmented, Slider } from "@/viz/kit/controls";
-import { useThrottledValue } from "@/viz/kit/hooks";
-import { contourSegments, sampleGrid } from "@/viz/kit/math/contour";
-import { createPlane, PlaneGrid } from "@/viz/kit/plane";
-import { formatNumber } from "@/viz/kit/scale";
-import { SceneLayout } from "@/viz/kit/SceneLayout";
-import { Handle } from "@/viz/kit/svg";
-import { enumParam, numberParam, useUrlState, vectorParam } from "@/viz/kit/useUrlState";
-import { accuracyOf, flatten, makeMoons, makeTwoBlobs, unflatten } from "../shared/data";
-import { classColour, RegionCanvas } from "../shared/RegionCanvas";
-import { decision, kernels, marginViolations, marginWidth, predictClass, supportVectors, trainSvm, type KernelId } from "./model";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useField, useFieldForm } from "@/features/field/FieldProvider";
+import { viewFor, type StageView } from "@/features/field/optics/stage";
+import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
+import { ActionButton, Segmented, Slider } from "@/viz/kit/controls";
+import { makeMoons, makeTwoBlobs } from "../shared/data";
+import { SvmLightForm, type SvmLightState } from "./form";
+import { kernels, trainSvm, type KernelId } from "./model";
 
-const S = 600;
-const plane = createPlane(S, 100, 2.8);
-const REACH = 3;
-const N = 61;
+export default function SvmScene() {
+  const [dataset, setDataset] = useState<"blobs" | "moons">("blobs");
+  const [seed, setSeed] = useState(1);
+  const [kernelId, setKernelId] = useState<KernelId>("linear");
+  const [cLog, setCLog] = useState(0);
+  const [gamma, setGamma] = useState(0.6);
+  const [stageRect, setStageRect] = useState<DOMRect | null>(null);
+  const stageElRef = useRef<HTMLDivElement | null>(null);
 
-const datasets = ["blobs", "moons"] as const;
-type DatasetId = (typeof datasets)[number];
-const round2 = (v: number) => Math.round(v * 100) / 100;
-const dataFor = (id: DatasetId) =>
-  flatten((id === "blobs" ? makeTwoBlobs(4, 10, 2.9, 0.6) : makeMoons(3, 12, 0.15)).map((p) => ({ x: round2(p.x), y: round2(p.y), c: p.c })));
-const kernelLabels: Record<KernelId, string> = { linear: "Linear", poly: "Cubic", rbf: "RBF" };
-
-export default function SupportVectorScene() {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const { step } = useLesson();
-  const [state, set, reset] = useUrlState({
-    data: enumParam<DatasetId>("blobs", datasets),
-    pts: vectorParam(dataFor("blobs")),
-    kernel: enumParam<KernelId>("linear", kernels),
-    logC: numberParam(3, -2, 3, 2),
-    logGamma: numberParam(0, -1.5, 1.5, 2),
-  });
-
-  const appliedStep = useRef(0);
-  useEffect(() => {
-    if (step === appliedStep.current) return;
-    appliedStep.current = step;
-    const plan: [DatasetId, KernelId, number, number][] = [
-      ["blobs", "linear", 3, 0],
-      ["blobs", "linear", 3, 0],
-      ["blobs", "linear", -1.3, 0],
-      ["moons", "linear", 1, 0],
-      ["moons", "rbf", 1, 0],
-    ];
-    const [data, kernel, logC, logGamma] = plan[Math.min(step, plan.length - 1)];
-    if (data !== state.data || step === 0) {
-      set("data", data);
-      set("pts", dataFor(data));
-    }
-    set("kernel", kernel);
-    set("logC", logC);
-    set("logGamma", logGamma);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
-
-  const points = useMemo(() => unflatten(state.pts), [state.pts]);
-  const C = 10 ** state.logC;
-  const gamma = 10 ** state.logGamma;
-  const svm = useMemo(() => trainSvm(points, { id: state.kernel, gamma, degree: 3 }, C), [points, state.kernel, gamma, C]);
-  const sv = new Set(supportVectors(svm));
-  const linear = state.kernel === "linear";
-  const width = linear ? marginWidth(svm) : NaN;
-  const violations = marginViolations(svm);
-  const acc = accuracyOf(points, (x, y) => predictClass(svm, x, y));
-
-  const contours = useMemo(() => {
-    const grid = sampleGrid((x, y) => decision(svm, x, y), { x: [-REACH, REACH], y: [-REACH, REACH] }, N, N);
-    const toPath = (level: number) =>
-      contourSegments(grid, level)
-        .map(([i0, j0, i1, j1]) => {
-          const sx = (i: number) => plane.toX(-REACH + (2 * REACH * i) / (N - 1)).toFixed(1);
-          const sy = (j: number) => plane.toY(REACH - (2 * REACH * j) / (N - 1)).toFixed(1);
-          return `M ${sx(i0)} ${sy(j0)} L ${sx(i1)} ${sy(j1)}`;
-        })
-        .join(" ");
-    return { zero: toPath(0), plus: toPath(1), minus: toPath(-1) };
-  }, [svm]);
-
-  const region = (x: number, y: number) => {
-    const f = decision(svm, x, y);
-    return { c: f >= 0 ? 1 : 0, strength: Math.min(1, Math.abs(f)) * 0.85 };
-  };
-
-  const description = useThrottledValue(
-    `${kernelLabels[state.kernel]} kernel, C = ${formatNumber(C, 3)}${linear ? "" : `, γ = ${formatNumber(gamma, 3)}`}. ${sv.size} of ${points.length} points are support vectors; ${violations} lie inside the street or on the wrong side. ` +
-      `${linear ? `The street is ${formatNumber(width, 3)} wide. ` : ""}Training accuracy ${Math.round(acc * 100)}%.`,
+  const C = Math.pow(10, cLog);
+  const points = useMemo(
+    () => (dataset === "blobs" ? makeTwoBlobs(seed, 11, 2.2, 0.55) : makeMoons(seed, 11, 0.18)),
+    [dataset, seed],
   );
+  const svm = useMemo(() => trainSvm(points, { id: kernelId, gamma, degree: 3 }, C, 1e-3, 180), [points, kernelId, gamma, C]);
+  const svCount = svm.alpha.filter((a) => a > 1e-3).length;
+
+  const view = useMemo<StageView | null>(
+    () => (stageRect ? viewFor(stageRect.left, stageRect.top, stageRect.width, stageRect.height, 3.2, 2.5) : null),
+    [stageRect],
+  );
+  const viewRef = useRef<StageView | null>(null);
+  viewRef.current = view;
+
+  const stateRef = useRef<SvmLightState>({ points, kernelId, C, gamma });
+  stateRef.current = { points, kernelId, C, gamma };
+
+  const field = useField();
+  const form = useMemo(
+    () => (field ? new SvmLightForm(field.capacity, () => viewRef.current, stateRef.current) : null),
+    [field],
+  );
+  useLayoutEffect(() => {
+    if (form) form.state = { points, kernelId, C, gamma };
+  }, [form, points, kernelId, C, gamma]);
+  useFieldForm(form, stageElRef);
+
+  const measure = useCallback(() => {
+    const el = stageElRef.current;
+    if (el) setStageRect(el.getBoundingClientRect());
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro && stageElRef.current) ro.observe(stageElRef.current);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, [measure]);
 
   return (
-    <SceneLayout
-      label="Two classes of draggable points, the SVM boundary, its margins and support vectors"
-      description={description}
+    <HudSceneLayout
       stage={
-        <div className="relative w-full" style={{ aspectRatio: "1 / 1" }}>
-          <RegionCanvas region={region} version={`${state.pts.join(",")}-${state.kernel}-${state.logC}-${state.logGamma}`} />
-          <svg ref={svgRef} viewBox={`0 0 ${S} ${S}`} className="absolute inset-0 block h-full w-full touch-none select-none" role="img" aria-label="Decision boundary as a solid line, margins as dashed lines, support vectors ringed">
-            <PlaneGrid plane={plane} />
-            <path d={contours.minus} fill="none" stroke={classColour(0)} strokeWidth="1.6" strokeDasharray="6 5" />
-            <path d={contours.plus} fill="none" stroke={classColour(1)} strokeWidth="1.6" strokeDasharray="6 5" />
-            <path d={contours.zero} fill="none" stroke="var(--color-ink)" strokeWidth="2.4" />
-            {points.map((p, i) => (
-              <g key={i}>
-                {sv.has(i) ? <circle cx={plane.toX(p.x)} cy={plane.toY(p.y)} r={12} fill="none" stroke="var(--color-ink)" strokeWidth="1.6" /> : null}
-                <Handle
-                  svgRef={svgRef}
-                  x={plane.toX(p.x)}
-                  y={plane.toY(p.y)}
-                  r={6.5}
-                  colour={classColour(p.c)}
-                  label={`Point ${i + 1}, class ${p.c === 1 ? "+1" : "−1"}`}
-                  valueText={`at (${formatNumber(p.x)}, ${formatNumber(p.y)})${sv.has(i) ? ", a support vector" : ""}`}
-                  onMove={(px, py) => {
-                    const [x, y] = plane.fromSvg(px, py);
-                    const next = [...state.pts];
-                    next[3 * i] = x;
-                    next[3 * i + 1] = y;
-                    set("pts", next);
-                  }}
-                />
-              </g>
-            ))}
-          </svg>
+        <div ref={stageElRef} className="relative h-full w-full select-none">
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-hairline/70 bg-paper/55 px-4 py-1.5 backdrop-blur-md">
+            <span className="font-display text-xs italic text-ink/90">
+              {`${kernelId.toUpperCase()} kernel  ·  C = ${C.toFixed(2)}  ·  ${svCount} / ${points.length} support vectors (ringed)`}
+            </span>
+          </div>
+          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-paper/45 px-3 py-1 font-mono text-[10px] tracking-wider uppercase text-ink-soft/75 backdrop-blur-sm">
+            Dark corridor: margin |f(x)| &lt; 1 · White line: f(x) = 0 · Ringed stars hold the boundary
+          </div>
         </div>
       }
-      readouts={
-        <ReadoutGrid>
-          <Readout label="support vectors" value={`${sv.size} of ${points.length}`} tone="accent" />
-          <Readout label="street width" value={linear ? formatNumber(width, 3) : "—"} />
-          <Readout label="inside street or wrong side" value={String(violations)} tone="counter" />
-          <Readout label="training accuracy" value={`${Math.round(acc * 100)}%`} tone="muted" />
-        </ReadoutGrid>
-      }
       controls={
-        <>
+        <div className="flex flex-wrap items-center gap-3">
           <Segmented
             label="Data"
-            value={state.data}
+            value={dataset}
+            onChange={setDataset}
             options={[
               { value: "blobs", label: "Two blobs" },
-              { value: "moons", label: "Two moons" },
+              { value: "moons", label: "Moons" },
             ]}
-            onChange={(v) => {
-              set("data", v);
-              set("pts", dataFor(v));
-            }}
           />
-          <Segmented label="Kernel" value={state.kernel} options={kernels.map((k) => ({ value: k, label: kernelLabels[k] }))} onChange={(v) => set("kernel", v)} />
-          <ControlGroup title="Penalties">
-            <Slider label="C, cost of a violation" value={state.logC} min={-2} max={3} step={0.1} onChange={(v) => set("logC", v)} format={(v) => formatNumber(10 ** v, v < 0 ? 3 : 1)} hint="log scale" />
-            {linear ? null : (
-              <Slider label="γ, kernel reach" value={state.logGamma} min={-1.5} max={1.5} step={0.1} onChange={(v) => set("logGamma", v)} format={(v) => formatNumber(10 ** v, 2)} hint="larger γ, more local" />
-            )}
-          </ControlGroup>
-          <ActionButton onClick={reset}>Reset</ActionButton>
-        </>
+          <Segmented
+            label="Kernel"
+            value={kernelId}
+            onChange={setKernelId}
+            options={kernels.map((k) => ({ value: k, label: k.toUpperCase() }))}
+          />
+          <div className="w-32">
+            <Slider label="Softness C" value={cLog} min={-1.3} max={1.5} step={0.1} onChange={setCLog} format={() => C.toFixed(2)} />
+          </div>
+          {kernelId !== "linear" && (
+            <div className="w-28">
+              <Slider label="γ" value={gamma} min={0.1} max={2.5} step={0.05} onChange={setGamma} />
+            </div>
+          )}
+          <ActionButton onClick={() => setSeed((s) => s + 1)}>New data</ActionButton>
+        </div>
       }
-      note="Every point is draggable, and the SVM is re-solved exactly (by sequential minimal optimisation) after each move. The solid line is f(x) = 0; the dashed lines are f(x) = ±1, the edges of the street. Ringed points are the support vectors."
     />
   );
 }

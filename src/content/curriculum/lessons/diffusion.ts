@@ -12,7 +12,7 @@ export const diffusionLessons: readonly Lesson[] = [
     summary:
       "The forward process mixes data with Gaussian noise according to a schedule. You can jump straight to any noise level in closed form; at the end, nothing of the data is left.",
     interaction: "Slide t to noise a 2D point cloud and a small image; compare linear and cosine schedules and their signal-to-noise ratio.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["lln-and-clt"],
     status: "live",
     phase: 3,
@@ -50,7 +50,7 @@ export const diffusionLessons: readonly Lesson[] = [
     summary:
       "The score is the gradient of the log density: an arrow field pointing towards likelier data. Predicting the added noise is the same as estimating the score, and the field blurs as the noise level grows.",
     interaction: "Explore the score field as the noise level changes; drop a noisy sample and see the ideal denoiser's best guess.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["forward-noising", "gradients"],
     status: "live",
     phase: 3,
@@ -88,7 +88,7 @@ export const diffusionLessons: readonly Lesson[] = [
     summary:
       "Start from pure noise and repeatedly step along the score while lowering the noise level. Stochastic samplers add fresh noise each step; deterministic ones follow a smooth path, and can take far fewer steps.",
     interaction: "Release thousands of particles as noise and watch DDPM or DDIM carry them to the data; change the number of steps.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["score-and-denoising"],
     status: "live",
     phase: 3,
@@ -127,7 +127,7 @@ export const diffusionLessons: readonly Lesson[] = [
     summary:
       "Guidance mixes a conditional and an unconditional score and pushes past the conditional one. A higher guidance scale gives samples that match the condition better but are less diverse, and eventually distorted.",
     interaction: "Raise the guidance scale and watch samples crowd into one labelled mode, then overshoot.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["reverse-sampling", "bayes-rule"],
     status: "live",
     phase: 3,
@@ -164,13 +164,33 @@ export const diffusionLessons: readonly Lesson[] = [
     summary:
       "Pick a random time, add the matching amount of noise to a data point, and ask the network to predict that noise. Averaged over times and points, this simple regression teaches the whole score field.",
     interaction: "Sample t and ε, predict ε, and watch the loss curve fall and the learned field converge.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["reverse-sampling", "backpropagation"],
-    status: "planned",
+    status: "live",
     phase: 6,
     inAI:
       "This mean-squared-error objective, with weighting across noise levels, trains the diffusion models behind modern image and video generation.",
     minutes: 8,
     tags: ["loss", "epsilon prediction", "training", "mse", "noise level"],
+    maths: [
+      { label: "Noise prediction loss", tex: tex`\mathcal{L}(\theta) = \mathbb{E}_{t, x_0, \varepsilon}\!\left[\lVert \varepsilon - \varepsilon_\theta(\sqrt{\bar\alpha_t} x_0 + \sqrt{1 - \bar\alpha_t}\varepsilon, t) \rVert^2\right]` },
+      { label: "Bayes-optimal predictor", tex: tex`\varepsilon^*(x_t, t) = \mathbb{E}[\varepsilon \mid x_t] = -\sqrt{1 - \bar\alpha_t}\,\nabla \log p_t(x_t)` },
+    ],
+    steps: [
+      {
+        title: "Many origins hit the same x_t",
+        prompt: "Drag x_t between two data clusters at t = 0.5.",
+        observe: "Multiple clean points could have been corrupted into x_t, producing conflicting cyan noise arrows εᵢ.",
+      },
+      {
+        title: "MSE averages the conflict",
+        prompt: "Watch the amber arrow and dashed variance halo.",
+        observe: "The squared-error loss is minimised by the posterior average ε̂, leaving a nonzero irreducible variance whenever origins disagree.",
+      },
+    ],
+    assumptions: ["Exact Gaussian-mixture posterior responsibilities over the 2D dataset."],
+    references: [
+      { label: "Ho, Jain & Abbeel, Denoising Diffusion Probabilistic Models (2020)", href: "https://arxiv.org/abs/2006.11239" },
+    ],
   },
 ];

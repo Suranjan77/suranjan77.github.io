@@ -12,7 +12,7 @@ export const classicalMlLessons: readonly Lesson[] = [
     summary:
       "Linear regression minimises the total area of the squared residuals; the closed-form solution and gradient descent agree. Logistic regression squeezes the line through a sigmoid to output a probability and is scored by cross-entropy.",
     interaction: "Drag points and watch residuals drawn as real squares; switch to logistic, turn the weight vector and see the probability field.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["norms-and-projections", "gradients"],
     status: "live",
     phase: 4,
@@ -73,7 +73,7 @@ export const classicalMlLessons: readonly Lesson[] = [
     summary:
       "A flexible model can chase the noise in one sample. Resampling the data shows the spread of fits (variance) and their average error (bias); regularisation trades one for the other.",
     interaction: "Raise the polynomial degree to trace the train/test U-curve; resample to see twenty fits and their mean.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["regression", "lln-and-clt"],
     status: "live",
     phase: 4,
@@ -137,7 +137,7 @@ export const classicalMlLessons: readonly Lesson[] = [
     summary:
       "kNN labels a query by a vote among the k closest training points. Small k follows every wrinkle; large k smooths the boundary; the distance you choose changes who counts as a neighbour.",
     interaction: "Place a query, grow its k-ball and slide k to smooth the decision regions; switch between L1 and L2 distance.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["norms-and-projections"],
     status: "live",
     phase: 4,
@@ -199,7 +199,7 @@ export const classicalMlLessons: readonly Lesson[] = [
     summary:
       "An SVM chooses the boundary with the widest margin; only the points on the margin, the support vectors, decide it. A soft margin tolerates mistakes, and kernels bend the boundary without ever computing the curved features.",
     interaction: "Drag points while a real SMO solver keeps the margin live; slide C and switch between linear, polynomial and RBF kernels.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["norms-and-projections", "regression"],
     status: "live",
     phase: 4,
@@ -263,14 +263,39 @@ export const classicalMlLessons: readonly Lesson[] = [
     summary:
       "A tree splits the space with one axis-aligned question at a time, choosing the split that most reduces impurity. Each leaf is a box with a majority vote.",
     interaction: "Drag a split threshold and watch the impurity gain; grow the tree one split at a time beside its diagram.",
-    technique: "canvas",
+    technique: "webgl",
     prerequisites: ["entropy-cross-entropy-kl"],
-    status: "planned",
+    status: "live",
     phase: 4,
     inAI:
       "Gradient-boosted trees still win on tabular data; trees are used to explain and distil black-box models.",
     minutes: 7,
     tags: ["decision tree", "gini", "entropy", "information gain", "partition"],
+    maths: [
+      { label: "Gini impurity", tex: tex`G(S) = 1 - \sum_c p_c^2` },
+      { label: "Information gain", tex: tex`\Delta I = I(S) - \frac{|S_L|}{|S|} I(S_L) - \frac{|S_R|}{|S|} I(S_R)` },
+    ],
+    steps: [
+      {
+        title: "One guillotine cut",
+        prompt: "Slide Splits from 0 to 1.",
+        observe: "The first axis-aligned cut slices the plane where Gini impurity drops the most.",
+      },
+      {
+        title: "Pure stained-glass panes",
+        prompt: "Increase Splits up to 10.",
+        observe: "Mixed white-washed regions break into saturated single-class rectangles.",
+      },
+      {
+        title: "Gini vs Entropy",
+        prompt: "Toggle between Gini and Entropy.",
+        observe: "Both criteria agree on nearly all early splits, chasing purity in each leaf.",
+      },
+    ],
+    assumptions: ["Axis-aligned CART splits chosen greedily by maximum weighted impurity decrease."],
+    references: [
+      { label: "Breiman et al., Classification and Regression Trees (1984)", href: "https://doi.org/10.1201/9781315139470" },
+    ],
   },
   {
     slug: "random-forests",
@@ -280,14 +305,34 @@ export const classicalMlLessons: readonly Lesson[] = [
     question: "Why are many shaky trees better than one careful one?",
     summary:
       "Train each tree on a bootstrap sample with a random subset of features, then let them vote. Individual trees are noisy; their average is not, because their errors are only weakly correlated.",
-    interaction: "Watch bootstrap samples grow nine small trees, then slide the number of trees to see the vote steady.",
-    technique: "canvas",
+    interaction: "Watch bootstrap samples grow an ensemble of trees and slide the forest size to see the vote steady.",
+    technique: "webgl",
     prerequisites: ["decision-trees", "bias-variance-overfitting"],
-    status: "planned",
+    status: "live",
     phase: 4,
     inAI:
       "Ensembling, bagging and model averaging are everywhere: from ensembles of networks for uncertainty to dropout as an implicit ensemble.",
     minutes: 7,
     tags: ["random forest", "bagging", "bootstrap", "ensemble", "variance reduction"],
+    maths: [
+      { label: "Bagged vote", tex: tex`\hat p(c \mid x) = \frac{1}{B}\sum_{b=1}^{B} \mathbb{1}[T_b(x) = c]` },
+      { label: "Variance reduction", tex: tex`\operatorname{Var}(\bar T) = \rho\sigma^2 + \frac{1-\rho}{B}\sigma^2` },
+    ],
+    steps: [
+      {
+        title: "One shaky tree",
+        prompt: "Set Trees to 1.",
+        observe: "A single bootstrap tree draws rigid axis-aligned rectangles that jump when the data changes.",
+      },
+      {
+        title: "Consensus melts the corners",
+        prompt: "Slide Trees up to 24.",
+        observe: "Averaging many bootstrap trees smooths the jagged boxes into a calm probability field with soft uncertainty along boundaries.",
+      },
+    ],
+    assumptions: ["Each tree is grown on an independent bootstrap sample of size n using Gini splits."],
+    references: [
+      { label: "Breiman, Random Forests (2001)", href: "https://doi.org/10.1023/A:1010933404324" },
+    ],
   },
 ];
