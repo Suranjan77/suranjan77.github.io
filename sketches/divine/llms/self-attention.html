@@ -9,7 +9,7 @@
 <canvas id="c" tabindex="0" role="slider" aria-label="Selected word" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
 <details id="codex" hidden>
   <summary>Codex &middot; exact</summary>
-  Attention weights are a softmax of scaled dot products <code>q · k / sqrt(d)</code>, so they are positive and sum to one. The weights shown are GPT-2 small's, <span id="lh">layer 6, head 11</span> (named per sentence). Pulling a beam adds to its score before the softmax, and the others dim. Tag: exact (real weights).
+  Attention weights are a softmax of scaled dot products <code>q · k / sqrt(d)</code>, so they are positive and sum to one. The weights shown are GPT-2 small's (MIT licence), <span id="lh">layer 6, head 11</span> (named per sentence). Pulling a beam adds to its score before the softmax, and the others dim. Tag: exact (real weights).
 </details>
 <script type="module">
 import { createGL, head, prog, bindVAO, smoothstep } from '../kit/gl.js';
@@ -24,7 +24,8 @@ import { runPage } from '../kit/page.js';
 const { gl, canvas, coarse, reduced, maxPoint, params } = createGL('#c');
 const LPER = coarse ? 256 : 512, BPER = coarse ? 2048 : 3584, MAXW = 16;
 const glow = createGlow(gl, { coarse }), sky = createSky(gl);
-const X0 = 0.14, X1 = 0.86, SPARK_Y = 0.80;
+const narrow = innerWidth < innerHeight;
+const X0 = narrow ? 0.07 : 0.12, X1 = narrow ? 0.93 : 0.88, SPARK_Y = 0.80;
 const spark = createSpark(canvas, { axis: 'x', y: SPARK_Y, x0: X0, x1: X1 });
 const lens = createLens(canvas, { reduced });
 
@@ -133,23 +134,29 @@ let textVerts = 0;
 // ---------- layout (device px, centre origin, +y up) ----------
 const lamp = new Float32Array(MAXW * 2), stalk = new Float32Array(MAXW);
 let curW = 0, curH = 0, em = 20;
-function lampY(u, W, H) { const a = 2 * u - 1; return (0.5 - (0.62 - 0.045 * (1 - a * a))) * H; }
+function lampY(u, W, H) { const a = 2 * u - 1; return (0.5 - 0.55) * H + 0.045 * Math.min(W, H) * (1 - a * a); }
 function layout(W, H) {
   curW = W; curH = H; layoutDirty = false;
   em = Math.max(0.032 * Math.min(W, H), 11 * (glow.dpr || 1));
   const rowEnd = [], verts = [];
+  const stepX = n > 1 ? ((X1 - X0) * W) / (n - 1) : W;
+  const alt = stepX < 4.2 * em;
+  const yBase = (0.5 - 0.55) * H;
   for (let i = 0; i < n; i++) {
     const u = n > 1 ? i / (n - 1) : 0;
     const x = ((X0 + (X1 - X0) * u) - 0.5) * W, y = lampY(u, W, H);
     lamp[2 * i] = x; lamp[2 * i + 1] = y;
     const txt = S.tokens[i];
+    const sc = txt.length === 1 && /\W/.test(txt) ? 2.8 : 1;
     let wEm = 0; for (const ch of txt) wEm += adv[ch] ?? 0.5;
-    const half = wEm * em / 2 + 0.35 * em;
-    let r = 0; while ((rowEnd[r] ?? -1e9) > x - half) r++;
+    const half = (wEm * sc) * em / 2 + 0.40 * em;
+    let r = alt ? (i & 1) : 0;
+    if ((rowEnd[r] ?? -1e9) > x - half) {
+      r = 0; while ((rowEnd[r] ?? -1e9) > x - half) r++;
+    }
     rowEnd[r] = x + half;
-    const cy = y + 1.6 * em + r * 1.45 * em;
-    stalk[i] = cy - 0.7 * em - y;
-    const sc = txt.length === 1 && /W/.test(txt) ? 2.4 : 1;
+    const cy = yBase + 0.35 * (y - yBase) - 2.25 * em - r * 1.55 * em;
+    stalk[i] = cy + 0.65 * em - y;
     let pen = -wEm / 2;
     for (const ch of txt) {
       const k = ch.charCodeAt(0) - 32, a = adv[ch] ?? 0.5;
@@ -200,11 +207,12 @@ canvas.addEventListener('pointerdown', e => {
     const c = ctrl(j, sel, selPx, curH, curW);
     for (let k = 0; k <= 40; k++) {
       const q = bez(c[0], c[1], c[2], c[3], k / 40), d = Math.hypot(q[0] - px, q[1] - py);
-      if (d < bd - ((best === j) ? 0 : 0) && (d < bd - 4 * sx || (lastW[j] || 0) > (lastW[best] || 0))) { bd = d; best = j; }
+      if (d < bd && (d < bd - 4 * sx || (lastW[j] || 0) > (lastW[best] || 0))) { bd = d; best = j; }
     }
   }
   if (best === null) return;
   e.stopImmediatePropagation(); e.preventDefault();
+  canvas.focus({ preventScroll: true });
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   pullIdx = best; pullDown = true; pullY0 = e.clientY; pullStartD = pullD = pullT = 0;
   canvas.dataset.pull = e.pointerId;
@@ -220,7 +228,6 @@ canvas.addEventListener('pointerup', pullUp); canvas.addEventListener('pointerca
 // ---------- frame ----------
 const SKY_ARRIVAL = [0.14, 0.52, 1.05];
 const lc = new Float32Array(MAXW * 3), ls = new Float32Array(MAXW), wc = new Float32Array(MAXW * 3), wu = new Float32Array(MAXW), hueArr = new Float32Array(MAXW * 3), lampArr = new Float32Array(MAXW * 2);
-let time0 = 0;
 
 const sketch = runPage({
   spark, ready: () => ready,
@@ -231,7 +238,6 @@ const sketch = runPage({
     const p = spark.step(dt, { reduced, still: st });
     const snap = reduced || st;
     if (!ready) { glow.finish({ time }); return; }
-    const sel0 = selOf(p);
     if (layoutDirty || W !== curW || H !== curH) layout(W, H);
 
     // sentence swap through a dark beat
@@ -275,7 +281,6 @@ const sketch = runPage({
     // captions
     const isIt = sel === S.targetIndex;
     const ant = S.tokens[S.antecedentIndex];
-    say.say ? null : null;
     if (pullIdx >= 0 && Math.abs(pullD) > 0.15) say('pull');
     else if (isIt) say(sIdx === 0 ? 'Here, it looks back across the sentence to the lighthouse.' : `Here, it looks back across the sentence to the ${ant}.`);
     else if (everMoved || sel > 0) say('first');
@@ -312,4 +317,5 @@ const sketch = runPage({
   }
 });
 </script>
-</body></html>
+</body>
+</html>

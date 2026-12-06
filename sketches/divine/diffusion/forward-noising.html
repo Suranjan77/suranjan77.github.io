@@ -71,7 +71,8 @@ const x0Tex = tex2D(SIDE, SIDE, gl.RG32F, gl.RG, gl.FLOAT, x0Data, false);
 const eData = gaussianPairs(N, 20261206);
 const eTex = tex2D(SIDE, SIDE, gl.RG32F, gl.RG, gl.FLOAT, eData, false);
 
-// Schedules: t = 1 - p -> (a^2, lambda)
+// Schedules: t = (1 - p)^2.85 -> (a^2, lambda)
+const SCHED_POW = 2.85;
 const COS_F0 = Math.cos((0.008 / 1.008) * (Math.PI * 0.5)) ** 2;
 function alpha2Linear(t) {
   return Math.max(1e-5, Math.exp(-(0.1 * t + 9.95 * t * t)));
@@ -89,7 +90,7 @@ let sched = params.get('sched') === 'cos' ? 'cos' : 'lin';
 let schedMix = sched === 'cos' ? 1 : 0;
 
 function currentSchedule(p) {
-  const t = 1 - clamp01(p);
+  const t = Math.pow(1 - clamp01(p), SCHED_POW);
   const a2Lin = alpha2Linear(t), a2Cos = alpha2Cosine(t);
   const a2 = a2Lin + (a2Cos - a2Lin) * schedMix;
   const lambda = lambdaFromA2(a2);
@@ -127,6 +128,7 @@ function toggleSchedule(immediate = false) {
 }
 
 const spark = createSpark(canvas, {
+  y0: coarse ? 0.785 : 0.82,
   onDown() { introActive = false; userMovedSpark = true; }
 });
 if (reduced && !params.has('p') && !still) spark.set(1);
@@ -182,19 +184,20 @@ void main(){
   ivec2 tc=ivec2(id%SIDE, id/SIDE);
   vec2 x0=texelFetch(uX0,tc,0).xy;
   vec2 e=texelFetch(uE,tc,0).xy;
-  float a=sqrt(1./(1.+exp(-uLambda)));
-  float s=sqrt(1./(1.+exp(uLambda)));
+  float a2=1./(1.+exp(-uLambda));
+  float a=sqrt(a2);
+  float s=sqrt(1.-a2);
   vec2 pos=a*x0+s*e;
   float h1=rnd(id,0),h2=rnd(id,1),h3=rnd(id,2),h4=rnd(id,3),h5=rnd(id,4);
   float z=h1*2.-1.;
-  float foc=smoothstep(.50+.07*h3,.93+.04*h3,uP);
+  float foc=smoothstep(.90+.03*h3,.9995,a2);
   pos+=uDrift*(1.-foc)*.03*vec2(sin(uTime*.23+h4*6.283),cos(uTime*.19+h2*6.283));
   vec2 px=lens(pos,z,foc,uScale,uPar,uUnit);
   bool dust=length(x0)>1.03;
   float rF=9.+24.*h2*h2+16.*abs(z), rS=dust?(1.5+1.7*h5):(1.4+2.4*h5*h5);
   vec3 fogc=mix(vec3(.11,.14,.42),vec3(.36,.17,.55),h4);
   fogc=mix(fogc,vec3(.08,.36,.52),step(.93,h5)*.8);
-  float mg=smoothstep(.62,.95,uP+.10*(h3-.5));
+  float mg=smoothstep(.84,.996,a2+.03*(h3-.5));
   float tw=1.+.18*foc*sin(uTime*2.7+h1*60.);
   vec3 col=mix(fogc,glass(x0)*(dust?.45:1.),mg)*(.85+.3*h1)*tw;
   mote(px,foc,rF,rS,col);
@@ -206,7 +209,7 @@ const idsBuf = new Float32Array(TRAIL_CAP);
 const idsTex = tex2D(TRAIL_CAP, 1, gl.R32F, gl.RED, gl.FLOAT, idsBuf, false);
 const trailP = prog(head({ SIDE, SEGS: TRAIL_SEGS }) + PCG_GLSL + `
 uniform sampler2D uX0, uE, uIds;
-uniform float uPhi, uP, uA, uScale, uUnit;
+uniform float uPhi, uA2, uA, uScale, uUnit;
 uniform vec2 uRes, uPar;
 out vec4 vC;
 void main(){
@@ -221,7 +224,7 @@ void main(){
   vec2 pos=cos(phi)*x0+sin(phi)*e;
   float h1=rnd(id,0), h3=rnd(id,2);
   float z=h1*2.-1.;
-  float foc=smoothstep(.50+.07*h3,.93+.04*h3,uP);
+  float foc=smoothstep(.90+.03*h3,.9995,uA2);
   gl_Position=vec4((pos*uScale+uPar*z*(1.-foc)*uUnit*30.)/(uRes*.5),0.,1.);
   float frac=phi/1.5707963;
   vec3 col=mix(vec3(1.,.74,.32),vec3(.28,.38,1.),smoothstep(.15,.9,frac));
@@ -321,7 +324,7 @@ const sketch = runPage({
       bindTex(gl, 1, eTex, gl.TEXTURE_2D); gl.uniform1i(trailP.u('uE'), 1);
       bindTex(gl, 2, idsTex, gl.TEXTURE_2D); gl.uniform1i(trailP.u('uIds'), 2);
       gl.uniform1f(trailP.u('uPhi'), phi);
-      gl.uniform1f(trailP.u('uP'), pe);
+      gl.uniform1f(trailP.u('uA2'), a2);
       gl.uniform1f(trailP.u('uA'), trailA);
       gl.uniform1f(trailP.u('uScale'), scale);
       gl.uniform1f(trailP.u('uUnit'), unit);
@@ -330,11 +333,12 @@ const sketch = runPage({
       gl.drawArrays(gl.LINES, 0, trailCount * TRAIL_SEGS * 2);
     }
 
+    const foc = smoothstep(0.90, 0.9995, a2);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(moteP);
     bindTex(gl, 0, x0Tex, gl.TEXTURE_2D); gl.uniform1i(moteP.u('uX0'), 0);
     bindTex(gl, 1, eTex, gl.TEXTURE_2D); gl.uniform1i(moteP.u('uE'), 1);
-    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: fluxFor(pe) });
+    setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: fluxFor(foc, { lo: 0, hi: 1 }) });
     gl.uniform1f(moteP.u('uLambda'), lambda);
     gl.uniform1f(moteP.u('uP'), pe);
     gl.uniform1f(moteP.u('uTime'), reduced ? 0 : time);
@@ -345,7 +349,6 @@ const sketch = runPage({
 
     spark.draw(gl, { res, unit, time });
 
-    const foc = smoothstep(0.5, 0.95, pe);
     glow.finish({
       exposure: 1.0, bloom: 0.55 + 0.25 * foc, halation: 0.35,
       rays: 0.04 + 1.1 * foc * foc, grain: (reduced || isStill) ? 0 : 0.035, time

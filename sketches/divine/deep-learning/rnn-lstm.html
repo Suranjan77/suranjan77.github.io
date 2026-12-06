@@ -42,7 +42,7 @@ canvas.addEventListener('keydown', e => {
   }
 }, true);
 
-const spark = createSpark(canvas, { x: 0.93, y0: 0.84, y1: 0.24 });
+const spark = createSpark(canvas, { x: 0.93, y0: coarse ? 0.79 : 0.83, y1: 0.24 });
 
 let gate = params.has('gate') && !['0', 'false'].includes(params.get('gate'));
 let gateA = gate ? 1 : 0;
@@ -73,41 +73,132 @@ void main() {
   vec2 g = sqrt(-2. * log(h0)) * vec2(cos(TAU * h1), sin(TAU * h1));
   g = clamp(g, -2.2, 2.2);
 
-  // lantern in local coordinates (s = 1): body, cap, hanger, and the mirror frame / rail bar
+  float fk = float(k);
+  float zk = 1. + 0.35 * fk, s = 1. / zk;
+  float sNext = 1. / (1. + 0.35 * (fk + 1.));
+  float ds = s - sNext;
+  const float ds0 = 1. - 1. / 1.35;
+
+  float sc = min(0.80, 0.72 * uHalfW);
+  float scR = sc / 0.80;
+  float HX = min(1.24, 0.78 * uHalfW), HY = 0.66;
+  vec2 vp = vec2(0., 0.06);
+  vec2 lamp = vec2(row == 0 ? -0.49 * uHalfW : 0.49 * uHalfW, -0.09);
+
+  // Keep foreground lanterns crisp (high foc at k = 0) with gentle softening in deep distance.
+  float foc = mix(0.94, 0.78, smoothstep(8., 48., fk));
+
+  // Local lantern coordinates & structural role
   vec2 loc; float w; vec3 col; float kind;
-  vec2 c = vec2(0.);
-  float sc = 0.8;
-  if (t < 0.60)      { kind = 0.; loc = c + sc * vec2(0.085, 0.130) * g; w = 1.0; col = vec3(1.0, 0.80, 0.50); }
-  else if (t < 0.70) { kind = 1.; float x = (h2 - .5) * 0.10; loc = c + sc * vec2(x, 0.18 + 0.03 * (1. - x * x / 0.0025)); w = 0.8; col = vec3(1.0, 0.90, 0.70); }
-  else if (t < 0.80) { kind = 2.; loc = row == 0 ? c + vec2(0.07 * (h2 - .5) * (1. + 4. * h3), -0.17 - 0.06 * h3) : c + sc * vec2((h2 - .5) * 0.004, 0.19 + 0.20 * h3); w = row == 0 ? 0.5 : 0.4; col = vec3(0.9, 0.70, 0.50); }
-  else if (row == 0) {
-    kind = 3.; float f = (t - 0.80) / 0.20, q = fract(f) * 4.;      // the mirror frame, a rectangle
-    const float HX = 1.25, HY = 0.78;
+  if (t < 0.22) {
+    kind = 0.;
+    loc = sc * vec2(0.022, 0.042) * g;
+    w = 1.20;
+    col = vec3(1.0, 0.90, 0.60);
+  } else if (t < 0.48) {
+    kind = 1.;
+    float rad = pow(h3, 0.55), ang = TAU * h1;
+    loc = sc * vec2(0.052 * rad * cos(ang), 0.112 * rad * sin(ang)) + sc * 0.005 * g;
+    w = 0.90 * (0.65 + 0.55 * rad);
+    col = vec3(1.0, 0.62, 0.22);
+  } else if (t < 0.55) {
+    kind = 2.;
+    float x = (h2 - 0.5) * 0.095;
+    if (t < 0.515) {
+      float xn = x / 0.048;
+      loc = sc * vec2(x, 0.125 + 0.026 * (1. - xn * xn));
+      w = 0.85;
+      col = vec3(1.0, 0.82, 0.48);
+    } else {
+      loc = sc * vec2(x * 0.82, -0.115 + 0.003 * g.y);
+      w = 0.70;
+      col = vec3(1.0, 0.74, 0.36);
+    }
+  } else if (t < 0.60) {
+    kind = 2.;
+    if (row == 0) {
+      loc = sc * vec2(0.040 * g.x, -0.15 - 0.07 * h3);
+      w = 0.35;
+      col = vec3(0.95, 0.66, 0.32);
+    } else {
+      loc = sc * vec2((h2 - 0.5) * 0.005, 0.150 + 0.090 * h3);
+      w = 0.65;
+      col = vec3(0.56, 0.46, 1.12);
+    }
+  } else if (row == 0) {
+    kind = 3.;
+    float f = (t - 0.60) / 0.40, q = fract(f) * 4.;
     float e = floor(q), u = fract(q);
     loc = e < 1. ? vec2(mix(-HX, HX, u), HY) : e < 2. ? vec2(HX, mix(HY, -HY, u)) : e < 3. ? vec2(mix(HX, -HX, u), -HY) : vec2(-HX, mix(-HY, HY, u));
-    w = 1.2 * pow(1. / (1. + 0.35 * float(k)), 1.0); col = vec3(0.30, 0.34, 0.95);
+    loc += 0.0012 * g;
+    w = 2.6;
+    col = vec3(0.28, 0.34, 0.72);
+    foc = mix(0.62, 0.62, smoothstep(8., 48., fk));
   } else {
-    kind = 3.; loc = vec2(c.x + (h2 - .5) * 0.34, c.y - 0.20 + 0.004 * g.y); w = 1.0; col = vec3(0.60, 0.50, 1.15);
+    kind = 4.;
+    loc = vec2(0., sc * 0.24 + 0.003 * g.y);
+    w = 0.42;
+    col = vec3(0.46, 0.36, 1.08);
   }
-  if (row == 1) { if (kind < 3.) col = vec3(0.42, 0.33, 1.06); w *= uGateA; }
 
-  // one-point perspective toward the vanishing point
-  float zk = 1. + 0.35 * float(k), s = 1. / zk;
-  vec2 vp = vec2(0., 0.06);
-  vec2 lamp = vec2(row == 0 ? -0.55 * uHalfW : 0.55 * uHalfW, -0.15);
-  bool frame = kind == 3. && row == 0;
-  vec2 pos = vp + s * (loc + (frame ? vec2(0.) : lamp)) + uPar * 0.10 * s;
-  pos += uMotion * 0.003 * s * vec2(sin(uTime * 0.7 + h2 * TAU), cos(uTime * 0.6 + h3 * TAU));
+  if (row == 1 && kind < 3.5) {
+    col = kind < 0.5 ? vec3(0.68, 0.58, 1.18) : vec3(0.42, 0.33, 1.06);
+  }
+  if (row == 1) w *= uGateA;
 
-  // brightness r^k (clamped so it stays inside half float; the tone map does the rest);
-  // the protected rail is always 1
-  float b = row == 0 ? min(pow(uR, float(k)), 60.) : 1.;
-  float flick = 1. - uMotion * 0.06 * (0.5 + 0.5 * sin(uTime * 1.3 + float(k) * 0.7));
-  float gain = 0.22 * w * s * b * flick;
+  // One-point perspective & sprite radii
+  float sUse = kind == 4. ? mix(s, sNext, h2) : s;
+  bool isFrame = kind == 3. && row == 0;
+  vec2 pos = vp + sUse * (loc + (isFrame ? vec2(0.) : lamp)) + uPar * 0.10 * sUse;
+  pos += uMotion * 0.003 * sUse * vec2(sin(uTime * 0.7 + h2 * TAU), cos(uTime * 0.6 + h3 * TAU));
 
-  float foc = mix(0.30, 0.95, smoothstep(0., 5., float(k)));
-  float rS = 0.9 + 1.5 * sqrt(s);
-  mote(pos * uScale, foc, 3. + 8. * s, rS, col * gain);
+  float rF, rS;
+  if (isFrame) {
+    rS = 1.2 + 5.8 * s;
+    rF = 2.2 + 7.2 * s;
+  } else if (kind == 4.) {
+    rS = 1.0 + 1.2 * sqrt(s);
+    rF = 2.0 + 2.5 * s;
+  } else {
+    rS = 1.15 + 2.10 * s;
+    rF = 2.4 + 3.4 * s;
+  }
+
+  // Compensate 1/z^2 perspective shrinking and corridor crowding near vp so r = 1 reads even.
+  float ru = mix(rF, rS, foc);
+  float moteW = 2.0 * ru / 396.0;
+  float comp;
+  if (isFrame) {
+    float ru0 = mix(9.4, 7.0, 0.62);
+    float moteF0 = 2.0 * ru0 / 396.0;
+    float dPerp = HY * ds;
+    float dPerp0 = HY * ds0;
+    float area = (s + 0.006) * min(dPerp, moteW);
+    float area0 = 1.006 * min(dPerp0, moteF0);
+    comp = area / area0;
+  } else if (kind == 4.) {
+    float ru0 = mix(4.5, 2.2, 0.94);
+    comp = (ds / ds0) * (ru / ru0);
+  } else {
+    float ru0 = mix(5.8, 3.25, 0.94);
+    float moteW0 = 2.0 * ru0 / 396.0;
+    float W0 = 0.104 * scR, H0 = 0.224 * scR;
+    float dx = abs(lamp.x) * ds;
+    float dx0 = abs(lamp.x) * ds0;
+    float effW = min(dx, W0 * s + moteW);
+    float effH = H0 * s + moteW;
+    float effW0 = min(dx0, W0 + moteW0);
+    float effH0 = H0 + moteW0;
+    comp = (effW * effH) / (effW0 * effH0);
+  }
+
+  // Brightness r^k (clamped inside half-float headroom; tone map clips to white-gold);
+  // the protected rail is always 1.
+  float b = row == 0 ? min(pow(uR, fk), 60.) : 1.;
+  float flick = 1. - uMotion * 0.05 * (0.5 + 0.5 * sin(uTime * 1.3 + fk * 0.7));
+  float gain = w * comp * b * flick;
+
+  mote(pos * uScale, foc, rF, rS, col * gain);
 }`, MOTE_FS);
 
 runPage({
@@ -130,13 +221,24 @@ runPage({
     sky.draw({ p: 0, time, unit, res, horizon: 0, night: [[0.0035, 0.005, 0.026], [0.0, 0.002, 0.014]] });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(moteP);
     setMoteUniforms(gl, moteP, { res, unit, maxPoint, flux: 1.0 });
+    const rawHalfW = res[0] / (2 * scale);
+    const halfW = res[0] < res[1] ? rawHalfW * 0.70 : rawHalfW;
     gl.uniform1f(moteP.u('uR'), r); gl.uniform1f(moteP.u('uTime'), time);
     gl.uniform1f(moteP.u('uScale'), scale); gl.uniform2f(moteP.u('uPar'), par[0], par[1]);
     gl.uniform1f(moteP.u('uMotion'), (reduced || still) ? 0 : 1);
-    gl.uniform1f(moteP.u('uGateA'), gateA); gl.uniform1f(moteP.u('uHalfW'), res[0] / (2 * scale));
+    gl.uniform1f(moteP.u('uGateA'), gateA); gl.uniform1f(moteP.u('uHalfW'), halfW);
     gl.drawArrays(gl.POINTS, 0, gateA > 0 ? 2 * ROW : ROW);
     spark.draw(gl, { res, unit, time });
-    glow.finish({ bloom: 0.6, rays: 0.05, raysCentre: [0.5, 0.5 + 0.06 * 0.44 * Math.min(res[0], res[1]) / res[1]], grain: (reduced || still) ? 0 : 0.035, time });
+    const blow = smoothstep(1.02, 1.20, r);
+    glow.finish({
+      bloom: 0.56 + 0.06 * blow,
+      halation: 0.35,
+      halationColor: [1.0, 0.56, 0.18],
+      rays: 0.04 + 0.14 * blow * blow,
+      raysCentre: [0.5, 0.5 + 0.06 * 0.44 * Math.min(res[0], res[1]) / res[1]],
+      grain: (reduced || still) ? 0 : 0.035,
+      time
+    });
   }
 });
 </script>

@@ -87,7 +87,7 @@ export const diffusionLessons: readonly Lesson[] = [
     question: "How does static turn into a picture?",
     summary:
       "Start from pure noise and repeatedly step along the score while lowering the noise level. Stochastic samplers add fresh noise each step; deterministic ones follow a smooth path, and can take far fewer steps.",
-    interaction: "Release thousands of particles as noise and watch DDPM or DDIM carry them to the data; change the number of steps.",
+    interaction: "Lift the spark to run 65,000 grains of static backwards into a rose window; drag the bead to choose how many sampling steps, and press D for fresh noise.",
     technique: "webgl",
     prerequisites: ["score-and-denoising"],
     status: "live",
@@ -102,11 +102,11 @@ export const diffusionLessons: readonly Lesson[] = [
       { label: "DDPM step", tex: tex`x_s = \sqrt{\bar\alpha_s}\,\hat x_0 + \sqrt{1-\bar\alpha_s-\sigma^2}\,\hat\varepsilon + \sigma z` },
     ],
     steps: [
-      { title: 'Start from static', prompt: 'Look at the particles, then press Sample from noise.', observe: 'Every particle begins as a draw from a standard Gaussian, with no trace of the data.' },
-      { title: 'Follow the score down', prompt: 'Watch a 50-step DDIM run to the end.', observe: "At each step the particles move towards the denoiser's guess while the noise level drops, and the shapes condense out of the fog." },
-      { title: 'DDPM adds fresh noise', prompt: 'Switch to DDPM with 100 steps and sample again.', observe: 'The tracked paths jitter because each step adds new noise. The samples still land on the data, in the right proportions.' },
-      { title: 'Too few steps', prompt: 'Set DDPM to 5 steps.', observe: 'Big steps average over too much: samples come out smeared between the shapes.' },
-      { title: 'A deterministic shortcut', prompt: 'Switch to DDIM with 5 steps.', observe: 'DDIM follows a smooth path and gets close to the data in a handful of steps. This is why fast samplers are deterministic.' },
+      { title: 'Start from static', prompt: 'Look at the field with the spark at the bottom.', observe: 'Every grain begins as a draw from a standard Gaussian, out of focus, with no trace of the picture.' },
+      { title: 'Follow the flow home', prompt: 'Lift the spark all the way up, then hover the window to follow grains home.', observe: 'The exact probability-flow ODE carries every grain to its pane: nothing is added, the static was always heading here.' },
+      { title: 'Too few steps', prompt: 'Drag the bead on the left down to one step (or press [).', observe: 'One big step can only jump to the best guess, which is the average of where a grain might go: the window collapses to a blur.' },
+      { title: 'A few more steps', prompt: 'Raise the bead to about eight steps.', observe: 'Each step re-guesses from closer in, and the panes come back. Deterministic DDIM gets close in a handful of steps.' },
+      { title: 'DDPM adds fresh noise', prompt: 'Press D to switch the sampler to DDPM.', observe: 'Fresh noise at every step makes the grains wander, and they still arrive in the right proportions.' },
     ],
     assumptions: [
       "Particles use the exact score of the noisy mixture, so all blur comes from the sampler's step size.",

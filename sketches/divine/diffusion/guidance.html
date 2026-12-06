@@ -16,10 +16,10 @@
 <div id="nogl" hidden>This piece needs WebGL 2 with float render targets.</div>
 <details id="codex" hidden>
   <summary>Codex · exact</summary>
-  <div>Guidance follows <code>s_c + w (s_c - s_u)</code>. At <code>w = 0</code> it samples the true conditional. Above zero it also pushes away from what the other picture explains, which sharpens the result and narrows it: it no longer samples any of the pictures' own distributions.</div>
+  <div>Guidance follows <code>s_c + w (s_c - s_u)</code>. At <code>w = 0</code> it samples the true conditional. Above zero it also pushes away from what the other picture explains, which sharpens the result and narrows it: it no longer samples any of the pictures' own distributions. Tag: exact.</div>
 </details>
 <script type="module">
-import { FS_VS, createGL, head, prog, tex2D, target, bindTex, drawFS, mulberry, gaussianPairs, clamp01, smoothstep } from '../kit/gl.js';
+import { FS_VS, createGL, head, prog, tex2D, target, bindTex, bindVAO, drawFS, mulberry, gaussianPairs, clamp01, smoothstep } from '../kit/gl.js';
 import { createGlow } from '../kit/glow.js';
 import { createSky } from '../kit/sky.js';
 import { MOTE_LIB, MOTE_FS, fluxFor, setMoteUniforms } from '../kit/motes.js';
@@ -65,11 +65,13 @@ function buildCrescentComps() {
 
 const roseComps = buildRoseComps();
 const crescentComps = buildCrescentComps();
-const K = roseComps.length + crescentComps.length;
+const dustShared = roseComps.filter(c => Math.hypot(c[0], c[1]) > 1.03);
+const K = roseComps.length + crescentComps.length + dustShared.length;
 const TEX_W = Math.max(2048, 1 << Math.ceil(Math.log2(K)));
 
 let sumRose = 0; roseComps.forEach(c => sumRose += c[2]);
 let sumCres = 0; crescentComps.forEach(c => sumCres += c[2]);
+let sumDust = 0; dustShared.forEach(c => sumDust += c[2]);
 
 const compData = new Float32Array(TEX_W * 4);
 roseComps.forEach((c, i) => {
@@ -82,8 +84,15 @@ crescentComps.forEach((c, i) => {
   const idx = roseComps.length + i;
   compData[idx * 4] = c[0];
   compData[idx * 4 + 1] = c[1];
-  compData[idx * 4 + 2] = Math.log(0.5 * c[2] / sumCres);
+  compData[idx * 4 + 2] = Math.log(0.5 * c[2] * 0.87 / sumCres);
   compData[idx * 4 + 3] = 1.0;
+});
+dustShared.forEach((c, i) => {
+  const idx = roseComps.length + crescentComps.length + i;
+  compData[idx * 4] = c[0];
+  compData[idx * 4 + 1] = c[1];
+  compData[idx * 4 + 2] = Math.log(0.5 * c[2] * 0.13 / sumDust);
+  compData[idx * 4 + 3] = 2.0;
 });
 const compsTex = tex2D(TEX_W, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, compData, false);
 
@@ -124,7 +133,6 @@ vec2 drift(vec2 x, float t){
   float a=alpha(t); float v=a*a*uS0*uS0+(1.-a*a); float inv2v=0.5/v;
   float mxU=0., ZU=0.; vec2 accU=vec2(0.); bool hasU=false;
   float mxC=0., ZC=0.; vec2 accC=vec2(0.); bool hasC=false;
-  float tgt=float(uTarget);
   for(int k=0;k<uK;k++){
     vec4 c=texelFetch(uComps,ivec2(k,0),0);
     vec2 mu=a*c.xy; vec2 d=x-mu;
@@ -132,7 +140,8 @@ vec2 drift(vec2 x, float t){
     if(!hasU){ mxU=lg; ZU=1.; accU=mu-x; hasU=true; }
     else if(lg>mxU){ float sc=exp(mxU-lg); ZU=ZU*sc+1.; accU=accU*sc+(mu-x); mxU=lg; }
     else { float e=exp(lg-mxU); ZU+=e; accU+=e*(mu-x); }
-    if(abs(c.w-tgt)<0.5){
+    bool inTgt=(uTarget==0)?(c.w<0.5):(c.w>=0.5);
+    if(inTgt){
       if(!hasC){ mxC=lg; ZC=1.; accC=mu-x; hasC=true; }
       else if(lg>mxC){ float sc=exp(mxC-lg); ZC=ZC*sc+1.; accC=accC*sc+(mu-x); mxC=lg; }
       else { float e=exp(lg-mxC); ZC+=e; accC+=e*(mu-x); }
@@ -152,9 +161,13 @@ const classTargets = [
 const snapTarget = target(gl, SIDE, SIDE, { ifmt: gl.RGBA32F, fmt: gl.RGBA, type: gl.FLOAT, linear: false });
 
 const classP = prog(gl, FS_VS, head() + `in vec2 vUv;
-uniform sampler2DArray uAtlas; uniform sampler2D uComps; uniform int uK, uSlices; uniform float uS0;
+uniform sampler2DArray uAtlas; uniform sampler2D uComps; uniform int uK, uSlices, uTarget; uniform float uS0, uGuidance;
 out vec4 o;
 void main(){
+  if(uGuidance>=-0.05){
+    o=vec4(float(uTarget),0.,0.,1.);
+    return;
+  }
   ivec2 c=ivec2(gl_FragCoord.xy);
   vec2 fin=texelFetch(uAtlas,ivec3(c,uSlices-1),0).rg;
   float inv2v=0.5/(uS0*uS0);
@@ -162,6 +175,7 @@ void main(){
   float mxM=0., sumM=0.; bool hasM=false;
   for(int k=0;k<uK;k++){
     vec4 cp=texelFetch(uComps,ivec2(k,0),0);
+    if(cp.w>1.5) continue;
     vec2 d=fin-cp.xy;
     float lg=-dot(d,d)*inv2v+cp.z;
     if(cp.w<0.5){
@@ -174,8 +188,12 @@ void main(){
       else { sumM+=exp(lg-mxM); }
     }
   }
-  float logR=mxR+log(max(sumR,1e-30));
-  float logM=mxM+log(max(sumM,1e-30));
+  float wtT=max(1e-4, 1.+0.5*uGuidance);
+  float wtO=max(1e-4, -0.5*uGuidance);
+  float wR=(uTarget==0)?wtT:wtO;
+  float wM=(uTarget==1)?wtT:wtO;
+  float logR=mxR+log(max(sumR,1e-30))+log(wR);
+  float logM=mxM+log(max(sumM,1e-30))+log(wM);
   o=vec4(logM>logR?1.0:0.0,0.,0.,1.);
 }`);
 
@@ -207,7 +225,9 @@ function runClassify() {
   gl.uniform1i(classP.u('uComps'), 1);
   gl.uniform1i(classP.u('uK'), K);
   gl.uniform1i(classP.u('uSlices'), atlas.slices);
+  gl.uniform1i(classP.u('uTarget'), solvedTarget);
   gl.uniform1f(classP.u('uS0'), S0);
+  gl.uniform1f(classP.u('uGuidance'), wOfQ(solvedQ));
   drawFS(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   dispClassIdx = writeIdx;
@@ -298,6 +318,10 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.key === '[' || e.key === ']') {
+    if (e.target !== canvas) {
+      e.preventDefault();
+      bead.pT = clamp01(bead.pT + (e.key === ']' ? 0.04 : -0.04));
+    }
     syncBeadAria(bead.pT);
     scheduleBeadResolve();
   } else if (e.key === '{' || e.key === '}' || (e.shiftKey && (e.code === 'BracketLeft' || e.code === 'BracketRight'))) {
@@ -350,16 +374,34 @@ void main(){
   float foc=smoothstep(.50+.07*h3,.93+.04*h3,uP);
   pos+=uDrift*(1.-foc)*.03*vec2(sin(uTime*.23+h4*6.283),cos(uTime*.19+h2*6.283));
   vec2 px=lens(pos,z,foc,uScale,uPar,uUnit);
-  bool dust=(isMoon<0.5)&&(length(fin)>1.03);
+  bool dust=length(fin)>1.03;
   float rF=9.+24.*h2*h2+16.*abs(z), rS=dust?(1.5+1.7*h5):(1.4+2.4*h5*h5);
   vec3 fogc=mix(vec3(.11,.14,.42),vec3(.36,.17,.55),h4);
   fogc=mix(fogc,vec3(.08,.36,.52),step(.93,h5)*.8);
   float mg=smoothstep(.62,.95,uP+.10*(h3-.5));
   float tw=1.+.18*foc*sin(uTime*2.7+h1*60.);
-  vec3 finalCol=mix(glass(fin)*(dust?.45:1.),vec3(.78,.86,1.),isMoon);
+  vec3 finalCol=mix(glass(fin),vec3(.78,.86,1.),isMoon)*(dust?.45:1.);
   vec3 col=mix(fogc,finalCol,mg)*(.85+.3*h1)*tw;
   mote(px,foc,rF,rS,col);
 }`, MOTE_FS);
+
+const beadP = prog(gl, head() + `uniform vec2 uCenter, uRes; uniform float uHalf; out vec2 vQ;
+void main(){
+  vec2 q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1))*2.-1.;
+  vQ=q;
+  gl_Position=vec4(((uCenter+q*uHalf)/uRes)*2.-1.,0.,1.);
+}`, head() + `in vec2 vQ; uniform float uI, uStretch, uTime; out vec4 o;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){
+  vec2 q=vQ, qs=vec2(q.x, q.y/(1.+uStretch));
+  float r=length(qs), core=exp(-r*r*1100.)*9., halo=.42/(1.+r*r*260.)+.055*exp(-r*r*18.);
+  float star=exp(-abs(q.x)*60.)*exp(-abs(q.y)*5.)+exp(-abs(q.y)*60.)*exp(-abs(q.x)*5.);
+  float env=(1.-smoothstep(.70,1.,max(abs(q.x),abs(q.y))))*(.93+.07*sin(uTime*2.3));
+  vec3 hdr=vec3(1.,.87,.62)*(core+halo+star*.55)*uI*env;
+  vec3 ac=max(aces(hdr),vec3(0.));
+  vec3 srgb=(ac.r+ac.g+ac.b>1e-5)?pow(ac,vec3(1./2.2)):vec3(0.);
+  o=vec4(srgb,1.);
+}`);
 
 const sketch = runPage({
   spark,
@@ -441,13 +483,29 @@ const sketch = runPage({
     gl.drawArrays(gl.POINTS, 0, N);
 
     spark.draw(gl, { res, unit, time: mTime, dim: atlas.ready > 2 || showingSnap ? 1 : 0.35 });
-    bead.draw(gl, { res, unit, time: mTime, size: 64 });
 
     const foc = smoothstep(.5, .95, dispP);
+    const hasMoon = solvedTarget === 1 || wCur < -0.1;
+    const highW = Math.max(0, wCur - 0.2);
+    const rayGain = hasMoon ? 0.25 : 0.72 / (1 + 0.36 * highW);
+    const rayLen = hasMoon ? 0.72 : (highW > 0.5 ? 0.70 : 0.80);
     glow.finish({
-      exposure: 1.0, bloom: .55 + .25 * foc, halation: .35,
-      rays: .04 + 1.1 * foc * foc, grain: (reduced || still) ? 0 : .035, time
+      exposure: 1.0, bloom: .56 + .26 * foc, halation: .35,
+      rays: .04 + rayGain * foc * foc, raysLength: rayLen,
+      grain: (reduced || still) ? 0 : .035, time
     });
+
+    bindVAO(gl);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+    gl.useProgram(beadP);
+    gl.uniform2f(beadP.u('uCenter'), bead.x * res[0], (1 - bead.y) * res[1]);
+    gl.uniform2f(beadP.u('uRes'), res[0], res[1]);
+    gl.uniform1f(beadP.u('uHalf'), 64 * unit);
+    gl.uniform1f(beadP.u('uI'), 0.5 * (bead.dragging ? 1.25 : 1));
+    gl.uniform1f(beadP.u('uStretch'), Math.min(1.8, Math.abs(bead.v) * 0.55));
+    gl.uniform1f(beadP.u('uTime'), mTime);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 });
 

@@ -42,7 +42,7 @@ export default function LessonHud({ slug, title, question, breadcrumb, codex, st
 
   return (
     <LessonContext.Provider value={context}>
-      <div className="hud-frame" data-scene-ready={ready ? "true" : undefined}>
+      <div className="hud-frame" data-scene-ready={ready ? "true" : undefined} data-projector={projector ? "" : undefined}>
         <header className="site-chrome [grid-area:title] hud-panel self-start p-4">
           {breadcrumb}
           <h1 className="mt-3 font-display text-[clamp(1.7rem,2.6vw,2.4rem)] leading-none tracking-tight text-balance">{title}</h1>
@@ -68,7 +68,7 @@ export default function LessonHud({ slug, title, question, breadcrumb, codex, st
           <section aria-label="Observation log" className="[grid-area:steps] hud-panel self-end p-4">
             <div className="flex items-center justify-between gap-3">
               <p className="instrument-label">
-                Observation {pad(step + 1)} <span className="text-ink-faint/60">/ {pad(steps.length)}</span>
+                Step {step + 1} of {steps.length}
               </p>
               <div className="flex gap-1" role="group" aria-label="Observations">
                 {steps.map((s, i) => (
