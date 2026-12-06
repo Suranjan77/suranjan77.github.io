@@ -3,7 +3,8 @@
 Read [docs/worlds-work.md](../../../docs/worlds-work.md) first. These
 packages make the real data that some chapters show. They write only under
 `sketches/divine/data/`. Every script is plain Node (ES modules, no
-dependencies), deterministic from its seeds, and re-runnable:
+dependencies) except X3's, which are Python in the prepared environment;
+all are deterministic from their seeds and re-runnable:
 `node sketches/divine/data/<script>.mjs` regenerates its outputs exactly.
 Each output file is under 2 MB unless stated. The self-check for a data
 package is its own `--check` mode (below) instead of screenshots.
@@ -61,35 +62,68 @@ Unblocks N6, N7 and T6.
 
 ## X2
 
-**GloVe word vectors, cut down.** **Blocked: needs the user's OK to download**
-`glove.6B.zip` (about 822 MB) from Stanford NLP. Unblocks T2.
+**GloVe word vectors, cut down.** Ready: the user allowed the download on
+6 December 2026, and it is done. Unblocks T2.
 
-- Once allowed: download into a fresh empty directory outside the repo
-  (the scratchpad), read only `glove.6B.50d.txt`, check the licence text
-  (Open Data Commons Public Domain Dedication and License) and quote its
-  name in the report.
+- The source is already on disk, git-ignored:
+  `sketches/divine/data/.cache/glove/glove.6B.zip` (862,182,613 bytes, from
+  `https://downloads.cs.stanford.edu/nlp/data/glove.6B.zip`; the
+  `nlp.stanford.edu` host did not answer; SHA-256
+  `617afb2fe6cbd085c235baf7a465b96f4112bd7f7ccb2b2cbd649fed9cbcf2fb`) and the
+  extracted `glove.6B.50d.txt` beside it (171,350,079 bytes, 400,000 lines,
+  one word and 50 floats per line, space-separated, in frequency order:
+  `the`, `,`, `.` first). Do not download it again. If it is missing, stop
+  and report. There is no `unzip` on this machine; Python's `zipfile`
+  extracts it.
+- Checked on the raw vectors: cosine of `king` and `queen` 0.784; cosine of
+  `king - man + woman` with `queen` 0.861.
+- Licence: the GloVe vectors are released under the Open Data Commons Public
+  Domain Dedication and License (PDDL) by Stanford NLP; name it in the
+  report and in T2's codex.
+- Script: `data/build-glove.mjs` (plain Node, streaming the text file line by
+  line).
 - Keep the 3,000 most frequent words that are alphabetic and at least two
   letters (the file is in frequency order), plus `king`, `queen`, `man`,
   `woman` if not already in.
 - Write `data/glove-3k.bin` (Float32, 3,000 × 50, L2-normalised),
   `data/glove-3k.json` (the words, and the 3D projection by the top three
-  principal components, computed in the script).
+  principal components, computed in the script by power iteration on the
+  50 × 50 covariance).
 - `--check`: the nearest word to `king - man + woman` (excluding the three)
   is printed; cosine of `king` and `queen` printed.
 
 ## X3
 
-**Real model data: attention, logit lens, continuations.** **Blocked: needs
-the user's decision on tooling.** Unblocks T3, T5 and T7.
+**Real model data: attention, logit lens, continuations.** Ready: the
+environment is set up. Unblocks T3, T5 and T7.
 
-Running GPT-2 small (124M parameters, OpenAI's MIT-style licence: check the
-text) needs either Python with `torch` and `transformers` installed, or
-`@huggingface/transformers` (Transformers.js) in Node with the ONNX weights
-(which must expose attentions and hidden states). Both are installs and a
-download of about 500 MB. The user chooses; the agent does not install
-anything until then.
+- **Environment** (already built; do not install anything else):
+  `sketches/divine/data/.venv` (git-ignored) with CPU torch 2.15,
+  transformers 5.26 and numpy 2.5, pinned in `data/requirements.txt`. Run
+  scripts with `sketches/divine/data/.venv/Scripts/python.exe -I <script>`.
+  GPT-2 small is in the Hugging Face cache (`~/.cache/huggingface/hub`,
+  526 MB, model `openai-community/gpt2`, alias `gpt2`); loading takes about
+  15 s on this machine. Set `HF_HUB_DISABLE_SYMLINKS_WARNING=1` to silence a
+  harmless Windows warning.
+- **Licence:** the model card lists MIT. Name it in the report and in the
+  codex of each chapter that uses the data.
+- **Load it as** `GPT2LMHeadModel.from_pretrained("gpt2", attn_implementation="eager")`
+  (the eager kernel is what returns attention weights) and call it with
+  `output_attentions=True, output_hidden_states=True`. There are 12 layers,
+  12 heads, and 13 hidden states (the embedding, then one per layer).
+- **The logit-lens gotcha, checked:** in this library the last hidden state,
+  `hidden_states[12]`, **already has the final layer norm applied**. For
+  layers 0 to 11 apply `transformer.ln_f` and then `lm_head`; for layer 12
+  apply `lm_head` only. Applying `ln_f` twice corrupts the last layer.
+- **Checked facts:** T3's sentence tokenises to
+  `The | lighthouse | keeper | said | that | she | would | light | it | at | dusk | .`;
+  the head with the largest attention from `it` to `lighthouse` is layer 5,
+  head 10, weight 0.776 (layers and heads counted from 0).
+- Scripts in Python under `data/x3/` (the one exception to plain Node, since
+  the model runs there), each deterministic (`torch.manual_seed(0)`, greedy or
+  seeded sampling).
 
-Outputs, once unblocked:
+Outputs:
 - `data/gpt2-attention.json`: three sentences (T3's first, and two of the
   agent's choosing that show a clear long-range attention), tokens, and for
   each sentence the one head (layer, head) whose attention from the target

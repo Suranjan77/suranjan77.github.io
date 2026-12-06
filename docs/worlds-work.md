@@ -21,8 +21,8 @@ they never touch the same files.
 | --- | --- | --- | --- | --- |
 | K0 | The kit, with Refocus rebuilt on it at parity | [K0](../sketches/divine/specs/K0-kit.md) | `sketches/divine/kit/`, `sketches/divine/refocus-kit.html`, `sketches/divine/index.html` | none |
 | X1 | Node training toolkit and the small trained models | [data](../sketches/divine/specs/data.md#x1) | `sketches/divine/data/train/`, `sketches/divine/data/*.json` | none |
-| X2 | GloVe word vectors, cut down | [data](../sketches/divine/specs/data.md#x2) | `sketches/divine/data/glove-*.bin` | **blocked: needs the user's OK to download** |
-| X3 | Real model data: attention, logit lens, continuations | [data](../sketches/divine/specs/data.md#x3) | `sketches/divine/data/gpt2-*.json` | **blocked: needs the user's decision on tooling** |
+| X2 | GloVe word vectors, cut down | [data](../sketches/divine/specs/data.md#x2) | `sketches/divine/data/glove-*.bin` | none (the download is done) |
+| X3 | Real model data: attention, logit lens, continuations | [data](../sketches/divine/specs/data.md#x3) | `sketches/divine/data/gpt2-*.json` | none (the environment is set up) |
 | D1–D5 | Diffusion: The Hour Before Dawn | [diffusion](../sketches/divine/specs/diffusion.md) | `sketches/divine/diffusion/<slug>.html` | K0 |
 | L1–L5 | Linear algebra: The Glass Sky | [linear-algebra](../sketches/divine/specs/linear-algebra.md) | `sketches/divine/linear-algebra/<slug>.html` | K0 |
 | C1–C6 | Calculus: The Observatory | [calculus](../sketches/divine/specs/calculus.md) | `sketches/divine/calculus/<slug>.html` | K0 |
@@ -38,10 +38,10 @@ Each world's spec lists its chapters with their own IDs (D1 is
 `forward-noising`, and so on). The order inside a world does not matter: the
 flagship is marked, but nothing waits for it.
 
-**Running the work.** Start K0 and X1 together. When K0 is done, every
+**Running the work.** Start K0, X1, X2 and X3 together. When K0 is done, every
 package that needs only K0 can start, as many at once as the machine and the
 budget allow (a sensible batch is one world at a time, five or six agents).
-X2 and X3 wait for the user; their chapters wait for them.
+The chapters that need X1, X2 or X3 wait for those packages.
 
 ## 2. Rules for every agent
 

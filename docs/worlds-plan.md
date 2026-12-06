@@ -149,13 +149,16 @@ This machine has Node 26 and Python without numpy or torch.
 - **Embeddings**: the GloVe vectors are released under the Open Data Commons
   Public Domain Dedication and Licence; ship a few thousand words reduced to
   what the scene needs. Check the licence text before shipping.
-- **Attention weights and the logit lens** need a real pretrained model
-  (GPT-2 small: 12 layers, MIT-style licence; check the text). This needs
-  either a Python environment with torch and transformers or Transformers.js
-  in Node, installed with the user's agreement. **This is an open dependency**
-  and blocks `self-attention`, `transformer-block` and `sampling-and-decoding`
-  until it is settled. A fallback is our own tiny transformer trained in Node:
-  real but much weaker, and the scene must say which model it shows.
+- **Attention weights and the logit lens** come from a real pretrained
+  model, GPT-2 small (12 layers, MIT licence per its model card), run in a
+  Python environment with CPU torch and transformers. Set up on 6 December
+  2026 with the user's agreement: `sketches/divine/data/.venv`, pinned in
+  `sketches/divine/data/requirements.txt`; the weights are in the Hugging
+  Face cache. Checked: it returns all attentions and hidden states, and in
+  T3's sentence layer 5, head 10 attends from "it" to "lighthouse" (0.78).
+- **GloVe** was downloaded the same day (862 MB, from Stanford's
+  `downloads.cs.stanford.edu`) into a git-ignored cache beside the data
+  scripts.
 
 ## 3. The worlds
 
@@ -324,11 +327,11 @@ models**, so the first scene is itself a reveal.
 | --- | --- | --- | --- | --- | --- |
 | `tokenisation-bpe` | **Dust condenses into words.** A line of text is fine dust, one grain per character. The most frequent neighbouring pair is drawn together and fused into a brighter bead, everywhere at once | Byte-pair merges on a real corpus; the merge list | The moment: the vocabulary grows and the line shortens, then a rare word shatters into many small grains. Pull the merge count | D; build-time merges | exact |
 | `embeddings` | **A galaxy of meaning.** Words are stars; neighbours are related. Relationships are constellation lines of light. The view is a 3D shadow of hundreds of dimensions; two stars that look close can be dark to each other | Cosine similarity; vector offsets (king - man + woman) | Fly the spark through the galaxy; light a word and its true neighbours glow, then an analogy's parallelogram draws itself. The caption owns up to the shadow | B; GloVe vectors (public-domain dedication), a few thousand words | exact |
-| `self-attention` | **The gaze.** A sentence as a skyline. Every word is a lamp with a fixed budget of gaze, spread over earlier words by real attention weights from a real small model; the colour it receives is the mix of what it looks at | Softmax of scaled dot products; real head weights | Pull one beam brighter and the others dim (the budget is fixed). Moment: a pronoun's gaze reaching its noun across the sentence | D; precomputed real attention (blocked on the model dependency, section 2.3) | exact (real weights, a few sentences) |
+| `self-attention` | **The gaze.** A sentence as a skyline. Every word is a lamp with a fixed budget of gaze, spread over earlier words by real attention weights from a real small model; the colour it receives is the mix of what it looks at | Softmax of scaled dot products; real head weights | Pull one beam brighter and the others dim (the budget is fixed). Moment: a pronoun's gaze reaching its noun across the sentence | D; precomputed real attention | exact (real weights, a few sentences) |
 | `multi-head-positional` | **The clocks.** Position is the time on many clocks, each with its own speed. Two words compare the difference of their times, so only distance matters | Rotary encoding (RoPE): rotations at geometric frequencies, so a query-key score depends only on the offset. (Sinusoidal encodings added to the input only roughly have this property; the codex says so) | Slide a word along the sentence and its clock hands whirl; matches depend only on the offset. Moment: the fast hands and the slow hands together name one place | D/B | exact |
-| `transformer-block` | **The nave and the procession.** A nave with one bay per layer of the model (twelve for GPT-2 small) is the residual stream. A token's light walks down it; in each bay it is read and written to, and the walls show what the model would say if it stopped there: the **logit lens**. The word changes its mind bay by bay | Residual updates; real layer-by-layer logit lens from a real small model | The moment: the procession reaches the end and the word is born, having shifted through wrong guesses on the way. Pull the spark to walk the bays. Real data, a few prompts | D; precomputed real logit lens (blocked on the model dependency, section 2.3) | exact (real) |
+| `transformer-block` | **The nave and the procession.** A nave with one bay per layer of the model (twelve for GPT-2 small) is the residual stream. A token's light walks down it; in each bay it is read and written to, and the walls show what the model would say if it stopped there: the **logit lens**. The word changes its mind bay by bay | Residual updates; real layer-by-layer logit lens from a real small model | The moment: the procession reaches the end and the word is born, having shifted through wrong guesses on the way. Pull the spark to walk the bays. Real data, a few prompts | D; precomputed real logit lens | exact (real) |
 | `next-token-training` | **Babble to Shakespeare.** A line of text written in light at successive checkpoints of a real tiny model: noise, babble, words, sentences. Noise to meaning at the level of language. A plain plot shows the loss on log axes | Per-position cross-entropy; scaling laws (plain) | Pull the spark through the training run and the text on screen comes into focus. The moment: the first real word | A (text per checkpoint); our own tiny character model trained in Node | exact |
-| `sampling-and-decoding` | **The garden of forking paths.** A tree of continuations, branch brightness equal to probability. A lantern descends, choosing. Temperature is fog, top-p an iris, greedy the brightest path (and the loop it falls into) | Real next-token probabilities for a few prompts; temperature, top-k, top-p | The moment: the lantern's path leaves a long exposure of everything it didn't say. Pull the temperature through zero | D; precomputed continuations (blocked on the model dependency, section 2.3) | exact |
+| `sampling-and-decoding` | **The garden of forking paths.** A tree of continuations, branch brightness equal to probability. A lantern descends, choosing. Temperature is fog, top-p an iris, greedy the brightest path (and the loop it falls into) | Real next-token probabilities for a few prompts; temperature, top-k, top-p | The moment: the lantern's path leaves a long exposure of everything it didn't say. Pull the temperature through zero | D; precomputed continuations | exact |
 | `rlhf` | **The kite.** A kite on a string over a field of candidate answers. Wind is the reward; the string is the tether to the reference model (the KL penalty). Pull the string tighter or looser and the kite's rest position moves | Optimum `pi* ~ pi_ref exp(r / beta)`; the string tension is `beta` | The moment: slacken the string and the kite flies to one absurd corner that the reward model likes (reward hacking). Pull `beta` back and it returns | D/B | exact (closed form) |
 
 ---
@@ -425,7 +428,7 @@ page is ever half-converted.
 4. **The skill.** The art direction is the content of the skill you asked for
    once satisfied. Write it now, or after the final review, when the kit is
    real?
-5. **Downloads and tooling for real data.** X2 needs the GloVe vectors
-   (about 822 MB to download, a public-domain dedication). X3 needs a real
-   pretrained model (GPT-2 small) and either Python with torch and
-   transformers or Transformers.js in Node. Allow these, and which tooling?
+5. **Downloads and tooling for real data.** *Answered 6 December 2026:*
+   the user asked for the downloads and environments to be set up. GloVe is
+   downloaded; X3 uses Python with CPU torch and transformers (chosen over
+   Transformers.js because it reliably exposes attentions and hidden states).
