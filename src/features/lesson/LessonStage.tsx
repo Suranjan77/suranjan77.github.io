@@ -9,6 +9,7 @@ export interface StageStep {
   title: string;
   prompt: string;
   observe: string;
+  predict?: { question: string; choices: readonly string[]; answer: number };
 }
 
 /**

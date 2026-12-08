@@ -8,6 +8,8 @@ export interface SceneStatus {
   met: boolean;
   /** Live observations, newest first. */
   notes: readonly string[];
+  /** The scene waits for the reader: hold the observation back until `met` (docs/teaching.md). */
+  guided?: boolean;
 }
 
 export interface LessonContextValue {
@@ -19,6 +21,10 @@ export interface LessonContextValue {
   markReady(): void;
   /** Report the step's challenge and live notes; layouts without a log ignore it. */
   report(status: SceneStatus): void;
+  /** How many times Show me has been pressed (scenes play the step's goal on each change). */
+  showTick: number;
+  /** Ask the scene to play the current step's goal. */
+  show(): void;
 }
 
 export const LessonContext = createContext<LessonContextValue>({
@@ -28,6 +34,8 @@ export const LessonContext = createContext<LessonContextValue>({
   setStep: () => {},
   markReady: () => {},
   report: () => {},
+  showTick: 0,
+  show: () => {},
 });
 
 export function useLesson(): LessonContextValue {

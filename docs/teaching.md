@@ -137,13 +137,37 @@ read by.
 
 ## 4. Status
 
+Paused on 8 December 2026, mid-way. Done (shared, not yet used by the scenes):
+
+- **T1** in both kits: `spark.js` grabs a handle only within reach or on its
+  rail; other short taps go to `onCanvasTap(canvas, fn)`.
+- **T3** in both kits: `threads.js` draws start and end dots (`draw({ ends:
+  true })`) and exposes the picked `ids`.
+- **T4** in both kits: `createLens(canvas, { parallax: 0 })`.
+- **T5, T6, L4, L5**: `src/viz/divine/kit/teach.js` (`createControls`,
+  `createRail`, `createLabels`, `createGauge`, `toCss`) and its `.teach-*`
+  styles in `site.css`.
+- **L1–L3** in the lesson: `host.onShow`, `report({ guided: true })`, the
+  step card's Show me, task-first card and predictions (`predict` on a
+  step), and `shot-lesson --show`. A scene that does not report `guided`
+  keeps the old card.
+
+Next, lesson by lesson (start with reverse-sampling, then the other four):
+use the kit pieces in `scene.js` (move the spark to a side rail, replace the
+bead and hidden keys with controls, tap instead of hover with about 12
+traces, labels, one gauge, small out-of-focus grains, restrained glow, no
+drift); turn `BEATS` into `{ setup, goal }` with `onStep` and `onShow`;
+judge `met` on the reader's own state; rewrite the steps' text with one
+`predict` per lesson; check every step with `shot-lesson` with and without
+`--show`.
+
 | Lesson | Touch | Clarity | Teaching |
 | --- | --- | --- | --- |
-| forward-noising | to do | to do | to do |
-| score-and-denoising | to do | to do | to do |
-| reverse-sampling | to do | to do | to do |
-| guidance | to do | to do | to do |
-| training-objective | to do | to do | to do |
+| forward-noising | grab-only only | to do | to do |
+| score-and-denoising | grab-only only | to do | to do |
+| reverse-sampling | grab-only only | to do | to do |
+| guidance | grab-only only | to do | to do |
+| training-objective | grab-only only | to do | to do |
 
 The sketches in `sketches/divine/` stay the visual reference for the other
 tracks; the teaching layer (`kit/teach.js`, Show me, predictions) exists only

@@ -42,7 +42,7 @@ it with a scene the reader can touch.
 | --- | --- |
 | Site | "Night Observatory" redesign on branch `redesign/night-observatory`, not merged. All 46 lessons live. |
 | Sketches | All 46 chapters, home and atlas built in `sketches/divine/` and passed review (6 December 2026). |
-| Teaching layer | Rules from the diffusion review ([teaching.md](teaching.md)): being applied to the five diffusion lessons, then part of every port. |
+| Teaching layer | Rules from the diffusion review ([teaching.md](teaching.md)): kit, overlay and lesson-card pieces built; next is applying them to the five diffusion lessons (status in teaching.md section 4), then part of every port. |
 | Porting | Diffusion done (5 of 46). The other 41 lessons still run the older light scenes (`form.ts` on the three.js field in `src/features/field/`). |
 | Home and atlas | Still the earlier site versions; the sketches `home.html` and `atlas.html` are not yet ported. |
 | Quiz | v1, frozen. |

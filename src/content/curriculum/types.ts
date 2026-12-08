@@ -34,6 +34,15 @@ export interface LessonStep {
   prompt: string;
   /** What to notice once you have done it. */
   observe: string;
+  /** A guess asked before the task (docs/teaching.md, L3). */
+  predict?: StepPrediction;
+}
+
+export interface StepPrediction {
+  question: string;
+  choices: readonly string[];
+  /** Index of the right choice. */
+  answer: number;
 }
 
 export interface MathLine {

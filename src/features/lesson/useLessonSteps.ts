@@ -12,6 +12,8 @@ export function useLessonSteps(slug: string, stepCount: number) {
   const [step, setStepState] = useState(0);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<SceneStatus>({ met: false, notes: [] });
+  const [showTick, setShowTick] = useState(0);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
     const raw = Number.parseInt(new URLSearchParams(window.location.search).get("step") ?? "", 10);
@@ -22,7 +24,8 @@ export function useLessonSteps(slug: string, stepCount: number) {
     (next: number) => {
       const clamped = Math.max(0, Math.min(stepCount - 1, next));
       setStepState(clamped);
-      setStatus({ met: false, notes: [] });
+      setShown(false);
+      setStatus((current) => ({ met: false, notes: [], guided: current.guided }));
       const url = new URL(window.location.href);
       if (clamped === 0) url.searchParams.delete("step");
       else url.searchParams.set("step", String(clamped + 1));
@@ -50,9 +53,13 @@ export function useLessonSteps(slug: string, stepCount: number) {
 
   const markReady = useCallback(() => setReady(true), []);
   const report = useCallback((next: SceneStatus) => {
-    const same = (a: SceneStatus) => a.met === next.met && a.notes.length === next.notes.length && a.notes.every((note, i) => note === next.notes[i]);
+    const same = (a: SceneStatus) => a.met === next.met && !!a.guided === !!next.guided && a.notes.length === next.notes.length && a.notes.every((note, i) => note === next.notes[i]);
     setStatus((current) => (same(current) ? current : next));
   }, []);
-  const context = useMemo<LessonContextValue>(() => ({ slug, step, stepCount, setStep, markReady, report }), [slug, step, stepCount, setStep, markReady, report]);
-  return { step, setStep, ready, status, context };
+  const show = useCallback(() => {
+    setShown(true);
+    setShowTick((n) => n + 1);
+  }, []);
+  const context = useMemo<LessonContextValue>(() => ({ slug, step, stepCount, setStep, markReady, report, showTick, show }), [slug, step, stepCount, setStep, markReady, report, showTick, show]);
+  return { step, setStep, ready, status, context, show, shown };
 }

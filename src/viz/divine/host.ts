@@ -23,8 +23,14 @@ export interface DivineHost {
   /** Called now with the current step, and whenever the lesson step changes. */
   onStep(fn: (step: number) => void): void;
   setStep(step: number): void;
-  /** Report the step's challenge and live notes to the observation log. */
-  report(status: { met: boolean; notes: readonly string[] }): void;
+  /**
+   * Report the step's challenge and live notes to the observation log. `met` must judge what the
+   * reader did, not where a beat put the scene; `guided` makes the card hold the observation back
+   * until the task is met (docs/teaching.md, L1 and L2).
+   */
+  report(status: { met: boolean; notes: readonly string[]; guided?: boolean }): void;
+  /** Called when the reader presses Show me: play the current step's goal. */
+  onShow(fn: () => void): void;
   /** Update the screen-reader description of what the scene shows. */
   describe(text: string): void;
   /** Set attributes on the canvas (role, aria-label, aria-valuemin…). */

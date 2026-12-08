@@ -28,7 +28,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * codex holds the reference material.
  */
 export default function LessonHud({ slug, title, question, breadcrumb, codex, steps }: LessonHudProps) {
-  const { step, setStep, ready, status, context } = useLessonSteps(slug, steps.length);
+  const { step, setStep, ready, status, context, show, shown } = useLessonSteps(slug, steps.length);
+  const [guesses, setGuesses] = useState<Record<number, number>>({});
   const field = useField();
   const [projector, setProjector] = useState(false);
   const codexRef = useRef<HTMLDialogElement | null>(null);
@@ -84,17 +85,16 @@ export default function LessonHud({ slug, title, question, breadcrumb, codex, st
               </div>
             </div>
 
-            <div key={step} className="log-entry-enter" aria-live="polite">
-              <h2 className="mt-3 font-display text-2xl leading-tight text-ink">{current.title}</h2>
-              <p className="mt-2 text-sm text-ink-muted text-pretty">{current.observe}</p>
-              <p className={`mt-3 flex gap-2 font-mono text-xs leading-relaxed ${status.met ? "text-accent" : "text-ink"}`}>
-                <span aria-hidden="true">{status.met ? "✓" : "→"}</span>
-                <span>
-                  {current.prompt}
-                  {status.met ? <span className="sr-only"> Done.</span> : null}
-                </span>
-              </p>
-            </div>
+            <StepCard
+              key={step}
+              step={current}
+              met={status.met}
+              guided={!!status.guided}
+              shown={shown}
+              guess={guesses[step]}
+              onGuess={(choice) => setGuesses((g) => ({ ...g, [step]: choice }))}
+              onShow={show}
+            />
 
             {status.notes.length ? (
               <ol className="mt-3 grid gap-1 border-t border-line pt-3" aria-label="Live notes">
@@ -140,5 +140,76 @@ export default function LessonHud({ slug, title, question, breadcrumb, codex, st
         </div>
       </dialog>
     </LessonContext.Provider>
+  );
+}
+
+/**
+ * One step of the observation log. In a guided scene (docs/teaching.md) the task comes first and
+ * the observation waits until the reader has done it, or pressed Show me; a prediction, if the
+ * step has one, is asked before the task and answered after it.
+ */
+function StepCard({ step, met, guided, shown, guess, onGuess, onShow }: {
+  step: StageStep;
+  met: boolean;
+  guided: boolean;
+  shown: boolean;
+  guess: number | undefined;
+  onGuess(choice: number): void;
+  onShow(): void;
+}) {
+  const revealed = !guided || met || shown;
+  const predict = guided ? step.predict : undefined;
+  const task = (
+    <div className={`mt-3 flex items-start gap-2 font-mono text-xs leading-relaxed ${met ? "text-accent" : "text-ink"}`}>
+      <span aria-hidden="true">{met ? "✓" : "→"}</span>
+      <span className="min-w-0 flex-1">
+        {step.prompt}
+        {met ? <span className="sr-only"> Done.</span> : null}
+      </span>
+      {guided && !met ? (
+        <button type="button" className="hud-show-button" onClick={onShow}>
+          Show me
+        </button>
+      ) : null}
+    </div>
+  );
+  return (
+    <div className="log-entry-enter" aria-live="polite">
+      <h2 className="mt-3 font-display text-2xl leading-tight text-ink">{step.title}</h2>
+      {!guided ? <p className="mt-2 text-sm text-ink-muted text-pretty">{step.observe}</p> : null}
+      {predict ? (
+        <div className="mt-3 rounded-lg border border-line p-2.5">
+          <p className="text-sm text-ink text-pretty">
+            <span className="instrument-label mr-1.5">Predict</span>
+            {predict.question}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Your prediction">
+            {predict.choices.map((choice, i) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={guess === i}
+                disabled={guess !== undefined && revealed}
+                onClick={() => onGuess(i)}
+                className={`hud-guess ${revealed && guess !== undefined && i === predict.answer ? "is-answer" : ""}`}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+          {revealed && guess !== undefined ? (
+            <p className="mt-2 text-xs text-accent">{guess === predict.answer ? "You called it." : `Not quite: ${predict.choices[predict.answer].toLowerCase()}.`}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {task}
+      {guided ? (
+        revealed ? (
+          <p className="log-entry-enter mt-3 text-sm text-ink-muted text-pretty">{step.observe}</p>
+        ) : (
+          <p className="mt-3 text-xs text-ink-faint">{predict && guess === undefined ? "Make a guess, then try it." : "Try it: what you see comes next."}</p>
+        )
+      ) : null}
+    </div>
   );
 }

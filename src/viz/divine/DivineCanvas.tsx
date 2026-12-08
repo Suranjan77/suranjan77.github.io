@@ -21,7 +21,9 @@ export interface DivineCanvasProps {
   step?: number;
   stepCount?: number;
   setStep?(step: number): void;
-  report?(status: { met: boolean; notes: readonly string[] }): void;
+  report?(status: { met: boolean; notes: readonly string[]; guided?: boolean }): void;
+  /** Bumped each time the reader presses Show me. */
+  showTick?: number;
   onReady?(): void;
   /** Shown instead of the scene when WebGL 2 is unavailable. */
   fallback?: ReactNode;
@@ -31,7 +33,7 @@ export interface DivineCanvasProps {
 const DATA = "/data/divine/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
-export default function DivineCanvas({ mount, label, description = "", className = "", step = 0, stepCount = 1, setStep, report, onReady, fallback, children }: DivineCanvasProps) {
+export default function DivineCanvas({ mount, label, description = "", className = "", step = 0, stepCount = 1, setStep, report, showTick = 0, onReady, fallback, children }: DivineCanvasProps) {
   const figureRef = useRef<HTMLElement | null>(null);
   const holderRef = useRef<HTMLDivElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -46,6 +48,7 @@ export default function DivineCanvas({ mount, label, description = "", className
     live.current = { step, stepCount, setStep, report, onReady, router };
   });
   const stepListeners = useRef(new Set<(step: number) => void>());
+  const showListeners = useRef(new Set<() => void>());
 
   useEffect(() => {
     const holder = holderRef.current, overlay = overlayRef.current, caption = captionRef.current, figure = figureRef.current;
@@ -58,6 +61,7 @@ export default function DivineCanvas({ mount, label, description = "", className
     const scope = createScope();
     scope.add(() => canvas.remove());
     const listeners = stepListeners.current;
+    const shows = showListeners.current;
     let onScreen = true;
     let readyOnce = false;
     if (typeof IntersectionObserver !== "undefined") {
@@ -85,6 +89,10 @@ export default function DivineCanvas({ mount, label, description = "", className
         listeners.add(fn);
         scope.add(() => listeners.delete(fn));
         fn(live.current.step);
+      },
+      onShow(fn) {
+        shows.add(fn);
+        scope.add(() => shows.delete(fn));
       },
       setStep: (n) => live.current.setStep?.(n),
       report: (status) => live.current.report?.(status),
@@ -137,6 +145,10 @@ export default function DivineCanvas({ mount, label, description = "", className
   useEffect(() => {
     stepListeners.current.forEach((fn) => fn(step));
   }, [step]);
+
+  useEffect(() => {
+    if (showTick > 0) showListeners.current.forEach((fn) => fn());
+  }, [showTick]);
 
   return (
     <figure ref={figureRef} className={`divine-stage ${className}`} aria-label={label}>

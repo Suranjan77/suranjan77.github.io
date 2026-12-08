@@ -19,6 +19,16 @@ void main(){
   vC=vec4(mix(uCol0,uCol1,smoothstep(.15,.9,u))*(.05+.55*u*u)*uA,1.);
 }`, head() + `in vec4 vC; out vec4 o; void main(){ o=vC; }`);
 
+  // End dots: a small point where each thread starts (the static) and one where it ends (the data).
+  const endP = prog(gl, head() + PCG_GLSL + atlasGLSL(atlas.side, atlas.slices) + `
+uniform sampler2D uIds; uniform float uA,uScale,uUnit; uniform vec2 uRes; uniform vec3 uCol0,uCol1; out vec3 vC;
+void main(){
+  int th=gl_VertexID/2, e=gl_VertexID&1, id=int(texelFetch(uIds,ivec2(th,0),0).r+.5);
+  vec2 pos=atlasSlice(id,e==0?0:uSlices-1);
+  gl_Position=vec4(pos*uScale/(uRes*.5),0.,1.); gl_PointSize=(e==0?5.:6.)*max(uUnit,.6);
+  vC=(e==0?uCol0:uCol1)*uA*(e==0?.9:1.4);
+}`, head() + `in vec3 vC; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; o=vec4(vC*exp(-d*2.5),1.); }`);
+
   let cached = null, ver = -1, count = 0;
 
   function pick(ux, uy, radius = 0.11, max = opts.max ?? 250, sliceData = null) {
@@ -48,7 +58,14 @@ void main(){
     gl.uniform1f(threadP.u('uA'), alpha);
     gl.uniform3f(threadP.u('uCol0'), c0[0], c0[1], c0[2]); gl.uniform3f(threadP.u('uCol1'), c1[0], c1[1], c1[2]);
     gl.drawArrays(gl.LINES, 0, count * Math.max(1, atlas.slices - 1) * subd * 2);
+    if (o.ends) {
+      gl.useProgram(endP); atlas.bind(endP, 0); bindTex(gl, 1, idsTex, gl.TEXTURE_2D);
+      gl.uniform1i(endP.u('uIds'), 1); gl.uniform2f(endP.u('uRes'), res[0], res[1]);
+      gl.uniform1f(endP.u('uScale'), o.scale ?? (s * 0.44)); gl.uniform1f(endP.u('uUnit'), o.unit ?? (s / 900)); gl.uniform1f(endP.u('uA'), alpha);
+      gl.uniform3f(endP.u('uCol0'), c0[0], c0[1], c0[2]); gl.uniform3f(endP.u('uCol1'), c1[0], c1[1], c1[2]);
+      gl.drawArrays(gl.POINTS, 0, count * 2);
+    }
   }
 
-  return { pick, draw, setSlice(d) { cached = d; ver = atlas.version; }, get count() { return count; }, clear() { count = 0; } };
+  return { pick, draw, get ids() { return idsBuf.subarray(0, count); }, setSlice(d) { cached = d; ver = atlas.version; }, get count() { return count; }, clear() { count = 0; } };
 }

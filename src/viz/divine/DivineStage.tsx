@@ -10,7 +10,7 @@ import type { DivineMount } from "./host";
  * and reports readiness and live notes to the observation log.
  */
 export default function DivineStage({ mount, label, description }: { mount: DivineMount; label: string; description?: string }) {
-  const { step, stepCount, setStep, markReady, report } = useLesson();
+  const { step, stepCount, setStep, markReady, report, showTick } = useLesson();
   return (
     <DivineCanvas
       mount={mount}
@@ -21,6 +21,7 @@ export default function DivineStage({ mount, label, description }: { mount: Divi
       stepCount={stepCount}
       setStep={setStep}
       report={report}
+      showTick={showTick}
       onReady={markReady}
     />
   );
