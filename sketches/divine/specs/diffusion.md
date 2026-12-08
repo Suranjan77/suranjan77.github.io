@@ -1,6 +1,6 @@
 # Diffusion: The Hour Before Dawn (D1 to D5)
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) and the kit's README
+Read [the sketches README](../README.md) and the kit's README
 first. All five chapters depend only on K0, and run in parallel.
 
 ## The world

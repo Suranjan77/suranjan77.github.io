@@ -281,7 +281,7 @@ a {
   filter: brightness(1.25) contrast(1.12);
 }
 
-/* The instrument HUD (src/viz/kit/instrument.tsx). */
+/* The instrument HUD labels (LessonHud, LessonCodex). */
 .instrument-label {
   font-family: var(--font-mono);
   font-size: 0.625rem;

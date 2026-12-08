@@ -190,8 +190,8 @@ bindVAO(gl);
 // ---------- load the data ----------
 (async () => {
   const [j, buf] = await Promise.all([
-    fetch('../data/glove-3k.json').then(r => r.json()),
-    fetch('../data/glove-3k.bin').then(r => r.arrayBuffer())
+    fetch('../../../public/data/divine/glove-3k.json').then(r => r.json()),
+    fetch('../../../public/data/divine/glove-3k.bin').then(r => r.arrayBuffer())
   ]);
   words = j.words; vec = new Float32Array(buf); wordIx = Object.fromEntries(words.map((w, i) => [w, i]));
   coords = new Float32Array(NW * 4);

@@ -127,7 +127,7 @@ function densityAt(m, z0, z1) {
 
 let densTex, codesTex, shapeTex; const shapeData = new Float32Array(CELLS * 2);
 async function load() {
-  const [a, v] = await Promise.all(['ae', 'vae'].map(n => fetch(`../data/${n}.json`).then(r => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); })));
+  const [a, v] = await Promise.all(['ae', 'vae'].map(n => fetch(`../../../public/data/divine/${n}.json`).then(r => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.json(); })));
   M.ae = prep(a); M.vae = prep(v);
   const dd = new Float32Array(GRID * GRID * 2), cc = new Float32Array(NC * 2 * 2);
   for (let i = 0; i < GRID * GRID; i++) { dd[2 * i] = M.ae.dens[i]; dd[2 * i + 1] = M.vae.dens[i]; }

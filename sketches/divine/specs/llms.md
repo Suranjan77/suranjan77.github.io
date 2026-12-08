@@ -1,6 +1,6 @@
 # Large language models: The Library of Light (T1 to T8)
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) and the kit's README
+Read [the sketches README](../README.md) and the kit's README
 first. Dependencies: T1, T4 and T8 need only K0. T6 needs X1. T2 needs X2.
 T3, T5 and T7 need X3. Data packages are in [data.md](data.md).
 
@@ -22,8 +22,8 @@ Every chapter that shows a real model's output names the model in its codex.
 ## T1 `tokenisation-bpe`: Dust condenses into words
 
 - **File:** `llms/tokenisation-bpe.html`, data
-  `sketches/divine/data/bpe-merges.json`, script
-  `sketches/divine/data/build-bpe.mjs`. **Tag:** exact.
+  `public/data/divine/bpe-merges.json`, script
+  `scripts/data/build-bpe.mjs`. **Tag:** exact.
 - **Idea:** a sentence as fine dust, one grain per letter. Find the most
   common pair of neighbours in a whole library and fuse it, everywhere at
   once. Again and again: the vocabulary grows and the sentence shortens. A

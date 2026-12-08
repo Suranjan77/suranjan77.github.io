@@ -354,7 +354,7 @@ const sk = runPage({
   }
 });
 
-fetch('../data/bpe-merges.json').then(r => r.json()).then(d => {
+fetch('../../../public/data/divine/bpe-merges.json').then(r => r.json()).then(d => {
   data = d; buildStates(d); buildMotes(); ready = true;
 });
 </script>

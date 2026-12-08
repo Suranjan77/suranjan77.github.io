@@ -28,7 +28,7 @@ import { runPage } from '../kit/page.js';
 const { gl, canvas, coarse, reduced, maxPoint } = createGL('#c');
 
 // ---------------------------------------------------------------- data
-const data = await (await fetch('../data/charlm.json')).json();
+const data = await (await fetch('../../../public/data/divine/charlm.json')).json();
 const CK = data.checkpoints, NCK = CK.length, LAST = NCK - 1, NCH = 240;
 const vocab = data.vocab;
 const vIndex = new Map(vocab.map((c, i) => [c, i]));

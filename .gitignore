@@ -47,3 +47,6 @@ next-env.d.ts
 /playwright/.cache/
 
 *.log
+# data generators: downloads and the Python environment (scripts/data)
+/scripts/data/.cache/
+/scripts/data/.venv/

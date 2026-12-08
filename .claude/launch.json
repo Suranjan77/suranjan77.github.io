@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "site", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "static", "runtimeExecutable": "npm", "runtimeArgs": ["run", "serve:static"], "port": 3000 },
+    { "name": "sketches", "runtimeExecutable": "npm", "runtimeArgs": ["run", "sketches"], "port": 8123, "url": "http://localhost:8123/sketches/divine/" }
+  ]
+}

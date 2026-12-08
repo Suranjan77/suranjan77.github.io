@@ -257,6 +257,10 @@ to `courses`. `sets.test.ts` picks it up from there.
 
 ### The courses
 
+The two source documents kept in the repository are in
+[quiz-sources/](quiz-sources/) (the Unit A4 brief and the Unit 9 Assignment 2
+guide).
+
 | Level | Course | Sets | Source |
 | --- | --- | --- | --- |
 | 1 | BTEC Level 1 Introductory Diploma in IT, Unit A4 Researching a topic | 5 sets of 14 for Task 2, and a final check of 14 and 16 | The "Digital Life: Staying safe online" assignment brief and the Staying Safe Online project handbook |

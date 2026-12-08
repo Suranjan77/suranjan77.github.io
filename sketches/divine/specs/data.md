@@ -1,11 +1,11 @@
 # Data packages (X1 to X3)
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) first. These
-packages make the real data that some chapters show. They write only under
-`sketches/divine/data/`. Every script is plain Node (ES modules, no
+Read [the sketches README](../README.md) first. These
+packages make the real data that some chapters show. The scripts live in
+`scripts/data/` and write only to `public/data/divine/`. Every script is plain Node (ES modules, no
 dependencies) except X3's, which are Python in the prepared environment;
 all are deterministic from their seeds and re-runnable:
-`node sketches/divine/data/<script>.mjs` regenerates its outputs exactly.
+`node scripts/data/<script>.mjs` regenerates its outputs exactly.
 Each output file is under 2 MB unless stated. The self-check for a data
 package is its own `--check` mode (below) instead of screenshots.
 
@@ -66,7 +66,7 @@ Unblocks N6, N7 and T6.
 6 December 2026, and it is done. Unblocks T2.
 
 - The source is already on disk, git-ignored:
-  `sketches/divine/data/.cache/glove/glove.6B.zip` (862,182,613 bytes, from
+  `scripts/data/.cache/glove/glove.6B.zip` (862,182,613 bytes, from
   `https://downloads.cs.stanford.edu/nlp/data/glove.6B.zip`; the
   `nlp.stanford.edu` host did not answer; SHA-256
   `617afb2fe6cbd085c235baf7a465b96f4112bd7f7ccb2b2cbd649fed9cbcf2fb`) and the
@@ -98,9 +98,9 @@ Unblocks N6, N7 and T6.
 environment is set up. Unblocks T3, T5 and T7.
 
 - **Environment** (already built; do not install anything else):
-  `sketches/divine/data/.venv` (git-ignored) with CPU torch 2.15,
+  `scripts/data/.venv` (git-ignored) with CPU torch 2.15,
   transformers 5.26 and numpy 2.5, pinned in `data/requirements.txt`. Run
-  scripts with `sketches/divine/data/.venv/Scripts/python.exe -I <script>`.
+  scripts with `scripts/data/.venv/bin/python -I <script>`.
   GPT-2 small is in the Hugging Face cache (`~/.cache/huggingface/hub`,
   526 MB, model `openai-community/gpt2`, alias `gpt2`); loading takes about
   15 s on this machine. Set `HF_HUB_DISABLE_SYMLINKS_WARNING=1` to silence a

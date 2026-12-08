@@ -536,7 +536,7 @@ function wrapLines(text, cellH, maxWidth) {
 // 6. Boot Data & Atlas
 // ---------------------------------------------------------------------------
 (async () => {
-  const resp = await fetch('../data/gpt2-lens.json');
+  const resp = await fetch('../../../public/data/divine/gpt2-lens.json');
   if (!resp.ok) throw new Error('Failed to load gpt2-lens.json: ' + resp.status);
   lensData = await resp.json();
   for (const p of lensData.prompts) {

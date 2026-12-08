@@ -52,7 +52,7 @@ function loadSentence(i) {
   layoutDirty = true; pullIdx = -1; pullD = 0; pullDown = false;
   wD.fill(0); selInit = false;
 }
-fetch('../data/gpt2-attention.json').then(r => r.json()).then(d => { data = d; loadSentence(0); ready = true; });
+fetch('../../../public/data/divine/gpt2-attention.json').then(r => r.json()).then(d => { data = d; loadSentence(0); ready = true; });
 
 // ---------- glyph atlas (white on black, 64 px per glyph) ----------
 const CW = 64, COLS = 16, ROWS = 6, FONT = 44;

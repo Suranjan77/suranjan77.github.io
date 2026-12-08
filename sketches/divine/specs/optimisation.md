@@ -1,6 +1,6 @@
 # Optimisation and search: The Fireflies' Mountain (O1 to O4)
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) and the kit's README
+Read [the sketches README](../README.md) and the kit's README
 first. Every chapter depends only on K0.
 
 ## The world

@@ -24,8 +24,9 @@ const rel = path.relative(ROOT, path.resolve(page)).split(path.sep).join('/');
 const url = `http://127.0.0.1:${server.address().port}/${rel}?fast${typeof opt.query === 'string' ? '&' + opt.query : ''}`;
 
 let browser;
-const args = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
-for (const channel of ['chrome', 'msedge']) {
+// The real GPU: Direct3D on Windows, desktop GL elsewhere (d3d11 on Linux falls back to software).
+const args = [`--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`, '--enable-gpu', '--ignore-gpu-blocklist'];
+for (const channel of ['chrome', 'msedge', 'chromium']) {
   try { browser = await chromium.launch({ channel, headless: true, args }); break; } catch { /* try the next */ }
 }
 if (!browser) { console.error('no Chrome or Edge found'); server.close(); process.exit(2); }

@@ -1,6 +1,6 @@
 # Deep learning: The Dive (N1 to N7)
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) and the kit's README
+Read [the sketches README](../README.md) and the kit's README
 first. N1 to N5 depend only on K0 and train what they need in the page.
 N6 and N7 also depend on X1 (trained models from [data.md](data.md#x1)).
 

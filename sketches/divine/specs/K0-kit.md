@@ -1,6 +1,6 @@
 # K0: the kit, with Refocus rebuilt on it
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) first. This package has
+Read [the sketches README](../README.md) first. This package has
 no dependencies, and every chapter depends on it, so its API is the contract
 for forty-odd later pages. Make it small, plain and documented.
 
@@ -53,9 +53,9 @@ point is that later pages inherit exactly what the user approved.
 `refocus-kit.html` must match `refocus.html` frame for frame:
 
 ```
-node sketches/divine/tools/shot.mjs sketches/divine/refocus.html       sketches/divine/reports/shots/K0-ref --p=0,0.55,0.75,1 --query=still
-node sketches/divine/tools/shot.mjs sketches/divine/refocus-kit.html   sketches/divine/reports/shots/K0-kit --p=0,0.55,0.75,1 --query=still
-node sketches/divine/tools/diff.mjs sketches/divine/reports/shots/K0-ref-p0.png sketches/divine/reports/shots/K0-kit-p0.png
+node sketches/divine/tools/shot.mjs sketches/divine/refocus.html       /tmp/K0-ref --p=0,0.55,0.75,1 --query=still
+node sketches/divine/tools/shot.mjs sketches/divine/refocus-kit.html   /tmp/K0-kit --p=0,0.55,0.75,1 --query=still
+node sketches/divine/tools/diff.mjs /tmp/K0-ref-p0.png /tmp/K0-kit-p0.png
 (and for the other three values)
 ```
 

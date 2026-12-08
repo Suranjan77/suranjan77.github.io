@@ -61,7 +61,7 @@ function setupTex(tex, target, filter) {
 
 async function loadRun(name) {
   const tok = ++loadToken; loaded = false;
-  const d = await (await fetch(`../data/gan-${name}.json`)).json();
+  const d = await (await fetch(`../../../public/data/divine/gan-${name}.json`)).json();
   if (tok !== loadToken) return;
   const real = decodePts(d.realData.ptsB64, d.pointScale);
   const fake = new Float32Array(NCP * PTS * 2), disc = new Uint8Array(NCP * GRID * GRID);

@@ -929,7 +929,7 @@ addEventListener('keydown', e => {
 });
 
 // Load GPT-2 tree JSON and build glyph atlas before marking sketch ready
-fetch('../data/gpt2-tree.json')
+fetch('../../../public/data/divine/gpt2-tree.json')
   .then(r => {
     if (!r.ok) throw new Error(`HTTP ${r.status} loading gpt2-tree.json`);
     return r.json();

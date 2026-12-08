@@ -3,10 +3,11 @@
 6 December 2026. Written after the user said the lessons "are not
 art, that's generic like any math book or visual, we need to reach the
 divine". They then saw Refocus on a second device and loved it; the plan to use it
-across every track is [worlds-plan.md](worlds-plan.md). Once they are satisfied
-with the design, this becomes a skill. The hero piece that tests it is
+across every track is [worlds.md](worlds.md). Section 3 is the bar every
+scene is judged against. The hero piece that tested it is
 [../sketches/divine/refocus.html](../sketches/divine/refocus.html) (run
-`node sketches/serve.mjs`, open `/divine/refocus.html`).
+`node sketches/divine/tools/serve.mjs`, open
+`http://localhost:8123/sketches/divine/refocus.html`).
 
 ## 1. What was wrong, looking at the running site
 
@@ -270,22 +271,13 @@ the medium *is* the maths (annealing as cooling metal) or only a costume
   about 25 MB of trajectory atlas at 65k motes (65,536 x 8 bytes x 48 layers), and a bloom chain. A phone
   path is coded (fewer motes, lower resolution) but untested on hardware.
 - **Authoring cost.** A hero piece per lesson is far more work than a
-  diagram. The track and lesson counts in
-  [light-plan.md](light-plan.md) will not survive unchanged; the likely
-  answer is a handful of hero pieces per track, with the rest as smaller
-  scenes sharing the same craft and engine.
-- **The old plan.** [light-plan.md](light-plan.md) still describes *what each
-  lesson teaches and which instrument shows it*. It is superseded as to
-  *manner*: a scene is a protagonist, a moment, a world and a colour script,
-  not an instrument on a bench.
+  diagram. (In the event, all 46 chapters were built as worlds from written
+  specs; see [worlds.md](worlds.md).)
 
-## 7. Next steps, if the user agrees
+## 7. What happened next
 
-1. Judge *Refocus* on a real phone and a projector; refine until they are
-   satisfied (cleaner panes, calmer shafts, a stronger crescendo).
-2. A second hero piece from a different track, to see whether the language
-   travels. Candidates: gradient descent (embers flowing down a mountain,
-   with the spark as the walker) or Bayes (lanterns re-weighting).
-3. Only then: write the skill (the bar, the craft recipe, the sources) and
-   revise light-plan.md and the engine plan (GPU trajectories, HDR chain,
-   the spark as a shared component).
+Refocus was judged on a second device and adopted (6 December 2026). The
+language travelled: [worlds.md](worlds.md) planned all eight tracks as
+worlds, every chapter was built as a sketch on a kit extracted from Refocus,
+and all of them passed review ([REVIEW.md](../sketches/divine/REVIEW.md)).
+Writing this bar up as a skill is still open (see [project.md](project.md)).

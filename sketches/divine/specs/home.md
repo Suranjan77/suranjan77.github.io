@@ -1,6 +1,6 @@
 # H1: Home and the atlas
 
-Read [docs/worlds-work.md](../../../docs/worlds-work.md) and the kit's README
+Read [the sketches README](../README.md) and the kit's README
 first. Depends on K0 and D3 (reuse D3's page structure for Refocus).
 
 ## `sketches/divine/home.html`: Refocus as the front door
@@ -38,7 +38,7 @@ first. Depends on K0 and D3 (reuse D3's page structure for Refocus).
   `<track>/<slug>.html`; the flagship is brighter. `Escape` or the back
   link flies out. `#<track>` in the URL opens that world directly.
 - **Captions:** "Eight worlds, one sky." Inside a world: the world's name and
-  its one-line premise from worlds-plan.md section 3.
+  its one-line premise from docs/worlds.md section 3.
 - **Acceptance** (`--p=0`, and `--p=0 --query=open=linear-algebra`, where
   `?open=<track>` does what `#<track>` does): the eight clouds; one world
   opened with its five chapter points.
@@ -46,4 +46,4 @@ first. Depends on K0 and D3 (reuse D3's page structure for Refocus).
 ## Out of scope
 
 Integration into the Next.js site (that comes after the integration
-decision in worlds-plan.md section 2.1), search, progress tracking.
+decision in docs/worlds.md section 2.1), search, progress tracking.
