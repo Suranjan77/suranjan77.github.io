@@ -1,0 +1,369 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plate XLI. Self-attention</title><link rel="stylesheet" href="kit/fonts.css">
+</head><body><script type="module">
+// Plate XLI, PART VII (language models): SELF-ATTENTION. Real attention weights of GPT-2 small.
+// Measure = ink: every arc from the asking word to an earlier word is a band whose hatch families, line weight and
+// width follow the softmax weight. One ultramarine wash, on the word that is looked at hardest.
+import { createSheet, PIGMENT } from './kit/sheet.js';
+import { createPull } from './kit/pull.js';
+import { B, Wash, engraveText, writeScript, roundelFrame, borderInk, measure, PAL } from './kit/engine/index.js';
+
+const DATA = await (await fetch('/public/data/divine/gpt2-attention.json')).json();
+const SENT = DATA.sentences;
+const qs = new URLSearchParams(location.search);
+const TRACK = 0.07, SPACE = 0.52, CAP = 0.72;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const pct = v => Math.round(v * 100) + '%';
+const open = s => '“' + s + '”';
+
+// ------------------------------------------------------------------ state
+let si = Math.max(0, Math.min(SENT.length - 1, +(qs.get('s') ?? 0) || 0));
+let sent = SENT[si], n = sent.tokens.length;
+let G = null;                    // layout of the current sentence: { pos[], rows[], size, rulerY(row), ... }
+let statics = null;              // border + ruler, cut once per layout
+let arcs = null, arcsMode = null, builtQ = -1, builtKey = '';
+let wash = null, note = null, noteT = 0, washT = 0;
+let tIntro = 0;                  // intro clock offset for a freshly laid sheet
+let restSince = 0, pull = null, endT = 0;
+let SH = null;
+const still = () => !!SH && (SH.reduced || SH.still);
+
+// ------------------------------------------------------------------ layout of the sentence
+function layoutSentence(ctx, L) {
+  const tok = sent.tokens.map(t => t.toUpperCase());
+  const unit = tok.map(t => measure(ctx, t, { size: 100, weight: L.portrait ? 800 : 600, track: TRACK }).tw / 100);
+  const pos = new Array(n), rows = [];
+  if (!L.portrait) {
+    const total = unit.reduce((a, b) => a + b, 0) + SPACE * (n - 1), size = Math.min(48, 1580 / total), base = 655;
+    let x = 960 - total * size / 2;
+    for (let i = 0; i < n; i++) { const w = unit[i] * size; pos[i] = { cx: x + w / 2, w, x0: x, x1: x + w, row: 0, base, top: base - CAP * size }; x += w + SPACE * size; }
+    rows.push({ i0: 0, i1: n - 1, base });
+    return { tok, pos, rows, size, rulerY: () => base + 44, hMax: 350 };
+  }
+  const rw = (a, b) => { let s = 0; for (let i = a; i <= b; i++) s += unit[i]; return s + SPACE * (b - a); };
+  const best = k => {   // balanced split into k rows, minimising the widest row
+    let bestC = Infinity, cuts = null;
+    if (k === 2) { for (let a = 1; a < n; a++) { const c = Math.max(rw(0, a - 1), rw(a, n - 1)); if (c < bestC) { bestC = c; cuts = [a]; } } }
+    else { for (let a = 1; a < n - 1; a++) for (let b = a + 1; b < n; b++) { const c = Math.max(rw(0, a - 1), rw(a, b - 1), rw(b, n - 1)); if (c < bestC) { bestC = c; cuts = [a, b]; } } }
+    return { c: bestC, cuts };
+  };
+  let k = 2, pick = best(2), size = Math.min(44, 840 / pick.c);
+  if (size < 31) { k = 3; pick = best(3); size = Math.min(44, 840 / pick.c); }
+  const bounds = [0, ...pick.cuts, n], gap = k === 2 ? 270 : 235, first = k === 2 ? 790 : 740;
+  for (let r = 0; r < k; r++) {
+    const a = bounds[r], b = bounds[r + 1] - 1, base = first + r * gap, w = rw(a, b) * size;
+    let x = 540 - w / 2;
+    for (let i = a; i <= b; i++) { const ww = unit[i] * size; pos[i] = { cx: x + ww / 2, w: ww, x0: x, x1: x + ww, row: r, base, top: base - CAP * size }; x += ww + SPACE * size; }
+    rows.push({ i0: a, i1: b, base });
+  }
+  return { tok, pos, rows, size, rulerY: r => rows[r].base + 36, hMax: 150 };
+}
+
+// height of the arc to the word d places back: arcs nest by distance (shorter arcs lower)
+const arcH = d => 20 + (G.hMax - 20) * Math.pow(d / Math.max(1, n - 1), 0.85);
+
+// centre line of the arc from query q to earlier word j
+function centreline(q, j) {
+  const A = G.pos[q], T = G.pos[j], d = q - j;
+  const xs = A.cx + (d / Math.max(1, q) - 0.5) * A.w * 0.5, xe = T.cx;
+  const out = [];
+  if (A.row === T.row) {
+    const y0 = A.top - 16, h = arcH(d), N = clamp(Math.round(Math.abs(xs - xe) / 5), 36, 240);
+    for (let k = 0; k <= N; k++) { const u = k / N, s = (1 - Math.cos(Math.PI * u)) / 2; out.push([lerp(xs, xe, s), y0 - h * Math.sin(Math.PI * u)]); }
+    return out;
+  }
+  // across lines: through the spaces between words, with vertical tangents at each way point
+  const W = [[xs, A.top - 16]];
+  for (let r = A.row - 1; r > T.row; r--) {
+    const row = G.rows[r], f = (A.row - r) / (A.row - T.row), xm = lerp(xs, xe, f); let gx = xm, bd = 1e9;
+    for (let i = row.i0; i < row.i1; i++) { const g = (G.pos[i].x1 + G.pos[i + 1].x0) / 2, dd = Math.abs(g - xm); if (dd < bd) { bd = dd; gx = g; } }
+    W.push([gx, row.base + 18], [gx, row.base - CAP * G.size - 18]);
+  }
+  W.push([xe, T.base + 18]);
+  for (let s = 0; s < W.length - 1; s++) {
+    const a = W[s], b = W[s + 1], dy = (b[1] - a[1]) * 0.5, N = 40;
+    for (let k = s ? 1 : 0; k <= N; k++) {
+      const u = k / N, v = 1 - u, c1 = [a[0], a[1] + dy], c2 = [b[0], b[1] - dy];
+      out.push([v ** 3 * a[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u ** 3 * b[0], v ** 3 * a[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u ** 3 * b[1]]);
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ one arc, cut: ink density = weight
+function arcInk(ink, C, w, fine, seed) {
+  const N = C.length; if (w < 0.02 || N < 3) return;
+  const Nm = B.normals(C, false), S = [0];
+  for (let i = 1; i < N; i++) S.push(S[i - 1] + Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1]));
+  const Lt = S[N - 1], sn = i => Math.sin(Math.PI * i / (N - 1));
+  if (w < 0.08) {                                   // a single hair line
+    const wm = 0.5 + 6 * w; ink.add(C, C.map((_, i) => wm * (0.2 + 0.8 * Math.pow(sn(i), 0.7)))); return;
+  }
+  const hw = 2.0 + 17 * w, ew = 0.65 + 2.3 * Math.pow(w, 0.8), prof = i => Math.pow(sn(i), 0.55);
+  const edge = k => C.map((p, i) => [p[0] + Nm[i][0] * hw * prof(i) * k, p[1] + Nm[i][1] * hw * prof(i) * k]);
+  const ews = C.map((_, i) => ew * (0.25 + 0.75 * Math.pow(sn(i), 0.6)));
+  ink.add(edge(1), ews); ink.add(edge(-1), ews);
+  const at = s => { let i = 1; while (i < N - 1 && S[i] < s) i++; const u = (s - S[i - 1]) / Math.max(1e-6, S[i] - S[i - 1]), a = C[i - 1], b = C[i];
+    const na = Nm[i - 1], nb = Nm[i]; return { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), nx: lerp(na[0], nb[0], u), ny: lerp(na[1], nb[1], u), h: hw * prof(i), u: s / Lt }; };
+  // family 1: rungs across the band
+  const s1 = (9.2 - 4.8 * w) * (fine ? 1 : 1.8), rw = 0.5 + 1.1 * w;
+  for (let s = s1 * 0.6; s < Lt - 3; s += s1 * (1 + (B.noise1(s * 0.02, seed) - 0.5) * 0.2)) {
+    const p = at(s); if (p.h < 0.8) continue;
+    const wv = rw * (0.7 + 0.6 * B.noise1(s * 0.05, seed + 2));
+    ink.add([[p.x - p.nx * p.h, p.y - p.ny * p.h], [p.x, p.y], [p.x + p.nx * p.h, p.y + p.ny * p.h]], [wv * 0.3, wv, wv * 0.3]);
+  }
+  // family 2: lines along the band, from the half-tones up
+  if (w >= 0.22) {
+    const fr = w >= 0.5 ? [-0.66, -0.33, 0, 0.33, 0.66] : [-0.45, 0, 0.45];
+    for (const f of fr) ink.add(C.map((p, i) => [p[0] + Nm[i][0] * hw * prof(i) * f, p[1] + Nm[i][1] * hw * prof(i) * f]), C.map((_, i) => ew * 0.55 * (0.2 + 0.8 * Math.pow(sn(i), 0.6))));
+  }
+  // family 3: a crossing slant in the deep darks
+  if (w >= 0.5 && fine) {
+    const s3 = s1 * 1.35;
+    for (let s = s3 * 0.4; s < Lt - 3; s += s3) {
+      const p = at(s); if (p.h < 1.5) continue; const tx = -p.ny, ty = p.nx, k = p.h * 0.95;
+      ink.add([[p.x - p.nx * p.h - tx * k, p.y - p.ny * p.h - ty * k], [p.x, p.y], [p.x + p.nx * p.h + tx * k, p.y + p.ny * p.h + ty * k]], [rw * 0.25, rw * 0.75, rw * 0.25]);
+    }
+  }
+}
+
+// ------------------------------------------------------------------ the roundel: the softmax of the query row
+function roundelGeom() {
+  const L = SH.layout;
+  if (L.portrait) { const r = G.rows.length === 2 ? 190 : 165; return { cx: 540, cy: G.rulerY(G.rows.length - 1) + 100 + r, r }; }
+  return { cx: 1590, cy: 858, r: 132 };
+}
+function roundelInk(ink, q, fine) {
+  const { cx, cy, r } = roundelGeom(), lg = sent.logits[q].slice(0, q + 1), wt = sent.weights[q].slice(0, q + 1), m = q + 1;
+  const half = 0.74 * r, pitch = (2 * half) / Math.max(m, 4), x0 = cx - (pitch * m) / 2 + pitch / 2;
+  const sTop = cy - 0.64 * r, sBot = cy - 0.06 * r;
+  const lo = Math.min(0, ...lg), hi = Math.max(0, ...lg), k = (sBot - sTop) / Math.max(1e-6, hi - lo), yz = sTop + hi * k;
+  B.stroke(ink, [[cx - half - 4, yz], [cx + half + 4, yz]], 0.8, { taper: 6 });
+  for (let j = 0; j < m; j++) {
+    const x = x0 + pitch * j, y1 = yz - lg[j] * k, big = lg[j] === Math.max(...lg);
+    ink.add([[x, yz], [x, (yz + y1) / 2], [x, y1]], [0.4, big ? 2.0 : 1.3, 0.5]);
+    ink.dot(x, y1, big ? 2.0 : 1.4);
+  }
+  const bBase = cy + 0.66 * r, bTop = cy + 0.16 * r, wmax = Math.max(...wt), cw = pitch * 0.66;
+  B.stroke(ink, [[cx - half - 4, bBase], [cx + half + 4, bBase]], 1.2, { taper: 6 });
+  for (let j = 0; j < m; j++) {
+    const w = wt[j]; if (w < 0.004) continue;
+    const x = x0 + pitch * j, h = Math.max(3, (bBase - bTop) * w / wmax), top = bBase - h;
+    if (w < 0.02) { ink.add([[x, bBase], [x, bBase - h]], [0.5, 0.5]); continue; }
+    const sp = lerp(3.6, 1.15, Math.sqrt(w)) * (fine ? 1 : 1.6), a = x - cw / 2, b = x + cw / 2;
+    for (let xx = a + sp / 2; xx < b; xx += sp) ink.add([[xx, bBase], [xx, (bBase + top) / 2], [xx, top]], [0.25, 0.4 + 0.8 * w, 0.25]);
+    ink.add([[a, bBase], [a, top + h / 2], [a, top]], [0.3, 0.7 + 1.2 * w, 0.3]); ink.add([[b, bBase], [b, top + h / 2], [b, top]], [0.3, 0.7 + 1.2 * w, 0.3]);
+    ink.add([[a, top], [x, top], [b, top]], [0.3, 0.9 + 1.0 * w, 0.3]);
+    if (w >= 0.25) for (let yy = bBase - sp * 1.2; yy > top + 1; yy -= sp * 1.5) ink.add([[a, yy], [x, yy], [b, yy]], [0.25, 0.3 + 0.7 * w, 0.25]);
+    if (w >= 0.5 && fine) for (let t = -h; t < cw; t += sp * 1.7) { const xa = a + t, ya = bBase, xb = a + t + h, yb = top; const ax = clamp(xa, a, b), bx = clamp(xb, a, b); if (Math.abs(bx - ax) < 1) continue;
+      const ta = (ax - xa) / (xb - xa), tb = (bx - xa) / (xb - xa); ink.add([[ax, lerp(ya, yb, ta)], [bx, lerp(ya, yb, tb)]], [0.25, 0.25]); }
+  }
+}
+
+// ------------------------------------------------------------------ building the proof for a query
+function build(L, sheetRef) {
+  SH = sheetRef;
+  G = layoutSentence(sheetRef.ctx, L);
+  statics = new B.Ink();
+  statics.group('border'); borderInk(statics, L.portrait ? [74, 100, 1006, 1820] : [100, 74, 1820, 1006]);
+  statics.group('ruler');
+  for (const r of G.rows) {
+    const y = G.rulerY(G.pos[r.i0].row);
+    B.stroke(statics, [[G.pos[r.i0].cx - 26, y], [G.pos[r.i1].cx + 26, y]], 1.5, { taper: 14 });
+    for (let i = r.i0; i <= r.i1; i++) statics.add([[G.pos[i].cx, y], [G.pos[i].cx, y + 5], [G.pos[i].cx, y + 11]], [0.4, 1.3, 0.4]);
+  }
+  statics.schedule('border', 0, 1.1, { conc: 3 }); statics.schedule('ruler', 1.1, 2.0, { conc: 4 });
+  if (still()) { statics.instant('border'); statics.instant('ruler'); }
+  statics.build();
+  arcs = null; builtQ = -1; wash = null; note = null;
+}
+
+function pathAt(p) {
+  const f = clamp(p) * (n - 1), i = Math.min(n - 2, Math.floor(f)), u = f - i, a = G.pos[i], b = G.pos[i + 1], ya = G.rulerY(a.row), yb = G.rulerY(b.row);
+  if (a.row === b.row) return [lerp(a.cx, b.cx, u), ya];
+  const lane = (ya + b.top) / 2, Wp = [[a.cx, ya], [a.cx, lane], [100, lane], [100, yb], [b.cx, yb]];
+  let tot = 0; const sg = []; for (let k = 1; k < Wp.length; k++) { const d = Math.hypot(Wp[k][0] - Wp[k - 1][0], Wp[k][1] - Wp[k - 1][1]); sg.push(d); tot += d; }
+  let s = u * tot; for (let k = 0; k < sg.length; k++) { if (s <= sg[k] || k === sg.length - 1) { const t = sg[k] ? s / sg[k] : 0; return [lerp(Wp[k][0], Wp[k + 1][0], t), lerp(Wp[k][1], Wp[k + 1][1], t)]; } s -= sg[k]; }
+  return Wp[Wp.length - 1];
+}
+
+// the leader from the asking word to the roundel (a bent line in portrait, so it keeps clear of the words)
+function leaderPts(q) {
+  const A = G.pos[q], y = G.rulerY(A.row) + 16, R = roundelGeom();
+  if (!sheet.layout.portrait) { const ang = Math.PI * 1.25; return [[A.cx, y], [R.cx + Math.cos(ang) * R.r, R.cy + Math.sin(ang) * R.r]]; }
+  const last = A.row === G.rows.length - 1, lane = last ? y : (y + G.pos[G.rows[A.row + 1].i0].top) / 2;
+  return last ? [[A.cx, y], [R.cx, R.cy - R.r]] : [[A.cx, y], [A.cx, lane], [984, lane], [984, R.cy], [R.cx + R.r, R.cy]];
+}
+
+function wordWash(q, jMax, t0) {
+  // a loose lozenge laid by hand: overhangs the word, slow wobbly edge, slightly off-register
+  const P = G.pos[jMax], R = B.RNG(11 + jMax), pts = [];
+  const cx = (P.x0 + P.x1) / 2 + 5, cy = P.base - 0.36 * G.size + 3;
+  const a = (P.x1 - P.x0) / 2 + 0.38 * G.size, b = 0.78 * G.size;
+  const ph = [R() * 6.283, R() * 6.283, R() * 6.283], n = 96;
+  for (let k = 0; k < n; k++) {
+    const th = k / n * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+    // superellipse (exponent 0.6): flatter sides than an ellipse, rounder ends than a box
+    const sx = Math.sign(c) * Math.abs(c) ** 0.6, sy = Math.sign(s) * Math.abs(s) ** 0.6;
+    const wob = 1 + 0.05 * Math.sin(2 * th + ph[0]) + 0.035 * Math.sin(3 * th + ph[1]) + 0.02 * Math.sin(5 * th + ph[2]);
+    pts.push([cx + a * sx * wob, cy + b * sy * wob]);
+  }
+  const path = new Path2D(); pts.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)); path.closePath();
+  return new Wash({ scale: 1.5 }).add({ path, polys: [pts], color: PIGMENT.llms, origin: [cx - a * 0.6, cy], t0, dur: 0.9, alpha: 0.5, seed: 3 + jMax });
+}
+
+function captionFor(q, w) {
+  const tk = sent.tokens, m = q + 1;
+  if (q === 0) return 'The first word has no past to look at: it can only look at itself.';
+  const idx = [...w.keys()].slice(0, m).sort((a, b) => w[b] - w[a]), a = idx[0], b = idx[1];
+  const me = open(tk[q]);
+  if (a === q) return `${me} mostly looks at itself (${pct(w[a])}); the words before it share what is left.`;
+  if (w[a] >= 0.6) return `${me} spends ${pct(w[a])} of its attention on ${open(tk[a])}: one arc cut heavier than all the others together.`;
+  if (w[a] >= 0.3) return `${me} divides its look: ${open(tk[a])} takes ${pct(w[a])}, ${open(tk[b])} ${pct(w[b])}.`;
+  return `${me} looks widely: no earlier word takes more than ${pct(w[a])}, so no arc is heavy.`;
+}
+
+function noteFor(q, jMax) {
+  const tk = sent.tokens;
+  if (q === 0) return 'the first word can only look at itself';
+  if (jMax === q) return `${open(tk[q])} mostly looks at itself`;
+  return `${open(tk[q])} looks back to ${open(tk[jMax])}`;
+}
+
+// settle on query q: arcs cut from the query outwards; fine = the fine proof (else the trial proof while the hand moves)
+function settle(q, fine, t) {
+  const tBase = still() ? -100 : t, w = sent.weights[q], ink = new B.Ink();
+  const list = []; for (let j = 0; j < q; j++) if (w[j] >= 0.02) list.push(j);
+  for (const j of list) { ink.group('a' + j); arcInk(ink, centreline(q, j), w[j], fine, 5 + j); }
+  const A = G.pos[q]; ink.group('uq'); B.stroke(ink, [[A.x0 - 3, A.base + 10], [A.x1 + 3, A.base + 10]], 2.4, { taper: 10 });
+  ink.group('lead'); { const P = leaderPts(q); B.stroke(ink, P.length === 2 ? P : P, 0.95, { taper: 12, swell: false });
+    if (P.length > 2) {} }
+  ink.group('rd'); roundelInk(ink, q, fine);
+  const sp = fine ? 1 : 0.55;
+  list.slice().sort((a, b) => b - a).forEach(j => { const d = q - j, ts = tBase + 0.4 * sp * (d - 1) / Math.max(1, q - 1); ink.schedule('a' + j, ts, ts + 0.22 * sp + 0.0, { conc: 10 }); });
+  ink.schedule('uq', tBase, tBase + 0.25 * sp, { conc: 2 }); ink.schedule('lead', tBase + 0.1 * sp, tBase + 0.5 * sp, { conc: 2 });
+  ink.schedule('rd', tBase + 0.15 * sp, tBase + 0.75 * sp, { conc: 14 });
+  if (still()) for (const g of ink.groups()) ink.instant(g);
+  ink.build();
+  arcs = ink; arcsMode = fine ? 'fine' : 'trial'; builtQ = q; builtKey = si + ':' + SH.layout.portrait;
+  endT = tBase + 0.9;
+  let jMax = 0; for (let j = 0; j <= q; j++) if (w[j] > w[jMax]) jMax = j;
+  wash = null; note = null;
+  if (fine) {
+    const t0 = still() ? -10 : tBase + 0.45;
+    wash = wordWash(q, jMax, t0); washT = t0; note = noteFor(q, jMax); noteT = still() ? -10 : tBase + 0.5;
+    endT = Math.max(endT, t0 + 0.95, noteT + 1.1);
+  }
+  SH.caption(captionFor(q, w));
+}
+
+// ------------------------------------------------------------------ the sheet
+const CODEX = `<p><em>Where does a word look?</em> Each arc runs from the asking word, the <em>query</em>, back to a word before it. The weight of an arc is a row of a softmax taken over the earlier words only: <em>softmax(q k<sup>T</sup>/&radic;d)</em>, with the later words masked, so each row sums to one. Measure is ink: the more weight, the more hatch families, the heavier the line, the wider the band; under two in a hundred, the burin does not cut at all. The single wash marks the word that is looked at hardest.</p>
+<p>The numbers are not drawn for the plate. They are the real attention weights and pre-softmax scores of GPT-2 small (MIT) on three sentences: layer 5 head 10, layer 9 head 0 and layer 4 head 3, one per sentence. Press 1, 2 or 3 to lay another sentence. <strong>Exact (real model data).</strong></p>`;
+
+const sheet = await createSheet({ gl: false, codex: CODEX, label: 'Self-attention plate: drag the mark along the sentence to choose the asking word', build, draw });
+
+pull = createPull(sheet, {
+  path: p => pathAt(p), init: SENT[si].targetIndex / Math.max(1, n - 1), label: 'Asking word',
+});
+
+function laySentence(i) {
+  si = i; sent = SENT[si]; n = sent.tokens.length;
+  G = layoutSentence(sheet.ctx, sheet.layout); build(sheet.layout, sheet);
+  pull.set(sent.targetIndex / Math.max(1, n - 1), true);
+  sheet.restart(); tIntro = 0; restSince = 0; sheet.invalidate();
+}
+addEventListener('keydown', e => { const k = ['1', '2', '3'].indexOf(e.key); if (k >= 0 && k < SENT.length && k !== si && !e.ctrlKey && !e.metaKey) laySentence(k); });
+
+const ptr = () => Math.min(n - 1, Math.max(0, Math.round(clamp(pull.value) * (n - 1))));
+const T = (t, a, d) => clamp((t - a) / d);
+
+function drawEquation(ctx, x, y, size, p, align = 'right') {
+  if (p <= 0) return;
+  ctx.save(); const it = `italic 400 ${size}px "Bodoni Moda"`, sup = `italic 400 ${size * 0.62}px "Bodoni Moda"`;
+  ctx.font = it; const a = ctx.measureText('softmax(qk').width; ctx.font = sup; const tw = ctx.measureText('T').width; ctx.font = it;
+  const sl = ctx.measureText('/').width, dw = ctx.measureText('d').width, rad = size * 0.5, cp = ctx.measureText(')').width, tot = a + tw + sl + rad + dw + size * 0.08 + cp;
+  const x0 = align === 'right' ? x - tot : align === 'center' ? x - tot / 2 : x;
+  ctx.beginPath(); ctx.rect(x0 - 4, y - size * 1.2, (tot + 8) * p, size * 1.6); ctx.clip();
+  ctx.fillStyle = PAL.ink; ctx.strokeStyle = PAL.ink; ctx.textBaseline = 'alphabetic';
+  let cx = x0; ctx.font = it; ctx.fillText('softmax(qk', cx, y); cx += a;
+  ctx.font = sup; ctx.fillText('T', cx, y - size * 0.38); cx += tw; ctx.font = it; ctx.fillText('/', cx, y); cx += sl;
+  ctx.lineWidth = size * 0.05; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx, y - size * 0.3); ctx.lineTo(cx + size * 0.08, y - size * 0.25); ctx.lineTo(cx + size * 0.2, y + size * 0.04); ctx.lineTo(cx + size * 0.34, y - size * 0.8); ctx.lineTo(cx + rad + dw + size * 0.08, y - size * 0.8); ctx.stroke();
+  ctx.fillText('d', cx + rad, y); cx += rad + dw + size * 0.08; ctx.fillText(')', cx, y);
+  ctx.restore();
+}
+
+function draw(ctx, t, L) {
+  const _t0 = performance.now(); const r = draw0(ctx, t, L); (window.__ft ||= []).push(performance.now() - _t0); if (window.__ft.length > 600) window.__ft.shift(); return r;
+}
+function draw0(ctx, t, L) {
+  if (!pull || !G) return true;
+  const portrait = L.portrait, q = ptr();
+  const key = si + ':' + portrait, resting = !pull.dragging && Math.abs(pull.value - pull.target) < 2e-3;
+  const now = performance.now() / 1000;
+  if (!resting) restSince = 0; else if (!restSince) restSince = now;
+  // the arcs: trial proof while the hand moves, fine proof when it rests
+  if (arcs === null || q !== builtQ || key !== builtKey) {
+    const first = arcs === null && !still();
+    settle(q, resting, first ? Math.max(t, 1.7) : t);
+  } else if (arcsMode === 'trial' && resting && now - restSince > 0.2) settle(q, true, t);
+  const pendingFine = arcsMode === 'trial' && !resting;
+
+  const P = G.pos, size = G.size;
+  const pe = T => (still() ? 1 : T);
+  // washes first, then ink, then lettering
+  if (wash) wash.draw(ctx, t);
+  statics.draw(ctx, t); arcs.draw(ctx, t);
+
+  // --- lettering
+  const ti = (a, d) => pe(T(t, a, d));
+  if (!portrait) {
+    engraveText(ctx, 'PART VII · LANGUAGE MODELS', 132, 112, { size: 17, weight: 600, track: 0.2, align: 'left', p: ti(0.15, 0.9) });
+    engraveText(ctx, 'PL. XLI.', 1788, 116, { size: 28, weight: 600, track: 0.14, align: 'right', p: ti(0.15, 0.6) });
+    engraveText(ctx, 'SELF-ATTENTION.', 960, 168, { size: 60, weight: 600, track: 0.16, p: ti(0.3, 1.1) });
+    engraveText(ctx, 'Where does a word look?', 960, 210, { size: 26, italic: true, weight: 400, p: ti(0.9, 0.8) });
+  } else {
+    engraveText(ctx, 'PART VII · LANGUAGE MODELS', 112, 152, { size: 16, weight: 600, track: 0.18, align: 'left', p: ti(0.15, 0.9) });
+    engraveText(ctx, 'PL. XLI.', 968, 156, { size: 26, weight: 600, track: 0.14, align: 'right', p: ti(0.15, 0.6) });
+    engraveText(ctx, 'SELF-ATTENTION.', 540, 290, { size: 66, weight: 600, track: 0.14, p: ti(0.3, 1.1) });
+    engraveText(ctx, 'Where does a word look?', 540, 342, { size: 30, italic: true, weight: 400, p: ti(0.9, 0.8) });
+  }
+  for (let i = 0; i < n; i++) engraveText(ctx, G.tok[i], P[i].cx, P[i].base, { size, weight: portrait ? 800 : 600, track: TRACK, p: ti(0.6 + i * 0.07, 0.5) });
+
+  // --- Fig. 1 and Fig. 2 labels, the script note
+  const R = roundelGeom(), A = P[q], hdr = `layer ${sent.layer}, head ${sent.head} of GPT-2 small`;
+  if (!portrait) {
+    engraveText(ctx, 'FIG. 1 · THE ARCS OF ONE QUERY', 150, 842, { size: 21, weight: 600, track: 0.14, align: 'left', p: ti(1.5, 1) });
+    engraveText(ctx, `from ${open(sent.tokens[q])} to every word before it`, 150, 874, { size: 22, italic: true, weight: 400, align: 'left', p: ti(1.7, 1) });
+    engraveText(ctx, hdr, 150, 904, { size: 20, italic: true, weight: 400, align: 'left', p: ti(1.9, 1) });
+    engraveText(ctx, 'FIG. 2 · THE SOFTMAX', R.cx - R.r - 38, 848, { size: 21, weight: 600, track: 0.14, align: 'right', p: ti(1.6, 1) });
+    engraveText(ctx, 'scores above, weights below,', R.cx - R.r - 38, 880, { size: 20, italic: true, weight: 400, align: 'right', p: ti(1.8, 1) });
+    engraveText(ctx, 'weights summing to one', R.cx - R.r - 38, 904, { size: 20, italic: true, weight: 400, align: 'right', p: ti(1.9, 1) });
+    drawEquation(ctx, R.cx - R.r - 38, 950, 32, ti(2.0, 0.9), 'right');
+  } else {
+    engraveText(ctx, 'FIG. 1 · THE ARCS OF ONE QUERY', 540, 420, { size: 24, weight: 600, track: 0.14, p: ti(1.5, 1) });
+    engraveText(ctx, `from ${open(sent.tokens[q])} to every word before it`, 540, 456, { size: 24, italic: true, weight: 400, p: ti(1.7, 1) });
+    engraveText(ctx, hdr, 540, 486, { size: 21, italic: true, weight: 400, p: ti(1.9, 1) });
+    engraveText(ctx, 'FIG. 2 · THE SOFTMAX', 540, R.cy + R.r + 50, { size: 22, weight: 600, track: 0.14, p: ti(1.6, 1) });
+    drawEquation(ctx, 540, R.cy + R.r + 100, 36, ti(2.0, 0.9), 'center');
+  }
+  roundelFrame(ctx, R.cx, R.cy, R.r, { p: ti(1.4, 0.9) });
+  if (note) {
+    const p = pe(T(t, noteT, 1.0)), sz = portrait ? 46 : 44;
+    ctx.save(); ctx.font = `${sz}px "Pinyon Script"`; const tw = ctx.measureText(note).width; ctx.restore();
+    if (portrait) writeScript(ctx, note, 540, 580, { size: sz, align: 'center', p });
+    else {
+      const w = sent.weights[q], top = G.pos[q].top - 16 - arcH(Math.max(1, q)) - 30, y = Math.max(262, top), left = A.cx + 70;
+      if (left + tw <= 1750) writeScript(ctx, note, left, y, { size: sz, align: 'left', p }); else writeScript(ctx, note, 1750, y, { size: sz, align: 'right', p });
+    }
+  }
+  pull.draw(ctx);
+  const busy = t < endT || t < 3.4 && !still() || pendingFine || (arcsMode === 'trial');
+  return busy;
+}
+
+sheet.hook({ set: p => pull.set(p), get: () => pull.value });
+sheet.restart();
+sheet.ready();
+</script></body></html>

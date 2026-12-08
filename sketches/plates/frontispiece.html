@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontispiece: From Noise to Meaning</title>
+<link rel="stylesheet" href="kit/fonts.css">
+</head><body>
+<script type="module">
+import { createSheet, PIGMENT } from './kit/sheet.js';
+import { createPull } from './kit/pull.js';
+import { B, Wash, engraveText, writeScript, borderInk, measure } from './kit/engine/index.js';
+
+// =====================================================================================================
+// 1. The exact solver (runs in workers; self-contained so it can be stringified)
+// =====================================================================================================
+// The data distribution is the empirical set of M dots y_i. The VP diffusion with the cosine schedule
+//   x_t = a x_0 + s e,  a = cos(pi t/2), s = sin(pi t/2)
+// has the exact score  grad log p_t(x) = sum_i w_i (a y_i - x)/s^2,  w = softmax(-|x - a y_i|^2 / 2 s^2).
+// The probability-flow ODE is  dx/dt = f x - g^2/2 * score,  f = dlog a/dt = -(pi/2) tan(tau),
+// g^2 = ds^2/dt - 2 f s^2 = pi tan(tau)  (tau = pi t/2). Substituting, the stiff terms cancel exactly:
+//   dx/dt = -(pi/2) (ybar(x,t) - a x) / s,   ybar = sum_i w_i y_i
+// which is the same field with no singularity at t = 1. (verified against the literal f, g^2 form offline)
+//<solver>
+function solveSlice({ Y, M, X0, n, ts, K, exact }) {
+  const HP = Math.PI / 2, LV = [0, 0.03, 0.06, 0.12, 0.24, 0.48, 0.96], GC = 0.3;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < M; i++) { const x = Y[2 * i], y = Y[2 * i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  x0 -= 1e-3; y0 -= 1e-3;
+  const NX = Math.ceil((x1 - x0) / GC) + 1, NY = Math.ceil((y1 - y0) / GC) + 1;
+  // levels of compressed targets: cell means with counts (second-order accurate), each with a CSR grid
+  const levels = LV.map(cs => {
+    let cx, cy, cm;
+    if (cs === 0) { cx = new Float64Array(M); cy = new Float64Array(M); cm = new Float64Array(M).fill(1); for (let i = 0; i < M; i++) { cx[i] = Y[2 * i]; cy[i] = Y[2 * i + 1]; } }
+    else {
+      const mp = new Map();
+      for (let i = 0; i < M; i++) { const k = Math.floor((Y[2 * i] - x0) / cs) * 100003 + Math.floor((Y[2 * i + 1] - y0) / cs); let c = mp.get(k); if (!c) mp.set(k, c = [0, 0, 0]); c[0] += Y[2 * i]; c[1] += Y[2 * i + 1]; c[2]++; }
+      const L = mp.size; cx = new Float64Array(L); cy = new Float64Array(L); cm = new Float64Array(L); let j = 0;
+      for (const c of mp.values()) { cx[j] = c[0] / c[2]; cy[j] = c[1] / c[2]; cm[j] = c[2]; j++; }
+    }
+    const L = cx.length, cell = new Int32Array(L), start = new Int32Array(NX * NY + 1);
+    for (let j = 0; j < L; j++) { const ci = Math.min(NX - 1, Math.floor((cx[j] - x0) / GC)), cj = Math.min(NY - 1, Math.floor((cy[j] - y0) / GC)); cell[j] = cj * NX + ci; start[cell[j] + 1]++; }
+    for (let c = 0; c < NX * NY; c++) start[c + 1] += start[c];
+    const fill = start.slice(0, NX * NY), sx = new Float64Array(L), sy = new Float64Array(L), sm = new Float64Array(L);
+    for (let j = 0; j < L; j++) { const p = fill[cell[j]]++; sx[p] = cx[j]; sy[p] = cy[j]; sm[p] = cm[j]; }
+    return { cs, L, start, sx, sy, sm };
+  });
+  const tmpD = new Float64Array(M), tmpJ = new Int32Array(M);
+  const res = new Float64Array(3);
+  // returns res = [ybar_x - a x, ybar_y - a y, dmin]
+  function field(x, y, a, sg, lev, dprev) {
+    const inv = 1 / (2 * sg * sg), { start, sx, sy, sm } = lev; let Ra = exact ? Infinity : 6.2 * sg + 1.6 * dprev;
+    let nc = 0, dm = Infinity;
+    for (;;) {
+      const Ry = Ra / a, cx = x / a, cy = y / a;
+      const i0 = Math.max(0, Math.floor((cx - Ry - x0) / GC)), i1 = Math.min(NX - 1, Math.floor((cx + Ry - x0) / GC));
+      const j0 = Math.max(0, Math.floor((cy - Ry - y0) / GC)), j1 = Math.min(NY - 1, Math.floor((cy + Ry - y0) / GC));
+      const R2 = Ra * Ra; nc = 0; dm = Infinity;
+      for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) {
+        const c = cj * NX + ci;
+        for (let j = start[c], e = start[c + 1]; j < e; j++) { const dx = x - a * sx[j], dy = y - a * sy[j], d2 = dx * dx + dy * dy; if (d2 <= R2) { tmpD[nc] = d2; tmpJ[nc++] = j; if (d2 < dm) dm = d2; } }
+      }
+      if (nc > 0) { const dmin = Math.sqrt(dm); if (Ra >= dmin + 6.2 * sg) break; Ra = dmin + 6.2 * sg + 1e-9; } else Ra = Ra * 2 + 1;
+    }
+    let W = 0, bx = 0, by = 0;
+    for (let k = 0; k < nc; k++) { const j = tmpJ[k], w = sm[j] * Math.exp(-(tmpD[k] - dm) * inv); W += w; bx += w * sx[j]; by += w * sy[j]; }
+    res[0] = bx / W - a * x; res[1] = by / W - a * y; res[2] = Math.sqrt(dm);
+  }
+  const out = new Float32Array((K + 1) * n * 2), cx = new Float64Array(n), cy = new Float64Array(n), dp = new Float64Array(n).fill(Infinity);
+  for (let i = 0; i < n; i++) { cx[i] = X0[2 * i]; cy[i] = X0[2 * i + 1]; out[2 * i] = cx[i]; out[2 * i + 1] = cy[i]; }
+  for (let k = 0; k < K; k++) {
+    const ta = ts[k], tb = ts[k + 1], h = tb - ta, A = Math.max(1e-12, Math.cos(HP * ta)), S = Math.sin(HP * ta), A2 = Math.max(1e-12, Math.cos(HP * tb)), S2 = Math.sin(HP * tb);
+    const need = 0.06 * S2 / A2; let lv = 0; if (!exact) for (let l = LV.length - 1; l > 0; l--) if (LV[l] <= need) { lv = l; break; }
+    const lev = levels[exact ? 0 : lv];
+    for (let i = 0; i < n; i++) {
+      const x = cx[i], y = cy[i];
+      field(x, y, A, S, lev, dp[i]); const k1x = -HP * res[0] / S, k1y = -HP * res[1] / S; dp[i] = res[2];
+      field(x + h * k1x, y + h * k1y, A2, S2, lev, dp[i]); const k2x = -HP * res[0] / S2, k2y = -HP * res[1] / S2;
+      cx[i] = x + 0.5 * h * (k1x + k2x); cy[i] = y + 0.5 * h * (k1y + k2y);
+      const o = ((k + 1) * n + i) * 2; out[o] = cx[i]; out[o + 1] = cy[i];
+    }
+  }
+  return out;
+}
+//</solver>
+
+// =====================================================================================================
+// 2. The shell: a logarithmic spiral, r = a e^(b theta), b = ln(phi)/(pi/2) * 0.55, and its septa
+// =====================================================================================================
+const TWO = Math.PI * 2, BG = Math.log((1 + Math.sqrt(5)) / 2) / (Math.PI / 2) * 0.55;   // b = 0.1685: x2.88 per turn
+const TH = 0.30;                         // unwrapped angle of the mouth (screen angle, clockwise, y down)
+const THS = TH - TWO * 3.2;              // where the spiral begins (the first, tiny chamber)
+const D0 = 2.3, DD = 0.37, BOW = 1.15;   // last septum at TH - D0; septa every DD radians (geometric chambers); their sweep
+const TBO = 0.13, TBI = 0.06;            // shell wall thickness (in whorl fraction) on the outer whorl / the inner whorls
+const sstep = B.sstep;
+const tbAt = psi => TBI + (TBO - TBI) * sstep(TH - TWO, TH - TWO + 1.6, psi);
+// P(psi, s): psi = unwrapped angle of the OUTER wall of the whorl, s in [0,1] from the inner wall (r(psi-2pi)) to the outer (r(psi))
+const radAt = (psi, s) => Math.exp(BG * (psi - TH - TWO * (1 - s)));
+const P = (psi, s) => { const r = radAt(psi, s); return [r * Math.cos(psi), r * Math.sin(psi)]; };
+const delta = s => BOW * DD * Math.pow(Math.sin(Math.PI * s / 2), 1.3);
+const septa = []; for (let k = 0; TH - D0 - k * DD >= THS + TWO + 0.5; k++) septa.push(TH - D0 - k * DD);
+const sOf = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+
+// density (0..1) in the shell frame: where the dots of the stipple want to be (walls and septa dense, shaded sides, outer hull)
+function density(x, y) {
+  const r = Math.hypot(x, y); if (r < 0.03) return 0;
+  const th = Math.atan2(y, x), qa = (Math.log(r) / BG + TH - th) / TWO, mOut = Math.floor((TH - th) / TWO), qrel = qa - mOut;
+  if (qrel > 0) return 0;
+  const n = Math.floor(-qrel - 1e-12), s = qrel + n + 1, psi = th + TWO * (mOut - n);
+  if (psi < THS) return 0;
+  const tb = tbAt(psi), dr = r * 1.0586;                       // dr: radial length of a whole-whorl fraction
+  let d = 0;
+  const q2 = v => v * v, lineOuter = Math.exp(-q2(((1 - s) * dr) / 0.010)), lineInner = Math.exp(-q2((s * dr) / 0.010)), bandIn = Math.exp(-q2(((1 - tb - s) * dr) / 0.009));
+  d = Math.max(d, 0.95 * lineOuter, 0.8 * lineInner, 0.75 * bandIn);
+  if (s > 1 - tb) { const ext = Math.max(0, (Math.cos(psi) * 0.6 + Math.sin(psi) * 0.7)); d = Math.max(d, 0.32 + 0.5 * ext); }
+  else {
+    const z = (TH - D0 - psi + delta(s)) / DD, rz = Math.round(z), dz = Math.abs(z - rz);
+    if (rz >= 0 && rz < septa.length) d = Math.max(d, 0.9 * Math.exp(-q2((dz * DD * r) / 0.0095)));
+    const zf = z - Math.floor(z);
+    let sh = z >= 0 ? 0.55 * zf * zf : 0.12;                   // each chamber darkens toward the septum beside it
+    sh += 0.25 * Math.pow(1 - s, 2) + 0.12 * (psi < TH - TWO ? 0.5 : 0);
+    d = Math.max(d, 0.07 + 0.45 * sh);
+  }
+  return Math.min(1, d);
+}
+// silhouette: the outer whorl's spiral and the mouth
+const silh = (() => { const a = sOf(TH - TWO, TH, 240).map(p => P(p, 1)); return a; })();
+const silBox = (() => { let x0 = 9, y0 = 9, x1 = -9, y1 = -9; for (const [x, y] of silh) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; })();
+const silMax = Math.max(silBox[2] - silBox[0], silBox[3] - silBox[1]), silC = [(silBox[0] + silBox[2]) / 2, (silBox[1] + silBox[3]) / 2];
+
+const N = 4000, M = 4000;
+// targets: rejection sampling of the density (B.stipple-style), deterministic
+const targetsShell = (() => {
+  const R = B.RNG(11), pts = [];
+  let guard = 0;
+  while (pts.length < M && guard++ < 4e6) { const x = silBox[0] + R() * (silBox[2] - silBox[0]), y = silBox[1] + R() * (silBox[3] - silBox[1]); if (R() < density(x, y)) pts.push([x, y]); }
+  return pts;
+})();
+const CG = [targetsShell.reduce((a, p) => a + p[0], 0) / M, targetsShell.reduce((a, p) => a + p[1], 0) / M];
+const KS = 4.0 / silMax;                              // data units: the shell spans 4 units, noise sigma = 1 unit
+const Y = new Float32Array(2 * M); targetsShell.forEach((p, i) => { Y[2 * i] = (p[0] - CG[0]) * KS; Y[2 * i + 1] = (p[1] - CG[1]) * KS; });
+const X0 = (() => { const R = B.RNG(29), a = new Float32Array(2 * N); let i = 0; while (i < N) { const u = R(), v = R(), m = Math.sqrt(-2 * Math.log(u + 1e-12)), x = m * Math.cos(TWO * v), y = m * Math.sin(TWO * v); if (x * x + y * y > 4) continue; a[2 * i] = x; a[2 * i + 1] = y; i++; } return a; })();   // Gaussian, kept inside 2 sigma so the cloud stays on the plate
+const STEPS = 72, T_END = 0.001, TS = Float64Array.from({ length: STEPS + 1 }, (_, k) => T_END + (1 - T_END) * Math.pow(1 - k / STEPS, 2.2));
+
+async function solve() {
+  const t0 = performance.now(), nW = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  const per = Math.ceil(N / nW), out = new Float32Array((STEPS + 1) * N * 2);
+  const src = `self.onmessage=e=>{const r=(${solveSlice.toString()})(e.data);postMessage(r,[r.buffer])}`;
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const jobs = [];
+  for (let w = 0; w < nW; w++) {
+    const a = w * per, b = Math.min(N, a + per), n = b - a; if (n <= 0) break;
+    const msg = { Y, M, X0: X0.slice(2 * a, 2 * b), n, ts: TS, K: STEPS };
+    jobs.push(new Promise(res => {
+      let done = r => { for (let k = 0; k <= STEPS; k++) out.set(r.subarray(k * n * 2, (k + 1) * n * 2), (k * N + a) * 2); res(); };
+      try { const wk = new Worker(url); wk.onmessage = e => { done(e.data); wk.terminate(); }; wk.onerror = () => { wk.terminate(); done(solveSlice(msg)); }; wk.postMessage(msg); }
+      catch { done(solveSlice(msg)); }
+    }));
+  }
+  await Promise.all(jobs); URL.revokeObjectURL(url);
+  window.__solveMs = performance.now() - t0;
+  return out;
+}
+const solving = solve();
+window.__solver = { solveSlice, Y, X0, TS, N, M, STEPS, density };
+
+// =====================================================================================================
+// 3. The page
+// =====================================================================================================
+const CAPS = [
+  [0.9, 'Pure noise: four thousand dots, and no picture.'],
+  [0.3, 'Each dot follows the exact flow of the data’s density.'],
+  [0.02, 'The shape condenses before the detail.'],
+  [-1, 'Noise to meaning. Now the burin cuts what the flow found.'],
+];
+const CODEX = `<p>Every dot on this plate is moved by one exact differential equation, and nothing in it is learned. The shell is a set of four thousand target dots; a variance-preserving diffusion with the cosine schedule <em>α<sub>t</sub> = cos(πt/2)</em>, <em>σ<sub>t</sub> = sin(πt/2)</em> blurs them into Gaussian noise at <em>t&nbsp;=&nbsp;1</em>.</p>
+<p>For a finite data set the score is a softmax over the targets, so the probability-flow ODE <em>dx/dt = f(t)x − ½ g(t)² ∇log p<sub>t</sub>(x)</em> is solved with Heun steps, once, when the page loads. Drag the mark from <em>t&nbsp;=&nbsp;1</em> to <em>t&nbsp;=&nbsp;0</em> and each dot slides along its own path; when it lands, the burin cuts the shell (a logarithmic spiral with septa) over the stipple.</p>
+<p><strong>EXACT.</strong> The spiral is <em>r = a e<sup>bθ</sup></em>, <em>b = lnφ/(π/2)·0.55</em>.</p>`;
+
+let ST = null;   // per-layout state
+let pull, X = null;
+const dotR = (() => { const R = B.RNG(5); return Float32Array.from({ length: N }, () => 0.85 + R() * 0.6); })();
+const bucketOf = Array.from(dotR, r => r < 1.05 ? 0 : r < 1.25 ? 1 : 2);
+const frameLog = []; window.__ft = frameLog;
+
+const mctx = document.createElement('canvas').getContext('2d');
+function fitSize(str, o, maxW) { let s = o.size; while (s > 20 && measure(mctx, str, { ...o, size: s }).tw > maxW) s -= 1; return s; }
+
+const sheet = await createSheet({
+  gl: false, codex: CODEX, label: 'From noise to meaning: the frontispiece plate',
+  build(L) { ST = buildLayout(L); },
+  draw(ctx, t, L, dt) { return drawPlate(ctx, t, L, dt); },
+});
+
+pull = createPull(sheet, { path: p => ST ? [ST.rule[0] + p * (ST.rule[2] - ST.rule[0]), ST.rule[1]] : [0, 0], label: 'Time along the flow, from t = 1 to t = 0', k: 90 });
+X = await solving;
+sheet.restart();
+sheet.hook({ set: p => pull.set(p), get: () => pull.value });
+sheet.ready();
+
+// ------------------------------------------------------------------------------------------------
+function buildLayout(L) {
+  const land = !L.portrait, [px0, py0, px1, py1] = L.plate;
+  const bd = land ? [px0 + 30, py0 + 28, px1 - 30, py1 - 28] : [px0 + 30, py0 + 28, px1 - 30, py1 - 28];
+  const C = land ? [960, 575] : [540, 880], Rpx = land ? 300 : 395, Spx = Rpx / 2;
+  const Ox = C[0] - Spx * KS * (silC[0] - CG[0]), Oy = C[1] - Spx * KS * (silC[1] - CG[1]);
+  const toW = p => [Ox + Spx * KS * (p[0] - CG[0]), Oy + Spx * KS * (p[1] - CG[1])];
+  const toWs = pts => pts.map(toW);
+  const light = [-0.6, -0.7];
+  const rule = land ? [470, 925, 1450, 925] : [150, 1580, 930, 1580];
+
+  // ---- the shell's ink
+  const ink = new B.Ink();
+  ink.group('ol');
+  B.outline(ink, toWs([...silh]), { w: 2.8, light, vary: 0.9, step: 2, run: 140, pinch: 0.4, grain: 0.18, seed: 4 });   // outer whorl and mouth (closed)
+  const arcs = (a0, a1, s, step, f) => { const out = []; for (let a = a0; a < a1 - 0.05; a += step) out.push(sOf(a, Math.min(a1, a + step + 0.3), Math.ceil((Math.min(a1, a + step + 0.3) - a) / 0.03)).map(p => P(p, s(p)))); return out; };
+  for (const pts of arcs(THS, TH - TWO, () => 1, 2.0)) B.stroke(ink, toWs(pts), 1.7, { light, seed: 8, taper: 12 });         // inner whorls' outer lines
+  for (const pts of arcs(THS, TH, p => 1 - tbAt(p), 2.0)) B.stroke(ink, toWs(pts), 1.15, { light, seed: 9, taper: 10 });      // wall band, inner edge
+  // septa (curved walls), cut from the oldest outward
+  const sepEnd = s0 => 1 - tbAt(s0);
+  const sepPts = psi => sOf(0, sepEnd(psi), 36).map(s => P(psi + delta(s), s));
+  for (let k = septa.length - 1; k >= 0; k--) {
+    const pts = sepPts(septa[k]);
+    B.stroke(ink, toWs(pts), 1.45 + 0.35 * Math.min(1, (TH - septa[k]) / 5), { light, seed: 20 + k, taper: 9, swell: true });
+    // siphuncle bead
+    const [cx, cy] = toW(P(septa[k] + delta(0.36), 0.36)), rr = 1.6 + 1.9 * radAt(septa[k], 0.36);
+    B.outline(ink, B.ellipsePts(cx, cy, rr * 0.8, rr, 0.3, 14), { w: 1.0, light, vary: 0.5, taper: 3, run: 0, grain: 0.1 });
+  }
+  // chambers: polygons between neighbouring septa, inside the wall band
+  const chambers = [];
+  const bodyHi = [TH]; const edges = [TH, ...septa];   // psi_k at the outer wall; body chamber between septa[0] and the mouth
+  for (let k = 0; k < septa.length; k++) {
+    const hiPsi = k === 0 ? TH : septa[k - 1], loPsi = septa[k];                // chamber between septum k (older) and septum k-1 (younger) / mouth
+    const sTopHi = k === 0 ? 1 - tbAt(TH) : sepEnd(hiPsi), sTopLo = sepEnd(loPsi);
+    const poly = [];
+    const dHi = k === 0 ? () => 0 : delta;
+    const nb = Math.max(6, Math.ceil((hiPsi - loPsi) / 0.05));
+    for (let i = 0; i <= nb; i++) { const psi = loPsi + delta(0) + (hiPsi + dHi(0) - loPsi - delta(0)) * i / nb; poly.push(P(psi, 0)); }                       // inner wall, older to younger
+    for (let i = 1; i <= 20; i++) { const s = sTopHi * i / 20; poly.push(P(hiPsi + dHi(s), s)); }                                                                  // younger septum (or the mouth), out
+    for (let i = 1; i <= nb; i++) { const f = i / nb, psiA = loPsi + delta(sTopLo) , psiB = hiPsi + dHi(sTopHi), psi = psiB + (psiA - psiB) * f; poly.push(P(psi, 1 - tbAt(psi))); }   // band edge, back
+    for (let i = 1; i < 20; i++) { const s = sTopLo * (1 - i / 20); poly.push(P(loPsi + delta(s), s)); }                                                           // older septum, in
+    chambers.push({ poly: toWs(poly), psi: (hiPsi + loPsi) / 2, k });
+  }
+  // ---- wall band of the outer whorl (and its tint)
+  const bandPoly = (a0, a1) => { const m = Math.ceil((a1 - a0) / 0.04); const o = sOf(a0, a1, m).map(p => P(p, 1)), i = sOf(a1, a0, m).map(p => P(p, 1 - tbAt(p))); return toWs([...o, ...i]); };
+  const outerBand = bandPoly(TH - TWO, TH), innerBand = bandPoly(THS, TH - TWO);
+  ink.group('band');
+  { const tone = B.formTone([outerBand], { light, res: 220, base: 0.1, k: 1.0, rim: 0.0 });
+    B.contourHatch(ink, [outerBand], { spacing: 3.1, tone, wMax: 1.9, thr: 0.08, from: 0.6, seed: 3 }); }
+  { const tone = B.formTone([innerBand], { light, res: 160, base: 0.12, k: 1.0, rim: 0.0 });
+    B.contourHatch(ink, [innerBand], { spacing: 2.8, tone, wMax: 1.5, thr: 0.08, from: 0.5, seed: 6 }); }
+  ink.group('c');
+  for (const ch of chambers) {
+    const ang = ch.psi + 0.35, sp = 3.6 + Math.min(1.5, 0);
+    const tone = B.formTone([ch.poly], { light: [0.6, 0.7], res: 90, base: 0.06, k: 1.15, rim: 0.35 });
+    B.engraveTone(ink, [ch.poly], { tone, angle: ang, spacing: sp, cross: 1.25, third: -0.55, t2: 0.45, t3: 0.72, wMax: 1.55, thr: 0.1, g: 'c', seed: 30 + ch.k });
+  }
+  // ink groups are cut in the engraver's order
+  ink.schedule('ol', 0, 0.9, { conc: 3 }); ink.schedule('band', 0.55, 1.7, { conc: 20 });
+  ink.schedule('c', 1.2, 2.3, { conc: 40 }); ink.schedule('c2', 1.8, 2.7, { conc: 40 }); ink.schedule('c3', 2.3, 2.9, { conc: 40 });
+  ink.build();
+
+  // ---- hand colour: buff on the wall of the outer whorl, burnt sienna flames on it
+  const wash = new Wash({ scale: 1.5 });
+  const bandPath = new Path2D(); bandPath.moveTo(outerBand[0][0], outerBand[0][1]); for (const [x, y] of outerBand) bandPath.lineTo(x, y); bandPath.closePath();
+  const mouthW = toW(P(TH, 0.94));
+  wash.add({ path: bandPath, polys: [outerBand], color: PIGMENT.buff, alpha: 0.95, origin: mouthW, t0: 2.6, dur: 1.5, seed: 3, backruns: 1 });
+  const flames = []; const fp = new Path2D();
+  for (let j = 0, psi = TH - TWO + 1.0; psi < TH - 0.15; j++, psi += 0.5 + 0.15 * Math.sin(j * 2.1)) {
+    const w = 0.11 + 0.05 * Math.sin(j * 1.7 + 1), pts = [];
+    const tb = tbAt(psi);
+    for (const [a, s] of [[-w, 1.02], [-w * 0.3, 1.02], [w, 1.02], [w * 0.6, 1 - tb * 0.55], [0.1, 1 - tb * 1.08], [-w * 0.1, 1 - tb * 1.08], [-w * 0.7, 1 - tb * 0.5]]) pts.push(toW(P(psi + a, s)));
+    flames.push(pts); fp.moveTo(...pts[0]); for (const q of pts.slice(1)) fp.lineTo(...q); fp.closePath();
+  }
+  wash.add({ path: fp, polys: flames, color: PIGMENT.optimisation, alpha: 0.62, origin: mouthW, t0: 3.0, dur: 1.3, seed: 5, spill: 2.2, backruns: 0, lift: 0.35 });
+  for (const it of wash.items) wash._paint(it);
+
+  // ---- the plate's fixed ink: border and the ruler
+  const fixed = new B.Ink(); fixed.group('bd'); borderInk(fixed, bd);
+  fixed.group('rl');
+  const [rx0, ry, rx1] = rule, rw = i => rx0 + (rx1 - rx0) * i / 50;
+  B.outline(fixed, [[rx0 - 12, ry], [rx1 + 12, ry]], { closed: false, w: 2.4, taper: 14, swell: false, grain: 0.1 });
+  B.outline(fixed, [[rx0, ry - 6], [rx1, ry - 6]], { closed: false, w: 0.8, taper: 10, swell: false, grain: 0.05 });
+  for (let i = 0; i <= 50; i++) { const len = i % 25 === 0 ? 22 : i % 5 === 0 ? 15 : 8; B.outline(fixed, [[rw(i), ry - 6], [rw(i), ry - 6 - len]], { closed: false, w: i % 5 === 0 ? 1.5 : 1.0, taper: 3, swell: false, grain: 0.05, step: 1 }); }
+  fixed.schedule('bd', 0, 1.2, { conc: 2 }); fixed.schedule('rl', 0.9, 2.2, { conc: 8 });
+  fixed.build();
+
+  const o = { ink, wash, fixed, toW, Ox, Oy, Spx, bd, rule, land, rw, mouthW, dotK: land ? 1 : 1.7 };
+  // lettering sizes
+  const bw = bd[2] - bd[0] - 60;
+  const ttl = 'NOISE TO MEANING.', topt = { weight: 600, track: 0.16, size: land ? 64 : 58 };
+  o.titleSize = fitSize(ttl, topt, bw); o.titleY = land ? 150 : 300; o.subY = o.titleY + (land ? 48 : 50);
+  o.headY = land ? 112 : 150;
+  return o;
+}
+
+function drawPlate(ctx, t, L, dt) {
+  const S = ST; if (!S || !X) return true;
+  const frame0 = performance.now();
+  const reduced = sheet.reduced || sheet.still;
+  const v = pull.value, tt = 1 - v;
+  let busy = t < 2.9;
+
+  // the state of the line work: cut when the pull lands, burnished at once when it leaves
+  if (v >= 0.98) { if (!drawPlate.landed) { drawPlate.landed = true; drawPlate.t0 = t; } } else drawPlate.landed = false;
+  const landed = drawPlate.landed, lt = reduced ? 1e4 : t - drawPlate.t0;
+  if (landed && lt < 4.9) busy = true;
+
+  // captions
+  for (const [lim, txt] of CAPS) if (tt > lim) { sheet.caption(txt); break; }
+
+  // hand colour under the ink
+  if (landed) S.wash.draw(ctx, lt);
+
+  // the dots: positions interpolated along the stored flow
+  {
+    let k = 0, lo = 0, hi = STEPS;
+    const tc = Math.max(TS[STEPS], Math.min(1, tt));
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (TS[m] >= tc) lo = m; else hi = m; }
+    k = lo; const f = (TS[k] - tc) / (TS[k] - TS[k + 1]), a0 = k * N * 2, a1 = (k + 1) * N * 2;
+    const { Ox, Oy, Spx, dotK } = S;
+    ctx.save(); ctx.fillStyle = '#1c1510';
+    for (let b = 0; b < 3; b++) {
+      ctx.beginPath();
+      const rb = [0.95, 1.15, 1.4][b] * dotK;
+      for (let i = 0; i < N; i++) {
+        if (bucketOf[i] !== b) continue;
+        const x = Ox + Spx * (X[a0 + 2 * i] + (X[a1 + 2 * i] - X[a0 + 2 * i]) * f), y = Oy + Spx * (X[a0 + 2 * i + 1] + (X[a1 + 2 * i + 1] - X[a0 + 2 * i + 1]) * f);
+        ctx.moveTo(x + rb, y); ctx.arc(x, y, rb, 0, TWO);
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // the burin's line work over the landed stipple
+  if (landed) S.ink.draw(ctx, lt);
+  S.fixed.draw(ctx, t);
+
+  // lettering
+  const cl = x => Math.max(0, Math.min(1, x));
+  const [bx0, by0, bx1, by1] = S.bd, cx = (bx0 + bx1) / 2;
+  engraveText(ctx, 'THE ATLAS OF PLATES', bx0 + 16, S.headY, { size: S.land ? 16 : 15, weight: 600, track: 0.2, align: 'left', p: cl((t - 0.4) / 1.0) });
+  engraveText(ctx, 'FRONTISPIECE.', bx1 - 16, S.headY + 4, { size: S.land ? 26 : 22, weight: 600, track: 0.1, align: 'right', p: cl((t - 0.5) / 0.9) });
+  engraveText(ctx, 'NOISE TO MEANING.', cx, S.titleY, { size: S.titleSize, weight: 600, track: 0.16, p: cl((t - 0.2) / 1.6) });
+  engraveText(ctx, 'An Atlas of the Mathematics of Artificial Intelligence', cx, S.subY, { size: S.land ? 27 : 25, italic: true, weight: 400, p: cl((t - 1.0) / 1.2) });
+  const figY = S.land ? 838 : 1330;
+  engraveText(ctx, 'FIG. 1 · THE CHAMBERED SHELL', S.land ? bx0 + 36 : cx, figY, { size: 17, weight: 600, track: 0.16, align: S.land ? 'left' : 'center', p: cl((t - 1.3) / 1.0) });
+  engraveText(ctx, 'Nautilus pompilius, cut through the axis', S.land ? bx0 + 36 : cx, figY + 28, { size: 21, italic: true, weight: 400, align: S.land ? 'left' : 'center', p: cl((t - 1.6) / 0.8) });
+  const cy = by1 - 14;
+  engraveText(ctx, 'del. et sculp. after the method of the flow', bx0 + 26, S.land ? cy - 10 : by1 - 26, { size: 16, italic: true, weight: 400, align: 'left', p: cl((t - 1.9) / 0.8) });
+  engraveText(ctx, 'Plate engine after Lemo-Opuscar', bx1 - 26, S.land ? cy - 10 : by1 - 26, { size: 16, italic: true, weight: 400, align: 'right', p: cl((t - 2.0) / 0.8) });
+  // the ruler's numerals: t = 1 (left) to t = 0 (right)
+  const [rx0, ry, rx1] = S.rule;
+  engraveText(ctx, 't = 1', rx0, ry + 42, { size: 22, italic: true, weight: 500, p: cl((t - 1.6) / 0.6) });
+  engraveText(ctx, 't = 0', rx1, ry + 42, { size: 22, italic: true, weight: 500, p: cl((t - 1.7) / 0.6) });
+  for (let i = 10; i < 50; i += 10) engraveText(ctx, (1 - i / 50).toFixed(1), S.rw(i), ry + 38, { size: 17, italic: true, weight: 400, p: cl((t - 1.8 - i * 0.01) / 0.5) });
+
+  // the script note, written when the flow has landed
+  if (landed) {
+    const p = cl((lt - 0.3) / 1.8);
+    if (S.land) { writeScript(ctx, 'from noise, by the exact flow,', bx1 - 40, 800, { size: 38, align: 'right', p: cl(p * 2) }); writeScript(ctx, 'to meaning.', bx1 - 40, 850, { size: 38, align: 'right', p: cl(p * 2 - 1) }); }
+    else { writeScript(ctx, 'from noise, by the exact flow,', cx, 1420, { size: 40, align: 'center', p: cl(p * 2) }); writeScript(ctx, 'to meaning.', cx, 1470, { size: 40, align: 'center', p: cl(p * 2 - 1) }); }
+  }
+  pull.draw(ctx);
+  frameLog.push(performance.now() - frame0); if (frameLog.length > 600) frameLog.shift();
+  return busy;
+}
+drawPlate.landed = false; drawPlate.t0 = 0;
+</script></body></html>

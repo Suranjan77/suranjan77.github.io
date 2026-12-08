@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Descent: three ways down the same mountain</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
+</head><body>
+<script type="module">
+// Plate XVIII, calculus: THE DESCENT. A loss surface (Rosenbrock's valley) as an engraved block, its plan with
+// hachures (the exact steepest-descent field), and a section along the route of one of three optimisers.
+import { createSheet, PIGMENT, ROMAN } from './kit/sheet.js';
+import { createBurin, THREE } from './kit/burin3d.js';
+import { createPull } from './kit/pull.js';
+import { B, engraveText, writeScript, Wash, borderInk, PAL } from './kit/engine/index.js';
+
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const BENCH = new URLSearchParams(location.search).has('bench');
+
+// ============================== the mathematics ==============================
+// Rosenbrock's valley, scaled by 1/10 (src/viz/kit/math/landscapes.ts), with its exact gradient.
+const DOM = { x: [-2, 2], y: [-1, 3] }, MINIMUM = [1, 1];
+const f = (x, y) => ((1 - x) ** 2 + 100 * (y - x * x) ** 2) / 10;
+const grad = (x, y) => [(-2 * (1 - x) - 400 * x * (y - x * x)) / 10, (200 * (y - x * x)) / 10];
+// The height drawn is log(1 + loss): the walls of the valley are 250 times higher than its floor, so a straight
+// height would be a wall with a crack in it. Contours of the plan are level sets of the same height.
+// A soft ceiling keeps the far walls from towering: H = C tanh(log(1 + f) / C), nearly log(1 + f) near the floor.
+const K = 0.2, BASE = -0.1, HSTEP = 0.3, CEIL = 3.6;   // object height = K · H; one contour every 0.3 of H
+const Hh = v => CEIL * Math.tanh(Math.log1p(v) / CEIL);
+const dHh = v => { const c = Math.cosh(Math.log1p(v) / CEIL); return 1 / (c * c * (1 + v)); };
+const hgt = (x, y) => K * Hh(f(x, y));
+const inDom = (x, y) => x >= DOM.x[0] && x <= DOM.x[1] && y >= DOM.y[0] && y <= DOM.y[1];
+
+// The three optimisers, 120 steps each, exactly.
+const ETA = 0.003, BETA = 0.9, ADAM = { lr: 0.08, b1: 0.9, b2: 0.999, eps: 1e-8 }, STEPS = 120;
+function gradientDescent(s) { let [x, y] = s; const P = [[x, y]]; for (let i = 0; i < STEPS; i++) { const [a, b] = grad(x, y); x -= ETA * a; y -= ETA * b; P.push([x, y]); } return P; }
+function momentum(s) { let [x, y] = s, vx = 0, vy = 0; const P = [[x, y]]; for (let i = 0; i < STEPS; i++) { const [a, b] = grad(x, y); vx = BETA * vx + a; vy = BETA * vy + b; x -= ETA * vx; y -= ETA * vy; P.push([x, y]); } return P; }
+function adam(s) {
+  let [x, y] = s; const m = [0, 0], v = [0, 0], P = [[x, y]];
+  for (let t = 1; t <= STEPS; t++) {
+    const g = grad(x, y);
+    for (let k = 0; k < 2; k++) { m[k] = ADAM.b1 * m[k] + (1 - ADAM.b1) * g[k]; v[k] = ADAM.b2 * v[k] + (1 - ADAM.b2) * g[k] * g[k]; }
+    const mh = m.map(a => a / (1 - ADAM.b1 ** t)), vh = v.map(a => a / (1 - ADAM.b2 ** t));
+    x -= ADAM.lr * mh[0] / (Math.sqrt(vh[0]) + ADAM.eps); y -= ADAM.lr * mh[1] / (Math.sqrt(vh[1]) + ADAM.eps); P.push([x, y]);
+  }
+  return P;
+}
+const NAMES = ['GRADIENT DESCENT', 'MOMENTUM', 'ADAM'], SHORT = ['Gradient descent', 'Momentum', 'Adam'], TAGS = ['g', 'm', 'a'];
+const PARAMS = ['η = 0.003', 'η = 0.003, β = 0.9', 'α = 0.08, β = 0.9, 0.999'];
+function makeRoutes(start) {
+  return [gradientDescent(start), momentum(start), adam(start)].map(pts => {
+    let nIn = pts.findIndex(p => !inDom(p[0], p[1])); if (nIn < 0) nIn = pts.length; nIn = Math.max(nIn, 2);
+    const loss = pts.map(p => f(p[0], p[1]));
+    return { pts, nIn, loss, H: loss.map(Hh), end: loss[loss.length - 1] };
+  });
+}
+
+// ============================== state ==============================
+const DEFAULT_START = [0.1, 2.5];
+const q0 = new URLSearchParams(location.search).get('start');
+let start = q0 ? q0.split(',').map(Number).slice(0, 2) : DEFAULT_START;
+if (start.length < 2 || start.some(v => !isFinite(v))) start = DEFAULT_START;
+start = [clamp(start[0], DOM.x[0], DOM.x[1]), clamp(start[1], DOM.y[0], DOM.y[1])];
+let dirtyBuild = true, routes = makeRoutes(start), selected = 2, turn = 0, G = null, border = null, planInk = null, secInk = null, washPlan = null;
+let lastMove = -1e9, routeT0 = 4.2, fineDone = false, lastCapKey = '';
+const BASEYAW = 0.2, MAXTURN = 40 * Math.PI / 180;
+
+const sheet = await createSheet({
+  gl: true, label: 'The descent: drag the start point on the plan',
+  codex: `<p>A <em>loss surface</em> assigns a number, the loss, to every setting of two parameters. Here it is Rosenbrock's valley, <em>f</em>(<em>x</em>, <em>y</em>) = ((1 &minus; <em>x</em>)&sup2; + 100(<em>y</em> &minus; <em>x</em>&sup2;)&sup2;) / 10, a curved canyon whose floor is nearly flat. Fig. 1 draws it as height <em>log</em>(1 + <em>f</em>), the engraver's contours being the level lines of that height.</p>
+<p>The <em>gradient</em> &nabla;<em>f</em> points straight uphill and its length is the steepness. Fig. 2 draws the exact field &minus;&nabla;<em>f</em> as <em>hachures</em>, the old surveyor's short strokes laid downhill and cut heavier where the ground is steeper.</p>
+<p>Three rules walk down from the start point you drag, 120 steps each. <em>Gradient descent</em>: <em>x</em> &larr; <em>x</em> &minus; &eta;&nabla;<em>f</em>, with &eta; = 0.003 (dashed). <em>Momentum</em>: <em>v</em> &larr; 0.9<em>v</em> + &nabla;<em>f</em>, <em>x</em> &larr; <em>x</em> &minus; &eta;<em>v</em> (dotted). <em>Adam</em>: running means of the gradient and of its square, <em>x</em> &larr; <em>x</em> &minus; &alpha; <em>m&#770;</em>/(&radic;<em>v&#770;</em> + 10&#8315;&#8312;), with &alpha; = 0.08, &beta;&#8321; = 0.9, &beta;&#8322; = 0.999 (continuous, a cross each ten steps). Fig. 3 is the section of the selected route; press 1, 2 or 3, or touch a name in the key, to change it.</p>
+<p><strong>Exact</strong>: the routes, the gradient and the contours are computed, not drawn by hand. What is simplified: only two parameters, and a height compressed by a logarithm.</p>`,
+  build(L) {
+    G = geometry(L);
+    border = new B.Ink(); borderInk(border, [L.plate[0] + 18, L.plate[1] + 18, L.plate[2] - 18, L.plate[3] - 18]); border.instant('main'); border.build();
+    dirtyBuild = true;                         // the plan and the section are built on the first draw (they need the whole module)
+  },
+  draw(ctx, t, L) { return drawAll(ctx, t, L); },
+});
+
+// ============================== layout ==============================
+function geometry(L) {
+  const P = L.portrait, S = P ? 1.55 : 1;
+  const g = P ? {
+    S, head: 132, titleY: 252, titleSize: 80, subY: 308, subSize: 38,
+    fig1: [64, 340, 952, 520], fig1Lab: [898, 934], plan: [96, 990, 440], planLab: [1472, 1506], sec: [96, 1588, 888, 150], secLab: [1784, null],
+    keyRows: [0, 1, 2].map(i => ({ x: 600, y: 1090 + i * 126, w: 400, h: 100 })), keyVertical: true,
+  } : {
+    S, head: 116, titleY: 152, titleSize: 62, subY: 194, subSize: 28,
+    fig1: [110, 236, 1020, 600], fig1Lab: [884, 910], plan: [1305, 244, 380], planLab: [680, 705], sec: [1215, 735, 560, 130], secLab: [925, 951],
+    keyRows: [0, 1, 2].map(i => ({ x: 120 + i * 340, y: 972, w: 330, h: 54 })), keyVertical: false,
+  };
+  g.planRect = [g.plan[0], g.plan[1], g.plan[0] + g.plan[2], g.plan[1] + g.plan[2]];
+  return g;
+}
+const planPt = (x, y) => [G.plan[0] + (x - DOM.x[0]) / 4 * G.plan[2], G.plan[1] + (DOM.y[1] - y) / 4 * G.plan[2]];
+const planInv = (px, py) => [DOM.x[0] + (px - G.plan[0]) / G.plan[2] * 4, DOM.y[1] - (py - G.plan[1]) / G.plan[2] * 4];
+
+// ============================== Fig. 2: the plan (2D engine) ==============================
+function chain(segs) {
+  const key = (x, y) => x.toFixed(3) + ',' + y.toFixed(3), adj = new Map();
+  segs.forEach((s, i) => { for (const k of [key(s[0], s[1]), key(s[2], s[3])]) { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(i); } });
+  const used = new Uint8Array(segs.length), out = [];
+  // build polylines by repeated endpoint matching
+  const lines = [];
+  for (let i = 0; i < segs.length; i++) {
+    if (used[i]) continue; used[i] = 1;
+    let line = [[segs[i][0], segs[i][1]], [segs[i][2], segs[i][3]]];
+    for (let end = 0; end < 2; end++) {
+      for (;;) {
+        const tip = line[line.length - 1], k = key(tip[0], tip[1]);
+        const nx = (adj.get(k) || []).find(j => !used[j]); if (nx === undefined) break;
+        used[nx] = 1; const s = segs[nx];
+        line.push(key(s[0], s[1]) === k ? [s[2], s[3]] : [s[0], s[1]]);
+      }
+      line.reverse();
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+function chaikin(pts, closed) {
+  const out = []; const n = pts.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const a = pts[i], b = pts[(i + 1) % n]; out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
+  if (!closed) { out.unshift(pts[0]); out.push(pts[n - 1]); }
+  return out;
+}
+function buildPlan(g) {
+  const ink = new B.Ink(), [x0, y0, S] = [g.plan[0], g.plan[1], g.plan[2]], x1 = x0 + S, y1 = y0 + S, sc = g.S;
+  // neat line: a ruled square with graticule ticks every unit
+  ink.group('frame');
+  B.outline(ink, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], { w: 1.8 * Math.sqrt(sc), vary: 0.2, grain: 0.04, step: 4, run: 0 });
+  B.outline(ink, [[x0 - 6, y0 - 6], [x1 + 6, y0 - 6], [x1 + 6, y1 + 6], [x0 - 6, y1 + 6]], { w: 0.6, vary: 0.1, grain: 0.03, step: 4, run: 0 });
+  for (let k = 0; k <= 4; k++) { const px = x0 + k * S / 4, py = y0 + k * S / 4; B.stroke(ink, [[px, y1 + 6], [px, y1 + 6 + 9 * sc]], 1.1, { taper: 2 }); B.stroke(ink, [[x0 - 6, py], [x0 - 6 - 9 * sc, py]], 1.1, { taper: 2 }); }
+  // contours: marching squares of the height, chained, smoothed, cut with the swelling line (heavier away from the light)
+  const NG = 170, vals = new Float64Array(NG * NG);
+  for (let j = 0; j < NG; j++) for (let i = 0; i < NG; i++) { const x = DOM.x[0] + 4 * i / (NG - 1), y = DOM.y[1] - 4 * j / (NG - 1); vals[j * NG + i] = Hh(f(x, y)); }
+  const grid = { nx: NG, ny: NG, values: vals };
+  ink.group('contour');
+  const toPlan = ([i, j]) => [x0 + i / (NG - 1) * S, y0 + j / (NG - 1) * S];
+  const hmax = Math.max(...vals);
+  for (let lv = 1; HSTEP * lv < hmax; lv++) {
+    const level = HSTEP * lv, segs = marching(grid, level);
+    for (const line0 of chain(segs)) {
+      if (line0.length < 3) continue;
+      const closed = Math.hypot(line0[0][0] - line0[line0.length - 1][0], line0[0][1] - line0[line0.length - 1][1]) < 1e-3;
+      let pts = closed ? line0.slice(0, -1) : line0; pts = chaikin(pts.map(toPlan), closed);
+      const w = (lv % 5 === 0 ? 1.7 : 1.0) * Math.sqrt(sc);
+      if (closed) B.outline(ink, pts, { w, light: [-0.55, -0.6], vary: 0.9, grain: 0.1, step: 3, run: 90 }); else B.stroke(ink, pts, w, { taper: 14, light: [-0.55, -0.6], step: 3 });
+    }
+  }
+  // hachures: short strokes along -grad f, tapering downhill, weight rising with the steepness
+  ink.group('hachure');
+  const R = B.RNG(11), sp = 19 * sc * (g.plan[2] / 380) * (sc > 1 ? 0.78 : 1), len = sp * 0.8, g0 = 8;
+  for (let py = y0 + sp * 0.5; py < y1; py += sp) for (let px = x0 + sp * 0.5; px < x1; px += sp) {
+    const jx = px + (R() - 0.5) * sp * 0.45, jy = py + (R() - 0.5) * sp * 0.45, [dx, dy] = planInv(jx, jy);
+    const [gx, gy] = grad(dx, dy), mag = Math.hypot(gx, gy); if (mag < 0.12) continue;
+    const ux = -gx / mag, uy = gy / mag;                          // downhill on the plan (screen y is flipped)
+    const s = mag / (mag + g0), wmax = 0.4 + 1.15 * Math.sqrt(sc) * Math.pow(s, 0.9), l = len * (0.7 + 0.45 * s);
+    const pts = [], ws = [], n = 6;
+    for (let i = 0; i <= n; i++) { const u = i / n, d = (u - 0.5) * l; pts.push([jx + ux * d, jy + uy * d]); ws.push(wmax * (1 - u * 0.92) * Math.min(1, 0.45 + u * 6)); }
+    // pull the stroke back inside the frame
+    if (pts.some(p => p[0] < x0 + 1 || p[0] > x1 - 1 || p[1] < y0 + 1 || p[1] > y1 - 1)) continue;
+    ink.add(pts, ws);
+  }
+  // the benchmark at the minimum
+  ink.group('mark');
+  const [mx, my] = planPt(...MINIMUM);
+  B.outline(ink, B.ellipsePts(mx, my, 7 * sc, 7 * sc, 0, 20), { w: 1.4, vary: 0.3, grain: 0.03, step: 2, run: 0 });
+  ink.add([[mx - 11 * sc, my], [mx + 11 * sc, my]], 0.9); ink.add([[mx, my - 11 * sc], [mx, my + 11 * sc]], 0.9);
+  ink.schedule('contour', 0.5, 2.7, { conc: 4 }); ink.schedule('hachure', 1.6, 4.0, { conc: 9 });
+  ink.instant('frame'); ink.instant('mark', 3.0); ink.build();
+  return ink;
+}
+function marching(grid, level) {   // src/viz/kit/math/contour.ts (contourSegments), ported
+  const { nx, ny, values } = grid, out = [], lerp = (a, b) => (level - a) / (b - a);
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const tl = values[j * nx + i], tr = values[j * nx + i + 1], br = values[(j + 1) * nx + i + 1], bl = values[(j + 1) * nx + i];
+    const code = (tl > level ? 8 : 0) | (tr > level ? 4 : 0) | (br > level ? 2 : 0) | (bl > level ? 1 : 0);
+    if (code === 0 || code === 15) continue;
+    const top = [i + lerp(tl, tr), j], right = [i + 1, j + lerp(tr, br)], bottom = [i + lerp(bl, br), j + 1], left = [i, j + lerp(tl, bl)];
+    const seg = (a, b) => out.push([a[0], a[1], b[0], b[1]]);
+    switch (code) {
+      case 1: case 14: seg(left, bottom); break; case 2: case 13: seg(bottom, right); break; case 3: case 12: seg(left, right); break;
+      case 4: case 11: seg(top, right); break; case 6: case 9: seg(top, bottom); break; case 7: case 8: seg(left, top); break;
+      case 5: case 10: { const c = (tl + tr + br + bl) / 4; if ((c > level) === (code === 5)) { seg(left, top); seg(bottom, right); } else { seg(left, bottom); seg(top, right); } break; }
+    }
+  }
+  return out;
+}
+function buildPlanWash(g) {
+  // the valley floor: the exact region f(x, y) < 0.05, as a closed ring in plan coordinates
+  const w = new Wash({ scale: 1.2 }), [mx, my] = planPt(...MINIMUM), pts = [];
+  const A = 0.5, xa = 1 - Math.sqrt(A), xb = 1 + Math.sqrt(A), n = 90;
+  const h = x => Math.sqrt(Math.max(0, (A - (1 - x) ** 2) / 100));
+  for (let i = 0; i <= n; i++) { const x = xa + (xb - xa) * i / n; pts.push(planPt(x, x * x + h(x))); }
+  for (let i = n; i >= 0; i--) { const x = xa + (xb - xa) * i / n; pts.push(planPt(x, x * x - h(x))); }
+  const ring = B.ring(pts);
+  w.add({ path: ring.path, polys: ring.polys, color: PIGMENT.calculus, origin: [mx, my], t0: 4.3, dur: 1.7, alpha: 0.5, seed: 3 });
+  return w;
+}
+
+// ============================== Fig. 1: the block (3D burin) ==============================
+let burin, view1, cam, terrain;
+const T = new THREE.Vector3(0, 0.12, 0), CAMD = 4.9, CAMEL = 0.88;
+function buildTerrain() {
+  const N = 200, pos = [], nor = [], idx = [], uvs = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = DOM.x[0] + 4 * i / N, y = DOM.y[1] - 4 * j / N, v = f(x, y), [gx, gy] = grad(x, y), fac = K * dHh(v);
+    const dYdX = 2 * fac * gx, dYdZ = -2 * fac * gy, il = 1 / Math.hypot(dYdX, 1, dYdZ);
+    pos.push(x / 2, K * Hh(v), -(y - 1) / 2); nor.push(-dYdX * il, il, -dYdZ * il); uvs.push(0, 0);
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  // skirts: the cut sides of the block
+  const skirt = (get, nx, nz) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= N; i++) { const [X, Y, Z] = get(i); pos.push(X, Y, Z, X, BASE, Z); nor.push(nx, 0, nz, nx, 0, nz); uvs.push(1, 0, 1, 0); }
+    for (let i = 0; i < N; i++) { const a = base + 2 * i; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  };
+  const top = (i, j) => { const k = 3 * (j * (N + 1) + i); return [pos[k], pos[k + 1], pos[k + 2]]; };
+  skirt(i => top(i, N), 0, 1); skirt(i => top(i, 0), 0, -1); skirt(j => top(0, j), -1, 0); skirt(j => top(N, j), 1, 0);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+  return g;
+}
+// family 0: contours of height; 1 and 2: slicing planes across the slope. On the cut sides of the block (uv.x = 1) all three
+// are strata: the same horizontal layers at double and quadruple density, so the dark sides are ruled, not gridded.
+const FIELDS = 'vec3 fields(vec3 p, vec2 uv){ vec3 a=vec3(p.y/uPeriod.x, (p.x*0.82+p.z*0.57)/uPeriod.y, (p.x*0.6-p.z*0.8)/uPeriod.z); vec3 b=vec3(p.y/uPeriod.x, p.y/(uPeriod.x*0.5)+0.5, p.y/(uPeriod.x*0.25)+0.25); return mix(a,b,uv.x); }';
+const WASH_GLSL = `uniform float uBloom;
+float washMask(vec3 p){
+  // object space -> loss coordinates: pos.x = x/2, pos.z = -(y-1)/2
+  float x=p.x*2.0, y=1.0-2.0*p.z;
+  float g=(1.0-x)*(1.0-x)+100.0*(y-x*x)*(y-x*x);      // 10 * f(x, y)
+  float lvl=0.5*uBloom;                                 // the wash grows outward along the level sets as uBloom goes 0 -> 1
+  float e=fwidth(g)*1.2;                                // a crisp, one-pixel edge: no feathering
+  return (1.0-smoothstep(lvl-e, lvl+e, g))*step(0.01,uBloom);
+}
+float toneAdd(vec3 p, vec2 uv){ return -0.42*uv.x; }`;     // the cut sides of the block: strata only, no crossing families
+const rawHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+
+burin = createBurin(sheet);
+cam = new THREE.PerspectiveCamera(27, 1, 0.1, 60);
+view1 = burin.view(cam, [0, 0, 1, 1]);
+{
+  const mat = burin.material({
+    glsl: FIELDS, period: [K * HSTEP, 0.03, 0.038], thr: [0.1, 0.4, 0.7], wMax: 1.9, minSpacing: 2.8, side: THREE.DoubleSide,
+    wash: PIGMENT.calculus, washAlpha: 0.62, toneGLSL: WASH_GLSL, uniforms: { uBloom: { value: 0 } },
+  });
+  mat.fragmentShader = mat.fragmentShader.replace('clamp(uWashA*gran*rim,0.0,1.0)', 'clamp(uWashA*gran*rim*washMask(vObj),0.0,1.0)');
+  mat.uniforms.uWash.value.setRGB(...rawHex(PIGMENT.calculus), THREE.LinearSRGBColorSpace);      // kit problem: hex is linearised, then shown raw
+  mat.uniforms.uInk.value.setRGB(...rawHex(PAL.ink), THREE.LinearSRGBColorSpace);
+  terrain = new THREE.Mesh(buildTerrain(), mat); terrain.frustumCulled = false; burin.scene.add(terrain);
+  if (new URLSearchParams(location.search).has('shadow')) burin.shadow({ center: [0, 0.35, 0], radius: 1.9 });
+}
+
+const camPos = new THREE.Vector3();
+function placeCamera(rect) {
+  const yaw = BASEYAW + turn;
+  camPos.set(T.x + CAMD * Math.sin(yaw) * Math.cos(CAMEL), T.y + CAMD * Math.sin(CAMEL), T.z + CAMD * Math.cos(yaw) * Math.cos(CAMEL));
+  cam.position.copy(camPos); cam.lookAt(T); cam.aspect = rect[2] / rect[3]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+const surfY = (X, Z) => { const x = 2 * X, y = 1 - 2 * Z; return inDom(x, y) ? hgt(x, y) : -Infinity; };
+function visible3(X, Y, Z) {            // is the point seen from the camera, or hidden behind the terrain?
+  for (let s = 1; s <= 28; s++) { const u = s / 29, x = X + (camPos.x - X) * u, y = Y + (camPos.y - Y) * u, z = Z + (camPos.z - Z) * u; if (surfY(x, z) > y + 0.004) return false; }
+  return true;
+}
+// route points of route r on Fig. 1: plate-world [x, y] or null where hidden
+function route3(r) {
+  const out = [];
+  for (let i = 0; i < r.nIn; i++) {
+    const [x, y] = r.pts[i], X = x / 2, Z = -(y - 1) / 2, Y = hgt(x, y) + 0.012;
+    out.push(visible3(X, Y, Z) ? burin.project([X, Y, Z], view1) : null);
+  }
+  return out;
+}
+
+// ============================== route drawing (shared by plan, Fig. 1 and the key) ==============================
+function strokeSwell(ctx, pts, w, seed = 0) {
+  const n = pts.length; if (n < 2) return;
+  const cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[n - 1], t0 = Math.min(16, L * 0.45); ctx.lineCap = 'round';
+  for (let i = 0; i < n - 1; i++) {
+    const s = (cum[i] + cum[i + 1]) / 2, e = Math.min(s, L - s) / t0, wi = w * (0.3 + 0.7 * Math.pow(Math.min(1, e), 0.7)) * (0.88 + 0.12 * Math.sin(s * 0.045 + seed));
+    ctx.lineWidth = wi; ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke();
+  }
+}
+function alongPolyline(pts, fn) {         // fn(point, direction, arc length) for dashes and dots
+  let acc = 0; for (let i = 0; i < pts.length - 1; i++) {
+    const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], d = Math.hypot(dx, dy) || 1e-9; fn(pts[i], [dx / d, dy / d], acc, d); acc += d;
+  }
+}
+function sub(pts, a, b) {                 // the part of a polyline between arc lengths a and b
+  const out = []; let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), s0 = acc, s1 = acc + d; acc = s1;
+    if (s1 < a || s0 > b || d === 0) continue;
+    const u0 = Math.max(0, (a - s0) / d), u1 = Math.min(1, (b - s0) / d);
+    const p0 = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u0, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u0], p1 = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u1, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u1];
+    if (!out.length) out.push(p0); out.push(p1);
+  }
+  return out;
+}
+function drawStyled(ctx, k, run, W, scl) {        // one run of a route in its track style
+  if (run.length < 2) return; ctx.strokeStyle = ctx.fillStyle = PAL.ink;
+  if (k === 2) { strokeSwell(ctx, run, W * 1.25, 1.3); return; }
+  let L = 0; alongPolyline(run, (p, u, s, d) => { L = s + d; });
+  if (k === 0) { const dash = 7 * scl, gap = 5 * scl; for (let s = 0; s < L; s += dash + gap) strokeSwell(ctx, sub(run, s, Math.min(L, s + dash)), W, s); return; }
+  const step = 8.5 * scl; for (let s = 0; s <= L; s += step) { const [p] = [pointAt(run, s)]; ctx.beginPath(); ctx.arc(p[0], p[1], W * 0.8, 0, 7); ctx.fill(); }
+}
+function pointAt(pts, a) { const s = sub(pts, a, a + 1e-6); return s.length ? s[0] : pts[pts.length - 1]; }
+function dirAt(pts, a) { const s = sub(pts, Math.max(0, a - 3), a + 3); if (s.length < 2) return [1, 0]; const dx = s[s.length - 1][0] - s[0][0], dy = s[s.length - 1][1] - s[0][1], d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; }
+function drawCross(ctx, p, u, size, w) { ctx.lineCap = 'round'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0] - u[0] * size, p[1] - u[1] * size); ctx.lineTo(p[0] + u[0] * size, p[1] + u[1] * size); ctx.moveTo(p[0] + u[1] * size, p[1] - u[0] * size); ctx.lineTo(p[0] - u[1] * size, p[1] + u[0] * size); ctx.stroke(); }
+function drawFlag(ctx, p, tag, s) {
+  ctx.save(); ctx.strokeStyle = ctx.fillStyle = PAL.ink; ctx.lineWidth = 1.3 * Math.sqrt(s); ctx.lineCap = 'round';
+  const h = 17 * s; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0], p[1] - h); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p[0], p[1] - h); ctx.lineTo(p[0] + 11 * s, p[1] - h + 3.5 * s); ctx.lineTo(p[0], p[1] - h + 7 * s); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(p[0], p[1], 1.9 * s, 0, 7); ctx.fill(); ctx.restore();
+  engraveText(ctx, tag, p[0] - 7 * s, p[1] - h - 1 * s, { size: 14 * s, italic: true, weight: 500, align: 'center' });
+}
+// pts: screen points (null = hidden); cutP: how much is cut (0..1); fine: crosses and flags
+function drawRoute(ctx, k, pts, cutP, fine, scl, W) {
+  const n = pts.length, upto = cutP * (n - 1); if (upto <= 0) return;
+  const runs = []; let cur = [];
+  for (let i = 0; i <= Math.ceil(upto) && i < n; i++) {
+    let p = pts[i]; if (!p) { if (cur.length) runs.push(cur); cur = []; continue; }
+    if (i > upto) { const q = pts[i - 1]; if (q) p = [q[0] + (p[0] - q[0]) * (upto - (i - 1)), q[1] + (p[1] - q[1]) * (upto - (i - 1))]; else continue; }
+    cur.push(p);
+  }
+  if (cur.length) runs.push(cur);
+  for (const run of runs) drawStyled(ctx, k, run, W, scl);
+  if (fine && k === 2) for (let i = 10; i <= upto && i < n; i += 10) if (pts[i]) { const a = pts[i - 1] || pts[i], b = pts[i + 1] || pts[i], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; ctx.strokeStyle = PAL.ink; drawCross(ctx, pts[i], [dx / d, dy / d], 5.2 * scl, 1.15 * Math.sqrt(scl)); }
+  if (fine && cutP >= 0.999 && pts[n - 1]) drawFlag(ctx, pts[n - 1], TAGS[k], scl);
+}
+
+// ============================== Fig. 3: the section ==============================
+function rebuildSection() {
+  if (!G) return;
+  const [x0, y0, W, Hs] = G.sec, S = G.S, base = y0 + Hs, ink = new B.Ink(), r = routes[selected];
+  const hmax = Math.max(0.5, ...routes.map(rt => Math.max(...rt.H))) * 1.04, X = i => x0 + i / STEPS * W, Y = h => base - h / hmax * Hs * 0.96;
+  const prof = r.H.map((h, i) => [X(i), Y(h)]), yAt = x => { const u = clamp((x - x0) / W) * STEPS, i = Math.min(STEPS - 1, Math.floor(u)); return Y(r.H[i] + (r.H[i + 1] - r.H[i]) * (u - i)); };
+  ink.group('sec');
+  // the ground below the profile: slanted hatching, light at the foot and swelling toward the cut face
+  const ang = 1.12, ca = Math.cos(ang), sa = Math.sin(ang), sp = 6.2 * Math.sqrt(S) * 0.9;
+  for (let bx = x0 - Hs / Math.tan(ang); bx < x0 + W; bx += sp) {
+    const pts = [], ws = []; let done = false;
+    for (let s = 0; s < Hs * 1.4 && !done; s += 3) {
+      const x = bx + s * ca, y = base - s * sa; if (x < x0) continue; if (x > x0 + W) break;
+      const yp = yAt(x); if (y <= yp) { done = true; pts.push([x, yp]); ws.push(1.5 * Math.sqrt(S)); break; }
+      pts.push([x, y]); ws.push(0.3 + 1.1 * Math.sqrt(S) * clamp(1 - (y - yp) / (Hs * 0.9)));
+    }
+    if (pts.length > 2) { for (let i = 0; i < ws.length; i++) ws[i] *= Math.min(1, i / 3 + 0.2) * Math.min(1, (ws.length - i) / 3 + 0.25); ink.add(pts, ws); }
+  }
+  // the other two routes, as hairlines (the same scale, so the three can be compared)
+  routes.forEach((o, k) => { if (k === selected) return; B.stroke(ink, o.H.map((h, i) => [X(i), Y(h)]), 0.8 * Math.sqrt(S), { taper: 10, step: 2 }); });
+  B.outline(ink, prof, { closed: false, w: 2.2 * Math.sqrt(S), taper: 14, swell: false, step: 2, grain: 0.1 });
+  // ruled baseline, doubled, with ticks every twenty steps
+  B.stroke(ink, [[x0 - 8, base], [x0 + W + 8, base]], 2.0 * Math.sqrt(S), { taper: 6, swell: false });
+  B.stroke(ink, [[x0 - 8, base + 5], [x0 + W + 8, base + 5]], 0.6, { taper: 6, swell: false });
+  for (let s = 0; s <= STEPS; s += 20) B.stroke(ink, [[X(s), base + 5], [X(s), base + 5 + 7 * S]], 1.0, { taper: 2 });
+  ink.instant('sec'); ink.build(); secInk = ink;
+}
+function sectionLabels(ctx, p) {
+  const [x0, y0, W, Hs] = G.sec, S = G.S, base = y0 + Hs;
+  for (let s = 0; s <= STEPS; s += 20) engraveText(ctx, String(s), x0 + s / STEPS * W, base + 5 + 24 * S, { size: 13 * S, italic: true, weight: 500, p });
+  engraveText(ctx, 'steps', x0 + W + 14, base + 5 + 24 * S, { size: 13 * S, italic: true, weight: 500, align: 'left', p });
+  engraveText(ctx, 'height', x0 - 8, y0 + 4, { size: 14 * S, italic: true, weight: 500, align: 'left', p });
+}
+
+// ============================== captions ==============================
+function captionFor() {
+  const e = routes.map(r => r.end), best = e.indexOf(Math.min(...e)), worst = e.indexOf(Math.max(...e)), done = e.map(v => v < 0.01);
+  if (done.some(Boolean)) {
+    const who = SHORT.filter((_, k) => done[k]);
+    return `${who.join(' and ')} ${who.length > 1 ? 'reach' : 'reaches'} the floor of the basin in 120 steps; ${SHORT[worst].toLowerCase()} is still at a loss of ${e[worst].toFixed(2)}.`;
+  }
+  if (Math.max(...e) - Math.min(...e) < 0.15) return 'All three end on the long flat floor: the valley is steep across and almost level along, so 120 steps are few.';
+  return `${SHORT[best]} comes furthest, to a loss of ${e[best].toFixed(2)}; ${SHORT[worst].toLowerCase()} lags at ${e[worst].toFixed(2)}. One mountain, three ways down.`;
+}
+
+// ============================== the pull and the turn ==============================
+const toWorld = s => planPt(s[0], s[1]);
+const pull = createPull(sheet, { free: true, bounds: [0, 0, 1920, 1920], init: toWorld(start), label: 'Start point of the three descents: drag on the plan' });
+let userTouched = false;
+function setStart(s) {
+  start = [clamp(s[0], DOM.x[0], DOM.x[1]), clamp(s[1], DOM.y[0], DOM.y[1])];
+  routes = makeRoutes(start); rebuildSection(); lastMove = performance.now(); sheet.invalidate();
+}
+pull.onChange(w => { const d = planInv(w[0], w[1]); if (Math.abs(d[0] - start[0]) > 1e-6 || Math.abs(d[1] - start[1]) > 1e-6) setStart(d); });
+pull.set(toWorld(start));
+function select(k) { if (k === selected) return; selected = k; rebuildSection(); sheet.invalidate(); }
+
+const inkC = sheet.ink;
+let turning = null;
+inkC.addEventListener('pointerdown', e => {
+  const [wx, wy] = sheet.toWorld(e.clientX, e.clientY);
+  G.keyRows.forEach((r, k) => { if (wx >= r.x - 10 && wx <= r.x + r.w && wy >= r.y - 34 && wy <= r.y - 34 + r.h) { select(k); e.stopImmediatePropagation(); turning = null; } });
+  if (e.defaultPrevented) return;
+  const [a, b, c, d] = G.planRect;
+  if (wx >= a - 14 && wx <= c + 14 && wy >= b - 14 && wy <= d + 14) { userTouched = true; return; }   // the pull takes it
+  e.stopImmediatePropagation();
+  if (!sheet.mobile()) { turning = { id: e.pointerId, x: e.clientX }; try { inkC.setPointerCapture(e.pointerId); } catch {} }
+});
+inkC.addEventListener('pointermove', e => { if (!turning || e.pointerId !== turning.id) return; turn = clamp(turn + (e.clientX - turning.x) * 0.006, -MAXTURN, MAXTURN); turning.x = e.clientX; sheet.invalidate(); });
+const endTurn = e => { if (turning && e.pointerId === turning.id) turning = null; };
+inkC.addEventListener('pointerup', endTurn); inkC.addEventListener('pointercancel', endTurn);
+inkC.addEventListener('keydown', e => {          // fine steps for the keyboard (the pull's own steps are in plate pixels)
+  const s = (e.shiftKey ? 0.5 : 0.12), d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] }[e.key];
+  if (d) { e.preventDefault(); e.stopImmediatePropagation(); userTouched = true; pull.set(toWorld([clamp(start[0] + d[0], DOM.x[0], DOM.x[1]), clamp(start[1] + d[1], DOM.y[0], DOM.y[1])]), true); }
+}, true);
+addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '3') select(+e.key - 1); });
+
+// ============================== drawing ==============================
+const P_ = (t, t0, dur) => clamp((t - t0) / dur);
+let first = true, fineAt = 0, wasFine = false, lastDraw = 0;
+const ft = []; window.__ft = ft;
+function drawAll(ctx, t0, L) {
+  const tm = BENCH ? performance.now() : 0;
+  if (dirtyBuild) { dirtyBuild = false; planInk = buildPlan(G); washPlan = buildPlanWash(G); rebuildSection(); pull.set(toWorld(start)); }
+  const tt = sheet.fast ? t0 * 3 : t0, now = performance.now(), S = G.S;
+  const fine = sheet.reduced || (!pull.dragging && now - lastMove > 180);
+  const shown = userTouched || tt >= 4.2;
+  if (fine && !wasFine) { fineAt = first ? Math.max(tt, 4.2) : tt; first = false; }
+  wasFine = fine;
+  const cutP = !shown ? 0 : fine ? P_(tt, fineAt, 1.0) : 1;
+
+  // --- Fig. 1, the block
+  const r1 = G.fig1; view1.rect = r1; placeCamera(r1);
+  terrain.material.uniforms.uBloom.value = P_(tt, 4.3, 1.7) * 1.0;
+  burin.render();
+  if (BENCH) burin.renderer.getContext().finish();
+
+  // --- the sheet
+  border.draw(ctx);
+  const [px0, py0, px1, py1] = L.plate, cx = L.W / 2;
+  engraveText(ctx, L.portrait ? 'PART III · CALCULUS' : 'PART III · CALCULUS', px0 + (L.portrait ? 36 : 50), G.head, { size: 17 * (L.portrait ? 1.45 : 1), weight: 600, track: 0.16, align: 'left', p: P_(tt, 0.2, 1.0) });
+  engraveText(ctx, 'PL. ' + ROMAN(18) + '.', px1 - (L.portrait ? 36 : 50), G.head + 2, { size: 24 * (L.portrait ? 1.35 : 1), weight: 600, track: 0.12, align: 'right', p: P_(tt, 0.2, 1.0) });
+  engraveText(ctx, 'THE DESCENT.', cx, G.titleY, { size: G.titleSize, weight: 600, track: 0.16, p: P_(tt, 0.1, 1.6) });
+  engraveText(ctx, 'Three ways down the same mountain', cx, G.subY, { size: G.subSize, italic: true, weight: 400, p: P_(tt, 1.0, 1.2) });
+
+  // --- Fig. 2, the plan
+  washPlan.draw(ctx, tt);
+  planInk.draw(ctx, tt);
+  const [mx, my] = planPt(...MINIMUM);
+  engraveText(ctx, 'minimum', mx + 12 * S, my + 24 * S, { size: 14 * S, italic: true, weight: 500, align: 'left', p: P_(tt, 3.0, 0.8) });
+  for (let k = 0; k <= 4; k++) { const v = DOM.x[0] + k, [gx] = planPt(v, 0), [, gy] = planPt(0, DOM.y[1] - k), tx = (v < 0 ? '\u2212' : '') + Math.abs(v), ty = (DOM.y[1] - k < 0 ? '\u2212' : '') + Math.abs(DOM.y[1] - k);
+    engraveText(ctx, tx, gx, G.plan[1] + G.plan[2] + 6 + 28 * S, { size: 13 * S, italic: true, weight: 500, p: P_(tt, 2.5, 0.8) });
+    engraveText(ctx, ty, G.plan[0] - 18 - 10 * S, gy + 4 * S, { size: 13 * S, italic: true, weight: 500, align: 'right', p: P_(tt, 2.5, 0.8) }); }
+
+  // --- the routes: plan and Fig. 1
+  if (shown) {
+    const W2 = 1.8 * Math.sqrt(S), W1 = 2.5 * Math.sqrt(S);
+    ctx.save(); ctx.beginPath(); ctx.rect(G.plan[0] - 1, G.plan[1] - 1, G.plan[2] + 2, G.plan[2] + 2); ctx.clip();
+    routes.forEach((r, k) => drawRoute(ctx, k, r.pts.slice(0, r.nIn).map(p => planPt(p[0], p[1])), cutP, fine, S, W2));
+    ctx.restore();
+    // routes drawn on the plan overlap the frame slightly at flags: flags are drawn unclipped
+    routes.forEach((r, k) => drawRoute(ctx, k, route3(r), cutP, fine, S * 0.95, W1));
+  }
+  // the start on Fig. 1
+  { const [sx, sy] = burin.project([start[0] / 2, hgt(...start) + 0.012, -(start[1] - 1) / 2], view1); if (visible3(start[0] / 2, hgt(...start) + 0.012, -(start[1] - 1) / 2)) { ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(sx, sy, 6 * S, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sx, sy, 2 * S, 0, 7); ctx.fillStyle = PAL.ink; ctx.fill(); } }
+
+  // --- Fig. 3, the section
+  secInk.draw(ctx, Infinity); sectionLabels(ctx, P_(tt, 3.0, 0.8));
+
+  // --- labels
+  const lab = (s, x, y, o) => engraveText(ctx, s, x, y, { weight: 600, track: 0.16, p: P_(tt, 2.6, 1.2), ...o });
+  const it = (s, x, y, o) => engraveText(ctx, s, x, y, { italic: true, weight: 400, p: P_(tt, 3.0, 1.2), ...o });
+  const f1x = G.fig1[0] + G.fig1[2] / 2, f2x = G.plan[0] + G.plan[2] / 2, f3x = G.sec[0] + G.sec[2] / 2, ls = (L.portrait ? 26 : 17), ns = (L.portrait ? 29 : 20);
+  lab('FIG. 1 · PERSPECTIVE', f1x, G.fig1Lab[0], { size: ls }); it('the loss as a mountain; its height is log(1 + loss)', f1x, G.fig1Lab[1], { size: ns });
+  lab('FIG. 2 · PLAN', f2x, G.planLab[0], { size: ls }); it('hachures run downhill, heavier where steeper', f2x, G.planLab[1], { size: ns * (L.portrait ? 0.95 : 0.95) });
+  lab('FIG. 3 · SECTION', f3x, G.secLab[0], { size: ls }); if (G.secLab[1]) it(`along the route of ${SHORT[selected].toLowerCase()}`, f3x, G.secLab[1], { size: ns });
+  else it(`along the route of ${SHORT[selected].toLowerCase()}`, f3x, G.secLab[0] + 36, { size: ns * 0.9 });
+
+  // --- the key
+  G.keyRows.forEach((r, k) => {
+    const y = r.y, x = r.x, pp = P_(tt, 3.2 + k * 0.25, 1.0);
+    if (pp > 0) {
+      const sample = [[x, y - 6 * S], [x + 90 * S * 0.8, y - 6 * S]]; const pts = []; for (let i = 0; i <= 20; i++) pts.push([sample[0][0] + (sample[1][0] - sample[0][0]) * i / 20, sample[0][1]]);
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - 40, (sample[1][0] - x + 8) * pp, 60); ctx.clip();
+      drawStyled(ctx, k, pts, 1.7 * Math.sqrt(S), S);
+      if (k === 2) drawCross(ctx, [x + 36 * S, y - 6 * S], [1, 0], 5.2 * S, 1.15 * Math.sqrt(S));
+      ctx.restore();
+    }
+    const nx = L.portrait ? x : x + 100 * S * 0.8, ny = L.portrait ? y + 34 : y;
+    engraveText(ctx, NAMES[k], nx, ny, { size: (L.portrait ? 25 : 15.5), weight: 600, track: 0.16, align: 'left', p: pp });
+    engraveText(ctx, PARAMS[k], nx, ny + (L.portrait ? 34 : 21), { size: (L.portrait ? 25 : 15), italic: true, weight: 400, align: 'left', p: pp });
+    if (k === selected) { ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(nx, ny + (L.portrait ? 48 : 31)); ctx.lineTo(nx + (L.portrait ? 300 : 175), ny + (L.portrait ? 48 : 31)); ctx.stroke(); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(nx, ny + (L.portrait ? 54 : 35)); ctx.lineTo(nx + (L.portrait ? 300 : 175), ny + (L.portrait ? 54 : 35)); ctx.stroke(); }
+  });
+
+  // --- a script note and the pull
+  writeScript(ctx, 'drag the start point', G.plan[0] + G.plan[2] / 2, G.plan[1] - (L.portrait ? 16 : 14), { size: (L.portrait ? 40 : 28), p: P_(tt, 3.6, 1.2) * (userTouched ? 0 : 1), align: 'center' });
+  if (shown || tt > 2) { const [wx, wy] = pull.position(); const w = planPt(...start); pull.draw(ctx, { r: 15 * Math.sqrt(S), at: [clamp(wx, G.planRect[0], G.planRect[2]), clamp(wy, G.planRect[1], G.planRect[3])] }); }
+
+  // --- captions
+  if (fine && tt > 4.5) { const c = captionFor(); sheet.caption(c); }
+  else if (tt > 4.5 && !lastCapKey) { /* keep the last caption while the hand moves */ }
+  if (BENCH) ft.push(performance.now() - tm);
+  return tt < 7 || !fine || (shown && fine && cutP < 1) || turning !== null || pull.dragging;
+}
+
+// ============================== test hook ==============================
+const A0 = [-1.6, 2.2], A1 = [1.75, 0.15];
+sheet.hook({
+  set: p => { const s = Array.isArray(p) ? p : [A0[0] + (A1[0] - A0[0]) * p, A0[1] + (A1[1] - A0[1]) * p]; userTouched = true; pull.set(toWorld(s), true); },
+  get: () => start.slice(),
+});
+sheet.ready();
+</script>
+</body></html>

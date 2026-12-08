@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plate XXII: Matrices as transformations</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
+</head><body>
+<script type="module">
+import { createSheet, PIGMENT, PAL } from './kit/sheet.js';
+import { createBurin, THREE } from './kit/burin3d.js';
+import { createPull } from './kit/pull.js';
+import { B, engraveText, borderInk, roundelFrame, leader, wrapLines } from './kit/engine/index.js';
+
+// ---------- the maths (JS copies of src/viz/kit/math/mat3.ts; row-major, A·v) ----------
+const det3 = m => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+const lerpMat3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+const mul3 = (a, b) => { const r = new Array(9).fill(0); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j]; return r; };
+const rotY = th => { const c = Math.cos(th), s = Math.sin(th); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+const mv3 = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const STRETCH = [1.6, 0.4, 0, 0, 1.2, 0, 0, 0, 0.7];
+const STATES = [
+  { name: 'FIRST STATE', sub: 'the cube', full: 'FIRST STATE · THE CUBE', A: I3, yaw: -0.62,
+    cap: 'The unit cube, as it stands: one hatching, a hair of ink on every face the light reaches.' },
+  { name: 'SECOND STATE', sub: 'a shear', full: 'SECOND STATE · A SHEAR', A: [1, 0.8, 0, 0, 1, 0, 0, 0, 1], yaw: -0.5,
+    cap: 'A shear slides each layer over the one below; the volume, and so the ink, is unchanged.' },
+  { name: 'THIRD STATE', sub: 'a stretch', full: 'THIRD STATE · A STRETCH', A: STRETCH, yaw: -0.5,
+    cap: 'A stretch grows the volume by 1.34; the same lines are drawn across more space, and the solid lightens.' },
+  { name: 'FOURTH STATE', sub: 'a turn', full: 'FOURTH STATE · A TURN', A: mul3(rotY(35 * Math.PI / 180), STRETCH), yaw: -0.5,
+    cap: 'A turn moves the solid and keeps its size: the determinant, and the weight of the ink, are as before.' },
+  { name: 'FIFTH STATE', sub: 'flattened', full: 'FIFTH STATE · FLATTENED', A: [1, 0.5, 1.5, 0, 1, 1, 0, 0, 0.02], yaw: -0.5,
+    cap: 'Flattened, the volume falls to 0.02: the lines, held in the solid, crowd together and the sheet darkens.' },
+  { name: 'SIXTH STATE', sub: 'inside out', full: 'SIXTH STATE · INSIDE OUT', A: mul3([1, 0, 0, 0, 1, 0, 0, 0, -1], STRETCH), yaw: -0.5,
+    cap: 'With the determinant below zero the solid is turned inside out; the madder wash is laid on it.' },
+];
+const N = STATES.length;
+function matAt(p) { const s = Math.max(0, Math.min(1, p)) * (N - 1), i = Math.min(N - 2, Math.floor(s)), f = s - i; return lerpMat3(STATES[i].A, STATES[i + 1].A, f); }
+function yawAt(p) { const s = Math.max(0, Math.min(1, p)) * (N - 1), i = Math.min(N - 2, Math.floor(s)), f = s - i; return STATES[i].yaw + (STATES[i + 1].yaw - STATES[i].yaw) * f; }
+const stateOf = p => Math.round(Math.max(0, Math.min(1, p)) * (N - 1));
+const num = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
+
+// ---------- page state ----------
+let burin, pull, border, group, mesh, group1, mesh1, camM, camF, camR, viewM, viewF, viewR;
+let yawFree = 0, washA = 0, lastDet = 1, lastCap = -1;
+let DMAX = null;
+const ELEV = 0.40, FOV = 24;
+const MAXFREE = 50 * Math.PI / 180;
+const WASH_ON = 0.38;
+const q = new URLSearchParams(location.search);
+
+const CODEX = `<p>A 3&times;3 matrix <em>A</em> is a rule that sends every point of space to another: the unit cube goes to the
+solid whose edges are the columns of <em>A</em>. Its volume is multiplied by the determinant, <em>det A</em>. When <em>det A</em> is
+less than one the solid is squeezed, at zero it is flattened into a sheet, and below zero it is turned inside out.</p>
+<p>The hatching is cut in the cube's own space and carried along with the solid, so it is <em>conserved ink</em>: when the volume grows
+the same lines spread, when it shrinks they crowd and darken. This is exact: the density of lines per unit of volume is
+1/|<em>det A</em>| times its value in the cube.</p>
+<p><em>Exact.</em> The matrices, the determinant (read under Fig. 2) and the corner in Fig. 3 are computed, not drawn by eye. The pull
+moves entry by entry between neighbouring states.</p>`;
+
+// ---------- layouts (world units) ----------
+function layoutOf(L) {
+  const [x0, y0, x1, y1] = L.plate;
+  if (!L.portrait) return {
+    head: { y: 100, size: 16 }, titleY: 172, title: [{ s: 'MATRICES AS TRANSFORMATIONS.', y: 176 }], titleSize: 50, subY: 222, subSize: 28,
+    fig1: [110, 262, 350, 350], fig1Label: [[285, 650]], fig1Size: 17,
+    fig2: [470, 240, 960, 575], fig2Label: [950, 808], fig2Left: false, det: [950, 856], detSize: 30, labelSize: 17,
+    roundel: [1622, 456, 160], r3Label: [[1622, 668]], r3Note: [1622, 708], r3NoteSize: 25, r3NoteW: 330, r3Size: 17,
+    ruler: { y: 930, x0: 300, x1: 1620, nums: false, lab: 16, sub: 20, labY: 968 }, rulerName: null,
+  };
+  return {
+    head: { y: 150, size: 27 }, titleY: 262, title: [{ s: 'MATRICES AS', y: 258 }, { s: 'TRANSFORMATIONS.', y: 338 }], titleSize: 74, subY: 400, subSize: 44,
+    fig1: [90, 1200, 340, 330], fig1Label: [[260, 1568], [260, 1598]], fig1Size: 23,
+    fig2: [60, 430, 960, 640], fig2Label: [110, 1096], fig2Left: true, det: [300, 1150], detSize: 46, labelSize: 24,
+    roundel: [770, 1370, 150], r3Label: [[770, 1568], [770, 1598]], r3Note: [770, 1644], r3NoteSize: 28, r3NoteW: 480, r3Size: 23,
+    ruler: { y: 1730, x0: 130, x1: 950, nums: true, lab: 40, sub: 0, labY: 1778 }, rulerName: { y: 1806, size: 28 },
+  };
+}
+let LY = null;
+const pathPt = p => [LY.ruler.x0 + p * (LY.ruler.x1 - LY.ruler.x0), LY.ruler.y];
+
+// ---------- the sheet ----------
+const sheet = await createSheet({
+  gl: true, codex: CODEX, label: 'Matrices as transformations: drag the mark along the ruler',
+  build(L) {
+    LY = layoutOf(L);
+    DMAX = null; border = new B.Ink(); borderInk(border, [L.plate[0] + 18, L.plate[1] + 18, L.plate[2] - 18, L.plate[3] - 18]); border.instant('main'); border.build();
+  },
+  draw(ctx, t, L, dt = 0.016) {
+    const p = pull.value, A = matAt(p), det = det3(A), st = stateOf(p);
+    LY = layoutOf(L); const wb = L.portrait ? 700 : 600;
+    // ---- the wash: blooms when det < 0, burnished at once when it returns
+    let busy = false;
+    if (det < 0) { if (washA < WASH_ON) { washA = (sheet.reduced || sheet.still) ? WASH_ON : Math.min(WASH_ON, washA + dt / 0.8 * WASH_ON); busy = washA < WASH_ON; } } else washA = 0;
+    setMaterials(det, washA); setPeriods(L.portrait ? 2 : 1);
+    // ---- views
+    viewF.rect = LY.fig1.slice(); viewM.rect = LY.fig2.slice();
+    const [rcx, rcy, rr] = LY.roundel; viewR.rect = [rcx - rr, rcy - rr, rr * 2, rr * 2];
+    poseSolid(A, p);
+    burin.render();
+    // ---- ink: border, lettering
+    const k = (a, b) => Math.max(0, Math.min(1, (t - a) / b));
+    border.draw(ctx);
+    const H = LY.head;
+    engraveText(ctx, 'PART II · LINEAR ALGEBRA', L.plate[0] + 48, H.y, { size: H.size, weight: wb, track: 0.16, align: 'left', p: k(0.2, 1.4) });
+    engraveText(ctx, 'PL. XXII.', L.plate[2] - 48, H.y + (L.portrait ? 0 : 2), { size: L.portrait ? 34 : 30, weight: wb, track: 0.1, align: 'right', p: k(0.2, 1) });
+    for (const ln of LY.title) engraveText(ctx, ln.s, L.W / 2, ln.y, { size: LY.titleSize, weight: wb, track: 0.12, p: k(0.4, 2.2) });
+    engraveText(ctx, 'What does a matrix do to space?', L.W / 2, LY.subY, { size: LY.subSize, italic: true, weight: L.portrait ? 500 : 400, p: k(2.2, 1.4) });
+    const lab = (s, [x, y], size, tt, o = {}) => engraveText(ctx, s, x, y, { size, weight: wb, track: 0.14, p: k(tt, 1.2), ...o });
+    // Fig. 1: the cube, its vectors
+    LY.fig1Label.forEach((c, i) => lab(L.portrait ? (i ? 'UNCHANGED' : 'FIG. 1 · THE CUBE,') : 'FIG. 1 · THE CUBE, UNCHANGED', c, LY.fig1Size, 2.8));
+    drawVectors(ctx, k(3.2, 1.4));
+    // Fig. 2
+    lab('FIG. 2 · THE SOLID AFTER A', LY.fig2Label, LY.labelSize, 3.0, { align: LY.fig2Left ? 'left' : 'center' });
+    drawDet(ctx, det, k(3.4, 1));
+    // Fig. 3: roundel, leader
+    const corner = cornerPlate();
+    if (corner) {
+      const dx = rcx - corner[0], dy = rcy - corner[1], dl = Math.hypot(dx, dy) || 1;
+      const to = [rcx - dx / dl * (rr + 1), rcy - dy / dl * (rr + 1)];
+      leader(ctx, corner, to, { p: k(3.6, 1.2), w: 1.1 });
+    }
+    roundelFrame(ctx, rcx, rcy, rr, { p: k(3.4, 1.4), w: 2.8 });
+    LY.r3Label.forEach((c, i) => lab(i === 0 ? (L.portrait ? 'FIG. 3 · ONE CORNER,' : 'FIG. 3 · ONE CORNER, MAGNIFIED') : 'MAGNIFIED', c, LY.r3Size, 3.8));
+    const note = wrapLines(ctx, 'Where the solid grows the lines spread; where it shrinks they crowd.', LY.r3NoteW, { size: LY.r3NoteSize, italic: true, weight: 400 });
+    note.forEach((s, i) => engraveText(ctx, s, LY.r3Note[0], LY.r3Note[1] + i * LY.r3NoteSize * 1.25, { size: LY.r3NoteSize, italic: true, weight: 400, p: k(4.2 + i * 0.4, 1.2) }));
+    drawRuler(ctx, st, k(4.4, 1.6), wb);
+    pull.draw(ctx);
+    if (st !== lastCap) { lastCap = st; sheet.caption(STATES[st].cap); }
+    lastDet = det;
+    return busy || t < 7;
+  },
+});
+
+// ---------- drawing helpers ----------
+function drawDet(ctx, det, pp) {
+  const [x, y] = LY.det, s = LY.detSize;
+  engraveText(ctx, 'det A =', x - 6, y, { size: s, italic: true, weight: 600, align: 'right', p: pp });
+  engraveText(ctx, num(det), x + 10, y, { size: s, weight: 600, track: 0.04, align: 'left', p: pp });
+}
+function drawRuler(ctx, st, pp, wb = 600) {
+  const R = LY.ruler, w = R.x1 - R.x0, y = R.y;
+  ctx.save(); ctx.strokeStyle = PAL.ink; ctx.fillStyle = PAL.ink; ctx.lineCap = 'butt';
+  const reach = R.x0 + w * pp;
+  ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(R.x0 - 24, y); ctx.lineTo(Math.min(reach, R.x1 + 24), y); ctx.stroke();
+  ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(R.x0 - 24, y + 6); ctx.lineTo(Math.min(reach, R.x1 + 24), y + 6); ctx.stroke();
+  for (let i = 0; i <= (N - 1) * 5; i++) {
+    const x = R.x0 + w * i / ((N - 1) * 5); if (x > reach) break;
+    const major = i % 5 === 0;
+    ctx.lineWidth = major ? 1.8 : 0.8; ctx.beginPath(); ctx.moveTo(x, y + (major ? 16 : 11)); ctx.lineTo(x, y - (major ? 14 : 6)); ctx.stroke();
+  }
+  ctx.restore();
+  const ROM = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  for (let i = 0; i < N; i++) {
+    const x = R.x0 + w * i / (N - 1), on = i === st, a = on ? 1 : 0.62;
+    if (R.nums) engraveText(ctx, ROM[i], x, R.labY, { size: R.lab, weight: on ? 800 : wb - 100, track: 0.1, p: pp, alpha: a });
+    else {
+      engraveText(ctx, STATES[i].name, x, R.labY, { size: R.lab, weight: on ? 800 : 600, track: 0.14, p: pp, alpha: a });
+      engraveText(ctx, STATES[i].sub, x, R.labY + R.sub + 2, { size: R.sub, italic: true, weight: 400, p: pp, alpha: a });
+    }
+  }
+  if (LY.rulerName) engraveText(ctx, STATES[st].full, (R.x0 + R.x1) / 2, LY.rulerName.y, { size: LY.rulerName.size, weight: wb, track: 0.12, p: pp });
+}
+// an engraved arrow: a stem that swells toward the head, a barbed head
+function arrow(ctx, a, b, w = 2.6) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 6) return;
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, hl = Math.min(L * 0.4, 20 * (w / 2.6)), hw = hl * 0.3;
+  const sx = b[0] - ux * hl, sy = b[1] - uy * hl;
+  ctx.save(); ctx.fillStyle = PAL.ink;
+  ctx.beginPath(); ctx.moveTo(a[0] + nx * 0.3, a[1] + ny * 0.3); ctx.lineTo(sx + nx * w * 0.5, sy + ny * w * 0.5); ctx.lineTo(sx - nx * w * 0.5, sy - ny * w * 0.5); ctx.lineTo(a[0] - nx * 0.3, a[1] - ny * 0.3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(sx - ux * hl * 0.18 + nx * hw, sy - uy * hl * 0.18 + ny * hw); ctx.lineTo(sx + ux * hl * 0.1, sy + uy * hl * 0.1); ctx.lineTo(sx - ux * hl * 0.18 - nx * hw, sy - uy * hl * 0.18 - ny * hw); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function subLabel(ctx, base, sub, x, y, size, pp) {
+  engraveText(ctx, base, x, y, { size, italic: true, weight: 500, align: 'left', p: pp });
+  engraveText(ctx, sub, x + size * 0.5, y + size * 0.26, { size: size * 0.6, italic: false, weight: 500, align: 'left', p: pp });
+}
+function drawVectors(ctx, pp) {
+  if (pp <= 0) return;
+  const o = burin.project(P1(0, 0, 0), viewF);
+  const ends = [P1(1, 0, 0), P1(0, 1, 0), P1(0, 0, 1)].map(v => burin.project(v, viewF));
+  const names = ['1', '2', '3'], sz = LY.fig1Size * 1.25;
+  ends.forEach((e, i) => {
+    const dx = e[0] - o[0], dy = e[1] - o[1], l = Math.hypot(dx, dy) || 1, ext = 1.0;
+    const tip = [o[0] + dx * ext, o[1] + dy * ext];
+    arrow(ctx, o, [o[0] + (tip[0] - o[0]) * pp, o[1] + (tip[1] - o[1]) * pp], 3.4);
+    if (pp >= 1) subLabel(ctx, 'e', names[i], tip[0] + dx / l * 10 - (dx < 0 ? sz * 0.9 : 0), tip[1] + dy / l * 14 + (dy > 0 ? sz * 0.5 : 0), sz, 1);
+  });
+}
+// world (plate) position of local solid point (1,1,1) in view M
+function cornerPlate() { const c = cornerWorld(); return c ? burin.project(c, viewM) : null; }
+
+// ---------- 3D ----------
+const FIELDS = `vec3 fields(vec3 p, vec2 uv){
+  vec3 q=abs(p-0.5); float u,v;
+  if(q.x>=q.y && q.x>=q.z){ u=p.y; v=p.z; } else if(q.y>=q.z){ u=p.z; v=p.x; } else { u=p.x; v=p.y; }
+  return vec3(u, 0.5*u+0.866*v, -0.5*u+0.866*v) / uPeriod;
+}`;
+const TONE = 'float toneAdd(vec3 p, vec2 uv){ return 0.16*(1.0-p.y) - 0.04; }';
+let matOut, matIn, matOut1;
+function makeMaterials() {
+  const common = { glsl: FIELDS, toneGLSL: TONE, period: [0.05, 0.05, 0.062], wash: PIGMENT['linear-algebra'], washAlpha: 0, thr: [0.0, 0.5, 0.8], wMax: 1.8, wMin: 0.5, minSpacing: 5, tone: { bias: 0.0, gain: 0.82 }, seed: 3 };
+  matOut = burin.material({ ...common, side: THREE.FrontSide });
+  matOut1 = burin.material({ ...common, minSpacing: 8, thr: [0.0, 0.55, 0.97], period: [0.1, 0.1, 0.12], wash: null, side: THREE.FrontSide, seed: 5 });
+  matIn = burin.material({ ...common, tone: { bias: -0.26, gain: 0.82 }, side: THREE.BackSide });
+  matIn.fragmentShader = matIn.fragmentShader.replace('if(!gl_FrontFacing) N=-N;', 'if(gl_FrontFacing) N=-N;');
+}
+let catcherMesh = null;
+function setPeriods(k) {   // phones draw the same lines at twice the period, so the hatching holds its spacing at 1/3 the size
+  for (const m of [matOut, matIn]) m.uniforms.uPeriod.value.set(0.05 * k, 0.05 * k, 0.062 * k);
+  matOut1.uniforms.uPeriod.value.set(0.1 * k, 0.1 * k, 0.12 * k);
+  catcherMesh.material.uniforms.uPeriod.value.set(0.05 * k, 0.05 * k, 0.05 * k);
+}
+function setMaterials(det, a) {
+  const inside = det < 0;
+  mesh.material = inside ? matIn : matOut;
+  matIn.uniforms.uWashA.value = a; matOut.uniforms.uWashA.value = 0;
+}
+const P1 = (x, y, z) => { const v = new THREE.Vector3(x, y, z); group1.updateMatrixWorld(true); return v.applyMatrix4(mesh1.matrixWorld).toArray(); };
+let cornerCache = null;
+const cornerWorld = () => cornerCache;
+
+function toM4(A, off) {
+  const m = new THREE.Matrix4(); m.set(A[0], A[1], A[2], off[0], A[3], A[4], A[5], off[1], A[6], A[7], A[8], off[2], 0, 0, 0, 1); return m;
+}
+const CORNERS = []; for (let i = 0; i < 8; i++) CORNERS.push([i & 1, (i >> 1) & 1, (i >> 2) & 1]);
+// camera distance that frames the solid AND its cast shadow in the view rect
+const SHADOW_K = [0.705, -1, -0.385];      // ground offset of a point's shadow per unit of height (light from the upper left)
+function frame(view, A, yaw, extra = 0.88) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cen = mv3(A, [0.5, 0.5, 0.5]);
+  let minY = 1e9; for (const c of CORNERS) minY = Math.min(minY, mv3(A, c)[1]);
+  const pts = [];
+  for (const c of CORNERS) {
+    const w = mv3(A, c), l = [w[0] - cen[0], w[1] - minY, w[2] - cen[2]], x = l[0] * cy + l[2] * sy, z = -l[0] * sy + l[2] * cy, y = l[1];
+    pts.push([x, y, z], [x + y * SHADOW_K[0], 0, z + y * SHADOW_K[2]]);
+  }
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const v of pts) for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], v[i]); mx[i] = Math.max(mx[i], v[i]); }
+  const c3 = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+  const ce = Math.cos(ELEV), se = Math.sin(ELEV);
+  let hw = 0, hh = 0, hd = 0;
+  for (const v of pts) { const x = v[0] - c3[0], y = v[1] - c3[1], z = v[2] - c3[2]; hw = Math.max(hw, Math.abs(x)); hh = Math.max(hh, Math.abs(y * ce - z * se)); hd = Math.max(hd, Math.abs(y * se + z * ce)); }
+  const aspect = view.rect[2] / view.rect[3], th = Math.tan(FOV * Math.PI / 360);
+  const d = Math.max(hh / (extra * th), hw / (extra * th * aspect)) + hd;
+  return { d, c3, minY, cen };
+}
+function poseSolid(A, p) {
+  if (!DMAX) { DMAX = 0; for (let i = 0; i < N; i++) DMAX = Math.max(DMAX, frame(viewM, STATES[i].A, STATES[i].yaw).d); }
+  const yaw = yawAt(p) + Math.max(-MAXFREE, Math.min(MAXFREE, yawFree));
+  const f = frame(viewM, A, yaw), cen = f.cen, minY = f.minY;
+  // the solid stands on the plate: its lowest point rests on y = 0, its centroid on the vertical axis
+  group.rotation.y = yaw;
+  mesh.matrix.copy(toM4(A, [-cen[0], -minY, -cen[2]]));
+  mesh.matrixWorldNeedsUpdate = true; group.updateMatrixWorld(true);
+  // camera: the dolly is only partly freed from the solid's size, so spread and crowding stay readable
+  const dist = Math.pow(f.d, 0.5) * Math.pow(DMAX, 0.5);
+  const target = new THREE.Vector3(...f.c3), ce = Math.cos(ELEV), se = Math.sin(ELEV);
+  camM.position.set(target.x, target.y + dist * se, target.z + dist * ce); camM.lookAt(target);
+  camM.updateMatrixWorld();
+  // Fig. 1: the identity cube, its own turn
+  group1.rotation.y = STATES[0].yaw;
+  const e1 = 0.5, d1 = 3.9;
+  camF.position.set(40, 0.5 + d1 * Math.sin(e1), d1 * Math.cos(e1)); camF.lookAt(40, 0.5, 0);
+  // Fig. 3: a camera close to the corner A(1,1,1), aimed a little toward the solid's heart so the corner has a body
+  const cl = mv3(A, [1, 1, 1]), ccen = mv3(A, [0.5, 0.5, 0.5]);
+  const loc = (v) => new THREE.Vector3(v[0] - cen[0], v[1] - minY, v[2] - cen[2]).applyMatrix4(group.matrixWorld);
+  const cw = loc(cl), hw = loc(ccen); cornerCache = cw.toArray();
+  const aim = cw.clone().addScaledVector(hw.clone().sub(cw).normalize(), 0.17), dir = camM.position.clone().sub(cw).normalize();
+  camR.position.copy(aim).addScaledVector(dir, 1.1); camR.lookAt(aim);
+}
+
+burin = createBurin(sheet);
+const { scene } = burin;
+camM = new THREE.PerspectiveCamera(FOV, 1, 0.5, 60);
+camF = new THREE.PerspectiveCamera(30, 1, 0.5, 60);
+camR = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
+viewM = burin.view(camM, [0, 0, 1, 1]);           // first: the shadow map follows this one
+viewF = burin.view(camF, [0, 0, 1, 1]);
+viewR = burin.view(camR, [0, 0, 1, 1], { circle: true });
+makeMaterials();
+const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0.5, 0.5, 0.5);
+group = new THREE.Group(); mesh = new THREE.Mesh(geo, matOut); mesh.matrixAutoUpdate = false; group.add(mesh); scene.add(group);
+group1 = new THREE.Group(); group1.position.set(40, 0, 0); mesh1 = new THREE.Mesh(geo, matOut1); mesh1.position.set(-0.5, 0, -0.5); group1.add(mesh1); scene.add(group1);
+burin.shadow({ center: [0, 1.0, 0], radius: 3.6, res: 2048 });
+burin.catcher(11, 0, { period: 0.05, wMax: 1.9 });
+burin.edges.width = 1.5;
+{ const cm = catcherMesh = scene.children.find(o => o.userData.noEdge); cm.material.fragmentShader = cm.material.fragmentShader.replace('sh*0.75', 'sh*0.68'); cm.material.uniforms.uThr.value.set(0.04, 0.5, 0.9); cm.material.needsUpdate = true; }
+
+// the roundel's normal pass must be clipped to the circle, or its edge lines run out into the corners
+// (kit fix: NORMAL_MAT lacks clipView(); done here by swapping the override material for that one camera)
+{
+  const clipN = new THREE.ShaderMaterial({
+    uniforms: { uNear: { value: 0.05 }, uFar: { value: 20 }, uClip: burin.shared.uClip },
+    vertexShader: `varying vec3 vN; varying float vZ; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vZ=-mv.z; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uNear,uFar; uniform vec4 uClip; varying vec3 vN; varying float vZ; void main(){ if(uClip.w>0.5 && distance(gl_FragCoord.xy,uClip.xy)>uClip.z) discard; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; gl_FragColor=vec4(n*0.5+0.5, clamp((vZ-uNear)/(uFar-uNear),0.0,1.0)); }`,
+    side: THREE.DoubleSide,
+  });
+  const rr = burin.renderer, orig = rr.render.bind(rr);
+  rr.render = (s, c) => {
+    const o = s.overrideMaterial;
+    if (c === camR && o && o.uniforms && o.uniforms.uNear && o !== clipN) { s.overrideMaterial = clipN; orig(s, c); s.overrideMaterial = o; } else orig(s, c);
+  };
+}
+
+pull = createPull(sheet, { path: p => pathPt(p), label: 'Move the mark along the ruler: the six states of the matrix', grab: 70, onFreeDrag: (dx, dy, ph) => { if (ph === 'move') yawFree += dx * 0.008; } });
+pull.onChange(() => sheet.invalidate());
+sheet.hook({ set: p => { pull.set(p); sheet.invalidate(); }, get: () => pull.value });
+if (q.has('yaw')) yawFree = +q.get('yaw');
+sheet.ready();
+</script></body></html>
