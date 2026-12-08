@@ -7,7 +7,8 @@
 // opens the page in headless Google Chrome (falls back to Edge) on the real GPU, adds ?fast to the URL,
 // waits for window.sketch.ready (or window.refocus's solver), then for each p calls window.sketch.set(p),
 // waits --settle ms and writes <out-prefix>-p<p>.png. --mobile uses a 390x844 touch viewport.
-// Prints the GPU renderer and any console errors or warnings; exits 1 on an error or if WebGL 2 is missing.
+// Prints the GPU renderer, the median/p95 of the page's window.__ft frame times when it writes them,
+// and any console errors or warnings; exits 1 on an error or if WebGL 2 is missing.
 import { chromium } from '@playwright/test';
 import path from 'node:path';
 import { serve, ROOT } from './serve.mjs';
@@ -58,6 +59,13 @@ for (const p of ps.length ? ps : [null]) {
   const file = `${out}${p === null ? '' : '-p' + p}.png`;
   await tab.screenshot({ path: file });
   console.log('wrote', file);
+}
+// frame times: pages that log their draw times in window.__ft report median and p95 here (self-reporting, not a gate)
+const ft = await tab.evaluate(() => (Array.isArray(window.__ft) && window.__ft.length ? window.__ft.slice() : null));
+if (ft) {
+  const s = [...ft].sort((a, b) => a - b);
+  const at = f => { const i = f * (s.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+  console.log(`frame times: median ${at(0.5).toFixed(2)} ms, p95 ${at(0.95).toFixed(2)} ms (${s.length} frames)`);
 }
 await browser.close();
 server.close();
