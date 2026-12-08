@@ -28,6 +28,7 @@ it with a scene the reader can touch.
 | This file | Status, workflow, decisions, open questions |
 | [worlds.md](worlds.md) | The plan: eight worlds, a chapter per lesson, the kit, data, judging |
 | [art-direction.md](art-direction.md) | The bar every scene is judged against (section 3), and the research behind it |
+| [teaching.md](teaching.md) | What the diffusion review found about touch, clarity and teaching, and the rules that fix it |
 | [../sketches/divine/README.md](../sketches/divine/README.md) | The sketch pages: how to run them, the page contract, the self-check, the spec template |
 | `sketches/divine/specs/` | Each chapter's exact spec |
 | [../sketches/divine/REVIEW.md](../sketches/divine/REVIEW.md) | The final review of every sketch, with settled constants |
@@ -41,6 +42,7 @@ it with a scene the reader can touch.
 | --- | --- |
 | Site | "Night Observatory" redesign on branch `redesign/night-observatory`, not merged. All 46 lessons live. |
 | Sketches | All 46 chapters, home and atlas built in `sketches/divine/` and passed review (6 December 2026). |
+| Teaching layer | Rules from the diffusion review ([teaching.md](teaching.md)): being applied to the five diffusion lessons, then part of every port. |
 | Porting | Diffusion done (5 of 46). The other 41 lessons still run the older light scenes (`form.ts` on the three.js field in `src/features/field/`). |
 | Home and atlas | Still the earlier site versions; the sketches `home.html` and `atlas.html` are not yet ported. |
 | Quiz | v1, frozen. |
@@ -92,7 +94,7 @@ Per-page JavaScript budgets are enforced by `npm run budget`.
 5. **Light pages.** Static, budgeted, nothing loaded that a page does not use;
    data only on the chapters that need it.
 
-The five rules every scene keeps are in [worlds.md](worlds.md) section 1.
+The rules every scene keeps are in [worlds.md](worlds.md) section 1.
 
 ## History of the direction
 
@@ -118,6 +120,7 @@ Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-08 | Bar version 3 and a teaching layer for ported scenes ([teaching.md](teaching.md)): grab-only handles, no hover effects, few named traces, no parallax or drift; named controls instead of the bead and hidden keys; labels and one gauge per lesson; steps set up a task and wait, Show me plays the goal, observations follow the doing, a prediction per lesson; grains drawn clear, glow restrained. Diffusion first, then every port | The user: interaction weak, teaching low, "lines randomly when touched", "smoky or unclear visual". Checked on the GPU: a press anywhere teleported the spark, hover drew up to 250 paths off the stage, 22 of 24 steps ticked themselves, the bar's "no legend" and "controls disappear" hid what the reader needed |
 | 2026-12-08 | Clean-up: one copy of the data (`public/data/divine/`, generators in `scripts/data/`); superseded plans (field vision, vision review, light plan, remaining lessons, work packages), the light sketches and the per-package reports removed (all in git history); dead code removed; docs reduced to this record, [worlds.md](worlds.md), [art-direction.md](art-direction.md), the quiz notes, `CONTRIBUTING.md` and the sketches README | Four successive directions had left five plans that contradicted each other, and 15 MB of duplicated data |
 | 2026-12-06 | Integration: a lesson runs its world in its own canvas (`src/viz/divine/`: a site copy of the kit, `DivineCanvas`, `DivineStage`, a `host` API); chapters are ported one track at a time, faithful to the sketch, with lesson steps driving the scene's beats. Pilot `reverse-sampling`, then the diffusion track | Lets the reviewed sketches go live unchanged; merging the field engine with the kit was not worth it |
 | 2026-12-05 | Give every algorithm its own conceptually native light form in the light plan instead of forcing all 46 lessons onto a uniform lens-and-plate rail (e.g. grazing tangent lasers & parabolic headlights in calculus instead of double-angle mirrors; ReLU wedges, XOR chord+sheet webs, 3D conv pyramids, concentric RNN/LSTM echo rings, 100-frame residual tunnels & gossamer GAN sheets in deep learning; $t \in [1,0]$ flow tunnels in diffusion; fusing letter-crystals, semicircular attention, clockwork RoPE dials & bridges-vs-vaults columns in LLMs; stained-glass shutters & 16-tree amphitheatres in classical ML) | One shared grammar of light should unify the site without making 46 distinct algorithms look monotonous or hiding simple maths behind indirect optical tricks |

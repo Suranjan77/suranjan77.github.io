@@ -34,17 +34,29 @@ sketch first and check it with the sketch self-check
      stage is not the window.
    - Set the canvas's role and label with `host.canvasAttrs({ role:
      'slider', 'aria-label': … })`, taken from the sketch's `<canvas>`.
-3. **Beats.** Add a `BEATS` array, one entry per lesson step, giving the
-   state the step shows (spark `p`, bead `q`, toggles). Register
-   `host.onStep(i => …)` to move the scene there: springs (`spark.pT = p`) for
-   normal motion, `set()` under reduced motion. On the first call at step 0,
-   leave the scene's own opening alone. `onStep` fires synchronously at mount:
-   register it after everything it touches is declared.
-4. **Report.** Each frame, call a `reportBeat()` that sends
-   `host.report({ met, notes })` (whether the step's challenge is done, and
-   two or three live readouts) and `host.describe(text)` (what is on screen,
-   in words). Send only when they change.
-5. **Scene.tsx** becomes a thin wrapper:
+3. **Teaching layer** ([docs/teaching.md](docs/teaching.md)). Replace the
+   bead and any key-only or tap-the-sky toggle with named controls from
+   `kit/teach.js` (`createControls`), draw the spark's rail with
+   `createRail`, add `createLabels` for each object the steps name and one
+   `createGauge` for the lesson's key number. Pass `{ parallax: 0 }` to
+   `createLens`, drop idle drift, keep out-of-focus grains small, turn hover
+   effects into taps, and cap traces at about 12.
+4. **Beats.** Add a `BEATS` array, one entry per lesson step, each with a
+   `setup` (the state before the task) and a `goal` (the state the task
+   reaches). Register `host.onStep(i => …)` to move the scene to the step's
+   setup only, and only where the reader's state does not already fit it;
+   register `host.onShow(() => …)` to play the goal when the reader presses
+   Show me. Springs (`spark.pT = p`) for normal motion, `set()` under reduced
+   motion. On the first call at step 0, leave the scene's own opening alone.
+   `onStep` fires synchronously at mount: register it after everything it
+   touches is declared.
+5. **Report.** Each frame, call a `reportBeat()` that sends
+   `host.report({ met, notes, guided: true })` (whether the reader has done
+   the step's task, judged on the reader's own state, and two or three live
+   readouts; `guided` makes the card hold the observation back until then) and
+   `host.describe(text)` (what is on screen, in words). Send only when they
+   change.
+6. **Scene.tsx** becomes a thin wrapper:
 
    ```tsx
    "use client";
@@ -56,11 +68,13 @@ sketch first and check it with the sketch self-check
    ```
 
    Then delete the lesson's `form.ts`. Keep `model.ts` and `model.test.ts`.
-6. **Lesson text.** In `src/content/curriculum/lessons/<track>.ts`, rewrite
+7. **Lesson text.** In `src/content/curriculum/lessons/<track>.ts`, rewrite
    `interaction`, `steps` (title, prompt, observe: one per beat) and
-   `assumptions` to describe the new scene. Every observation must be true in
-   the scene: check a claim by measuring it, not by reading the code.
-7. **Check every step** in a browser on the GPU:
+   `assumptions` to describe the new scene. Give at least one step a
+   `predict` (a question, two or three choices, the answer). Every observation
+   must be true in the scene: check a claim by measuring it, not by reading
+   the code. Keep the stage captions short and different from the card.
+8. **Check every step** in a browser on the GPU:
 
    ```bash
    npm run dev
@@ -69,7 +83,8 @@ sketch first and check it with the sketch self-check
 
    It exits 1 on any console error or a scene that never mounts, and prints
    each step's caption and observation log (did the step's check pass?).
-   Look at every PNG, and once with `--mobile` and `--reduced`.
+   Add `--show` to press Show me on each step and capture the goal. Look at
+   every PNG, and once with `--mobile` and `--reduced`.
 
 When a whole track is ported, tick it in `docs/project.md`, run the
 validation below, commit, and push.
@@ -86,12 +101,13 @@ the two kits in step: a fix in one goes into the other.
 ## Quality bar
 
 The bar for the picture is [docs/art-direction.md](docs/art-direction.md)
-section 3. For the lesson:
+section 3; the touch and teaching rules are in
+[docs/teaching.md](docs/teaching.md). For the lesson:
 
 - **Truth.** The maths in `scene.js` matches the spec; the codex tag (exact,
   analogue, plain) is honest; simplifications are in `assumptions`.
-- **Keyboard.** The spark and any bead work from the keyboard; every toggle
-  has a key; ←/→ change step.
+- **Keyboard.** The spark and every control work from the keyboard; every
+  toggle has a key, shown on its control; ←/→ change step.
 - **Screen readers.** The canvas has a role and label; `describe` says what is
   on screen now.
 - **Reduced motion.** No springs, drift or grain; timed play cuts between

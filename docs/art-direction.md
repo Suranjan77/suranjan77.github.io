@@ -181,23 +181,41 @@ are a reminder that effects were once *animated by an author*, not simulated.
 *Take:* where it matters, hand-author the timing (the held beat before the
 reveal) rather than letting the physics decide.
 
-## 3. The bar, version 2
+## 3. The bar, version 3
 
-The old bar (no legend, not available elsewhere, same cue same meaning) stays.
-Add the following. A scene fails if it answers "no" to any of the first six.
+Version 2 kept the old rules "no legend" and "the controls disappear". The
+diffusion review (8 December 2026, [teaching.md](teaching.md)) showed what
+they cost: unnamed lights, hidden controls and steps that did the work for
+the reader. Version 3 drops both, and adds what a lesson needs to teach. Not
+available elsewhere, and same cue same meaning, still stand.
+
+A scene fails if it answers "no" to any of the first nine.
 
 1. **One focal point**, the brightest and sharpest thing, always.
 2. **Value structure:** most of the frame deep dark or deep colour; light is
    rare and so it matters.
 3. **One authored moment**, with anticipation, the event, and a long hold.
-4. **A protagonist made of light**, with weight (lag, overshoot, stretch).
+4. **A protagonist made of light**, with weight (lag, overshoot, stretch),
+   that moves only when the reader grabs it: never teleported by a press
+   elsewhere.
 5. **Vastness:** at least fifty thousand light elements, on the GPU.
 6. **The mind must change:** a single frame where the structure clicks.
-7. **Camera craft:** bloom, halation, depth of field, grain, chromatic fringe.
-8. **A colour script** across the observations; the sky is the progress bar.
-9. **Restraint:** the controls disappear; one caption at a time.
-10. **Truth:** the maths is exact; nothing is faked for the look.
-11. **Would someone screenshot it?** If not, it is not finished.
+7. **The reader does it:** each step sets up a task and waits; the scene
+   answers what the reader did. A prediction comes before the key reveal.
+8. **Named, briefly:** each new object in the picture gets a short label at
+   the step where it first matters, and the lesson's key number is drawn on
+   the stage as a gauge.
+9. **Grains stay grains:** clear points, not smoke; blur and haze only where
+   they mean something.
+10. **Camera craft, restrained:** bloom, halation, grain and fringe at a level
+    that never hides the picture; shafts for the authored moment, not always.
+11. **A colour script** across the observations; the sky is the progress bar.
+12. **Quiet controls, never hidden:** every parameter has a named control on
+    the stage that dims while unused; one caption at a time, never repeating
+    the step card.
+13. **Truth:** the maths is exact; nothing is faked for the look, including
+    parallax or drift that moves grains off their computed places.
+14. **Would someone screenshot it?** If not, it is not finished.
 
 ## 4. What the hero piece shows
 
@@ -281,3 +299,8 @@ language travelled: [worlds.md](worlds.md) planned all eight tracks as
 worlds, every chapter was built as a sketch on a kit extracted from Refocus,
 and all of them passed review ([REVIEW.md](../sketches/divine/REVIEW.md)).
 Writing this bar up as a skill is still open (see [project.md](project.md)).
+
+On 8 December 2026 the user judged the ported diffusion lessons beautiful but
+weak at teaching, with touch that drew random lines and a smoky picture. The
+bar became version 3 (section 3); the findings and the rules that implement
+it are in [teaching.md](teaching.md).

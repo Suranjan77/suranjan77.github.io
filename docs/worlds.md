@@ -43,11 +43,14 @@ paint job.
    defocused nebula). Entering a lesson takes the pool from dusk toward the
    track's dawn colour; leaving returns it. The home page is Refocus itself.
 
-### The five rules every scene keeps
+### The rules every scene keeps
 
-From the bar in [art-direction.md](art-direction.md), made operational:
+From the bar in [art-direction.md](art-direction.md), made operational. Rules
+6 to 8 were added after the diffusion review; their detail is in
+[teaching.md](teaching.md).
 
 1. A spark the reader holds, with weight (spring, lag, stretch, hop to invite).
+   It moves only when grabbed, on a drawn rail with named ends.
 2. One authored moment per chapter: anticipation, the event, a long hold.
 3. Vastness: at least 50,000 motes on the GPU on a laptop (about 36,000 on a
    phone); out of focus is a disc of the same light. In scenes whose subject is
@@ -59,6 +62,13 @@ From the bar in [art-direction.md](art-direction.md), made operational:
    **exact** (the maths itself), **analogue** (the same structure in another
    medium), or **plain** (geometry only). Costumes with no maths inside them
    get dropped.
+6. Touch is deliberate: hover changes nothing, a tap pins a few named traces,
+   and the sky holds still (no pointer parallax or idle drift).
+7. Every other parameter is a named control on the stage; each new object gets
+   a short label; the lesson's key number is a gauge in the picture.
+8. The reader does each step: the scene sets it up and waits, Show me plays
+   the goal on request, the observation follows the doing, and each chapter
+   asks for at least one prediction before its reveal.
 
 ## 2. The kit, extracted from Refocus
 
