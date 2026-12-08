@@ -11,7 +11,7 @@ export const diffusionLessons: readonly Lesson[] = [
     question: "What happens to data when you keep adding noise?",
     summary:
       "The forward process mixes data with Gaussian noise according to a schedule. You can jump straight to any noise level in closed form; at the end, nothing of the data is left.",
-    interaction: "Slide t to noise a 2D point cloud and a small image; compare linear and cosine schedules and their signal-to-noise ratio.",
+    interaction: "Pull the spark down to let 65,000 grains of a rose window take in their own noise; tap the sky or press S to swap the linear and cosine schedules, and hover to see each grain's path.",
     technique: "webgl",
     prerequisites: ["lln-and-clt"],
     status: "live",
@@ -26,14 +26,15 @@ export const diffusionLessons: readonly Lesson[] = [
       { label: "Cosine schedule", tex: tex`\bar\alpha_t = \cos^2\!\Big(\tfrac{t + s}{1 + s}\cdot\tfrac{\pi}{2}\Big) \big/ \cos^2\!\Big(\tfrac{s}{1+s}\cdot\tfrac{\pi}{2}\Big)` },
     ],
     steps: [
-      { title: 'A pinch of noise', prompt: 'Look at the cloud and the picture at a small t.', observe: 'The three shapes are still crisp, just fuzzier. Each point has moved a little in its own random direction.' },
-      { title: 'Jump straight to any t', prompt: 'Drag t on the schedule chart or the slider.', observe: 'No step-by-step simulation is needed: x_t is a weighted mix of the data and one noise draw, with weights set by ᾱ(t).' },
-      { title: 'Nothing left', prompt: 'Push t to 1.', observe: 'The cloud is a round Gaussian blob and the picture is static. Every trace of the data is gone.' },
-      { title: 'Schedules differ', prompt: 'Switch to the cosine schedule and compare the curves.', observe: 'Cosine keeps more signal through the middle and destroys it more gently, so fewer noise levels are wasted on pure static.' },
-      { title: 'Follow single points', prompt: 'Turn on the six tracked points and sweep t.', observe: 'Each point slides from its data position to its own noise value along a smooth curve; signal equals noise where ᾱ crosses one half.' },
+      { title: 'This is the picture', prompt: 'Watch the window come into focus, with the spark at the top.', observe: 'Every grain sits on its pane of glass. At this end of time there is no noise at all: x_t is x₀.' },
+      { title: 'Let the noise in', prompt: 'Pull the spark a little way down.', observe: 'Each grain carries its own fixed noise draw and lets a little more of it in: x_t = a·x₀ + s·ε, with a² + s² = 1. Nothing is simulated step by step.' },
+      { title: 'Full dusk', prompt: 'Pull the spark all the way down.', observe: 'The window is gone: one round glow, a standard Gaussian. Nothing tells one picture from another.' },
+      { title: 'Another sunset', prompt: 'Press S (or tap the sky) to switch to the cosine schedule at the halfway point.', observe: 'The same noise, let in at a different pace: cosine keeps more of the picture through the middle, so fewer noise levels are wasted on static.' },
+      { title: 'A quarter of an ellipse', prompt: 'Hover over the window part way down.', observe: 'With a = cos φ and s = sin φ, each grain travels x(φ) = cos φ·x₀ + sin φ·ε: a quarter ellipse from its place to its own noise.' },
     ],
     assumptions: [
-      "Data are a fixed mixture of 26 small Gaussians in three shapes; each point keeps one noise draw so sweeping t is reversible.",
+      "The picture is a rose window built from about 1,000 small Gaussians (σ = 0.019); each grain keeps one noise draw, so sweeping time is reversible.",
+      "The spark maps to time as t = (1 − p)^2.85, so the picture holds through the first part of the pull, as it does in log-SNR terms.",
       "The linear schedule is the continuous limit of DDPM's β from 0.1 to 20; ᾱ is floored at 0.00001.",
     ],
     references: [
@@ -49,7 +50,7 @@ export const diffusionLessons: readonly Lesson[] = [
     question: "Which way is back towards the data?",
     summary:
       "The score is the gradient of the log density: an arrow field pointing towards likelier data. Predicting the added noise is the same as estimating the score, and the field blurs as the noise level grows.",
-    interaction: "Explore the score field as the noise level changes; drop a noisy sample and see the ideal denoiser's best guess.",
+    interaction: "Pick up one grain of the static and watch the panes it could have come from light up; drag the bead to change the noise level, and follow the score arrow and the best guess of its origin.",
     technique: "webgl",
     prerequisites: ["forward-noising", "gradients"],
     status: "live",
@@ -64,15 +65,16 @@ export const diffusionLessons: readonly Lesson[] = [
       { label: "Tweedie's formula", tex: tex`\mathbb E[x_0 \mid x_t] = \frac{x_t + (1-\bar\alpha_t)\, s_t(x_t)}{\sqrt{\bar\alpha_t}}` },
     ],
     steps: [
-      { title: 'Arrows towards the data', prompt: 'Look at the arrow field at a low noise level.', observe: 'Every arrow points towards likelier data, and the arrows are strongest just outside each shape.' },
-      { title: 'Blur with noise', prompt: 'Raise the noise level.', observe: 'The density spreads and merges and the field smooths out until, at the end, it simply points at the origin.' },
-      { title: 'Where did this point come from?', prompt: 'Turn on the posterior and drag the white point between the shapes.', observe: 'The blue circles show which parts of the data could have produced this noisy point, and how likely each is.' },
-      { title: 'The best guess is an average', prompt: 'Raise the noise with the point between shapes.', observe: "The denoiser's guess x̂₀ is a weighted average of all those sources, so at high noise it lands between shapes, on no data at all." },
-      { title: 'Predicting noise is the same thing', prompt: 'Press Noise a real data point a few times.', observe: 'The predicted noise ε̂ is close to the true ε but never exact: it is the best guess on average. Training a network on that error teaches it the score.' },
+      { title: 'Pick up a grain', prompt: 'Drag the spark anywhere over the static.', observe: 'The ghost window lights up every place this grain could have come from. The blue arrow is the score, pointing towards likelier origins.' },
+      { title: 'Less noise, more certainty', prompt: 'Raise the bead on the left until the noise is low.', observe: 'With little noise, only the pane under the grain is possible: the best guess sits right on the glass.' },
+      { title: 'Between two panes', prompt: 'Move the grain into the gap between two panes.', observe: 'Two panes are about equally likely, and the lit patch splits between them.' },
+      { title: 'The guess may be nowhere', prompt: 'Hold the grain still between the panes and the centre.', observe: "The best guess x̂₀ is a weighted average of the possible origins, so it can land in empty glass, on no data at all." },
+      { title: 'More noise, a vaguer guess', prompt: 'Lower the bead until the noise is high.', observe: 'Almost anywhere could be the origin, so the guess retreats towards the middle of everything. Denoising and the score carry the same knowledge.' },
     ],
     assumptions: [
       "Scores are exact, from the closed-form noisy mixture; a real model learns an approximation with a neural network.",
-      "The cosine schedule is used throughout this lesson.",
+      "The picture is the rose window, a mixture of about 1,000 small Gaussians; the posterior over its components is computed exactly for the one grain each frame.",
+      "The bead sets the log signal-to-noise ratio directly, λ = −4 + 10q, so a² = sigmoid(λ).",
     ],
     references: [
       { label: "Song & Ermon, Generative Modeling by Estimating Gradients of the Data Distribution (2019)", href: "https://arxiv.org/abs/1907.05600" },
@@ -126,7 +128,7 @@ export const diffusionLessons: readonly Lesson[] = [
     question: "How does a prompt steer the noise?",
     summary:
       "Guidance mixes a conditional and an unconditional score and pushes past the conditional one. A higher guidance scale gives samples that match the condition better but are less diverse, and eventually distorted.",
-    interaction: "Raise the guidance scale and watch samples crowd into one labelled mode, then overshoot.",
+    interaction: "Lift the spark to sample a sky that holds two pictures, a rose window and a crescent moon; drag the bead to set the guidance strength w, and press C to ask for the other picture.",
     technique: "webgl",
     prerequisites: ["reverse-sampling", "bayes-rule"],
     status: "live",
@@ -140,15 +142,16 @@ export const diffusionLessons: readonly Lesson[] = [
       { label: "Why it sharpens", tex: tex`\tilde s = s(x) + (1+w)\,\nabla_x \log p(c \mid x)` },
     ],
     steps: [
-      { title: 'No prompt', prompt: 'Look at the samples at w = −1.', observe: 'With the prompt ignored, samples spread over all three shapes in their natural proportions.' },
-      { title: 'Follow the prompt', prompt: 'Set w = 0.', observe: 'Using only the conditional score, every sample lands on the ring and covers all of it.' },
-      { title: 'Push harder', prompt: 'Raise w to 3.', observe: 'Guidance subtracts the unconditional score, pushing samples away from whatever looks like other classes. The ring starts to thin on the side facing them.' },
-      { title: 'Too much', prompt: 'Raise w to 8.', observe: 'Samples crowd into one part of the ring and overshoot past it, off the data: high fidelity to the prompt, low diversity, distorted results.' },
-      { title: 'Another prompt', prompt: 'Switch the prompt to the cluster.', observe: 'The same trade-off appears for every class. Image generators expose w as the guidance scale.' },
+      { title: 'Ask for nothing', prompt: 'Lift the spark with the bead at the bottom (w = −1).', observe: 'At w = −1 only the unconditional score is followed: grains split between the rose and the moon in their natural proportions.' },
+      { title: 'Ask for the rose', prompt: 'Raise the bead to w = 0.', observe: 'Following the conditional score alone, every grain becomes rose, and the window keeps its full variety: the true conditional distribution.' },
+      { title: 'Push harder', prompt: 'Raise the bead to w = 3.', observe: 'Guidance adds w(s_c − s_u), pushing away from whatever the moon also explains. Grains crowd into the most rose-like places, and the outer ring thins.' },
+      { title: 'Too much', prompt: 'Raise the bead to the top (w = 7).', observe: 'The window collapses into a few blazing knots: sharper, brighter and much less varied. It no longer samples the rose\'s own distribution.' },
+      { title: 'Ask for the moon', prompt: 'Press C (or tap the sky) to swap the prompt.', observe: 'The same trade-off holds for every prompt. Image generators expose w as the guidance scale.' },
     ],
     assumptions: [
-      "Conditional scores are exact (only the chosen class's components), so w = 0 is already perfect here; in real models guidance also corrects a weak conditional network.",
-      "700 samples from the same noise with 40 DDIM steps.",
+      "Conditional scores are exact (only the chosen picture's components), so w = 0 is already perfect here; in real models guidance also corrects a weak conditional network.",
+      "The sky is a mixture of two pictures, the rose window and a crescent moon; 65,000 grains follow the exact guided probability-flow ODE from the same noise.",
+      "The bead maps to the guidance scale as w = −1 + 8q².",
     ],
     references: [
       { label: "Ho & Salimans, Classifier-Free Diffusion Guidance (2022)", href: "https://arxiv.org/abs/2207.12598" },
@@ -163,7 +166,7 @@ export const diffusionLessons: readonly Lesson[] = [
     question: "How is a diffusion model trained?",
     summary:
       "Pick a random time, add the matching amount of noise to a data point, and ask the network to predict that noise. Averaged over times and points, this simple regression teaches the whole score field.",
-    interaction: "Sample t and ε, predict ε, and watch the loss curve fall and the learned field converge.",
+    interaction: "Pick a point in the static and see every ray of noise that could have led there; aim the guessed ray with the spark and watch the loss ring shrink to a floor it can never pass.",
     technique: "webgl",
     prerequisites: ["reverse-sampling", "backpropagation"],
     status: "live",
@@ -177,18 +180,15 @@ export const diffusionLessons: readonly Lesson[] = [
       { label: "Bayes-optimal predictor", tex: tex`\varepsilon^*(x_t, t) = \mathbb{E}[\varepsilon \mid x_t] = -\sqrt{1 - \bar\alpha_t}\,\nabla \log p_t(x_t)` },
     ],
     steps: [
-      {
-        title: "Many origins hit the same x_t",
-        prompt: "Drag x_t between two data clusters at t = 0.5.",
-        observe: "Multiple clean points could have been corrupted into x_t, producing conflicting cyan noise arrows εᵢ.",
-      },
-      {
-        title: "MSE averages the conflict",
-        prompt: "Watch the amber arrow and dashed variance halo.",
-        observe: "The squared-error loss is minimised by the posterior average ε̂, leaving a nonzero irreducible variance whenever origins disagree.",
-      },
+      { title: 'Many rays, one landing point', prompt: 'Look at the probe star and the rays fanning into it.', observe: 'Every point of the picture could have sent its grain here, along its own ray of noise εⱼ = (x − a·x₀ⱼ)/s, weighted by how likely it is.' },
+      { title: 'Guess the ray', prompt: 'Drag the spark to aim the arrow at the probe.', observe: 'The network sees only where the grain landed and must guess the ray. The ring around the arrow\'s tail is the squared-error loss of that guess.' },
+      { title: 'The best guess is the average', prompt: 'Bring the spark all the way, until the ring stops shrinking.', observe: 'The loss is |ε̂ − ε̄|² + F: the best guess is the average ray ε̄ = E[ε | x], and the spread F of the other rays is a loss no guess can remove.' },
+      { title: 'The floor is everywhere', prompt: 'Drag the probe star somewhere else, then bring the arrow back to the average ray.', observe: 'The average ray turns to follow the probe, but the floor stays near 0.57: at this much noise every landing point could have come from many places. A loss that will not reach zero is not a failure.' },
     ],
-    assumptions: ["Exact Gaussian-mixture posterior responsibilities over the 2D dataset."],
+    assumptions: [
+      "The data are 4,096 points of the rose window, each treated as an exact point, so the posterior over origins is exact.",
+      "The noise level is fixed at λ = 0.5 (a² = sigmoid(0.5)); the full loss also averages over noise levels and data points.",
+    ],
     references: [
       { label: "Ho, Jain & Abbeel, Denoising Diffusion Probabilistic Models (2020)", href: "https://arxiv.org/abs/2006.11239" },
     ],
