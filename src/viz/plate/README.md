@@ -4,8 +4,8 @@ Everything a plate needs, for agents building pieces in `sketches/plates/`.
 Read `docs/plates-direction.md` first: it is the bar. Look at the reference
 plate `~/lemo-opuscar/styles/engraving/demo/stills/styleframe.jpg` (the
 honeybee) before you draw anything: that is the finish we are matching.
-Working examples: `kit/test3d.html` (3D) and
-`~/lemo-opuscar/styles/engraving/demo/example/index.html` (2D engine).
+Working examples: `test3d.html` (3D, in this directory) and
+`~/lemo-opuscar/styles/engraving/demo/example/index.html` (2D engine, outside this repo).
 
 ## Files
 
@@ -21,12 +21,12 @@ Working examples: `kit/test3d.html` (3D) and
 
 ```html
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>…</title><link rel="stylesheet" href="kit/fonts.css">
+<title>…</title><link rel="stylesheet" href="fonts.css">
 <script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
 </head><body><script type="module">
-import { createSheet, PIGMENT, ROMAN } from './kit/sheet.js';
-import { createPull } from './kit/pull.js';
-import { B, engraveShape, Wash, engraveText, writeScript, roundelFrame, leader, borderInk } from './kit/engine/index.js';
+import { createSheet, PIGMENT, ROMAN } from './sheet.js';
+import { createPull } from './pull.js';
+import { B, engraveShape, Wash, engraveText, writeScript, roundelFrame, leader, borderInk } from './engine/index.js';
 const sheet = await createSheet({ gl: false, codex: '…', build(L) { /* make inks for L.W × L.H */ }, draw(ctx, t, L) { /* world units */ return busy; } });
 …
 sheet.hook({ set: p => pull.set(p), get: () => pull.value });
@@ -93,9 +93,14 @@ crowds the lines with the surface (conserved ink).
 ## Self-check
 
 ```
+node sketches/divine/tools/shot.mjs src/viz/plate/test3d.html <out-dir>/<id> --p=0.5
 node sketches/divine/tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<id> --p=0,0.5,1
 node sketches/divine/tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<id>-phone --p=0,0.5,1 --mobile
 ```
+
+The first line is the kit's own smoke test (the 3D specimen must engrave with a
+clean console and a frame-time median under 16 ms). The last two shoot the PoC
+heroes in `sketches/plates/`.
 
 Exit 0, then READ every PNG and check it against your spec and the anti-slop
 checklist in `docs/plates-direction.md` section 10.
