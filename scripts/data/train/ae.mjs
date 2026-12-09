@@ -18,7 +18,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // the trained weights are written straight into the site's data
-const DATA_DIR = path.resolve(__dirname, "../../../public/data/divine");
+const DATA_DIR = path.resolve(__dirname, "../../../public/data");
 
 const IMG_SIZE = 24;
 const IMG_DIM = IMG_SIZE * IMG_SIZE; // 576

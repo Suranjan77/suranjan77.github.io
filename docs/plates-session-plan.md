@@ -79,7 +79,7 @@ The site mounts plates in React, not iframes:
    (`sheet.js:108-111`) is the test hook today; PlateStage wires the same hook
    to the lesson's step navigation (`host.onStep` / `host.setStep`), so the
    pull IS the step control and the self-checks (`shot.mjs --p=`) keep working.
-4. **Data stays.** `public/data/divine/` (ae, bpe-merges, charlm, gan, glove,
+4. **Data stays.** `public/data/` (ae, bpe-merges, charlm, gan, glove,
    gpt2-attention, vae) is consumed by plate scenes through `host.data/json/bin`
    unchanged. The directory may be renamed `public/data/plates/` at migration;
    not a blocker.
@@ -192,7 +192,7 @@ per-lesson decision.
 
 ## 8. What survives from the divine work
 
-- **The data** (`public/data/divine/`) — consumed unchanged.
+- **The data** (`public/data/`) — consumed unchanged.
 - **The tools** (`tools/shot.mjs`, `tools/serve.mjs`) — the self-check loop
   carries over; add the frame-time print (R-review Minor 9).
 - **The host contract** (`src/viz/divine/host.ts`) — extended, not replaced

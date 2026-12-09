@@ -1,6 +1,6 @@
 """Generate real GPT-2 small datasets for Eight Worlds (package X3).
 
-Outputs (under public/data/divine/):
+Outputs (under public/data/):
   - gpt2-attention.json : 3 sentences, selected head attention + pre-softmax logits
   - gpt2-lens.json      : 4 prompts, 13-stage logit lens + 12 residual write norms
   - gpt2-tree.json      : 2 prompts, depth-6 top-8 tree (pruned to stay < 2 MB) + 40-token greedy loop
@@ -23,7 +23,7 @@ import torch
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 
 # outputs go straight into the site's data
-DATA_DIR = Path(__file__).resolve().parents[3] / "public" / "data" / "divine"
+DATA_DIR = Path(__file__).resolve().parents[3] / "public" / "data"
 MAX_BYTES = 2 * 1024 * 1024  # 2 MiB
 
 ATTENTION_SPECS = [

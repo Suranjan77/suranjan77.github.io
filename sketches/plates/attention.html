@@ -8,7 +8,7 @@ import { createSheet, PIGMENT } from '../../src/viz/plate/sheet.js';
 import { createPull } from '../../src/viz/plate/pull.js';
 import { B, Wash, engraveText, writeScript, roundelFrame, borderInk, measure, PAL } from '../../src/viz/plate/engine/index.js';
 
-const DATA = await (await fetch('/public/data/divine/gpt2-attention.json')).json();
+const DATA = await (await fetch('/public/data/gpt2-attention.json')).json();
 const SENT = DATA.sentences;
 const qs = new URLSearchParams(location.search);
 const TRACK = 0.07, SPACE = 0.52, CAP = 0.72;

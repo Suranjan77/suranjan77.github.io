@@ -19,7 +19,7 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 // the trained weights are written straight into the site's data
-const DATA_DIR = path.resolve(__dirname, "../../../public/data/divine");
+const DATA_DIR = path.resolve(__dirname, "../../../public/data");
 
 const NUM_MODES = 8;
 const RING_RADIUS = 1.0;

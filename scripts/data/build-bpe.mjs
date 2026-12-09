@@ -1,5 +1,5 @@
 // Byte-pair encoding over the site's own writing: every string literal in src/content/curriculum/lessons/*.ts.
-//   node scripts/data/build-bpe.mjs   -> public/data/divine/bpe-merges.json
+//   node scripts/data/build-bpe.mjs   -> public/data/bpe-merges.json
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,5 +62,5 @@ for (let m = 0; m < MERGES; m++) {
 const sentence = 'The keeper of the lighthouse wrote of glimmerwrought dusk and an eigenvector of dawn.';
 const rare = 'glimmerwrought';
 const info = { corpusChars: corpus.length, corpusWords: [...freq.values()].reduce((a, b) => a + b, 0), uniqueWords: freq.size, strings: strings.length, rareInCorpus: corpus.includes(rare) };
-fs.writeFileSync(path.resolve(here, '../../public/data/divine/bpe-merges.json'), JSON.stringify({ ...info, sentence, merges: merges.map(([a, b]) => [a, b]) }));
+fs.writeFileSync(path.resolve(here, '../../public/data/bpe-merges.json'), JSON.stringify({ ...info, sentence, merges: merges.map(([a, b]) => [a, b]) }));
 console.log(info, 'merges', merges.length, 'first', merges.slice(0, 12).map(m => JSON.stringify(m[0] + '|' + m[1])).join(' '));

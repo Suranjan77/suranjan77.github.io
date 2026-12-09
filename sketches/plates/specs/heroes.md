@@ -227,7 +227,7 @@ capitals with its track sample).
 update rules; tag **exact**.
 
 **Also build `sketches/plates/spike-glove.html`** (the point-cloud spike): the
-3,000 GloVe words from `public/data/divine/glove-3k.json` (`coords` are 3D PCA;
+3,000 GloVe words from `public/data/glove-3k.json` (`coords` are 3D PCA;
 `words` their labels) as a stippled specimen with `burin.stipple`, turnable by
 drag, with five words cut in roman capitals on leaders (*king, queen, man,
 woman, paris*) and the parallelogram king − man + woman engraved as swelling
@@ -242,10 +242,10 @@ the chosen route; no grey shading; plates stay legible on the phone layout.
 
 ## HA — Self-attention (2D, real data) — `sketches/plates/attention.html`
 
-Plate (LLMs, pigment ultramarine). **Data:** `public/data/divine/gpt2-attention.json`
+Plate (LLMs, pigment ultramarine). **Data:** `public/data/gpt2-attention.json`
 (GPT-2 small, MIT): `sentences[i]` has `tokens`, `weights` (row q = the query
 token, causal: row q has q+1 entries that sum to 1), `logits`, `layer`, `head`,
-`targetIndex`, `antecedentIndex`. Fetch it with `fetch('/public/data/divine/gpt2-attention.json')`.
+`targetIndex`, `antecedentIndex`. Fetch it with `fetch('/public/data/gpt2-attention.json')`.
 
 **Subject.** The sentence set in roman capitals across the middle of the
 plate, each token a word of lettering (kerned as words, with spaces). Above

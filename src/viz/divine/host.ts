@@ -11,11 +11,11 @@ export interface DivineHost {
   /** Owns every frame, timer, listener and worker; disposed on unmount. */
   scope: Scope;
   reduced: boolean;
-  /** URL of a runtime data file in public/data/divine/. */
+  /** URL of a runtime data file in public/data/. */
   data(name: string): string;
-  /** Fetch public/data/divine/<name> as JSON; never settles after unmount. */
+  /** Fetch public/data/<name> as JSON; never settles after unmount. */
   json<T = unknown>(name: string): Promise<T>;
-  /** Fetch public/data/divine/<name> as an ArrayBuffer; never settles after unmount. */
+  /** Fetch public/data/<name> as an ArrayBuffer; never settles after unmount. */
   bin(name: string): Promise<ArrayBuffer>;
   /** Current lesson step (0-based) and how many there are. */
   readonly step: number;

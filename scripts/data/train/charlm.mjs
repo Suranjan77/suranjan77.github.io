@@ -11,7 +11,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // the trained weights are written straight into the site's data
-const DATA_DIR = path.resolve(__dirname, "../../../public/data/divine");
+const DATA_DIR = path.resolve(__dirname, "../../../public/data");
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 const LESSONS_DIR = path.join(REPO_ROOT, "src", "content", "curriculum", "lessons");
 

@@ -28,7 +28,7 @@ export interface DivineCanvasProps {
   children?: ReactNode;
 }
 
-const DATA = "/data/divine/";
+const DATA = "/data/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
 export default function DivineCanvas({ mount, label, description = "", className = "", step = 0, stepCount = 1, setStep, report, onReady, fallback, children }: DivineCanvasProps) {

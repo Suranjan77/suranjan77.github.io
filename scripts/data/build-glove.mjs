@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_PATH = path.join(__dirname, '.cache', 'glove', 'glove.6B.50d.txt');
-const OUT_DIR = path.resolve(__dirname, '../../public/data/divine');
+const OUT_DIR = path.resolve(__dirname, '../../public/data');
 const BIN_PATH = path.join(OUT_DIR, 'glove-3k.bin');
 const JSON_PATH = path.join(OUT_DIR, 'glove-3k.json');
 

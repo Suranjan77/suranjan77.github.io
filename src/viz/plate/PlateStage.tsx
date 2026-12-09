@@ -64,7 +64,7 @@ export type PlateMount = (host: PlateHost) => void | PlateScene;
 const toIndex = (state: number, stepCount: number) => Math.round(state * Math.max(0, stepCount - 1));
 const toState = (index: number, stepCount: number) => index / Math.max(1, stepCount - 1);
 
-const DATA = "/data/divine/";
+const DATA = "/data/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
 export default function PlateStage({ mount, label, description = "", steps }: { mount: PlateMount; label: string; description?: string; steps?: readonly LessonStep[] }) {
