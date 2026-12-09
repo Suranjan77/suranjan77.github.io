@@ -62,7 +62,7 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 
 ### 2.1 Safe now (no live dependents)
 
-- [ ] **Delete `sketches/light/`** (5 files). These are the instruments-of-light sketches,
+- [x] **Delete `sketches/light/`** (done 9 Dec) (5 files). These are the instruments-of-light sketches,
   superseded. Only archived docs link to them.
 - [ ] **Delete `sketches/plates/kit/`** (19 files, 2.2 MB), the copy left behind
   when the kit moved to `src/viz/plate/`. It has already drifted (`sheet.js`,
