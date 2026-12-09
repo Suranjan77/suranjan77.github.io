@@ -87,10 +87,74 @@ export function nearestOnLine(b: Vec2, a: Vec2, p: number): { point: Vec2; dista
   return { point: [t * a[0], t * a[1]], distance: f(t), t };
 }
 
-/** The line n·x = c through two points. */
-export function lineThrough(p: Vec2, q: Vec2): { n: Vec2; c: number } {
-  const n: Vec2 = [-(q[1] - p[1]), q[0] - p[0]];
-  return { n, c: dot(n, p) };
+// ---------- Plate XXI: the pull's six states ----------
+export const STATIONS = 6;
+export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+export const stationOf = (value: number) => Math.round(clamp01(value) * (STATIONS - 1));
+/** Which figure the pull shows: the rings round b (I-III) or round the origin O (IV-VI). */
+export type Mode = "near" | "weights";
+export const modeOf = (value: number): Mode => (stationOf(value) <= 2 ? "near" : "weights");
+
+/**
+ * p along the pull. I-II: 2 → 1. II-III: 1 → ∞ through 2 (the slider's map).
+ * Through III the near figure holds ∞; the weights figure holds 2 at IV and goes
+ * 2 → 1 between IV and V, then holds 1.
+ */
+export function pAt(value: number): number {
+  const s = clamp01(value) * (STATIONS - 1);
+  const mode = modeOf(value);
+  let slider: number;
+  if (mode === "near") {
+    if (s <= 1) slider = 0.5 * (1 - s);
+    else slider = Math.min(1, s - 1);
+  } else {
+    slider = s <= 3 ? 0.5 : s >= 4 ? 0 : 0.5 * (1 - (s - 3));
+  }
+  const p = pFromSlider(slider);
+  return p < 1.001 ? 1 : p;
+}
+
+/** The first figure's point b and the slanted line through the frame's origin (direction a). */
+export const NEAR_B: Vec2 = [0.3, 1.6];
+export const NEAR_A: Vec2 = [1, -0.45];
+
+/** The constraint line n·w = c, n a unit vector at angle φ. */
+export const LINE_C = 1.8;
+export const TURN_DEG = 12;
+export const START_DEG = 30;
+export const normalAt = (deg: number): Vec2 => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+
+export interface Touch {
+  /** Where the rings are centred: b (near) or the origin (weights). */
+  centre: Vec2;
+  /** The first point the rings reach on the line. */
+  contact: Vec2;
+  /** The norm of (contact − centre): the touching ring's radius. */
+  radius: number;
+}
+
+/** I-III: the first point of the line reached by rings of the p-norm round b. */
+export function touchNear(p: number): Touch {
+  const { point } = nearestOnLine(NEAR_B, NEAR_A, p);
+  return { centre: NEAR_B, contact: point, radius: lpNorm([NEAR_B[0] - point[0], NEAR_B[1] - point[1]], p) };
+}
+
+/** IV-VI: the smallest p-norm point w on n·w = c, with n at `deg` degrees. */
+export function touchWeights(p: number, deg = START_DEG): Touch {
+  const n = normalAt(deg);
+  let w = minNormOnLine(n, LINE_C, p);
+  if (!Number.isFinite(w[0]) || !Number.isFinite(w[1])) w = minNormOnLine(n, LINE_C, 1);
+  return { centre: [0, 0], contact: w, radius: lpNorm(w, p) };
+}
+
+/** True when one coordinate of w is exactly zero (to rounding): a sparse answer. */
+export const onAxis = (w: Vec2): 0 | 1 | null => (Math.abs(w[1]) < 1e-9 ? 0 : Math.abs(w[0]) < 1e-9 ? 1 : null);
+
+/** Radii of the hairline rings cut before the touching ring (never within 0.12 of it). */
+export function ringRadii(touch: number, step = 0.25): number[] {
+  const out: number[] = [];
+  for (let k = 1; step * k < touch - 0.12; k++) out.push(step * k);
+  return out;
 }
 
 /**

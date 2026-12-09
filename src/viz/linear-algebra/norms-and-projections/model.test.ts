@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dot, type Vec2 } from "@/viz/kit/math/vec";
-import { ballOutline, lineThrough, lpNorm, minNormOnLine, nearestOnLine, pFromSlider, projectOntoLine } from "./model";
+import { LINE_C, NEAR_A, NEAR_B, ballOutline, lpNorm, minNormOnLine, nearestOnLine, normalAt, onAxis, pAt, pFromSlider, projectOntoLine, ringRadii, stationOf, touchNear, touchWeights } from "./model";
 
 describe("norms", () => {
   it("matches the familiar norms", () => {
@@ -63,7 +63,8 @@ describe("projections", () => {
 });
 
 describe("smallest-norm point on a line", () => {
-  const { n, c } = lineThrough([2, 0.4], [0.3, 1.6]);
+  const n = normalAt(30);
+  const c = LINE_C;
 
   it("lies on the line", () => {
     for (const p of [1, 1.5, 2, 4, Infinity]) expect(dot(n, minNormOnLine(n, c, p))).toBeCloseTo(c, 9);
@@ -85,5 +86,52 @@ describe("smallest-norm point on a line", () => {
     const l2 = minNormOnLine(n, c, 2);
     expect(l1.filter((v) => v === 0)).toHaveLength(1);
     expect(l2.every((v) => Math.abs(v) > 1e-6)).toBe(true);
+  });
+});
+
+describe("Plate XXI: the pull", () => {
+  it("runs p from 2 at I through 1 at II and ∞ at III, via 2", () => {
+    expect(pAt(0)).toBe(2);
+    expect(pAt(0.2)).toBe(1);
+    expect(pAt(0.25)).toBeGreaterThan(1);
+    expect(pAt(0.25)).toBeLessThan(2);
+    expect(pAt(0.3)).toBeCloseTo(2, 9);
+    expect(pAt(0.35)).toBeGreaterThan(2);
+    expect(pAt(0.4)).toBe(Infinity);
+  });
+
+  it("holds p at the weights stations: 2 at IV, 1 at V and VI", () => {
+    expect(pAt(0.6)).toBe(2);
+    expect(pAt(0.8)).toBe(1);
+    expect(pAt(1)).toBe(1);
+    expect(stationOf(0.6)).toBe(3);
+  });
+
+  it("touches at the foot of the perpendicular for L2, and no point of the line is nearer for any p", () => {
+    for (const p of [1, 1.5, 2, 4, Infinity]) {
+      const t = touchNear(p);
+      for (let k = -300; k <= 300; k++) {
+        const w: [number, number] = [k * 0.01 * NEAR_A[0], k * 0.01 * NEAR_A[1]];
+        expect(lpNorm([w[0] - NEAR_B[0], w[1] - NEAR_B[1]], p)).toBeGreaterThanOrEqual(t.radius - 1e-7);
+      }
+    }
+    const t2 = touchNear(2);
+    const res: [number, number] = [NEAR_B[0] - t2.contact[0], NEAR_B[1] - t2.contact[1]];
+    expect(res[0] * NEAR_A[0] + res[1] * NEAR_A[1]).toBeCloseTo(0, 6);
+  });
+
+  it("puts the L1 touch on an axis and the L2 touch off both", () => {
+    expect(onAxis(touchWeights(1).contact)).not.toBeNull();
+    expect(onAxis(touchWeights(2).contact)).toBeNull();
+    expect(onAxis(touchWeights(Infinity).contact)).toBeNull();
+  });
+
+  it("lands on an axis for every 12° turn of the line at p = 1", () => {
+    for (let k = -30; k <= 30; k++) expect(onAxis(touchWeights(1, 30 + 12 * k).contact)).not.toBeNull();
+  });
+
+  it("cuts rings every 0.25 and stops short of the touching ring", () => {
+    expect(ringRadii(1)).toEqual([0.25, 0.5, 0.75]);
+    expect(ringRadii(1.2).every((r) => r < 1.08)).toBe(true);
   });
 });
