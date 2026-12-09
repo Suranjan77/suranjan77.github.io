@@ -1,6 +1,9 @@
 "use client";
 
+import { useContext } from "react";
+import { createPortal } from "react-dom";
 import type { LessonStep } from "@/content/curriculum";
+import { PlateLensSlot } from "./lensSlot";
 import type { SceneStatus } from "./context";
 
 export interface PlateMarginProps {
@@ -27,7 +30,9 @@ export interface PlateMarginProps {
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 export default function PlateMargin({ steps, status, step, setStep }: PlateMarginProps) {
-  return (
+  // On a plate page the margin is the Observations lens of the HUD panel; elsewhere it stands where it is.
+  const slot = useContext(PlateLensSlot);
+  const body = (
     <aside aria-label="In the margin" className="plate-margin">
       {steps.length ? (
         <section aria-label="Observation log" className="plate-log">
@@ -87,4 +92,5 @@ export default function PlateMargin({ steps, status, step, setStep }: PlateMargi
       ) : null}
     </aside>
   );
+  return slot ? createPortal(body, slot) : body;
 }

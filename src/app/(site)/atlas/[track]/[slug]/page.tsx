@@ -8,6 +8,7 @@ import { dependents } from "@/content/curriculum/graph";
 import LessonCodex from "@/features/lesson/LessonCodex";
 import LessonHud from "@/features/lesson/LessonHud";
 import PlateLesson from "@/features/lesson/PlateLesson";
+import { plateLenses } from "@/features/lesson/PlateLenses";
 import LessonStage from "@/features/lesson/LessonStage";
 import { getAbsoluteUrl } from "@/lib/site";
 import { isHudLesson } from "@/viz/hud";
@@ -101,7 +102,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
           title={lesson.title}
           question={lesson.question}
           breadcrumb={breadcrumb}
-          codex={<LessonCodex lesson={lesson} prerequisites={prerequisites} next={next} embed={embed} />}
+          lenses={plateLenses(lesson, prerequisites, next, embed)}
           steps={lesson.steps ?? []}
         />
       ) : hud ? (

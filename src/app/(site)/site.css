@@ -571,14 +571,53 @@ a {
 .plate-swap:hover, .plate-swap:focus-visible { background: rgba(0, 0, 0, 0.06); outline: 1px solid currentColor; outline-offset: 2px; }
 
 /* ---- the plate page: paper chrome, hairlines, Bodoni small caps, Garamond body (D1, D2) ---- */
-.plate-lesson { --plate-paper: #f1e8d2; --plate-ink: #1c1510; --plate-soft: #3a2c20; background: var(--plate-paper); color: var(--plate-ink); font-family: "EB Garamond", Georgia, serif; }
-.plate-lesson-head { padding: 2.5rem 1rem 1rem; max-width: 80rem; margin: 0 auto; }
-.plate-lesson-head h1 { font: 600 clamp(1.6rem, 3vw, 2.6rem) / 1.05 "Bodoni Moda", serif; letter-spacing: 0.12em; text-transform: uppercase; margin: 0.75rem 0 0.25rem; }
-.plate-lesson-head p { font-style: italic; font-size: 1.15rem; margin: 0; }
-.plate-lesson-head nav, .plate-lesson-head nav a { font: 600 0.7rem / 1 "Bodoni Moda", serif; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plate-soft); text-decoration: none; }
-.plate-lesson-head nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.plate-frame { display: grid; gap: 1.5rem; max-width: 96rem; margin: 0 auto; padding: 1rem; }
-@media (min-width: 1024px) { .plate-frame { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; } }
+.plate-lesson {
+  --plate-paper: #f1e8d2; --plate-ink: #1c1510; --plate-soft: #3a2c20;
+  /* the site's tokens are for the dark Night Observatory chrome: re-ink them for paper */
+  --color-ink: var(--plate-ink); --color-ink-muted: var(--plate-soft); --color-ink-faint: #5d4b3b;
+  --color-line: rgba(28, 21, 16, 0.18); --color-line-strong: rgba(28, 21, 16, 0.4); --accent: #6b3a1e;
+  position: relative; background: var(--plate-paper); color: var(--plate-ink); font-family: "EB Garamond", Georgia, serif;
+}
+/* the plate fills the screen under the site header; the caption band is part of its 16:10 */
+.plate-frame { height: calc(100dvh - var(--spacing-header)); display: grid; place-items: center; padding: 0.75rem 1rem; box-sizing: border-box; }
+.plate-frame > .plate-stage { width: min(100%, calc((100dvh - var(--spacing-header) - 1.5rem) * 1.6)); }
+
+/* ---- the lens panel: hidden until asked for, like a game's HUD ---- */
+.plate-lens-toggle {
+  position: fixed; z-index: 31; right: 0; top: calc(var(--spacing-header) + 1rem);
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.8rem;
+  font: 600 0.72rem / 1 "Bodoni Moda", serif; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--plate-ink); background: var(--plate-paper); border: 1px solid var(--plate-ink); border-right: 0; cursor: pointer;
+}
+.plate-lens-toggle:hover, .plate-lens-toggle:focus-visible { background: #e8dcc0; outline: 1px solid var(--plate-ink); outline-offset: 2px; }
+[data-lenses=open] .plate-lens-toggle { right: min(30rem, 92vw); }
+.plate-lens-toggle kbd, .plate-lens-tab kbd { font: 500 0.62rem / 1 "EB Garamond", serif; letter-spacing: 0; padding: 0.1rem 0.3rem; border: 1px solid currentColor; opacity: 0.6; }
+.plate-lens-met { font-size: 0.9rem; color: #6b3a1e; }
+.plate-lenses {
+  position: fixed; z-index: 30; top: var(--spacing-header); right: 0; bottom: 0; width: min(30rem, 92vw); box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 1.1rem; padding: 1.1rem 1.5rem 2.5rem;
+  background: var(--plate-paper); color: var(--plate-ink); border-left: 2px solid var(--plate-ink); box-shadow: -14px 0 32px rgba(28, 21, 16, 0.16);
+}
+.plate-lenses[hidden], .plate-lens[hidden] { display: none; }
+.plate-lenses-head nav, .plate-lenses-head nav a { font: 600 0.68rem / 1.4 "Bodoni Moda", serif; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plate-soft); text-decoration: none; }
+.plate-lenses-head nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.plate-lens-tabs { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; border-bottom: 2px solid var(--plate-ink); padding-bottom: 0.5rem; }
+.plate-lens-tab { display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0; font: 600 0.74rem / 1 "Bodoni Moda", serif; letter-spacing: 0.12em; text-transform: uppercase; color: inherit; background: none; border: 0; border-bottom: 1px solid transparent; cursor: pointer; opacity: 0.6; }
+.plate-lens-tab[aria-selected=true] { opacity: 1; border-bottom-color: currentColor; }
+.plate-lens-tab:hover, .plate-lens-tab:focus-visible { opacity: 1; outline: 1px solid currentColor; outline-offset: 2px; }
+.plate-lens { display: grid; gap: 1rem; font-size: 1.08rem; line-height: 1.5; }
+.plate-lens section { display: grid; gap: 0.6rem; }
+.plate-lens p { margin: 0; }
+.plate-lens a { color: var(--plate-ink); text-decoration: underline; text-decoration-color: rgba(28, 21, 16, 0.35); text-underline-offset: 3px; }
+.plate-lens a:hover { text-decoration-color: var(--plate-ink); }
+.plate-lens-lead { font-style: italic; }
+.plate-lens-claims, .plate-lens-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.55rem; }
+.plate-lens-claim-title { font: 600 0.9rem / 1 "Bodoni Moda", serif; letter-spacing: 0.04em; }
+.plate-lens-maths { margin: 0; display: grid; gap: 1rem; }
+.plate-lens-maths dt { font: 600 0.68rem / 1.4 "Bodoni Moda", serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--plate-soft); }
+.plate-lens-maths dd { margin: 0.35rem 0 0; padding-left: 0.9rem; border-left: 1px solid rgba(28, 21, 16, 0.4); overflow-x: auto; }
+.plate-lens-share { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.plate-lens .plate-log { border-top: 0; padding-top: 0; }
 .plate-margin { display: grid; gap: 1.25rem; font-family: "EB Garamond", Georgia, serif; color: var(--plate-ink, #1c1510); }
 .plate-log { display: grid; gap: 1rem; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; padding: 0.9rem 0; }
 .plate-log-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
@@ -601,8 +640,6 @@ a {
 .plate-step-button:not(:disabled):hover, .plate-step-button:focus-visible { background: rgba(28, 21, 16, 0.07); outline: 1px solid currentColor; outline-offset: 2px; }
 .plate-marginalia { display: grid; gap: 0.5rem; }
 .plate-marginalia p { margin: 0; font-size: 1.35rem; line-height: 1.3; color: var(--plate-soft, #3a2c20); }
-.plate-codex-page { max-width: 48rem; margin: 2rem auto 0; padding: 1rem; display: grid; gap: 1.5rem; scroll-margin-top: 1rem; }
-.plate-codex-page h2 { font: 600 0.8rem / 1 "Bodoni Moda", serif; letter-spacing: 0.16em; text-transform: uppercase; }
 .plate-turns { position: absolute; transform: translate(-50%, -50%); display: flex; gap: 0.4rem; }
 .plate-turn { padding: 0.3rem 0.6rem; font-size: 1.1rem; line-height: 1; border: 1px solid currentColor; background: rgba(241, 232, 210, 0.9); color: inherit; cursor: pointer; }
 .plate-turn:hover, .plate-turn:focus-visible { background: rgba(28, 21, 16, 0.07); outline: 1px solid currentColor; outline-offset: 2px; }

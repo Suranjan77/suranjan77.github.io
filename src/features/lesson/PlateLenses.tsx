@@ -1,0 +1,135 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import CopyButton from "@/components/cosmos/CopyButton";
+import { lessonPath, trackPath, type Lesson } from "@/content/curriculum";
+import { Tex } from "@/viz/kit/Tex";
+
+/** One way of looking at the plate: a tab of the lens panel. */
+export interface PlateLens {
+  id: string;
+  label: string;
+  /** The key that opens this lens straight away (shown on the tab). */
+  key: string;
+  body: ReactNode;
+}
+
+/**
+ * The plate's explanations as lenses: each a different way of watching the same
+ * plate (what it says, the equations, where it shows up in AI, where to go next).
+ * Server-rendered, so every lens is in the page for search and for readers without
+ * the plate; the Observations lens comes from the scene (PlateMargin) at run time.
+ */
+export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], next: readonly Lesson[], embed: string): PlateLens[] {
+  const neighbour = (item: Lesson) => (
+    <li key={item.slug}>
+      <Link href={item.status === "live" ? lessonPath(item) : trackPath(item.track)}>{item.title}</Link>
+    </li>
+  );
+  const lenses: PlateLens[] = [];
+
+  lenses.push({
+    id: "explain",
+    label: "Explanation",
+    key: "2",
+    body: (
+      <section aria-label="Explanation of the Plate">
+        <p className="plate-lens-lead">{lesson.summary}</p>
+        {lesson.codex?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        {lesson.steps?.some((s) => s.claim) ? (
+          <section aria-label="What each state shows">
+            <h3 className="plate-label">What each state shows</h3>
+            <ol className="plate-lens-claims">
+              {lesson.steps.map((step) => (step.claim ? (
+                <li key={step.title}>
+                  <span className="plate-lens-claim-title">{step.title}.</span> {step.claim}
+                </li>
+              ) : null))}
+            </ol>
+          </section>
+        ) : null}
+      </section>
+    ),
+  });
+
+  if (lesson.maths?.length) {
+    lenses.push({
+      id: "maths",
+      label: "Maths",
+      key: "3",
+      body: (
+        <dl className="plate-lens-maths">
+          {lesson.maths.map((line) => (
+            <div key={line.label}>
+              <dt>{line.label}</dt>
+              <dd>
+                <Tex tex={line.tex} display />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ),
+    });
+  }
+
+  lenses.push({
+    id: "ai",
+    label: "In AI",
+    key: "4",
+    body: (
+      <>
+        <p className="plate-lens-lead">{lesson.inAI}</p>
+        {lesson.assumptions?.length ? (
+          <section aria-label="What this plate simplifies">
+            <h3 className="plate-label">What this plate simplifies</h3>
+            <ul className="plate-lens-list">
+              {lesson.assumptions.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </section>
+        ) : null}
+      </>
+    ),
+  });
+
+  lenses.push({
+    id: "reading",
+    label: "Reading",
+    key: "5",
+    body: (
+      <>
+        <section aria-label="Builds on">
+          <h3 className="plate-label">Builds on</h3>
+          {prerequisites.length ? <ul className="plate-lens-list">{prerequisites.map(neighbour)}</ul> : <p>Nothing: this is a starting point.</p>}
+        </section>
+        {next.length ? (
+          <section aria-label="Leads to">
+            <h3 className="plate-label">Leads to</h3>
+            <ul className="plate-lens-list">{next.map(neighbour)}</ul>
+          </section>
+        ) : null}
+        {lesson.references?.length ? (
+          <section aria-label="Further reading">
+            <h3 className="plate-label">Further reading</h3>
+            <ul className="plate-lens-list">
+              {lesson.references.map((reference) => (
+                <li key={reference.href}>
+                  <a href={reference.href} rel="noopener">
+                    {reference.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <section aria-label="Share or embed">
+          <h3 className="plate-label">Share or embed</h3>
+          <div className="plate-lens-share">
+            <CopyButton label="Copy link" />
+            <CopyButton text={embed} label="Copy embed code" />
+          </div>
+        </section>
+      </>
+    ),
+  });
+
+  return lenses;
+}
