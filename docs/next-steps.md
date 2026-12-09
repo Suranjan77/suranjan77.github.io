@@ -33,7 +33,7 @@ doesn't compile, so `tsc` and `npm run build` fail on this branch until 1.3 is d
   - [ ] A3: the swap moves to `S`, Space stays with the pull, and the swap gets a pointer control
   - [ ] F1, F2, F3, F5, F7, F10: robustness in PlateStage
   - [ ] E1, E2: one live region, and slider value text
-- [ ] **1.2 Lesson content** (A4, with A4-d decided: retitle states 1 and 5). Rewrite the
+- [x] **1.2 Lesson content** (done 9 Dec: lesson rewritten, one codex in LessonCodex; PlateStage takes a `steps` prop, which the Scene passes in 1.3, and the `?` key for the codex lands in 1.4) (A4, with A4-d decided: retitle states 1 and 5). Rewrite the
   whole matrices lesson object for the cube. Then apply §C: the caption is the
   step's `prompt`, the description is its `claim`, there is one server-rendered codex,
   and `STATES[].cap`, `STATE_DESC`, `host.codex` and PlateMargin's claims section go.

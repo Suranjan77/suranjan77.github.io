@@ -17,17 +17,14 @@ export interface PlateMarginProps {
 /**
  * The plate's teaching margin — "inside the plate." The observation log, the
  * per-observation challenge (✓ when met), the live notes as script marginalia
- * and the codex ("Explanation of the Plate") sit beside the plate as one
- * artifact. Purely presentational: every input is a prop, so a mis-wired
+ * sit beside the plate as one artifact. The codex ("Explanation of the
+ * Plate") is NOT here: the page renders one, server-side (LessonCodex). Purely presentational: every input is a prop, so a mis-wired
  * composition is a compile error rather than a silent no-op. The Scene wires
  * it — `step`/`setStep` from `useLesson()` (the pull and the log are two views
  * of one state, session plan §4.2), `steps` from the curriculum, `status` from
- * the scene's live state. The codex region carries every claim the canvas
- * draws — the text alternative for search and for readers without the field.
+ * the scene's live state.
  */
 export default function PlateMargin({ steps, status, step, setStep }: PlateMarginProps) {
-  const claims = steps.flatMap((s) => (s.claim ? [{ title: s.title, claim: s.claim }] : []));
-
   return (
     <aside aria-label="In the margin" className="plate-margin grid gap-6">
       {steps.length ? (
@@ -88,20 +85,6 @@ export default function PlateMargin({ steps, status, step, setStep }: PlateMargi
               {note}
             </p>
           ))}
-        </section>
-      ) : null}
-
-      {claims.length ? (
-        <section aria-label="Explanation of the Plate" className="grid gap-3">
-          <h2 className="instrument-label">Explanation of the Plate</h2>
-          <ol className="grid gap-2.5">
-            {claims.map((claim) => (
-              <li key={claim.title} className="grid gap-0.5">
-                <span className="instrument-label">{claim.title}</span>
-                <p className="text-sm text-ink text-pretty">{claim.claim}</p>
-              </li>
-            ))}
-          </ol>
         </section>
       ) : null}
     </aside>

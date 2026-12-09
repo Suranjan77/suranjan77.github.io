@@ -109,17 +109,11 @@ describe("PlateMargin", () => {
     expect(marginalia!.style.fontFamily).toContain("Pinyon Script");
   });
 
-  it("carries every claim in the codex region", () => {
-    render({ met: true, notes: [] });
-    expect(text('[aria-label="Explanation of the Plate"]')).toContain(steps[0].claim);
-    expect(text('[aria-label="Explanation of the Plate"]')).toContain(steps[1].claim);
-  });
-
-  it("renders the codex server-side — the no-JS / search guarantee", () => {
+  it("holds no codex of its own: the page's one codex is server-rendered elsewhere (C)", () => {
     const html = renderToStaticMarkup(<PlateMargin steps={steps} status={{ met: true, notes }} step={0} setStep={() => {}} />);
-    expect(html).toContain("Explanation of the Plate");
+    expect(html).not.toContain("Explanation of the Plate");
+    expect(html).not.toContain(steps[0].claim);
     expect(html).toContain(steps[0].title);
-    expect(html).toContain(steps[0].claim);
     expect(html).toContain(notes[0]);
   });
 });

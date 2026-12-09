@@ -2,7 +2,7 @@
 
 /**
  * Mounts one copperplate plate in a lesson page. The kit's `createSheet` fills
- * the stage (paper, ink, caption, codex); the pull IS the step control — its
+ * the stage (paper, ink, caption); the pull IS the step control — its
  * state is the lesson's state — and `sheet.hook` keeps the `window.sketch`
  * test hook alive so `shot.mjs --p=` self-checks keep working.
  *
@@ -19,6 +19,7 @@
  * step. Nothing outside this file mixes the two units.
  */
 import { useRouter } from "next/navigation";
+import type { LessonStep } from "@/content/curriculum";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLesson } from "@/features/lesson/context";
 import type { DivineHost } from "@/viz/divine/host";
@@ -45,8 +46,6 @@ export interface PlateHost extends Omit<DivineHost, "caption"> {
   readonly pull: PlatePull;
   /** The plate's caption line: write-on animation, aria-live. */
   caption(text: string): void;
-  /** Fill the codex panel — the plate's explanation, opened with `?`. */
-  codex(html: string): void;
 }
 
 /** A plate scene: engraves the plate on the sheet. */
@@ -68,7 +67,7 @@ const toState = (index: number, stepCount: number) => index / Math.max(1, stepCo
 const DATA = "/data/divine/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
-export default function PlateStage({ mount, label, description = "", stepTitles }: { mount: PlateMount; label: string; description?: string; stepTitles?: readonly string[] }) {
+export default function PlateStage({ mount, label, description = "", steps }: { mount: PlateMount; label: string; description?: string; steps?: readonly LessonStep[] }) {
   const { step, stepCount, setStep, markReady, report } = useLesson();
   const router = useRouter();
   const figureRef = useRef<HTMLElement | null>(null);
@@ -76,12 +75,11 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
   const inkRef = useRef<HTMLCanvasElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [desc, setDesc] = useState(description);
-  const [codexHtml, setCodexHtml] = useState("");
 
   // Latest values for the long-lived host (the scene mounts once per `mount`).
-  const live = useRef({ step, stepCount, setStep, report, onReady: markReady, router, stepTitles });
+  const live = useRef({ step, stepCount, setStep, report, onReady: markReady, router, steps });
   useLayoutEffect(() => {
-    live.current = { step, stepCount, setStep, report, onReady: markReady, router, stepTitles };
+    live.current = { step, stepCount, setStep, report, onReady: markReady, router, steps };
   });
   const stepListeners = useRef(new Set<(state: number) => void>());
   const sceneRef = useRef<PlateScene | null>(null);
@@ -96,6 +94,11 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
     const scope = createScope();
     const listeners = stepListeners.current;
     let cancelled = false;
+    // The caption is the step's challenge (its prompt): one source, the lesson's.
+    const applyCaption = () => {
+      const text = live.current.steps?.[live.current.step]?.prompt;
+      if (text && sheetRef.current) sheetRef.current.caption(text);
+    };
     let readyOnce = false;
     let frameErrorLogged = false;
     let lastIndex = toIndex(live.current.step, live.current.stepCount);
@@ -124,7 +127,6 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
       gl: true,
       label,
       back: "",
-      codex: "",
       build(layout: PlateLayout) { sceneRef.current?.build?.(layout); },
       draw(ctx: CanvasRenderingContext2D, t: number, layout: PlateLayout, dt: number) {
         const _t0 = performance.now();
@@ -146,6 +148,7 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
     }).then((sheet) => {
       if (cancelled) { sheet.stop(); return; }
       sheetRef.current = sheet;
+      applyCaption();
       // The pull is the step control: a surveyor's mark along the foot of the
       // plate. Scenes that need another path re-cut it through host.pull.
       const pull = createPull(sheet, {
@@ -159,7 +162,7 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
         },
         grab: 70,
         valueText: (p: number) => {
-          const n = live.current.stepCount, i = toIndex(p, n), title = live.current.stepTitles?.[i];
+          const n = live.current.stepCount, i = toIndex(p, n), title = live.current.steps?.[i]?.title;
           return `Observation ${i + 1} of ${n}${title ? `: ${title}` : ""}`;
         },
       });
@@ -221,7 +224,6 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
           markReadyOnce();
         },
         caption: (text) => { if (!scope.disposed) sheet.caption(text); },
-        codex: (html) => { if (!scope.disposed) setCodexHtml(html); },
         sheet,
         pull,
       };
@@ -266,11 +268,12 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
   // Otherwise (Back/Next/dots) spring the mark there; the pull's change handler
   // then notifies the scene listeners.
   useEffect(() => {
+    if (sheetRef.current && steps?.[step]?.prompt) sheetRef.current.caption(steps[step].prompt);
     const pull = pullRef.current;
     if (!pull) return;
     if (toIndex(pull.target as number, live.current.stepCount) === step) return;
     pull.set(toState(step, live.current.stepCount), false);
-  }, [step]);
+  }, [step, steps]);
 
   return (
     <figure ref={figureRef} className="plate-stage" aria-label={label}>
@@ -280,16 +283,10 @@ export default function PlateStage({ mount, label, description = "", stepTitles 
       <div data-layer="overlay" ref={overlayRef} className="plate-overlay" />
       <div data-layer="cap" className="plate-cap" aria-hidden="true" />
       <div data-layer="nogl" className="plate-nogl" hidden>
-        This plate needs WebGL 2. The explanation of the plate (press ?) still describes it.
+        This plate needs WebGL 2. The explanation of the plate below still describes it.
       </div>
-      {codexHtml ? (
-        <details data-layer="codex" className="plate-codex">
-          <summary>EXPLANATION OF THE PLATE</summary>
-          <div dangerouslySetInnerHTML={{ __html: codexHtml }} />
-        </details>
-      ) : null}
       {failed ? <div className="plate-fallback">The observations and the codex still describe it.</div> : null}
-      <figcaption className="sr-only" aria-live="polite">{desc}</figcaption>
+      <figcaption className="sr-only" aria-live="polite">{steps?.[step]?.claim ?? desc}</figcaption>
     </figure>
   );
 }

@@ -8,11 +8,11 @@
  * a surveyor's mark along the ruler at the foot of the plate; the mark IS the
  * step control, so its six states are the lesson's six observations:
  *   0. the cube stands rigid — a linear map carries the whole space.
- *   1. a shear slides each layer; the volume, and the ink, is unchanged.
+ *   1. A shear keeps the volume: each layer slides; the ink is unchanged.
  *   2. a stretch to |det A| = 2 doubles the volume; the hatching spreads.
  *   3. flattened, det A = 0.02 — the lines crowd and the sheet darkens.
  *   4. A·B ≠ B·A — composition is not commutative.
- *   5. inside out, det A < 0 — the madder wash marks the reversed solid.
+ *   5. Below zero, the solid turns inside out: the madder wash marks it.
  *
  * The engraving is ported from sketches/plates/matrices.html (the burin, the
  * conserved-ink hatching, the three cameras, the roundel). The teaching logic —
@@ -72,12 +72,11 @@ interface PlateState {
   full: string;
   A: number[];
   yaw: number;
-  cap: string;
 }
 
 // The Scene's own six states: the hero supplies the engraving apparatus, the
-// lesson supplies the state list (ruling c). States 0/2/3/4 serve the lesson's
-// observations exactly; states 1 and 5 are the bridges the claims state.
+// lesson supplies the state list (ruling c). Each state serves one of the lesson's
+// observations. The caption (a step's prompt), the description (its claim) and the codex all come from the lesson, never from here.
 const STATES: readonly PlateState[] = [
   {
     name: "FIRST STATE",
@@ -85,7 +84,6 @@ const STATES: readonly PlateState[] = [
     full: "FIRST STATE · THE CUBE",
     A: I3,
     yaw: -0.62,
-    cap: "The unit cube, as it stands: one hatching, a hair of ink on every face the light reaches.",
   },
   {
     name: "SECOND STATE",
@@ -93,7 +91,6 @@ const STATES: readonly PlateState[] = [
     full: "SECOND STATE · A SHEAR",
     A: SHEAR3,
     yaw: -0.5,
-    cap: "A shear slides each layer over the one below; the volume, and so the ink, is unchanged.",
   },
   {
     name: "THIRD STATE",
@@ -101,7 +98,6 @@ const STATES: readonly PlateState[] = [
     full: "THIRD STATE · A STRETCH",
     A: STRETCH,
     yaw: -0.5,
-    cap: "A stretch grows the volume to det A = 2: the same lines are drawn across twice the space, and the solid lightens.",
   },
   {
     name: "FOURTH STATE",
@@ -109,7 +105,6 @@ const STATES: readonly PlateState[] = [
     full: "FOURTH STATE · FLATTENED",
     A: FLATTENED,
     yaw: -0.5,
-    cap: "Flattened, the volume falls to 0.02: the lines, held in the solid, crowd together and the sheet darkens.",
   },
   {
     name: "FIFTH STATE",
@@ -117,7 +112,6 @@ const STATES: readonly PlateState[] = [
     full: "FIFTH STATE · ORDER MATTERS",
     A: AB,
     yaw: -0.5,
-    cap: "Turn, then shear: the solid lands one way. Swap the order and it lands another — composition is not commutative.",
   },
   {
     name: "SIXTH STATE",
@@ -125,7 +119,6 @@ const STATES: readonly PlateState[] = [
     full: "SIXTH STATE · INSIDE OUT",
     A: INSIDE_OUT,
     yaw: -0.5,
-    cap: "With the determinant below zero the solid is turned inside out; the madder wash is laid on it.",
   },
 ];
 const N = STATES.length;
@@ -144,16 +137,6 @@ const yawAt = (p: number) => {
 };
 const stateOf = (p: number) => Math.round(Math.max(0, Math.min(1, p)) * (N - 1));
 const num = (v: number) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
-
-// ---------- the codex (the hero's, verbatim — the plate's explanation, opened with ?) ----------
-const CODEX = `<p>A 3&times;3 matrix <em>A</em> is a rule that sends every point of space to another: the unit cube goes to the
-solid whose edges are the columns of <em>A</em>. Its volume is multiplied by the determinant, <em>det A</em>. When <em>det A</em> is
-less than one the solid is squeezed, at zero it is flattened into a sheet, and below zero it is turned inside out.</p>
-<p>The hatching is cut in the cube's own space and carried along with the solid, so it is <em>conserved ink</em>: when the volume grows
-the same lines spread, when it shrinks they crowd and darken. This is exact: the density of lines per unit of volume is
-1/|<em>det A</em>| times its value in the cube.</p>
-<p><em>Exact.</em> The matrices, the determinant (read under Fig. 2) and the corner in Fig. 3 are computed, not drawn by eye. The pull
-moves entry by entry between neighbouring states.</p>`;
 
 // ---------- layouts (world units — the hero's, landscape and portrait) ----------
 interface PlateLayoutLike {
@@ -261,16 +244,6 @@ function layoutOf(L: PlateLayoutLike): PlateLayoutOf {
   };
 }
 const pathPt = (ruler: Ruler, p: number) => [ruler.x0 + p * (ruler.x1 - ruler.x0), ruler.y];
-
-// The figcaption's live sentence per state (PlateStage's sr-only aria-live region).
-const STATE_DESC = [
-  "the unit cube stands rigid: a linear map carries the whole space with it",
-  "a shear slides each layer over the one below; the volume, and the ink, is unchanged",
-  "a stretch to det A = 2 doubles the volume; the hatching spreads over twice the space",
-  "flattened, det A = 0.02 — the lines crowd together and the sheet darkens",
-  "A·B ≠ B·A — composition is not commutative, though determinants multiply",
-  "inside out, det A < 0 — the madder wash is laid on the reversed solid",
-];
 
 // ---------- the engraving apparatus (the hero's, verbatim) ----------
 const ELEV = 0.4; // the camera's elevation above the solid's horizon

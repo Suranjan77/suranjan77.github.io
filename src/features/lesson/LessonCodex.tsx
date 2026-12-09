@@ -23,6 +23,27 @@ export default function LessonCodex({ lesson, prerequisites, next, embed }: { le
     <>
       <p className="text-ink-muted text-pretty">{lesson.summary}</p>
 
+      {lesson.codex?.length || lesson.steps?.some((s) => s.claim) ? (
+        <section aria-label="Explanation of the Plate" className="grid gap-3">
+          <h2 className="instrument-label">Explanation of the Plate</h2>
+          {lesson.codex?.map((paragraph) => (
+            <p key={paragraph} className="text-ink text-pretty">
+              {paragraph}
+            </p>
+          ))}
+          <ol className="grid gap-2.5">
+            {lesson.steps?.flatMap((step) =>
+              step.claim ? [
+                <li key={step.title} className="grid gap-0.5">
+                  <span className="instrument-label">{step.title}</span>
+                  <p className="text-sm text-ink text-pretty">{step.claim}</p>
+                </li>,
+              ] : [],
+            )}
+          </ol>
+        </section>
+      ) : null}
+
       {lesson.maths?.length ? (
         <section aria-labelledby="codex-maths" className="grid gap-3">
           <h2 id="codex-maths" className="instrument-label">

@@ -57,7 +57,7 @@ describe("PlateStage", () => {
   });
 
   const lessonValue = (lesson?: Partial<LessonContextValue>): LessonContextValue => ({ slug: "plate-test", step: 0, stepCount: 6, setStep: () => {}, markReady, report: () => {}, ...lesson });
-  async function render(mount: PlateMount, label: string, lesson?: Partial<LessonContextValue>, props?: { stepTitles?: string[] }) {
+  async function render(mount: PlateMount, label: string, lesson?: Partial<LessonContextValue>, props?: { steps?: { title: string; prompt: string; claim?: string }[] }) {
     await act(async () => {
       root.render(
         <LessonContext.Provider value={lessonValue(lesson)}>
@@ -169,8 +169,25 @@ describe("PlateStage", () => {
   });
 
   it("E2: the slider carries aria-valuetext naming the observation", async () => {
-    await render((host) => { host.ready(); }, "The cube turns inside-out", { step: 2 }, { stepTitles: ["A", "B", "Volume is the determinant", "D", "E", "F"] });
+    await render((host) => { host.ready(); }, "The cube turns inside-out", { step: 2 }, { steps: ["A", "B", "Volume is the determinant", "D", "E", "F"].map((title) => ({ title, prompt: "p " + title, claim: "c " + title })) });
     expect(document.querySelector<HTMLElement>('[data-layer="ink"]')!.getAttribute("aria-valuetext")).toBe("Observation 3 of 6: Volume is the determinant");
+  });
+
+  // --- C: caption = the step's prompt, description = its claim, one source --------------------------
+  it("C: the caption is the step's prompt and the description is its claim", async () => {
+    const steps = [0, 1, 2, 3, 4, 5].map((i) => ({ title: "T" + i, prompt: "Prompt " + i, claim: "Claim " + i }));
+    await render((host) => { host.ready(); }, "x", { step: 1 }, { steps });
+    expect(document.querySelector('[data-layer="cap"]')!.textContent).toBe("Prompt 1");
+    expect(document.querySelector("figcaption")!.textContent).toBe("Claim 1");
+    await render((host) => { host.ready(); }, "x", { step: 4 }, { steps });
+    expect(document.querySelector('[data-layer="cap"]')!.textContent).toBe("Prompt 4");
+    expect(document.querySelector("figcaption")!.textContent).toBe("Claim 4");
+  });
+
+  it("C: the stage renders no codex of its own", async () => {
+    await render((host) => { host.ready(); }, "x");
+    expect(document.querySelector('[data-layer="codex"]')).toBeNull();
+    expect("codex" in (await new Promise<PlateHost>((res) => { render((h) => { res(h); h.ready(); }, "x"); }))).toBe(false);
   });
 
   // --- F1/F2 -----------------------------------------------------------------------------------

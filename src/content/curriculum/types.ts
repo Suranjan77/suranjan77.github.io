@@ -68,6 +68,8 @@ export interface Lesson {
   /** Filled in when the lesson goes live. */
   maths?: readonly MathLine[];
   steps?: readonly LessonStep[];
+  /** The plate's explanation, one paragraph per string: rendered once, server-side, in the codex. */
+  codex?: readonly string[];
   assumptions?: readonly string[];
   references?: readonly Reference[];
 }
