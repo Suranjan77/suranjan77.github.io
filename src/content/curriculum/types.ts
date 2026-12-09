@@ -34,6 +34,8 @@ export interface LessonStep {
   prompt: string;
   /** What to notice once you have done it. */
   observe: string;
+  /** The one-sentence checkable claim the caption poses and the codex states. */
+  claim?: string;
 }
 
 export interface MathLine {
