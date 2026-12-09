@@ -98,6 +98,14 @@ describe("createSheet({ host })", () => {
     top.stop();
   });
 
+  it("keeps a band of `bottom` CSS px clear under the plate", async () => {
+    // host 1000 × 600: without a band the 16:9 world fits the width (scale 1000/1920)
+    const band = await createSheet({ host, bottom: 200 });
+    expect(band.layout.scale).toBeCloseTo(400 / 1080, 8);
+    expect(band.layout.oy + 1080 * band.layout.scale).toBeLessThanOrEqual(400 + 1e-6);
+    band.stop();
+  });
+
   it("sizes from the host, not the window", async () => {
     const sheet = await createSheet({ host });
     expect(sheet.layout.cssW).toBe(1000);

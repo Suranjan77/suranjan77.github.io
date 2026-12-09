@@ -147,8 +147,12 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       host: figure,
       // The 3D burin needs the gl canvas; a 2D scene just never touches it.
       gl: true,
-      // The plate sits at the top of the figure; the caption has its own band below it.
-      alignY: 0,
+      // The engraving fills the screen with its own ruled border as the only frame: no
+      // pressed plate mark around it, and a band kept clear below for the caption.
+      alignY: 0.5,
+      mark: false,
+      inset: 14,
+      bottom: 56,
       label,
       back: "",
       build(layout: PlateLayout) { sceneRef.current?.build?.(layout); },

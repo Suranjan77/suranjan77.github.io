@@ -34,11 +34,22 @@ export function paperTexture(W = 1920, H = 1080, seed = 53) {
 }
 
 // the sheet: paper, plate tone inside the plate mark, the bevel of the mark (debossed, lit from the upper left)
-export function drawSheet(ctx, { W = 1920, H = 1080, plate = [70, 44, 1850, 1036], tone = 1 } = {}) {
+// mark: false leaves bare paper: no plate tone, no pressed plate mark (the engraving's own border is the frame)
+export function drawSheet(ctx, { W = 1920, H = 1080, plate = [70, 44, 1850, 1036], tone = 1, mark = true } = {}) {
   const [x0, y0, x1, y1] = plate;
   ctx.save();
   ctx.fillStyle = PAL.paper; ctx.fillRect(-2000, -2000, W + 4000, H + 4000);
-  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(paperTexture(W, H), 0, 0, W, H);
+  ctx.globalCompositeOperation = 'multiply';
+  if (!mark) {
+    // bare paper reaches the screen's edges past the world rectangle: tile the grain (mirrored, so no seams)
+    const tex = paperTexture(W, H);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      ctx.save(); ctx.translate(i * W + (i & 1 ? W : 0), j * H + (j & 1 ? H : 0)); ctx.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1);
+      ctx.drawImage(tex, 0, 0, W, H); ctx.restore();
+    }
+    ctx.restore(); return;
+  }
+  ctx.drawImage(paperTexture(W, H), 0, 0, W, H);
   // plate tone: the thin film of ink the printer leaves when wiping the plate
   ctx.globalAlpha = 0.55 * tone; ctx.fillStyle = PAL.plateTone; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

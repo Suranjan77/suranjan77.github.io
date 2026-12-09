@@ -72,7 +72,7 @@ function releaseHostCss() {
 }
 
 export async function createSheet(opts = {}) {
-  const { host = null, landscape = [1920, 1080], portrait = [1080, 1920], inset = 44, alignY = 0.5, gl = false, back = '../index.html', codex = '', label = 'Engraved plate' } = opts;
+  const { host = null, landscape = [1920, 1080], portrait = [1080, 1920], inset = 44, alignY = 0.5, mark = true, bottom = 0, gl = false, back = '../index.html', codex = '', label = 'Engraved plate' } = opts;
   const q = new URLSearchParams(location.search);
   const fast = q.has('fast'), still = q.has('still');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,13 +114,15 @@ export async function createSheet(opts = {}) {
     const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
     const por = !!portrait && cssW / cssH < 0.8;
     const [W, H] = por ? portrait : landscape;
-    const scale = Math.min(cssW / W, cssH / H), ox = (cssW - W * scale) / 2, oy = (cssH - H * scale) * alignY;
+    // bottom: CSS px kept clear under the plate (a caption band); the plate fits the rest
+    const availH = Math.max(1, cssH - bottom);
+    const scale = Math.min(cssW / W, availH / H), ox = (cssW - W * scale) / 2, oy = (availH - H * scale) * alignY;
     const flipped = por !== layout.portrait || W !== layout.W;
     Object.assign(layout, { W, H, portrait: por, plate: [inset * 1.6, inset, W - inset * 1.6, H - inset], scale, ox, oy, dpr, cssW, cssH, mobile });
     if (por) layout.plate = [inset, inset * 1.6, W - inset, H - inset * 1.6];
     for (const c of [paper, ink]) { c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr); }
     pctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-    drawSheet(pctx, { W, H, plate: layout.plate });
+    drawSheet(pctx, { W, H, plate: layout.plate, mark });
     return flipped;
   }
   function worldTransform(c) { c.setTransform(layout.dpr * layout.scale, 0, 0, layout.dpr * layout.scale, layout.dpr * layout.ox, layout.dpr * layout.oy); }
