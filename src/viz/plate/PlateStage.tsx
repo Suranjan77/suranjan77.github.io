@@ -1,0 +1,237 @@
+"use client";
+
+/**
+ * Mounts one copperplate plate in a lesson page. The kit's `createSheet` fills
+ * the stage (paper, ink, caption, codex); the pull IS the step control — its
+ * state is the lesson's state — and `sheet.hook` keeps the `window.sketch`
+ * test hook alive so `shot.mjs --p=` self-checks keep working.
+ *
+ * The mount is the scene's engraving: it receives the sheet and the pull on
+ * the host, builds its inks, and returns `{ draw, dispose }` so PlateStage's
+ * frame wrapper (world transform, the pull's mark, the frame log) stays in one
+ * place. Everything the scene registers runs through one scope, so
+ * client-side navigation away disposes it all.
+ */
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLesson } from "@/features/lesson/context";
+import type { DivineHost } from "@/viz/divine/host";
+import { createScope } from "@/viz/divine/kit/scope.js";
+import { createPull } from "./pull.js";
+import { createSheet } from "./sheet.js";
+import "./fonts.css";
+
+type PlateSheet = Awaited<ReturnType<typeof createSheet>>;
+type PlatePull = ReturnType<typeof createPull>;
+type PlateLayout = PlateSheet["layout"];
+
+/** What the site hands a plate scene when it mounts (see PlateStage). */
+export interface PlateHost extends Omit<DivineHost, "caption"> {
+  /** The kit's sheet: paper/ink/gl layers, the world layout, hook and ready. */
+  readonly sheet: PlateSheet;
+  /** The pull — the reader's hand. Its value is the observation state. */
+  readonly pull: PlatePull;
+  /** The plate's caption line: write-on animation, aria-live. */
+  caption(text: string): void;
+  /** Fill the codex panel — the plate's explanation, opened with `?`. */
+  codex(html: string): void;
+}
+
+/** A plate scene: engraves the plate on the sheet. */
+export interface PlateScene {
+  /** (Re)build the inks for a layout; runs on mount and on orientation flips. */
+  build?(layout: PlateLayout): void;
+  /** Draw one frame in world units; return true while anything is still cutting. */
+  draw?(ctx: CanvasRenderingContext2D, t: number, layout: PlateLayout, dt?: number): boolean;
+  dispose?(): void;
+}
+
+export type PlateMount = (host: PlateHost) => void | PlateScene;
+
+const DATA = "/data/divine/";
+const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
+
+export default function PlateStage({ mount, label, description = "" }: { mount: PlateMount; label: string; description?: string }) {
+  const { step, stepCount, setStep, markReady, report } = useLesson();
+  const router = useRouter();
+  const figureRef = useRef<HTMLElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const inkRef = useRef<HTMLCanvasElement | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [desc, setDesc] = useState(description);
+  const [codexHtml, setCodexHtml] = useState("");
+
+  // Latest values for the long-lived host (the scene mounts once per `mount`).
+  const live = useRef({ step, stepCount, setStep, report, onReady: markReady, router });
+  useLayoutEffect(() => {
+    live.current = { step, stepCount, setStep, report, onReady: markReady, router };
+  });
+  const stepListeners = useRef(new Set<(state: number) => void>());
+  const sceneRef = useRef<PlateScene | null>(null);
+  const sheetRef = useRef<PlateSheet | null>(null);
+  const pullRef = useRef<PlatePull | null>(null);
+
+  useEffect(() => {
+    const figure = figureRef.current;
+    const overlay = overlayRef.current;
+    const ink = inkRef.current;
+    if (!figure || !overlay || !ink) return;
+    const scope = createScope();
+    const listeners = stepListeners.current;
+    let cancelled = false;
+    let readyOnce = false;
+    let disposeScene: (() => void) | undefined;
+    const markReadyOnce = () => {
+      if (readyOnce) return;
+      readyOnce = true;
+      figure.dataset.plateReady = "true";
+      live.current.onReady?.();
+    };
+    let onScreen = true;
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; });
+      io.observe(figure);
+      scope.add(() => io.disconnect());
+    }
+    // Scenes that wait for data still count as mounted once the stage is up.
+    const safety = scope.timeout(markReadyOnce, 8000);
+
+    const fetchOk = (name: string) => fetch(DATA + name).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; });
+
+    createSheet({
+      // The 3D burin needs the gl canvas; a 2D scene just never touches it.
+      gl: true,
+      label,
+      back: "",
+      codex: "",
+      build(layout: PlateLayout) { sceneRef.current?.build?.(layout); },
+      draw(ctx: CanvasRenderingContext2D, t: number, layout: PlateLayout, dt: number) {
+        const _t0 = performance.now();
+        let busy = false;
+        try { busy = !!sceneRef.current?.draw?.(ctx, t, layout, dt); } catch { /* a bad frame must not kill the loop */ }
+        // The pull's mark is cut last, on top of the engraving.
+        pullRef.current?.draw(ctx);
+        // Frame log for shot.mjs, which prints the median/p95.
+        const w = window as Window & { __ft?: number[] };
+        (w.__ft ||= []).push(performance.now() - _t0);
+        if (w.__ft!.length > 600) w.__ft!.shift();
+        return busy;
+      },
+    }).then((sheet) => {
+      if (cancelled) return;
+      sheetRef.current = sheet;
+      // The pull is the step control: a surveyor's mark along the foot of the
+      // plate. Scenes that need another path re-cut it through host.pull.
+      const pull = createPull(sheet, {
+        label,
+        path: (p: number) => {
+          const [x0, , x1, y1] = sheet.layout.plate as unknown as [number, number, number, number];
+          return [x0 + 120 + p * Math.max(240, x1 - x0 - 240), y1 - 90];
+        },
+        grab: 70,
+      });
+      pullRef.current = pull;
+      // The pull drives the lesson: every state the mark passes reports it.
+      // (The target, not the sprung value — the step is where the reader goes.)
+      pull.onChange(() => { for (const fn of listeners) fn(pull.target); });
+      sheet.hook({ set: (p: number) => { pull.set(p); sheet.invalidate(); }, get: () => pull.value });
+      sheet.ready();
+
+      const host: PlateHost = {
+        canvas: ink,
+        overlay,
+        scope,
+        reduced: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+        data: (name) => DATA + name,
+        json: (name) => scope.guard(fetchOk(name).then((r) => r.json())),
+        bin: (name) => scope.guard(fetchOk(name).then((r) => r.arrayBuffer())),
+        get step() { return live.current.step; },
+        get stepCount() { return live.current.stepCount; },
+        onStep(fn) {
+          listeners.add(fn);
+          scope.add(() => listeners.delete(fn));
+          fn(pull.value);
+        },
+        setStep(n) { pull.set(n); live.current.setStep?.(n); },
+        report: (status) => live.current.report?.(status),
+        describe: (text) => { if (!scope.disposed) setDesc(text); },
+        canvasAttrs(attrs) { for (const [k, v] of Object.entries(attrs)) ink.setAttribute(k, v); },
+        onKey(fn) {
+          scope.on(window, "keydown", (event: Event) => {
+            const e = event as KeyboardEvent;
+            if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+            const target = e.target as HTMLElement | null;
+            if (target?.closest?.(SKIP_KEYS)) return;
+            const inside = !!target && figure.contains(target);
+            if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !inside) return;
+            fn(e);
+          });
+        },
+        navigate: (href) => live.current.router.push(href),
+        visible: () => onScreen && !document.hidden,
+        ready: markReadyOnce,
+        fail(error) {
+          if (scope.disposed) return;
+          // A warning, not an error: the page still reads without the scene.
+          console.warn("Plate scene failed:", error);
+          setFailed(true);
+          markReadyOnce();
+        },
+        caption: (text) => { if (!scope.disposed) sheet.caption(text); },
+        codex: (html) => { if (!scope.disposed) setCodexHtml(html); },
+        sheet,
+        pull,
+      };
+
+      try {
+        const result = mount(host);
+        if (result && typeof result === "object") {
+          sceneRef.current = result;
+          disposeScene = result.dispose;
+        }
+      } catch (error) {
+        host.fail(error);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      scope.clearTimeout(safety);
+      try { disposeScene?.(); } catch { /* ignore */ }
+      scope.dispose();
+      sceneRef.current = null;
+      sheetRef.current = null;
+      pullRef.current = null;
+      overlay.replaceChildren();
+      delete figure.dataset.plateReady;
+    };
+  }, [mount, label]);
+
+  // The lesson's step changed (Back/Next, dots): report it to the scene so the
+  // scene can move the pull to that state — the log and the pull are two views
+  // of one state.
+  useEffect(() => {
+    stepListeners.current.forEach((fn) => fn(step));
+  }, [step]);
+
+  return (
+    <figure ref={figureRef} className="plate-stage" aria-label={label}>
+      <canvas id="paper" aria-hidden="true" />
+      <canvas id="gl" aria-hidden="true" />
+      <canvas id="ink" ref={inkRef} tabIndex={0} aria-label={label} />
+      <div id="overlay" ref={overlayRef} className="plate-overlay" />
+      <div id="cap" className="plate-cap" aria-live="polite" />
+      <div id="nogl" className="plate-nogl" hidden>
+        This plate needs WebGL 2. The explanation of the plate (press ?) still describes it.
+      </div>
+      {codexHtml ? (
+        <details id="codex" className="plate-codex">
+          <summary>EXPLANATION OF THE PLATE</summary>
+          <div dangerouslySetInnerHTML={{ __html: codexHtml }} />
+        </details>
+      ) : null}
+      {failed ? <div className="plate-fallback">The observations and the codex still describe it.</div> : null}
+      <figcaption className="sr-only" aria-live="polite">{desc}</figcaption>
+    </figure>
+  );
+}

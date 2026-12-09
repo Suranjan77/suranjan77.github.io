@@ -8,10 +8,10 @@ export default defineConfig({
     },
   },
   test: {
-    // Every test is pure logic: the quiz engine and data, the curriculum graph,
-    // the viz kit maths and each lesson's model. No DOM.
+    // Pure logic tests run on node; component tests opt into jsdom with a
+    // `// @vitest-environment jsdom` docblock per file.
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     // Playwright specs live in e2e/ and e2e-play/; the relay has its own tests.
     exclude: ["**/node_modules/**", "e2e/**", "e2e-play/**", "relay/**"],
   },
