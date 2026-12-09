@@ -38,7 +38,7 @@ plate.**
 | `sketches/plates/kit/` | The page shell, the pull, the 3D burin and the vendored engine work together; keyboard parity, reduced motion, `?still`, the `window.sketch` test hook. | `src/viz/plate/` (the real kit; the sketch copy was deleted 9 Dec) |
 | The four heroes (HF, HM, HL, HA) | The copperplate grammar engraves real maths at 60 fps; captions + codex + script marginalia carry a claim. | The first four plate scenes (one per flagship track) |
 | `sketches/plates/site/` | The site grammar: List of Plates, Part pages, lesson pages that embed a plate and set the explanation as a book page. | The Next.js site pages |
-| `sketches/plates/qwen/` | Small fix tasks can be cut for a cheap agent and verified by report. | The task-cutting process for the 46 plates |
+| `sketches/plates/qwen/` (now `docs/build-agent-rules.md`, `docs/build-tasks/`) | Small fix tasks can be cut for a cheap agent and verified by report. | The task-cutting process for the 46 plates |
 
 ## 2. The target: every lesson becomes a plate
 

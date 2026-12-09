@@ -1,4 +1,7 @@
-# Rules for every Qwen task
+# Rules for every build-agent task
+
+The build agent (local Qwen via opencode, or another agent) gets one task file from
+`docs/build-tasks/<id>.md` and writes its report to `docs/build-tasks/<id>-report.md`.
 
 You are working in the repository at `E:\repo\suranjan77.github.io`.
 You are given ONE task file. Do exactly that task and nothing else.
@@ -27,13 +30,15 @@ NOTES: <anything the lead must know, or "none">
 
 ## How the plates work (only what you need)
 
-- A plate is one HTML page in `sketches/plates/`. It imports `kit/sheet.js`
+- A hero sketch is one HTML page in `sketches/plates/`. It imports `../../src/viz/plate/sheet.js`
   and calls `createSheet({ build(L), draw(ctx, t, L) })`.
 - `createSheet` calls `build` and `draw` DURING the `await createSheet(...)`.
   So any `let`/`const` that `build` or `draw` uses must be declared ABOVE the
   `const sheet = await createSheet(` line, or the page crashes with
   "Cannot access 'X' before initialization".
-- The world is 1920×1080 units (landscape) or 1080×1920 (portrait, phones).
+- The world is 1920×1080 units (landscape) or 1080×1920 (portrait, phones; not worked on in this version).
+- A lesson plate in the site is a `Scene.tsx` that mounts through `src/viz/plate/PlateStage.tsx`
+  (see `src/viz/plate/README.md`); its check is the one the task names.
 - `t` is seconds since the plate began cutting. `draw` returns `true` while
   something is still being cut.
 - The page must end with `sheet.hook({...})` and `sheet.ready()`.

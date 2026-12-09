@@ -70,12 +70,12 @@ sketches and docs behind. Clean up in the order below, because some remnants are
   four heroes and the site mock from `./kit/` to `../../src/viz/plate/` (and
   `../../../src/viz/plate/` from `sketches/plates/site/`), then shoot each hero once with
   `shot.mjs` to confirm it still renders.
-- [ ] **Prune `sketches/plates/reports/`** (70 tracked files, 83 MB, mostly PNGs). The hero
+- [x] **Prune `sketches/plates/reports/`** (done 9 Dec: shots deleted, `R-review.md` and `HS.md` kept; `shots/` is git-ignored) (70 tracked files, 83 MB, mostly PNGs). The hero
   reports were struck (decision 8 Dec). Keep `R-review.md` and the
   few shots the user wants as the reference finish. Delete the rest (`rev-*`, `dbg-*`, `q0*`,
   the HF/HM/HL/HA sets). They stay in git history. Rewriting history to reclaim the space
   is a separate user decision (§4).
-- [ ] **Prune `sketches/plates/qwen/`**: tasks 01–04 and their reports are done. Keep
+- [x] **Prune `sketches/plates/qwen/`** (done 9 Dec: `RULES.md` moved to `docs/build-agent-rules.md`; new tasks go in `docs/build-tasks/`): tasks 01–04 and their reports are done. Keep
   `RULES.md` (the working rules for the local build agent), and move it to
   `docs/build-agent-rules.md` if it is meant to cover `src/` work too.
 - [x] **Dead modules in `src/viz/kit/`** (done 9 Dec: `SceneLayout`, `instrument`, `plane`, `field`, `svg`, `useUrlState` deleted; `scale` kept, `controls.tsx` imports it): `SceneLayout`, `instrument`, `plane`, `field`,
@@ -87,7 +87,7 @@ sketches and docs behind. Clean up in the order below, because some remnants are
   and point to this file.
 - [x] **`docs/.claude/launch.json`** (done 9 Dec: moved to the root `.claude/launch.json`) is a stray preview config (it runs `npm --prefix ..`).
   Move it to the root `.claude/launch.json` if it is still used; otherwise delete it.
-- [ ] **`.superpowers/`** (the SDD ledger for the first plate) is local and untracked.
+- [x] **`.superpowers/`** (deleted locally 9 Dec) (the SDD ledger for the first plate) is local and untracked.
   Its rulings are now in `first-plate.md`, so it can be deleted locally.
 
 ### 2.2 Blocked until something moves out
@@ -95,7 +95,7 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 - [ ] **`sketches/divine/`** (149 files, 15 MB tracked; plus about 1 GB of untracked local
   reports): the Refocus worlds are superseded, but three things in it are still used:
   - `tools/shot.mjs`, `tools/serve.mjs`, `tools/diff.mjs`: the self-check harness
-    (used by `src/viz/plate/README.md:96-98` and qwen `RULES.md:44`). Move them to `tools/`
+    (used by `src/viz/plate/README.md` and `docs/build-agent-rules.md`). Move them to `tools/`
     at the repo root and update both references.
   - `data/build-*.mjs`, `data/requirements.txt`, `data/train/`: the scripts that
     produce `public/data/divine/*`. Move them to `scripts/data/`.
