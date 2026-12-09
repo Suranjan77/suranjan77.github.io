@@ -1,27 +1,31 @@
 "use client";
 
 import type { LessonStep } from "@/content/curriculum";
-import { useLesson, type SceneStatus } from "./context";
+import type { SceneStatus } from "./context";
 
 export interface PlateMarginProps {
   /** The plate's observations: the lesson's steps, each with its checkable claim. */
   steps: readonly LessonStep[];
   /** The live state the scene reports — the challenge's met state and the notes. */
   status: SceneStatus;
+  /** The observation the reader is on: the dots, the challenge line and Back/Next all read it. */
+  step: number;
+  /** Move to an observation. The dots and Back/Next hand every move here; the Scene wires it from useLesson(). */
+  setStep(step: number): void;
 }
 
 /**
  * The plate's teaching margin — "inside the plate." The observation log, the
  * per-observation challenge (✓ when met), the live notes as script marginalia
  * and the codex ("Explanation of the Plate") sit beside the plate as one
- * artifact: the pull and the log are two views of one state (session plan
- * §4.2), so the current step comes from the lesson context while the
- * observations and the live state arrive as props. The codex region carries
- * every claim the canvas draws — the text alternative for search and for
- * readers without the field.
+ * artifact. Purely presentational: every input is a prop, so a mis-wired
+ * composition is a compile error rather than a silent no-op. The Scene wires
+ * it — `step`/`setStep` from `useLesson()` (the pull and the log are two views
+ * of one state, session plan §4.2), `steps` from the curriculum, `status` from
+ * the scene's live state. The codex region carries every claim the canvas
+ * draws — the text alternative for search and for readers without the field.
  */
-export default function PlateMargin({ steps, status }: PlateMarginProps) {
-  const { step, setStep } = useLesson();
+export default function PlateMargin({ steps, status, step, setStep }: PlateMarginProps) {
   const claims = steps.flatMap((s) => (s.claim ? [{ title: s.title, claim: s.claim }] : []));
 
   return (
