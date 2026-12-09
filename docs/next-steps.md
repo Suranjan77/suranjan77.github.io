@@ -118,6 +118,8 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 
 ## 3. After the first plate is approved
 
+**Status 9 Dec:** Plates VI (vectors) and VII (norms) built (Sonnet, reviewed). Every other plate is designed: [docs/plates/](plates/README.md) (with the numbering table, P-number decided). The rest of the plates are queued for the local build agent in [build-tasks/qwen-queue.md](build-tasks/qwen-queue.md); the lead reviews each one afterwards.
+
 These are the work packages in [plates-session-plan.md](plates-session-plan.md) §9, in order:
 
 - [ ] **P-copy and P-46, track by track:** linear algebra (the other four lessons),
