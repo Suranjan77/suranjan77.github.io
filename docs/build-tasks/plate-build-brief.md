@@ -80,7 +80,7 @@ with Playwright (Chrome is at `C:/Program Files/Google/Chrome/Application/chrome
 write a temporary script in the scratchpad directory you were given (never in the
 repo), start `node scripts/serve-static.mjs` in the background if nothing answers
 on http://localhost:3000, open
-`/atlas/<track>/<slug>?step=N` for N = 0..5, wait about 6 s, and save
+`/atlas/<track>/<slug>?step=N` for N = 1..6 (1-based: N is state N), wait about 6 s, and save
 `<slug>-N.png` in the scratchpad. Open each PNG and check it against the design and
 the §10 checklist: overlaps, clipped text, labels on figures, even-width strokes,
 fills. Fix and reshoot. Also run
