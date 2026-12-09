@@ -222,7 +222,9 @@ export function createBurin(sheet, { antialias = false } = {}) {
     shadow.cam.left = -r; shadow.cam.right = r; shadow.cam.top = r; shadow.cam.bottom = -r; shadow.cam.near = r * 0.5; shadow.cam.far = r * 6;
     shadow.cam.updateProjectionMatrix(); shadow.cam.updateMatrixWorld();
     shared.uShadowVP.value.multiplyMatrices(shadow.cam.projectionMatrix, shadow.cam.matrixWorldInverse);
-    renderer.setRenderTarget(shadow.rt); renderer.setViewport(0, 0, shadow.rt.width, shadow.rt.height); renderer.setScissorTest(false); renderer.clear();
+    // setRenderTarget already sets the target's own viewport; setViewport would scale it by the pixel ratio
+    // and, above DPR 1, draw the map too large so the shadow lands in the wrong place
+    renderer.setRenderTarget(shadow.rt); renderer.setScissorTest(false); renderer.clear();
     const hidden = []; scene.traverse(o => { if (o.userData.noShadow && o.visible) { o.visible = false; hidden.push(o); } });
     scene.overrideMaterial = depthOnly; for (const p of points) p.visible = false;
     renderer.render(scene, shadow.cam);

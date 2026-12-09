@@ -72,7 +72,7 @@ function releaseHostCss() {
 }
 
 export async function createSheet(opts = {}) {
-  const { host = null, landscape = [1920, 1080], portrait = [1080, 1920], inset = 44, gl = false, back = '../index.html', codex = '', label = 'Engraved plate' } = opts;
+  const { host = null, landscape = [1920, 1080], portrait = [1080, 1920], inset = 44, alignY = 0.5, gl = false, back = '../index.html', codex = '', label = 'Engraved plate' } = opts;
   const q = new URLSearchParams(location.search);
   const fast = q.has('fast'), still = q.has('still');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,7 +114,7 @@ export async function createSheet(opts = {}) {
     const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
     const por = !!portrait && cssW / cssH < 0.8;
     const [W, H] = por ? portrait : landscape;
-    const scale = Math.min(cssW / W, cssH / H), ox = (cssW - W * scale) / 2, oy = (cssH - H * scale) / 2;
+    const scale = Math.min(cssW / W, cssH / H), ox = (cssW - W * scale) / 2, oy = (cssH - H * scale) * alignY;
     const flipped = por !== layout.portrait || W !== layout.W;
     Object.assign(layout, { W, H, portrait: por, plate: [inset * 1.6, inset, W - inset * 1.6, H - inset], scale, ox, oy, dpr, cssW, cssH, mobile });
     if (por) layout.plate = [inset, inset * 1.6, W - inset, H - inset * 1.6];

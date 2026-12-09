@@ -88,6 +88,16 @@ describe("createSheet({ host })", () => {
     sheet.stop();
   });
 
+  it("centres the plate by default, and alignY: 0 pins it to the top (the caption band stays below)", async () => {
+    const centred = await createSheet({ host });
+    expect(centred.layout.oy).toBeGreaterThan(0);
+    centred.stop();
+    const top = await createSheet({ host, alignY: 0 });
+    expect(top.layout.oy).toBe(0);
+    expect(top.layout.ox).toBeCloseTo(centred.layout.ox, 8);
+    top.stop();
+  });
+
   it("sizes from the host, not the window", async () => {
     const sheet = await createSheet({ host });
     expect(sheet.layout.cssW).toBe(1000);

@@ -467,3 +467,11 @@ in-app browser: each state reads as distinct. `?p=` is the pull position 0–1, 
 Seen in the shots, for the review: the turn buttons sit on the ruler's first ticks, the A·B ⇄ B·A button on its last ticks
 (state V), and at 375 px the state III shadow runs off the right edge of the figure and the caption sits on the ruler labels.
 Reduced motion was not shot separately (`?still` takes the same finished-cut path).
+
+**Overlaps fixed (9 Dec):** the turn buttons and the A·B ⇄ B·A button now sit at plate-world points the Scene sets
+(`turnAt`, `swapAt` in each layout): beside det A, and under Fig. 3's note on landscape, so they follow the plate's fit
+and never touch the ruler. The caption has its own band: the stage is 16:10 (9:17.6 on phones), the sheet takes
+`alignY: 0` and pins the plate to the top, and the caption is printed below the plate mark. The phone "shadow off the
+edge" was a kit bug, not layout: `burin3d.js` called `setViewport(0, 0, res, res)` on the shadow target, which three.js
+scales by the pixel ratio, so above DPR 1 the shadow map was drawn 1.5× too large and the shadow landed in the wrong place.
+It affected every phone and retina screen; removing the call fixes it.

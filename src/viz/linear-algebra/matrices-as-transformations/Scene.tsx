@@ -179,6 +179,9 @@ interface PlateLayoutOf {
   r3Size: number;
   ruler: Ruler;
   rulerName: { y: number; size: number } | null;
+  /** Centres (world units) of the turn buttons and the swap button: off the ruler, beside the figure they act on. */
+  turnAt: number[];
+  swapAt: number[];
 }
 
 function layoutOf(L: PlateLayoutLike): PlateLayoutOf {
@@ -208,6 +211,8 @@ function layoutOf(L: PlateLayoutLike): PlateLayoutOf {
       r3Size: 17,
       ruler: { y: 930, x0: 300, x1: 1620, nums: false, lab: 16, sub: 20, labY: 968 },
       rulerName: null,
+      turnAt: [640, 832],
+      swapAt: [1622, 830],
     };
   return {
     head: { y: 150, size: 27 },
@@ -242,6 +247,8 @@ function layoutOf(L: PlateLayoutLike): PlateLayoutOf {
     r3Size: 23,
     ruler: { y: 1730, x0: 130, x1: 950, nums: true, lab: 40, sub: 0, labY: 1778 },
     rulerName: { y: 1806, size: 28 },
+    turnAt: [868, 1138],
+    swapAt: [606, 1138],
   };
 }
 const pathPt = (ruler: Ruler, p: number) => [ruler.x0 + p * (ruler.x1 - ruler.x0), ruler.y];
@@ -579,8 +586,22 @@ export default function MatricesScene() {
       };
       const swapBtn = button("plate-swap", "A·B ⇄ B·A", "Swap the order of the two matrices, A·B and B·A (key S)", () => swapRef.current());
       swapBtn.hidden = true;
-      button("plate-turn plate-turn-left", "↶", "Turn the solid left (key [)", () => turnBy(-FIVE));
-      button("plate-turn plate-turn-right", "↷", "Turn the solid right (key ])", () => turnBy(FIVE));
+      const turns = document.createElement("div");
+      turns.className = "plate-turns";
+      host.overlay.appendChild(turns);
+      turns.appendChild(button("plate-turn", "↶", "Turn the solid left (key [)", () => turnBy(-FIVE)));
+      turns.appendChild(button("plate-turn", "↷", "Turn the solid right (key ])", () => turnBy(FIVE)));
+      // The buttons sit at plate-world points, so they follow the plate's fit and never land on the ruler.
+      let placed = "";
+      const placeButtons = (L: { ox: number; oy: number; scale: number }) => {
+        const key = `${L.ox}|${L.oy}|${L.scale}|${LY.turnAt}`;
+        if (key === placed) return;
+        placed = key;
+        for (const [el, [x, y]] of [[turns, LY.turnAt], [swapBtn, LY.swapAt]] as const) {
+          el.style.left = `${L.ox + x * L.scale}px`;
+          el.style.top = `${L.oy + y * L.scale}px`;
+        }
+      };
 
       // ---- a new observation: the challenge, the notes and the tallies start fresh (B6: the one place) ----
       let lastIdx = -1;
@@ -617,6 +638,7 @@ export default function MatricesScene() {
           const A = matAt(p, (i) => (i === 4 ? lerpMat3(AB, BA, swapTRef.current) : STATES[i].A));
           const det = det3(A), st = stateOf(p);
           LY = layoutOf(L);
+          placeButtons(sheet.layout);
           const wb = L.portrait ? 700 : 600;
 
           // ---- the wash: blooms when det < 0, burnished at once when it returns
