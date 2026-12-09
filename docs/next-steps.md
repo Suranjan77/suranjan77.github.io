@@ -26,13 +26,13 @@ Nothing in the plate works inside the site until 1.1 is done. The ids refer to
 [first-plate.md](first-plate.md). The half-built Scene is committed as WIP and
 doesn't compile, so `tsc` and `npm run build` fail on this branch until 1.3 is done.
 
-- [ ] **1.1 Kit and stage fixes** (A2, A1, E1, E2, F1, F2, F3, F5, F7, F10 done 9 Dec; A3 code in, its test waits for 1.3), one commit each with tests, before any more Scene
+- [x] **1.1 Kit and stage fixes** (all done 9 Dec, see the report in first-plate.md; A3's own test still needs WebGL in the page), one commit each with tests, before any more Scene
   work:
-  - [ ] A2: the sheet lives inside its container (no `html,body` CSS, sized from the host, style removed on stop)
-  - [ ] A1: dragging the pull sets the lesson step, with the snap guard. The `pull.js` setters are already committed; add F9's guard
-  - [ ] A3: the swap moves to `S`, Space stays with the pull, and the swap gets a pointer control
-  - [ ] F1, F2, F3, F5, F7, F10: robustness in PlateStage
-  - [ ] E1, E2: one live region, and slider value text
+  - [x] A2: the sheet lives inside its container (no `html,body` CSS, sized from the host, style removed on stop)
+  - [x] A1: dragging the pull sets the lesson step, with the snap guard. The `pull.js` setters are already committed; add F9's guard
+  - [x] A3: the swap moves to `S`, Space stays with the pull, and the swap gets a pointer control
+  - [x] F1, F2, F3, F5, F7, F10: robustness in PlateStage
+  - [x] E1, E2: one live region, and slider value text
 - [x] **1.2 Lesson content** (done 9 Dec: lesson rewritten, one codex in LessonCodex; PlateStage takes a `steps` prop, which the Scene passes in 1.3, and the `?` key for the codex lands in 1.4) (A4, with A4-d decided: retitle states 1 and 5). Rewrite the
   whole matrices lesson object for the cube. Then apply §C: the caption is the
   step's `prompt`, the description is its `claim`, there is one server-rendered codex,

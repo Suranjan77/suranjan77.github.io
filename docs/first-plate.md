@@ -460,3 +460,10 @@ The order of work is in [next-steps.md](next-steps.md) §1.
 - Visual review items for the user: the caption sits over the ruler labels at the foot of the figure; the turn buttons overlap
   the lower-left of the figure; the `?` key scrolls to the codex instead of opening a panel.
 - Fonts (F8) and F6's `?p=` rule: `?p=` wins over `?step=` on load (documented in the kit README).
+
+**Verified 9 Dec (second pass):** tsc, eslint (0 errors), vitest (1622), `npm run build` and `e2e/plate.spec.ts` (5/5) all
+re-run and pass. Screenshots at all six states (`?step=1..6&still`, desktop) and at 375 px (state III) taken in the
+in-app browser: each state reads as distinct. `?p=` is the pull position 0–1, not a state number (`?p=1` is state VI).
+Seen in the shots, for the review: the turn buttons sit on the ruler's first ticks, the A·B ⇄ B·A button on its last ticks
+(state V), and at 375 px the state III shadow runs off the right edge of the figure and the caption sits on the ruler labels.
+Reduced motion was not shot separately (`?still` takes the same finished-cut path).
