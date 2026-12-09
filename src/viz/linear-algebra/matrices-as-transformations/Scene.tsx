@@ -1,489 +1,487 @@
 "use client";
 
 /**
- * Matrices as transformations — the Light Pilot.
+ * Matrices as transformations — PL. XXII, the first copperplate lesson.
  *
- * A 2×2 anamorphic lens A (joined by B on step 5) on a 3D optical rail
- * projects a two-class constellation onto a flat 2D screen, with a 1D neuron
- * shadow strip below. The reader pulls the result directly on the screen:
- *   1. Pin two stars and try pulling a third (linearity = rigidity).
- *   2. Turn space until the cyan and coral 1D shadows part cleanly.
- *   3. Stretch/squeeze the letter F (brightness = 1/|det A|, det < 0 mirrors).
- *   4. Collapse space onto a blazing 1D caustic line (det = 0, white overlap).
- *   5. Slide Lens A past Lens B on the 3D rail (AB ≠ BA).
- *   6. Try separating a cyan core inside a coral ring (stubborn white shadow).
+ * A 3×3 matrix A transforms the unit cube: the columns of A are the images of
+ * the basis vectors, and det A multiplies the solid's volume. The reader pulls
+ * a surveyor's mark along the ruler at the foot of the plate; the mark IS the
+ * step control, so its six states are the lesson's six observations:
+ *   0. the cube stands rigid — a linear map carries the whole space.
+ *   1. a shear slides each layer; the volume, and the ink, is unchanged.
+ *   2. a stretch to |det A| = 2 doubles the volume; the hatching spreads.
+ *   3. flattened, det A = 0.02 — the lines crowd and the sheet darkens.
+ *   4. A·B ≠ B·A — composition is not commutative.
+ *   5. inside out, det A < 0 — the madder wash marks the reversed solid.
+ *
+ * The engraving is ported from sketches/plates/matrices.html (the burin, the
+ * conserved-ink hatching, the three cameras, the roundel). The teaching logic —
+ * the per-step `met` checks, the `log(...)` live notes, `report({met, notes})`
+ * and the keyboard handlers — is kept, re-keyed on the plate's own determinant
+ * and the free-drag turn. The pull's mark is cut by PlateStage, not here.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { useField, useFieldForm } from "@/features/field/FieldProvider";
-import { solveMat2Pins } from "@/features/field/optics/solvers";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { findLesson } from "@/content/curriculum";
 import { useLesson } from "@/features/lesson/context";
-import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
-import { useAnimationLoop, useReducedMotion, useThrottledValue } from "@/viz/kit/hooks";
-import { apply, det, identity, lerpMat, mul, rotation, scaling, type Mat2 } from "@/viz/kit/math/mat2";
-import type { Vec2 } from "@/viz/kit/math/vec";
-import { bands, coreRing, letterF, readout, type Dataset } from "./data";
-import { buildMatrixLayout, fromFrame, MatrixForm, toFrame, viewFor, type CameraAim, type PinMarker, type StageView, type TensionLine } from "./form";
-import { composed, describeDeterminant, FLAT, presets, type Order } from "./model";
+import PlateMargin from "@/features/lesson/PlateMargin";
+import PlateStage, { type PlateHost, type PlateScene } from "@/viz/plate/PlateStage";
+import { createBurin, THREE } from "@/viz/plate/burin3d.js";
+import { PIGMENT } from "@/viz/plate/sheet.js";
+import { PAL } from "@/viz/plate/engine/plate.js";
+import { B, engraveText, borderInk, roundelFrame, leader, wrapLines } from "@/viz/plate/engine/index.js";
+import { FLAT } from "./model";
 
-const EQUATIONS = [
-  "A x = x î′ + y ĵ′",
-  "x′ = a x + b y",
-  "brightness ∝ 1 / |det A|",
-  "det A = 0  ⇒  no A⁻¹",
-  "A·B ≠ B·A",
-  "flat walls only",
-] as const;
+const LABEL = "Matrices as transformations: drag the mark along the ruler, or turn the solid by dragging elsewhere on the plate";
 
-const GUIDED: readonly CameraAim[] = [
-  { yaw: 0, pitch: 0.06, zoom: 1 },
-  { yaw: 0, pitch: 0.06, zoom: 1 },
-  { yaw: 0, pitch: 0.06, zoom: 1 },
-  { yaw: 0, pitch: 0.06, zoom: 1 },
-  { yaw: -0.38, pitch: 0.14, zoom: 0.96 },
-  { yaw: 0, pitch: 0.06, zoom: 1 },
+// ---------- the maths (row-major 3×3, A·v — JS copies of the hero's engraving maths) ----------
+const det3 = (m: number[]) =>
+  m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+const lerpMat3 = (a: number[], b: number[], t: number) => a.map((v, k) => v + ((b[k] ?? v) - v) * t);
+const mul3 = (a: number[], b: number[]) => {
+  const r = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
+  return r;
+};
+const rotY = (th: number) => {
+  const c = Math.cos(th),
+    s = Math.sin(th);
+  return [c, 0, s, 0, 1, 0, -s, 0, c];
+};
+const mv3 = (m: number[], v: number[]) => [
+  m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+  m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+  m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
 ];
 
-const PICK_PX = 20;
-const PERFECT = 0.99;
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const SHEAR3 = [1, 0.8, 0, 0, 1, 0, 0, 0, 1];
+// det = 2 — the lesson's step 2 asks the reader to bring |det A| to 2.
+const STRETCH = [1.6, 0.4, 0, 0, 1.25, 0, 0, 0, 1];
+const TURN3 = rotY((35 * Math.PI) / 180);
+// Step 4: A·B (turn, then shear) vs B·A (shear, then turn) — the swap animates between them.
+const AB = mul3(SHEAR3, TURN3);
+const BA = mul3(TURN3, SHEAR3);
+// det = 0.02 — flat enough to read as a sheet, with a hair of volume left to engrave.
+const FLATTENED = [1, 0.5, 1.5, 0, 1, 1, 0, 0, 0.02];
+// det = -2 — below zero, the solid is inside out and the madder wash blooms.
+const INSIDE_OUT = mul3([1, 0, 0, 0, 1, 0, 0, 0, -1], STRETCH);
 
-type Drag =
-  | { kind: "star"; index: number; x0: number; y0: number; travel: number; active: boolean }
-  | { kind: "turn"; lx: number; ly: number }
-  | { kind: "stretch"; lx: number; ly: number }
-  | { kind: "rail"; x0: number }
-  | null;
-
-function useNotes(step: number) {
-  const [notes, setNotes] = useState<readonly string[]>([]);
-  useEffect(() => setNotes([]), [step]);
-  const log = useCallback(
-    (note: string) => setNotes((cur) => (cur[0] === note ? cur : [note, ...cur.filter((n) => n !== note)].slice(0, 3))),
-    [],
-  );
-  return { notes, log };
+interface PlateState {
+  name: string;
+  sub: string;
+  full: string;
+  A: number[];
+  yaw: number;
+  cap: string;
 }
 
-const stageView = (el: HTMLElement | null): StageView | null => {
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  return viewFor(r.left, r.top, r.width, r.height);
-};
+// The Scene's own six states: the hero supplies the engraving apparatus, the
+// lesson supplies the state list (ruling c). States 0/2/3/4 serve the lesson's
+// observations exactly; states 1 and 5 are the bridges the claims state.
+const STATES: readonly PlateState[] = [
+  {
+    name: "FIRST STATE",
+    sub: "the cube",
+    full: "FIRST STATE · THE CUBE",
+    A: I3,
+    yaw: -0.62,
+    cap: "The unit cube, as it stands: one hatching, a hair of ink on every face the light reaches.",
+  },
+  {
+    name: "SECOND STATE",
+    sub: "a shear",
+    full: "SECOND STATE · A SHEAR",
+    A: SHEAR3,
+    yaw: -0.5,
+    cap: "A shear slides each layer over the one below; the volume, and so the ink, is unchanged.",
+  },
+  {
+    name: "THIRD STATE",
+    sub: "a stretch",
+    full: "THIRD STATE · A STRETCH",
+    A: STRETCH,
+    yaw: -0.5,
+    cap: "A stretch grows the volume to det A = 2: the same lines are drawn across twice the space, and the solid lightens.",
+  },
+  {
+    name: "FOURTH STATE",
+    sub: "flattened",
+    full: "FOURTH STATE · FLATTENED",
+    A: FLATTENED,
+    yaw: -0.5,
+    cap: "Flattened, the volume falls to 0.02: the lines, held in the solid, crowd together and the sheet darkens.",
+  },
+  {
+    name: "FIFTH STATE",
+    sub: "A·B",
+    full: "FIFTH STATE · ORDER MATTERS",
+    A: AB,
+    yaw: -0.5,
+    cap: "Turn, then shear: the solid lands one way. Swap the order and it lands another — composition is not commutative.",
+  },
+  {
+    name: "SIXTH STATE",
+    sub: "inside out",
+    full: "SIXTH STATE · INSIDE OUT",
+    A: INSIDE_OUT,
+    yaw: -0.5,
+    cap: "With the determinant below zero the solid is turned inside out; the madder wash is laid on it.",
+  },
+];
+const N = STATES.length;
 
-const clampScale = (v: number) => Math.max(-2.4, Math.min(2.4, v));
-const maxAbs2 = (m: Mat2) => Math.max(Math.abs(m[0]), Math.abs(m[1]), Math.abs(m[2]), Math.abs(m[3]));
+function matAt(p: number, stateA: (i: number) => number[]) {
+  const s = Math.max(0, Math.min(1, p)) * (N - 1),
+    i = Math.min(N - 2, Math.floor(s)),
+    f = s - i;
+  return lerpMat3(stateA(i), stateA(i + 1), f);
+}
+const yawAt = (p: number) => {
+  const s = Math.max(0, Math.min(1, p)) * (N - 1),
+    i = Math.min(N - 2, Math.floor(s)),
+    f = s - i;
+  return STATES[i].yaw + (STATES[i + 1].yaw - STATES[i].yaw) * f;
+};
+const stateOf = (p: number) => Math.round(Math.max(0, Math.min(1, p)) * (N - 1));
+const num = (v: number) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+
+// ---------- the codex (the hero's, verbatim — the plate's explanation, opened with ?) ----------
+const CODEX = `<p>A 3&times;3 matrix <em>A</em> is a rule that sends every point of space to another: the unit cube goes to the
+solid whose edges are the columns of <em>A</em>. Its volume is multiplied by the determinant, <em>det A</em>. When <em>det A</em> is
+less than one the solid is squeezed, at zero it is flattened into a sheet, and below zero it is turned inside out.</p>
+<p>The hatching is cut in the cube's own space and carried along with the solid, so it is <em>conserved ink</em>: when the volume grows
+the same lines spread, when it shrinks they crowd and darken. This is exact: the density of lines per unit of volume is
+1/|<em>det A</em>| times its value in the cube.</p>
+<p><em>Exact.</em> The matrices, the determinant (read under Fig. 2) and the corner in Fig. 3 are computed, not drawn by eye. The pull
+moves entry by entry between neighbouring states.</p>`;
+
+// ---------- layouts (world units — the hero's, landscape and portrait) ----------
+interface PlateLayoutLike {
+  W: number;
+  H: number;
+  portrait: boolean;
+  plate: number[] | null;
+}
+interface Ruler {
+  y: number;
+  x0: number;
+  x1: number;
+  nums: boolean;
+  lab: number;
+  sub: number;
+  labY: number;
+}
+interface PlateLayoutOf {
+  head: { y: number; size: number };
+  titleY: number;
+  title: { s: string; y: number }[];
+  titleSize: number;
+  subY: number;
+  subSize: number;
+  fig1: number[];
+  fig1Label: number[][];
+  fig1Size: number;
+  fig2: number[];
+  fig2Label: number[];
+  fig2Left: boolean;
+  det: number[];
+  detSize: number;
+  labelSize: number;
+  roundel: number[];
+  r3Label: number[][];
+  r3Note: number[];
+  r3NoteSize: number;
+  r3NoteW: number;
+  r3Size: number;
+  ruler: Ruler;
+  rulerName: { y: number; size: number } | null;
+}
+
+function layoutOf(L: PlateLayoutLike): PlateLayoutOf {
+  const [x0, y0, x1, y1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
+  if (!L.portrait)
+    return {
+      head: { y: 100, size: 16 },
+      titleY: 172,
+      title: [{ s: "MATRICES AS TRANSFORMATIONS.", y: 176 }],
+      titleSize: 50,
+      subY: 222,
+      subSize: 28,
+      fig1: [110, 262, 350, 350],
+      fig1Label: [[285, 650]],
+      fig1Size: 17,
+      fig2: [470, 240, 960, 575],
+      fig2Label: [950, 808],
+      fig2Left: false,
+      det: [950, 856],
+      detSize: 30,
+      labelSize: 17,
+      roundel: [1622, 456, 160],
+      r3Label: [[1622, 668]],
+      r3Note: [1622, 708],
+      r3NoteSize: 25,
+      r3NoteW: 330,
+      r3Size: 17,
+      ruler: { y: 930, x0: 300, x1: 1620, nums: false, lab: 16, sub: 20, labY: 968 },
+      rulerName: null,
+    };
+  return {
+    head: { y: 150, size: 27 },
+    titleY: 262,
+    title: [
+      { s: "MATRICES AS", y: 258 },
+      { s: "TRANSFORMATIONS.", y: 338 },
+    ],
+    titleSize: 74,
+    subY: 400,
+    subSize: 44,
+    fig1: [90, 1200, 340, 330],
+    fig1Label: [
+      [260, 1568],
+      [260, 1598],
+    ],
+    fig1Size: 23,
+    fig2: [60, 430, 960, 640],
+    fig2Label: [110, 1096],
+    fig2Left: true,
+    det: [300, 1150],
+    detSize: 46,
+    labelSize: 24,
+    roundel: [770, 1370, 150],
+    r3Label: [
+      [770, 1568],
+      [770, 1598],
+    ],
+    r3Note: [770, 1644],
+    r3NoteSize: 28,
+    r3NoteW: 480,
+    r3Size: 23,
+    ruler: { y: 1730, x0: 130, x1: 950, nums: true, lab: 40, sub: 0, labY: 1778 },
+    rulerName: { y: 1806, size: 28 },
+  };
+}
+const pathPt = (ruler: Ruler, p: number) => [ruler.x0 + p * (ruler.x1 - ruler.x0), ruler.y];
+
+// The figcaption's live sentence per state (PlateStage's sr-only aria-live region).
+const STATE_DESC = [
+  "the unit cube stands rigid: a linear map carries the whole space with it",
+  "a shear slides each layer over the one below; the volume, and the ink, is unchanged",
+  "a stretch to det A = 2 doubles the volume; the hatching spreads over twice the space",
+  "flattened, det A = 0.02 — the lines crowd together and the sheet darkens",
+  "A·B ≠ B·A — composition is not commutative, though determinants multiply",
+  "inside out, det A < 0 — the madder wash is laid on the reversed solid",
+];
+
+// ---------- the engraving apparatus (the hero's, verbatim) ----------
+const ELEV = 0.4; // the camera's elevation above the solid's horizon
+const FOV = 24; // the solid's camera field of view
+const MAXFREE = (50 * Math.PI) / 180; // the free-drag turn is clamped to ±50°
+const WASH_ON = 0.38; // the madder wash's full bloom
+const CORNERS: number[][] = [];
+for (let i = 0; i < 8; i++) CORNERS.push([i & 1, (i >> 1) & 1, (i >> 2) & 1]);
+// ground offset of a point's shadow per unit of height (light from the upper left)
+const SHADOW_K = [0.705, -1, -0.385];
+const FIELDS = `vec3 fields(vec3 p, vec2 uv){
+  vec3 q=abs(p-0.5); float u,v;
+  if(q.x>=q.y && q.x>=q.z){ u=p.y; v=p.z; } else if(q.y>=q.z){ u=p.z; v=p.x; } else { u=p.x; v=p.y; }
+  return vec3(u, 0.5*u+0.866*v, -0.5*u+0.866*v) / uPeriod;
+}`;
+const TONE = "float toneAdd(vec3 p, vec2 uv){ return 0.16*(1.0-p.y) - 0.04; }";
 
 export default function MatricesScene() {
-  const surfaceRef = useRef<HTMLDivElement | null>(null);
-  const reduced = useReducedMotion();
-  const { step, report } = useLesson();
+  const { step, setStep, report } = useLesson();
+  // The teaching margin reads the lesson's observations straight from the curriculum.
+  const steps = useMemo(() => findLesson("matrices-as-transformations")?.steps ?? [], []);
 
-  const [a, setAState] = useState<Mat2>(identity);
-  const aRef = useRef<Mat2>(a);
-  const setA = useCallback((next: Mat2) => {
-    aRef.current = next;
-    setAState(next);
+  const [met, setMet] = useState(false);
+  const [notes, setNotes] = useState<readonly string[]>([]);
+  const [order, setOrder] = useState<"AB" | "BA">("AB");
+
+  // Live notes as script marginalia — the newest first, at most three, no repeats.
+  const log = useCallback((note: string) => {
+    setNotes((cur) => (cur[0] === note ? cur : [note, ...cur.filter((n) => n !== note)].slice(0, 3)));
   }, []);
 
-  const [scaleXY, setScaleXY] = useState<[number, number]>([1, 1]);
-  const scaleRef = useRef<[number, number]>([1, 1]);
-  const [order, setOrder] = useState<Order>("off");
-  const [swapT, setSwapT] = useState(0);
-  const swapRef = useRef(0);
-  const [pins, setPins] = useState<readonly PinMarker[]>([]);
-  const pinsRef = useRef<readonly PinMarker[]>([]);
-  const [tension, setTension] = useState<TensionLine | null>(null);
+  // Shared with the mount, which runs once: the free-drag turn, the turn tally,
+  // the order swap, the met latch and the two instrument callbacks.
+  const yawRef = useRef(0);
+  const rotRef = useRef(0);
+  const swapGoalRef = useRef(0);
+  const swapTRef = useRef(0);
+  const ordersSeenRef = useRef<Set<string>>(new Set(["AB"]));
+  const metRef = useRef(false);
+  // The teaching checks' latches: step 0's pull, step 5's free-drag tally, and the
+  // crossing-zero detector (null until the first frame sets it).
+  const pulledRef = useRef(false);
+  const triesRef = useRef(0);
+  const prevDetRef = useRef<number | null>(null);
+  const swapRef = useRef<() => void>(() => {});
+  const resetRef = useRef<() => void>(() => {});
 
-  const drag = useRef<Drag>(null);
-  const { notes, log } = useNotes(step);
-  const [met, setMet] = useState(false);
-  const [ordersSeen, setOrdersSeen] = useState<readonly Order[]>([]);
-  const [tries, setTries] = useState(0);
-  const rotTotalRef = useRef(0);
-
-  const datasets = useMemo(() => ({ bands: bands(), letterF: letterF(), coreRing: coreRing() }), []);
-  const dataset: Dataset = step === 2 ? datasets.letterF : step === 5 ? datasets.coreRing : datasets.bands;
-
-  // Reset per observation cleanly
+  // A new observation starts the challenge and the notes fresh.
   useEffect(() => {
     setMet(false);
-    setPins([]);
-    pinsRef.current = [];
-    setTension(null);
-    setTries(0);
-    setOrdersSeen(step === 4 ? ["AB"] : []);
-    rotTotalRef.current = 0;
-    scaleRef.current = [1, 1];
-    setScaleXY([1, 1]);
-    if (step === 4) {
-      setA(presets.shear.matrix);
-      setOrder("AB");
-      swapRef.current = 0;
-      setSwapT(0);
-    } else {
-      setA(identity);
-      setOrder("off");
-      swapRef.current = 0;
-      setSwapT(0);
-    }
-  }, [step, setA]);
+    setNotes([]);
+    setOrder("AB");
+  }, [step]);
 
-  const b = presets.turn.matrix;
-  const targetM = step === 4 ? composed(a, b, order) : a;
-  const mRef = useRef<Mat2>(targetM);
-
-  // Smoothly animate rail lens swap (AB <-> BA) on step 5
-  const swapGoal = order === "BA" ? 1 : 0;
-  useAnimationLoop(
-    (dt) => {
-      if (reduced) {
-        swapRef.current = swapGoal;
-        setSwapT(swapGoal);
-        return false;
-      }
-      const next = swapRef.current + (swapGoal - swapRef.current) * Math.min(1, dt * 6);
-      if (Math.abs(next - swapGoal) < 0.004) {
-        swapRef.current = swapGoal;
-        setSwapT(swapGoal);
-        return false;
-      }
-      swapRef.current = next;
-      setSwapT(next);
-      return true;
-    },
-    Math.abs(swapRef.current - swapGoal) > 0.004,
-    surfaceRef,
-  );
-
-  const displayM = step === 4 ? lerpMat(composed(a, b, "AB"), composed(a, b, "BA"), swapT) : targetM;
-  mRef.current = displayM;
-
-  const d = det(targetM);
-  const score = useMemo(() => readout(targetM, dataset), [targetM, dataset]);
-  const showStrip = step === 1 || step === 3 || step === 5;
-  const showUnitSquare = step === 2;
-  const showRail = step === 4;
-  const camera = GUIDED[Math.min(step, GUIDED.length - 1)];
-
-  const field = useField();
-  const form = useMemo(() => {
-    if (!field) return null;
-    return new MatrixForm(buildMatrixLayout(field.capacity), () => stageView(surfaceRef.current), { data: datasets.bands, camera: GUIDED[0] });
-  }, [field, datasets]);
-
-  useLayoutEffect(() => {
-    if (!form) return;
-    form.state = {
-      a,
-      b,
-      order,
-      swapT,
-      m: displayM,
-      data: dataset,
-      showStrip,
-      showUnitSquare,
-      showRail,
-      pins,
-      tension,
-      camera,
-    };
-  });
-  useFieldForm(form, surfaceRef);
-
-  // Live notes & challenge checks
-  const prevD = useRef(d);
-  useEffect(() => {
-    const before = prevD.current;
-    prevD.current = d;
-    if (step === 1 && !met && score.accuracy >= PERFECT) {
-      setMet(true);
-      log("The shadows parted cleanly into cyan and coral — the neuron is right on every star.");
-    } else if (step === 2) {
-      if (before >= -FLAT && d < -FLAT) log("det A crossed zero: the F flipped into a mirror image.");
-      if (!met && Math.abs(Math.abs(d) - 2) < 0.15) {
-        setMet(true);
-        log(`det A = ${d.toFixed(2)}: double the area, half the brightness.`);
-      }
-    } else if (step === 3 && !met && Math.abs(d) < FLAT) {
-      setMet(true);
-      log("Space collapsed onto a blazing 1D caustic line — mixed cyan and coral turned white.");
-    } else if (step === 4 && !met && ordersSeen.includes("AB") && ordersSeen.includes("BA")) {
-      setMet(true);
-      log("Swapping the lenses on the rail changed the image: A·B ≠ B·A.");
-    } else if (step === 5 && !met && (tries >= 3 || rotTotalRef.current > Math.PI * 0.85)) {
-      setMet(true);
-      log("Every turn and stretch leaves the core's shadow inside the ring's — white stays in the middle.");
-    }
-  }, [d, score.accuracy, step, met, ordersSeen, tries, log]);
-
+  // The lesson layout (LessonHud's own log) reads the same status the margin does.
   useEffect(() => report({ met, notes }), [met, notes, report]);
 
+  // Step 4's instrument: swap A·B ↔ B·A and watch the solid land another way.
   const swapOrder = useCallback(() => {
-    if (step !== 4) return;
-    const next: Order = order === "AB" ? "BA" : "AB";
+    const next = swapGoalRef.current === 0 ? "BA" : "AB";
+    swapGoalRef.current = next === "BA" ? 1 : 0;
+    ordersSeenRef.current.add(next);
     setOrder(next);
-    setOrdersSeen((s) => (s.includes(next) ? s : [...s, next]));
-    log(next === "AB" ? "Lens B acts first, then Lens A (A·B)." : "Lens A acts first, then Lens B (B·A).");
-  }, [step, order, log]);
+    log(
+      next === "BA"
+        ? "Order swapped: B·A — the turn acts first, then the shear. The solid lands another way."
+        : "Order restored: A·B — the shear acts first.",
+    );
+  }, [log]);
 
-  const resetStep = useCallback(() => {
-    setPins([]);
-    pinsRef.current = [];
-    setTension(null);
-    scaleRef.current = [1, 1];
-    setScaleXY([1, 1]);
-    if (step === 4) {
-      setA(presets.shear.matrix);
-      setOrder("AB");
-    } else {
-      setA(identity);
-    }
-    log("Bench reset.");
-  }, [step, setA, log]);
+  const reset = useCallback(() => {
+    yawRef.current = 0;
+    rotRef.current = 0;
+    swapGoalRef.current = 0;
+    swapTRef.current = 0;
+    ordersSeenRef.current = new Set(["AB"]);
+    setOrder("AB");
+    log("The bench is reset: the solid stands square again.");
+  }, [log]);
 
-  const screenToWorld2 = (clientX: number, clientY: number): Vec2 | null => {
-    const view = stageView(surfaceRef.current);
-    if (!view || !field) return null;
-    const p3 = fromFrame(view, field.unprojectAt(clientX, clientY, toFrame(view, [0, 0, 0])));
-    return [p3[0], p3[1]];
-  };
+  useEffect(() => {
+    swapRef.current = swapOrder;
+    resetRef.current = reset;
+  }, [swapOrder, reset]);
 
-  const pickStar = (clientX: number, clientY: number): number => {
-    const view = stageView(surfaceRef.current);
-    if (!view || !field) return -1;
-    let best = -1;
-    let bestD = PICK_PX * PICK_PX;
-    const curM = mRef.current;
-    for (let i = 0; i < dataset.points.length; i++) {
-      const [wx, wy] = apply(curM, dataset.points[i]);
-      const s = field.project(toFrame(view, [wx, wy, 0]));
-      const dx = s.x - clientX;
-      const dy = s.y - clientY;
-      const dist2 = dx * dx + dy * dy;
-      if (dist2 < bestD) {
-        bestD = dist2;
-        best = i;
+  const mount = useCallback(
+    (host: PlateHost): PlateScene => {
+      const sheet = host.sheet;
+      const pull = host.pull;
+      const burin = createBurin(sheet);
+      const { scene } = burin;
+
+      // ---- the three figures: Fig. 2 the solid under A, Fig. 1 the cube with its basis
+      // vectors, Fig. 3 one corner magnified. The first view's camera drives the shadow map.
+      const camM = new THREE.PerspectiveCamera(FOV, 1, 0.5, 60);
+      const camF = new THREE.PerspectiveCamera(30, 1, 0.5, 60);
+      const camR = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
+      const viewM = burin.view(camM, [0, 0, 1, 1]);
+      const viewF = burin.view(camF, [0, 0, 1, 1]);
+      const viewR = burin.view(camR, [0, 0, 1, 1], { circle: true });
+
+      // ---- materials: conserved-ink hatching cut in the solid's own space ----
+      const common = {
+        glsl: FIELDS,
+        toneGLSL: TONE,
+        period: [0.05, 0.05, 0.062],
+        wash: PIGMENT["linear-algebra"],
+        washAlpha: 0,
+        thr: [0.0, 0.5, 0.8],
+        wMax: 1.8,
+        wMin: 0.5,
+        minSpacing: 5,
+        tone: { bias: 0.0, gain: 0.82 },
+        seed: 3,
+      };
+      const matOut = burin.material({ ...common, side: THREE.FrontSide });
+      const matOut1 = burin.material({ ...common, minSpacing: 8, thr: [0.0, 0.55, 0.97], period: [0.1, 0.1, 0.12], wash: null, side: THREE.FrontSide, seed: 5 });
+      const matIn = burin.material({ ...common, tone: { bias: -0.26, gain: 0.82 }, side: THREE.BackSide });
+      // the inside-out solid is seen from behind: flip the facing test so its hatching reads
+      matIn.fragmentShader = matIn.fragmentShader.replace("if(!gl_FrontFacing) N=-N;", "if(gl_FrontFacing) N=-N;");
+
+      // ---- the solid, the identity cube (Fig. 1), the shadow and its catcher ----
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      geo.translate(0.5, 0.5, 0.5);
+      const group = new THREE.Group();
+      const mesh = new THREE.Mesh(geo, matOut);
+      mesh.matrixAutoUpdate = false;
+      group.add(mesh);
+      scene.add(group);
+      const group1 = new THREE.Group();
+      group1.position.set(40, 0, 0);
+      const mesh1 = new THREE.Mesh(geo, matOut1);
+      mesh1.position.set(-0.5, 0, -0.5);
+      group1.add(mesh1);
+      scene.add(group1);
+      burin.shadow({ center: [0, 1, 0], radius: 3.6, res: 2048 });
+      const catcherMesh = burin.catcher(11, 0, { period: 0.05, wMax: 1.9 });
+      burin.edges.width = 1.5;
+      {
+        const cm = catcherMesh.material;
+        cm.fragmentShader = cm.fragmentShader.replace("sh*0.75", "sh*0.68");
+        cm.uniforms.uThr.value.set(0.04, 0.5, 0.9);
+        cm.needsUpdate = true;
       }
-    }
-    return best;
-  };
 
-  const togglePin = (index: number) => {
-    const cur = pinsRef.current;
-    const exists = cur.findIndex((p) => p.index === index);
-    if (exists >= 0) {
-      const next = cur.filter((_, k) => k !== exists);
-      pinsRef.current = next;
-      setPins(next);
-      log(`Star unpinned (${next.length}/2 pinned).`);
-      return;
-    }
-    const p = dataset.points[index];
-    const t = apply(aRef.current, p);
-    const next = [...cur, { index, p, t }].slice(-2);
-    pinsRef.current = next;
-    setPins(next);
-    log(`Star pinned (${next.length}/2 pinned).`);
-  };
+      const setMaterials = (det: number, a: number) => {
+        const inside = det < 0;
+        mesh.material = inside ? matIn : matOut;
+        matIn.uniforms.uWashA.value = a;
+        matOut.uniforms.uWashA.value = 0;
+      };
+      const setPeriods = (k: number) => {
+        // phones draw the same lines at twice the period, so the hatching holds its
+        // spacing at a third of the size
+        matOut.uniforms.uPeriod.value.set(0.05 * k, 0.05 * k, 0.062 * k);
+        matIn.uniforms.uPeriod.value.set(0.05 * k, 0.05 * k, 0.062 * k);
+        matOut1.uniforms.uPeriod.value.set(0.1 * k, 0.1 * k, 0.12 * k);
+        catcherMesh.material.uniforms.uPeriod.value.set(0.05 * k, 0.05 * k, 0.05 * k);
+      };
 
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus({ preventScroll: true });
-    if (step === 4) {
-      drag.current = { kind: "rail", x0: e.clientX };
-      return;
-    }
-    if (step === 2) {
-      drag.current = { kind: "stretch", lx: e.clientX, ly: e.clientY };
-      return;
-    }
-    const star = pickStar(e.clientX, e.clientY);
-    if (star >= 0 && (step === 0 || step === 1 || step === 3 || step === 5)) {
-      drag.current = { kind: "star", index: star, x0: e.clientX, y0: e.clientY, travel: 0, active: false };
-      return;
-    }
-    if (step === 1 || step === 5) {
-      drag.current = { kind: "turn", lx: e.clientX, ly: e.clientY };
-    }
-  };
+      // ---- the border ink, cut once per layout (the first build ran before mount, so the
+      // initial cut happens here; build() only fires on orientation flips) ----
+      let LY: PlateLayoutOf = layoutOf(sheet.layout);
+      const border = new B.Ink();
+      const cutBorder = (L: PlateLayoutLike) => {
+        const [px, py, px1, py1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
+        borderInk(border, [px + 18, py + 18, px1 - 18, py1 - 18]);
+        border.instant("main");
+        border.build();
+      };
+      cutBorder(sheet.layout);
 
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const cur = drag.current;
-    if (!cur) return;
-    if (cur.kind === "rail") {
-      if (Math.abs(e.clientX - cur.x0) > 48) {
-        swapOrder();
-        cur.x0 = e.clientX;
-      }
-      return;
-    }
-    if (cur.kind === "stretch") {
-      const dx = e.clientX - cur.lx;
-      const dy = e.clientY - cur.ly;
-      cur.lx = e.clientX;
-      cur.ly = e.clientY;
-      const sx = clampScale(scaleRef.current[0] + dx / 130);
-      const sy = clampScale(scaleRef.current[1] - dy / 130);
-      scaleRef.current = [sx, sy];
-      setScaleXY([sx, sy]);
-      setA(scaling(sx, sy));
-      return;
-    }
-    if (cur.kind === "turn") {
-      const dx = e.clientX - cur.lx;
-      cur.lx = e.clientX;
-      cur.ly = e.clientY;
-      const dTheta = dx * 0.008;
-      rotTotalRef.current += Math.abs(dTheta);
-      setA(mul(rotation(dTheta), aRef.current));
-      return;
-    }
-    if (cur.kind === "star") {
-      cur.travel = Math.max(cur.travel, Math.hypot(e.clientX - cur.x0, e.clientY - cur.y0));
-      if (cur.travel < 6) return;
-      cur.active = true;
-      const target = screenToWorld2(e.clientX, e.clientY);
-      if (!target) return;
-      const pList: Vec2[] = [];
-      const tList: Vec2[] = [];
-      const wList: number[] = [];
-      for (const pin of pinsRef.current) {
-        pList.push(pin.p);
-        tList.push(pin.t);
-        wList.push(120);
-      }
-      const draggedP = dataset.points[cur.index];
-      pList.push(draggedP);
-      tList.push(target);
-      wList.push(1);
-      const solved = solveMat2Pins(aRef.current, pList, tList, wList, 0.015);
-      if (solved && maxAbs2(solved) < 5) {
-        setA(solved);
-        const actual = apply(solved, draggedP);
-        if (Math.hypot(actual[0] - target[0], actual[1] - target[1]) > 0.08) {
-          setTension({ from: actual, to: target });
-        } else {
-          setTension(null);
+      // ---- re-cut the pull onto the ruler (ruling a) and hand over the free-drag turn ----
+      pull.setPath((p: number) => pathPt(LY.ruler, p));
+      pull.onFreeDrag = (dx: number, _dy: number, phase: string) => {
+        if (phase === "move") {
+          const dTheta = dx * 0.008;
+          yawRef.current += dTheta;
+          rotRef.current += Math.abs(dTheta);
         }
-      }
-      if (step === 0 && !met && pinsRef.current.length === 2 && cur.travel > 35 && !pinsRef.current.some((p) => p.index === cur.index)) {
-        setMet(true);
-        log("Two pins locked the entire plane — pulling a third star stretches the filament without moving space.");
-      }
-    }
-  };
+      };
+      const q = new URLSearchParams(location.search);
+      const yaw0 = q.get("yaw");
+      if (yaw0 !== null) yawRef.current = +yaw0;
 
-  const onPointerUp = () => {
-    const cur = drag.current;
-    if (cur?.kind === "star" && !cur.active && cur.travel < 6 && step === 0) {
-      togglePin(cur.index);
-    } else if (cur && step === 5) {
-      setTries((n) => n + 1);
-    }
-    setTension(null);
-    drag.current = null;
-  };
+      // ---- keyboard: R resets the bench; Space/Enter swaps the order at step 4 ----
+      host.onKey((event: KeyboardEvent) => {
+        const k = event.key;
+        if (k === "r" || k === "R") {
+          event.preventDefault();
+          resetRef.current();
+          // The bench changed but nothing else did: wake the loop so the pose redraws.
+          sheet.invalidate();
+          return;
+        }
+        if (host.step === 4 && (k === " " || k === "Enter")) {
+          event.preventDefault();
+          swapRef.current();
+          // The swap animates between A·B and B·A: wake the loop to run the animation.
+          sheet.invalidate();
+        }
+      });
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const k = e.key;
-    const mult = e.shiftKey ? 3 : 1;
-    if (k === "r" || k === "R") {
-      e.preventDefault();
-      resetStep();
-      return;
-    }
-    if (step === 4 && (k === " " || k === "Enter" || k === "ArrowLeft" || k === "ArrowRight")) {
-      e.preventDefault();
-      swapOrder();
-      return;
-    }
-    if (step === 2) {
-      const ds = 0.08 * mult;
-      let [sx, sy] = scaleRef.current;
-      if (k === "ArrowRight") sx = clampScale(sx + ds);
-      else if (k === "ArrowLeft") sx = clampScale(sx - ds);
-      else if (k === "ArrowUp") sy = clampScale(sy + ds);
-      else if (k === "ArrowDown") sy = clampScale(sy - ds);
-      else return;
-      e.preventDefault();
-      scaleRef.current = [sx, sy];
-      setScaleXY([sx, sy]);
-      setA(scaling(sx, sy));
-      return;
-    }
-    if (k === "ArrowLeft" || k === "ArrowRight") {
-      e.preventDefault();
-      const dTheta = (k === "ArrowRight" ? 0.1 : -0.1) * mult;
-      rotTotalRef.current += Math.abs(dTheta);
-      setA(mul(rotation(dTheta), aRef.current));
-      if (step === 5) setTries((n) => n + 1);
-    }
-  };
-
-  const description = useThrottledValue(
-    `2×2 optical bench: determinant ${d.toFixed(2)}. ${describeDeterminant(targetM)}${
-      showStrip ? ` 1D neuron shadow accuracy ${Math.round(score.accuracy * 100)}%.` : ""
-    }`,
-  );
-
-  const hint =
-    step === 0
-      ? "drag any star to pull space · tap up to 2 stars to pin them"
-      : step === 1
-        ? "drag space or a star to turn the bands until the shadows part"
-        : step === 2
-          ? "drag horizontally or vertically to stretch, squeeze, or mirror F"
-          : step === 3
-            ? "drag a star onto the opposite band to collapse space into a caustic line"
-            : step === 4
-              ? "drag horizontally across the lenses (or press Space) to swap A·B and B·A"
-              : "drag to turn or shear the core and ring · watch the shadow bar below";
-
-  return (
-    <HudSceneLayout
-      label="Optical bench showing a 2×2 linear map reshaping two classes of starlight"
-      description={description}
-      surfaceRef={surfaceRef}
-      surface={
-        <div
-          tabIndex={0}
-          role="application"
-          aria-label={hint}
-          className="absolute inset-0 cursor-grab outline-none active:cursor-grabbing focus-visible:ring-1 focus-visible:ring-accent/40"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onKeyDown={onKeyDown}
-        >
-          {/* Minimal floating formula & status strip (observer layer, outside the law) */}
-          <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="rounded-pill border border-line bg-void/70 px-3 py-1 font-display text-base italic text-ink backdrop-blur-sm">
-              {EQUATIONS[Math.min(step, EQUATIONS.length - 1)]}
-            </p>
-            <div className="pointer-events-auto flex items-center gap-2">
-              <span className="rounded-pill border border-line bg-void/70 px-3 py-1 font-mono text-xs text-ink-muted tabular-nums backdrop-blur-sm">
-                det = {Math.abs(d) < 0.005 ? "0.00" : d.toFixed(2)}
-                {step === 0 ? ` · pins ${pins.length}/2` : ""}
-                {step === 2 ? ` · ${scaleXY[0].toFixed(1)}×${scaleXY[1].toFixed(1)}` : ""}
-                {step === 1 || step === 5 ? ` · neuron ${Math.round(score.accuracy * 100)}%` : ""}
-              </span>
-              {step === 4 ? (
-                <button type="button" className="instrument-button !min-h-7 !px-3" onClick={swapOrder}>
-                  {order === "AB" ? "A·B → swap" : "B·A → swap"}
-                </button>
-              ) : null}
-              <button type="button" className="instrument-button !min-h-7 !px-2.5" onClick={resetStep} title="Reset (R)">
-                Reset
-              </button>
-            </div>
-          </div>
-
-          <p className="pointer-events-none absolute inset-x-3 bottom-2.5 text-center font-mono text-[0.7rem] tracking-wide text-ink-faint">
-            {hint}
-          </p>
-        </div>
-      }
-    />
-  );
-}
+      // ---- a new observation: the swap returns to A·B and the turn tally starts fresh ----
+      let lastIdx = -1;
+      host.onStep((idx: number) => {
+        if (idx === lastIdx) return;
+        lastIdx = idx;
+        swapGoalRef.current = 0;
+        swapTRef.current = 0;
+        ordersSeenRef.current = new Set(["AB"]);
+        rotRef.current = 0;
+        metRef.current = false;
+      });

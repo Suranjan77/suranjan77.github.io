@@ -44,15 +44,17 @@ work-in-progress files listed in §0.4.
 - **(g)** The hero's codex text moves into the single codex (see §C).
 - **(h)** The pull's keyboard handling is scoped to the canvas (`pull.js:84`). PlateStage's `onKey` skips `defaultPrevented` events, so arrows don't double-move.
 
-### 0.4 Work in progress on disk (keep; don't redo)
+### 0.4 Work in progress, committed as WIP (keep; don't redo)
 
-- `src/viz/plate/pull.js`: the `setPath(fn)` and `set onFreeDrag(fn)` setters (rulings a/b). Uncommitted.
+- `src/viz/plate/pull.js`: the `setPath(fn)` and `set onFreeDrag(fn)` setters (rulings a/b).
 - `src/viz/linear-algebra/matrices-as-transformations/Scene.tsx`: chunk 1, 487 lines. It has the maths, the six
   matrices, `STATES`, `CODEX`, layouts, `pathPt`, the engraving constants, the component
   scaffold and the mount up to the `host.onStep` handler. **The file ends
-  partway through the mount, so it doesn't compile.** It stays uncommitted until it is finished.
-- The old divine Scene is in git at `HEAD:src/viz/linear-algebra/matrices-as-transformations/Scene.tsx`
-  (`git show HEAD:<path>`), for porting the teaching logic.
+  partway through the mount, so it doesn't compile.** It is committed as WIP so the
+  branch could be pushed. `tsc` and `npm run build` fail on this branch until §0.7 is done.
+  (CI only runs on `main`.)
+- The old divine Scene is in git at `3f8ba17:src/viz/linear-algebra/matrices-as-transformations/Scene.tsx`
+  (`git show 3f8ba17:<path>`), for porting the teaching logic.
 
 ### 0.5 The six states (retitled)
 

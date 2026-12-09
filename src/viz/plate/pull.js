@@ -16,7 +16,12 @@ import { PAL } from './engine/plate.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export function createPull(sheet, opts = {}) {
-  const { path = null, free = false, bounds = [0, 0, 1920, 1080], k = 90, damping = 1.0, label = 'Pull', grab = Infinity, onFreeDrag = null, param = 'p' } = opts;
+  const { free = false, bounds = [0, 0, 1920, 1080], k = 90, damping = 1.0, label = 'Pull', grab = Infinity, param = 'p' } = opts;
+  // Both stay mutable: the host creates the pull before the scene's mount()
+  // runs, so the scene supplies its own curve / free-drag handler afterwards
+  // (setPath / onFreeDrag below).
+  let path = opts.path ?? null;
+  let onFreeDrag = opts.onFreeDrag ?? null;
   const q = new URLSearchParams(location.search);
   const c = sheet.ink;
   let p = clamp01(q.has(param) ? +q.get(param) : (opts.init ?? 0));
@@ -102,6 +107,10 @@ export function createPull(sheet, opts = {}) {
     set: (v, instant = true) => setTarget(v, instant),
     onChange(fn) { listeners.add(fn); fn(free ? cur.slice() : cur); return () => listeners.delete(fn); },
     position: pos,
+    // Re-target the curve (the host builds the pull before the scene knows
+    // anything), and hand over a free-drag handler after mount().
+    setPath(fn) { path = fn; sheet.invalidate(); },
+    set onFreeDrag(fn) { onFreeDrag = fn; },
     // End the pull: the spring leaves the sheet's frame loop and the canvas
     // listeners go with it — an unmounted (or re-cut) pull must not keep the
     // spring running against a detached sheet.
