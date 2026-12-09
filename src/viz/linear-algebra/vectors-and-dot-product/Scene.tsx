@@ -560,7 +560,7 @@ export default function VectorsScene() {
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
           engraveText(ctx, "PART II · LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. XX.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "PL. VI.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
           engraveText(ctx, "THE DOT PRODUCT.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, "How can one number say how alike two arrows are?", 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
           const lab = (s: string, x: number, y: number, size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: 600, track: 0.14, p: k(tt, 1.2), ...o });

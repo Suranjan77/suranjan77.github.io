@@ -85,9 +85,9 @@ in the queue:
 
 Change only the engraved `PL.` string (search the Scene for `PL.`), nothing else:
 
-- [ ] `src/viz/linear-algebra/vectors-and-dot-product/Scene.tsx`: `PL. XX.` → `PL. VI.`
-- [ ] `src/viz/linear-algebra/norms-and-projections/Scene.tsx`: `PL. XXI.` → `PL. VII.`
-- [ ] `src/viz/linear-algebra/matrices-as-transformations/Scene.tsx`: `PL. XXII.` → `PL. VIII.`
+- [x] `src/viz/linear-algebra/vectors-and-dot-product/Scene.tsx`: `PL. XX.` → `PL. VI.`
+- [x] `src/viz/linear-algebra/norms-and-projections/Scene.tsx`: `PL. XXI.` → `PL. VII.`
+- [x] `src/viz/linear-algebra/matrices-as-transformations/Scene.tsx`: `PL. XXII.` → `PL. VIII.`
 
 Check: `npx tsc --noEmit -p .` and `npx vitest run`. Commit:
 `chore: renumber Plates VI–VIII`.

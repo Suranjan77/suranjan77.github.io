@@ -676,7 +676,7 @@ export default function MatricesScene() {
           border.draw(ctx);
           const H = LY.head;
           engraveText(ctx, "PART II · LINEAR ALGEBRA", L.plate![0] + 48, H.y, { size: H.size, weight: wb, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. XXII.", L.plate![2] - 48, H.y + (L.portrait ? 0 : 2), { size: L.portrait ? 34 : 30, weight: wb, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "PL. VIII.", L.plate![2] - 48, H.y + (L.portrait ? 0 : 2), { size: L.portrait ? 34 : 30, weight: wb, track: 0.1, align: "right", p: k(0.2, 1) });
           for (const ln of LY.title) engraveText(ctx, ln.s, L.W / 2, ln.y, { size: LY.titleSize, weight: wb, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, "What does a matrix do to space?", L.W / 2, LY.subY, { size: LY.subSize, italic: true, weight: L.portrait ? 500 : 400, p: k(2.2, 1.4) });
           const lab = (s: string, [x, y]: number[], size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: wb, track: 0.14, p: k(tt, 1.2), ...o });
