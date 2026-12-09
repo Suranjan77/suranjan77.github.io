@@ -76,6 +76,7 @@ one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-09 | Desktop first: this version of the site is built, checked and reviewed on desktop only. Phone and tablet work (portrait layouts, touch, 375 px checks) is deferred to the next version. Existing portrait code stays but is not extended or reviewed | The user, after the first plate's review; the matrices plate approved on desktop the same day |
 | 2026-12-09 | Matrices states 1 and 5 are retitled to what the plate draws ("A shear keeps the volume", "Below zero, the solid turns inside out"); the readout-neuron and core-in-ring ideas move to the classical-ML plates | The bridging titles claimed ideas the plate did not show |
 | 2026-12-09 | Docs consolidated: [next-steps.md](next-steps.md) is the single to-do list; superseded plans moved to [archive/](archive/README.md); repository cleanup of earlier directions is planned in next-steps §2 | Five art directions had left docs, sketches and code behind |
 | 2026-12-08 | Builds run on a local Qwen model via opencode, one exact task file at a time; the lead reviews images | Cost |

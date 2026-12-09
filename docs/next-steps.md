@@ -6,6 +6,9 @@ off in this file as they land, in the same commit.
 
 Updated: 2026-12-09.
 
+**Desktop first** (decision 9 Dec, project.md): build, check and review on desktop only. Phone
+and tablet work is deferred to the next version (§5). Don't extend or review portrait layouts until then.
+
 | Read | For |
 |---|---|
 | [plates-direction.md](plates-direction.md) | The bar every page and plate is judged against |
@@ -49,8 +52,7 @@ doesn't compile, so `tsc` and `npm run build` fail on this branch until 1.3 is d
   Dev-server screenshots at all six states (`?p=`), with `?still`, at 375 px, and with reduced motion.
 - [x] **1.6 Commit** the finished Scene and lesson, then write a short report (screenshots,
   self-check output) and add it to `first-plate.md`.
-- [ ] **1.7 Stop for the user's review** of the plate and its margin. The other tracks
-  wait for approval.
+- [x] **1.7 Stop for the user's review** (approved on desktop 9 Dec, after the overlap and shadow fixes).
 
 ## 2. Clean up the repository
 
@@ -136,6 +138,12 @@ These are the work packages in [plates-session-plan.md](plates-session-plan.md) 
   `npm run budget` passes. Fonts (F8) must be subset before then.
 - [ ] Remove `sketches/plates/` itself once the site pages replace the mock and the
   heroes have been ported.
+
+## 5. Next version: phones and tablets
+
+- [ ] Portrait plate layouts reviewed and finished for every plate (matrices already has one, unreviewed).
+- [ ] Touch turn and pull checked on real devices; 375 px screenshots in the self-check.
+- [ ] `e2e/smoke.spec.ts` "fits a phone" made to pass on this setup.
 
 ## 4. Open questions for the user
 
