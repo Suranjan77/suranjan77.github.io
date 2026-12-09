@@ -26,7 +26,8 @@ describe("matrices lesson — A4: describes the cube the plate draws", () => {
 
   it("states line density ∝ 1/|det A| and the 3×3 columns", () => {
     const tex = lesson.maths!.map((m) => m.label + m.tex).join(" ");
-    expect(tex).toMatch(/1\/\|det A\|/);
+    expect(tex).toMatch(/\\frac\{1\}\{\|\\det A\|\}/);
+    expect(lesson.codex!.join(" ")).toMatch(/1\/\|det A\|/);
     expect(tex).toMatch(/a_\{33\}|\hat k/);
   });
 

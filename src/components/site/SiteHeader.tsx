@@ -31,7 +31,7 @@ function paletteEntries(): PaletteEntry[] {
 
 export default function SiteHeader() {
   return (
-    <header className="site-chrome sticky top-0 z-40 border-b border-line bg-ground/80 backdrop-blur-md">
+    <header className="site-header site-chrome sticky top-0 z-40 border-b border-line bg-ground/80 backdrop-blur-md">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-pill focus:bg-accent focus:px-4 focus:py-2 focus:text-void"

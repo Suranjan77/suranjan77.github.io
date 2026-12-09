@@ -24,7 +24,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { findLesson } from "@/content/curriculum";
 import { useLesson } from "@/features/lesson/context";
-import PlateMargin from "@/features/lesson/PlateMargin";
 import PlateStage, { type PlateHost, type PlateScene } from "@/viz/plate/PlateStage";
 import { createBurin, THREE } from "@/viz/plate/burin3d.js";
 import { PIGMENT } from "@/viz/plate/sheet.js";
@@ -280,7 +279,7 @@ const MET_NOTE = [
 const ZERO_NOTE = "The determinant crossed zero: the solid passed through a sheet and came out turned inside out.";
 
 export default function MatricesScene() {
-  const { step, setStep, report } = useLesson();
+  const { report } = useLesson();
   // The margin, the caption and the codex all read the lesson's observations from the curriculum.
   const steps = useMemo(() => findLesson("matrices-as-transformations")?.steps ?? [], []);
 
@@ -421,6 +420,8 @@ export default function MatricesScene() {
         border.build();
       };
       cutBorder(sheet.layout);
+      // the lesson's equations are written in this empty corner of the plate
+      host.legend([110, 690, 460, 210]);
 
       // ---- the pose: the solid stands on the plate, the cameras frame it and the corner ----
       const toM4 = (A: number[], off: number[]) => {
@@ -707,7 +708,6 @@ export default function MatricesScene() {
   return (
     <div className="plate-frame">
       <PlateStage mount={mount} label={LABEL} steps={steps} />
-      <PlateMargin steps={steps} status={{ met, notes }} step={step} setStep={setStep} />
     </div>
   );
 }

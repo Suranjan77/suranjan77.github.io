@@ -20,8 +20,9 @@
  */
 import { useRouter } from "next/navigation";
 import type { LessonStep } from "@/content/curriculum";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLesson } from "@/features/lesson/context";
+import { PlateLegendSlot } from "@/features/lesson/lensSlot";
 import type { StageHost } from "./host";
 import { createScope } from "./scope.js";
 import { createPull } from "./pull.js";
@@ -46,6 +47,8 @@ export interface PlateHost extends StageHost {
   readonly pull: PlatePull;
   /** The plate's caption line: write-on animation, aria-live. */
   caption(text: string): void;
+  /** Where on the plate (world [x, y, w, h]) the lesson's equations are written; they shrink to fit. */
+  legend(rect: readonly [number, number, number, number]): void;
 }
 
 /** A plate scene: engraves the plate on the sheet. */
@@ -68,7 +71,10 @@ const DATA = "/data/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
 export default function PlateStage({ mount, label, description = "", steps }: { mount: PlateMount; label: string; description?: string; steps?: readonly LessonStep[] }) {
-  const { step, stepCount, setStep, markReady, report } = useLesson();
+  const { step, stepCount, setStep, markReady, report, status } = useLesson();
+  const setLegendSlot = useContext(PlateLegendSlot);
+  const legendRef = useRef<HTMLDivElement | null>(null);
+  const legendRect = useRef<readonly number[] | null>(null);
   const router = useRouter();
   const figureRef = useRef<HTMLElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -98,6 +104,22 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
     const applyCaption = () => {
       const text = live.current.steps?.[live.current.step]?.prompt;
       if (text && sheetRef.current) sheetRef.current.caption(text);
+    };
+    // The legend box follows the plate's fit; its contents shrink to the box.
+    let legendKey = "";
+    const placeLegend = () => {
+      const el = legendRef.current, r = legendRect.current, L = sheetRef.current?.layout as unknown as { ox: number; oy: number; scale: number } | undefined;
+      if (!el || !r || !L) return;
+      const key = `${L.ox}|${L.oy}|${L.scale}|${r.join(",")}|${el.scrollWidth}|${el.scrollHeight}`;
+      if (key === legendKey) return;
+      legendKey = key;
+      el.hidden = false;
+      Object.assign(el.style, { left: `${L.ox + r[0] * L.scale}px`, top: `${L.oy + r[1] * L.scale}px`, width: `${r[2]}px`, height: `${r[3]}px` });
+      const inner = el.firstElementChild as HTMLElement | null;
+      const fit = inner ? Math.min(1, r[2] / Math.max(1, inner.scrollWidth), r[3] / Math.max(1, inner.scrollHeight)) : 1;
+      el.style.transform = `scale(${L.scale * fit})`;
+      el.style.width = `${r[2] / fit}px`;
+      el.style.height = `${r[3] / fit}px`;
     };
     let readyOnce = false;
     let frameErrorLogged = false;
@@ -139,6 +161,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
         }
         // The pull's mark is cut last, on top of the engraving.
         pullRef.current?.draw(ctx);
+        placeLegend();
         // Frame log for shot.mjs, which prints the median/p95.
         if (isDebug()) {
           const w = window as Window & { __ft?: number[] };
@@ -226,6 +249,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
           markReadyOnce();
         },
         caption: (text) => { if (!scope.disposed) sheet.caption(text); },
+        legend(rect) { legendRect.current = rect; legendKey = ""; sheet.invalidate(); },
         sheet,
         pull,
       };
@@ -260,6 +284,8 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       sheetRef.current = null;
       pullRef.current = null;
       overlay.replaceChildren();
+      legendRect.current = null;
+      if (legendRef.current) legendRef.current.hidden = true;
       delete figure.dataset.plateReady;
     };
   }, [mount, label]);
@@ -270,12 +296,26 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
   // Otherwise (Back/Next/dots) spring the mark there; the pull's change handler
   // then notifies the scene listeners.
   useEffect(() => {
-    if (sheetRef.current && steps?.[step]?.prompt) sheetRef.current.caption(steps[step].prompt);
     const pull = pullRef.current;
     if (!pull) return;
     if (toIndex(pull.target as number, live.current.stepCount) === step) return;
     pull.set(toState(step, live.current.stepCount), false);
   }, [step, steps]);
+
+  // The caption on the plate: the step's challenge; once met, a tick and what the
+  // reader just saw; a note along the way stands for a few seconds, then the
+  // challenge returns.
+  const note = status?.notes[0];
+  const met = !!status?.met;
+  useEffect(() => {
+    const sheet = sheetRef.current, prompt = steps?.[step]?.prompt;
+    if (!sheet || !prompt) return;
+    if (met) { sheet.caption(`✓ ${note ?? steps?.[step]?.observe ?? prompt}`); return; }
+    if (!note) { sheet.caption(prompt); return; }
+    sheet.caption(note);
+    const id = window.setTimeout(() => sheetRef.current?.caption(prompt), 5000);
+    return () => window.clearTimeout(id);
+  }, [step, steps, note, met]);
 
   return (
     <figure ref={figureRef} className="plate-stage" aria-label={label}>
@@ -284,6 +324,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       <canvas data-layer="ink" ref={inkRef} tabIndex={0} aria-label={label} />
       <div data-layer="overlay" ref={overlayRef} className="plate-overlay" />
       <div data-layer="cap" className="plate-cap" aria-hidden="true" />
+      <div data-layer="legend" className="plate-legend" ref={(el) => { legendRef.current = el; setLegendSlot(el); }} hidden />
       <div data-layer="nogl" className="plate-nogl" hidden>
         This plate needs WebGL 2. The explanation of the plate below still describes it.
       </div>

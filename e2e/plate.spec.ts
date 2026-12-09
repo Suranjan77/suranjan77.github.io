@@ -8,7 +8,7 @@ test.describe("the matrices plate", () => {
     await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
     await page.evaluate(() => (window as unknown as { sketch: { set(p: number): void } }).sketch.set(0.6));
     await expect(page).toHaveURL(/[?&]step=4/);
-    await expect(page.locator(".plate-observation[aria-current=step] h3")).toHaveText("Flat loses information");
+    await expect(page.locator("figure figcaption")).toContainText("Flattened, det A = 0.02");
   });
 
   test("the body-level ArrowRight still moves to ?step=2", async ({ page }) => {
@@ -18,12 +18,18 @@ test.describe("the matrices plate", () => {
     await expect(page).toHaveURL(/[?&]step=2/);
   });
 
-  test("the page scrolls to its footer, and the body still scrolls after navigating away", async ({ page }) => {
+  test("the plate takes the whole screen; the site header returns after navigating away", async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
-    await page.mouse.wheel(0, 100_000);
-    await expect.poll(() => page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4)).toBe(true);
+    await expect(page.locator(".site-header")).toBeHidden();
+    await expect(page.locator(".site-footer")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(2);
+    await page.locator("body").press("l");
+    await expect(page.locator("#plate-lenses")).toBeVisible();
+    await page.locator("body").press("Escape");
+    await expect(page.locator("#plate-lenses")).toBeHidden();
     await page.goto("/atlas");
+    await expect(page.locator(".site-header")).toBeVisible();
     const overflow = await page.evaluate(() => getComputedStyle(document.documentElement).overflow + "|" + getComputedStyle(document.body).overflow);
     expect(overflow).not.toContain("hidden hidden");
     expect(await page.evaluate(() => !document.getElementById("sheet-css-host") && !document.getElementById("sheet-css"))).toBe(true);

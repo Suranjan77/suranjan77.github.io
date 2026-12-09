@@ -14,10 +14,11 @@ export interface PlateLens {
 }
 
 /**
- * The plate's explanations as lenses: each a different way of watching the same
- * plate (what it says, the equations, where it shows up in AI, where to go next).
- * Server-rendered, so every lens is in the page for search and for readers without
- * the plate; the Observations lens comes from the scene (PlateMargin) at run time.
+ * The plate's long explanations as lenses of the HUD panel, each a different way
+ * of watching the same plate: what it says, where it shows up in AI, and where to
+ * go next. The short things (the challenge, the notes, the equations) are written
+ * on the plate itself. Server-rendered, so every lens is in the page for search
+ * and for readers without the plate.
  */
 export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], next: readonly Lesson[], embed: string): PlateLens[] {
   const neighbour = (item: Lesson) => (
@@ -30,7 +31,7 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
   lenses.push({
     id: "explain",
     label: "Explanation",
-    key: "2",
+    key: "1",
     body: (
       <section aria-label="Explanation of the Plate">
         <p className="plate-lens-lead">{lesson.summary}</p>
@@ -51,30 +52,10 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
     ),
   });
 
-  if (lesson.maths?.length) {
-    lenses.push({
-      id: "maths",
-      label: "Maths",
-      key: "3",
-      body: (
-        <dl className="plate-lens-maths">
-          {lesson.maths.map((line) => (
-            <div key={line.label}>
-              <dt>{line.label}</dt>
-              <dd>
-                <Tex tex={line.tex} display />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ),
-    });
-  }
-
   lenses.push({
     id: "ai",
     label: "In AI",
-    key: "4",
+    key: "2",
     body: (
       <>
         <p className="plate-lens-lead">{lesson.inAI}</p>
@@ -93,7 +74,7 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
   lenses.push({
     id: "reading",
     label: "Reading",
-    key: "5",
+    key: "3",
     body: (
       <>
         <section aria-label="Builds on">
@@ -132,4 +113,21 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
   });
 
   return lenses;
+}
+
+/** The lesson's equations, server-rendered, for the plate's legend (written on the plate itself). */
+export function plateMaths(lesson: Lesson): ReactNode {
+  if (!lesson.maths?.length) return null;
+  return (
+    <dl className="plate-legend-maths" aria-label="The equations">
+      {lesson.maths.map((line) => (
+        <div key={line.label}>
+          <dt>{line.label}</dt>
+          <dd>
+            <Tex tex={line.tex} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }

@@ -19,6 +19,8 @@ export interface LessonContextValue {
   markReady(): void;
   /** Report the step's challenge and live notes; layouts without a log ignore it. */
   report(status: SceneStatus): void;
+  /** The last status the scene reported (plates write it on the caption). */
+  status?: SceneStatus;
 }
 
 export const LessonContext = createContext<LessonContextValue>({

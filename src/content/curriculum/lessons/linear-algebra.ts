@@ -132,8 +132,8 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     tags: ["matrix", "basis", "linear map", "determinant", "composition", "volume"],
     maths: [
       { label: "Columns are images of the basis", tex: tex`A = \begin{pmatrix} | & | & | \\ A\hat\imath & A\hat\jmath & A\hat k \\ | & | & | \end{pmatrix}, \qquad A\begin{pmatrix}x\\y\\z\end{pmatrix} = x\,A\hat\imath + y\,A\hat\jmath + z\,A\hat k` },
-      { label: "Determinant: signed volume scale (line density ∝ 1/|det A|, conserved ink)", tex: tex`\operatorname{vol}(A\,C) = |\det A|\,\operatorname{vol}(C), \qquad \text{line density} \propto \frac{1}{|\det A|}` },
-      { label: "Composition: AB ≠ BA in general, but determinants multiply", tex: tex`(AB)x = A(Bx), \qquad \det(AB) = \det A \det B` },
+      { label: "Volume scales by det A", tex: tex`\operatorname{vol}(A\,C) = |\det A|\,\operatorname{vol}(C), \qquad \text{line density} \propto \frac{1}{|\det A|}` },
+      { label: "Order matters; determinants multiply", tex: tex`(AB)x = A(Bx), \qquad \det(AB) = \det A \det B` },
     ],
     steps: [
       {

@@ -6,7 +6,7 @@ import { SiteMark } from "./Wordmark";
 
 export default function SiteFooter() {
   return (
-    <footer className="site-chrome mt-24 border-t border-line bg-void/60">
+    <footer className="site-footer site-chrome mt-24 border-t border-line bg-void/60">
       <div className="mx-auto max-w-page px-4 py-14 sm:px-6">
         <StarDivider className="mb-12" />
         <div className="grid gap-10 sm:grid-cols-[1.4fr_1fr_1fr]">

@@ -53,6 +53,6 @@ export function useLessonSteps(slug: string, stepCount: number) {
     const same = (a: SceneStatus) => a.met === next.met && a.notes.length === next.notes.length && a.notes.every((note, i) => note === next.notes[i]);
     setStatus((current) => (same(current) ? current : next));
   }, []);
-  const context = useMemo<LessonContextValue>(() => ({ slug, step, stepCount, setStep, markReady, report }), [slug, step, stepCount, setStep, markReady, report]);
+  const context = useMemo<LessonContextValue>(() => ({ slug, step, stepCount, setStep, markReady, report, status }), [slug, step, stepCount, setStep, markReady, report, status]);
   return { step, setStep, ready, status, context };
 }

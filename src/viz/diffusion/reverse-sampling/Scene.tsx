@@ -21,7 +21,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findLesson } from "@/content/curriculum";
 import { useLesson } from "@/features/lesson/context";
-import PlateMargin from "@/features/lesson/PlateMargin";
 import PlateStage, { type PlateHost, type PlateScene } from "@/viz/plate/PlateStage";
 import { PIGMENT } from "@/viz/plate/sheet.js";
 import { PAL } from "@/viz/plate/engine/plate.js";
@@ -59,7 +58,7 @@ const pct = (v: number) => String(Math.round(v * 100));
 type Run = { ts: Float64Array; K: number; X: Float32Array; tally: Tally | null };
 
 export default function ReverseSamplingScene() {
-  const { step, setStep, report } = useLesson();
+  const { report } = useLesson();
   const steps = useMemo(() => findLesson("reverse-sampling")?.steps ?? [], []);
   const [met, setMet] = useState(false);
   const [notes, setNotes] = useState<readonly string[]>([]);
@@ -249,6 +248,8 @@ export default function ReverseSamplingScene() {
         border.build();
       };
       cutBorder(sheet.layout);
+      // the lesson's equations are written in this empty corner of the plate
+      host.legend([110, 800, 390, 215]);
 
       const map = (f: { c: readonly number[]; s: number }) => (p: number[]) => [f.c[0] + p[0] * f.s, f.c[1] + p[1] * f.s];
       const fig1 = new B.Ink();
@@ -511,7 +512,6 @@ export default function ReverseSamplingScene() {
   return (
     <div className="plate-frame">
       <PlateStage mount={mount} label={LABEL} steps={steps} />
-      <PlateMargin steps={steps} status={{ met, notes }} step={step} setStep={setStep} />
     </div>
   );
 }
