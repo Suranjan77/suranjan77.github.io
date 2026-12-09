@@ -26,7 +26,7 @@ Nothing in the plate works inside the site until 1.1 is done. The ids refer to
 [first-plate.md](first-plate.md). The half-built Scene is committed as WIP and
 doesn't compile, so `tsc` and `npm run build` fail on this branch until 1.3 is done.
 
-- [ ] **1.1 Kit and stage fixes**, one commit each with tests, before any more Scene
+- [ ] **1.1 Kit and stage fixes** (A2, A1, E1, E2, F1, F2, F3, F5, F7, F10 done 9 Dec; A3 code in, its test waits for 1.3), one commit each with tests, before any more Scene
   work:
   - [ ] A2: the sheet lives inside its container (no `html,body` CSS, sized from the host, style removed on stop)
   - [ ] A1: dragging the pull sets the lesson step, with the snap guard. The `pull.js` setters are already committed; add F9's guard

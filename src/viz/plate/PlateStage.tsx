@@ -24,7 +24,7 @@ import { useLesson } from "@/features/lesson/context";
 import type { DivineHost } from "@/viz/divine/host";
 import { createScope } from "@/viz/divine/kit/scope.js";
 import { createPull } from "./pull.js";
-import { createSheet } from "./sheet.js";
+import { createSheet, isDebug } from "./sheet.js";
 import "./fonts.css";
 
 type PlateSheet = Awaited<ReturnType<typeof createSheet>>;
@@ -68,7 +68,7 @@ const toState = (index: number, stepCount: number) => index / Math.max(1, stepCo
 const DATA = "/data/divine/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
-export default function PlateStage({ mount, label, description = "" }: { mount: PlateMount; label: string; description?: string }) {
+export default function PlateStage({ mount, label, description = "", stepTitles }: { mount: PlateMount; label: string; description?: string; stepTitles?: readonly string[] }) {
   const { step, stepCount, setStep, markReady, report } = useLesson();
   const router = useRouter();
   const figureRef = useRef<HTMLElement | null>(null);
@@ -79,9 +79,9 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
   const [codexHtml, setCodexHtml] = useState("");
 
   // Latest values for the long-lived host (the scene mounts once per `mount`).
-  const live = useRef({ step, stepCount, setStep, report, onReady: markReady, router });
+  const live = useRef({ step, stepCount, setStep, report, onReady: markReady, router, stepTitles });
   useLayoutEffect(() => {
-    live.current = { step, stepCount, setStep, report, onReady: markReady, router };
+    live.current = { step, stepCount, setStep, report, onReady: markReady, router, stepTitles };
   });
   const stepListeners = useRef(new Set<(state: number) => void>());
   const sceneRef = useRef<PlateScene | null>(null);
@@ -97,6 +97,8 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
     const listeners = stepListeners.current;
     let cancelled = false;
     let readyOnce = false;
+    let frameErrorLogged = false;
+    let lastIndex = toIndex(live.current.step, live.current.stepCount);
     let disposeScene: (() => void) | undefined;
     const markReadyOnce = () => {
       if (readyOnce) return;
@@ -116,6 +118,8 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
     const fetchOk = (name: string) => fetch(DATA + name).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; });
 
     createSheet({
+      // The sheet lives inside this figure: it never takes over the page.
+      host: figure,
       // The 3D burin needs the gl canvas; a 2D scene just never touches it.
       gl: true,
       label,
@@ -125,17 +129,22 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
       draw(ctx: CanvasRenderingContext2D, t: number, layout: PlateLayout, dt: number) {
         const _t0 = performance.now();
         let busy = false;
-        try { busy = !!sceneRef.current?.draw?.(ctx, t, layout, dt); } catch { /* a bad frame must not kill the loop */ }
+        // A bad frame must not kill the loop; the first error is still reported in development.
+        try { busy = !!sceneRef.current?.draw?.(ctx, t, layout, dt); } catch (error) {
+          if (!frameErrorLogged && isDebug()) { frameErrorLogged = true; console.error("Plate frame failed:", error); }
+        }
         // The pull's mark is cut last, on top of the engraving.
         pullRef.current?.draw(ctx);
         // Frame log for shot.mjs, which prints the median/p95.
-        const w = window as Window & { __ft?: number[] };
-        (w.__ft ||= []).push(performance.now() - _t0);
-        if (w.__ft!.length > 600) w.__ft!.shift();
+        if (isDebug()) {
+          const w = window as Window & { __ft?: number[] };
+          (w.__ft ||= []).push(performance.now() - _t0);
+          if (w.__ft!.length > 600) w.__ft!.shift();
+        }
         return busy;
       },
     }).then((sheet) => {
-      if (cancelled) return;
+      if (cancelled) { sheet.stop(); return; }
       sheetRef.current = sheet;
       // The pull is the step control: a surveyor's mark along the foot of the
       // plate. Scenes that need another path re-cut it through host.pull.
@@ -149,12 +158,24 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
           return [x0 + 120 + p * Math.max(240, x1 - x0 - 240), y1 - 90];
         },
         grab: 70,
+        valueText: (p: number) => {
+          const n = live.current.stepCount, i = toIndex(p, n), title = live.current.stepTitles?.[i];
+          return `Observation ${i + 1} of ${n}${title ? `: ${title}` : ""}`;
+        },
       });
       pullRef.current = pull;
       // The pull drives the lesson: every state the mark passes reports it — as
       // an index, the lesson's own unit (the target, not the sprung value: the
       // step is where the reader goes).
-      pull.onChange(() => { for (const fn of listeners) fn(toIndex(pull.target, live.current.stepCount)); });
+      // Two views of one state: when the target crosses into another step the lesson
+      // follows (once), then every scene listener hears the index (once).
+      pull.onChange(() => {
+        const idx = toIndex(pull.target, live.current.stepCount);
+        if (idx === lastIndex) return;
+        lastIndex = idx;
+        if (idx !== live.current.step) live.current.setStep?.(idx);
+        for (const fn of listeners) fn(idx);
+      });
       sheet.hook({ set: (p: number) => { pull.set(p); sheet.invalidate(); }, get: () => pull.value });
       sheet.ready();
 
@@ -162,7 +183,7 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
         canvas: ink,
         overlay,
         scope,
-        reduced: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+        reduced: sheet.reduced,
         data: (name) => DATA + name,
         json: (name) => scope.guard(fetchOk(name).then((r) => r.json())),
         bin: (name) => scope.guard(fetchOk(name).then((r) => r.arrayBuffer())),
@@ -173,7 +194,8 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
           scope.add(() => listeners.delete(fn));
           fn(live.current.step); // an index — the lesson's own unit
         },
-        setStep(n) { pull.set(toState(n, live.current.stepCount)); live.current.setStep?.(n); },
+        // The pull's change handler carries the index on to the lesson.
+        setStep(n) { pull.set(toState(n, live.current.stepCount)); },
         report: (status) => live.current.report?.(status),
         describe: (text) => { if (!scope.disposed) setDesc(text); },
         canvasAttrs(attrs) { for (const [k, v] of Object.entries(attrs)) ink.setAttribute(k, v); },
@@ -213,6 +235,12 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
       } catch (error) {
         host.fail(error);
       }
+    }).catch((error) => {
+      // createSheet itself failed (no 2D context, say): the page still reads without the plate.
+      if (cancelled) return;
+      console.warn("Plate sheet failed:", error);
+      setFailed(true);
+      markReadyOnce();
     });
 
     return () => {
@@ -234,23 +262,28 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
 
   // The lesson's step changed (Back/Next, dots): the pull is another view of the
   // same state, so move it to the matching pull state — and report the index.
+  // A drag already put the pull on this step: leave it under the reader's hand.
+  // Otherwise (Back/Next/dots) spring the mark there; the pull's change handler
+  // then notifies the scene listeners.
   useEffect(() => {
-    pullRef.current?.set(toState(step, live.current.stepCount));
-    stepListeners.current.forEach((fn) => fn(step));
+    const pull = pullRef.current;
+    if (!pull) return;
+    if (toIndex(pull.target as number, live.current.stepCount) === step) return;
+    pull.set(toState(step, live.current.stepCount), false);
   }, [step]);
 
   return (
     <figure ref={figureRef} className="plate-stage" aria-label={label}>
-      <canvas id="paper" aria-hidden="true" />
-      <canvas id="gl" aria-hidden="true" />
-      <canvas id="ink" ref={inkRef} tabIndex={0} aria-label={label} />
-      <div id="overlay" ref={overlayRef} className="plate-overlay" />
-      <div id="cap" className="plate-cap" aria-live="polite" />
-      <div id="nogl" className="plate-nogl" hidden>
+      <canvas data-layer="paper" aria-hidden="true" />
+      <canvas data-layer="gl" aria-hidden="true" />
+      <canvas data-layer="ink" ref={inkRef} tabIndex={0} aria-label={label} />
+      <div data-layer="overlay" ref={overlayRef} className="plate-overlay" />
+      <div data-layer="cap" className="plate-cap" aria-hidden="true" />
+      <div data-layer="nogl" className="plate-nogl" hidden>
         This plate needs WebGL 2. The explanation of the plate (press ?) still describes it.
       </div>
       {codexHtml ? (
-        <details id="codex" className="plate-codex">
+        <details data-layer="codex" className="plate-codex">
           <summary>EXPLANATION OF THE PLATE</summary>
           <div dangerouslySetInnerHTML={{ __html: codexHtml }} />
         </details>

@@ -9,6 +9,7 @@
 // Enter plays through in 9 s (path mode). After 7 s idle near the start the mark gives one small hop, once.
 // Drawing: pull.draw(ctx) cuts the mark in ink at its current place (call it last in your draw()).
 //
+// opts.valueText(p) -> string: sets aria-valuetext on the slider (screen readers read it instead of the 0-100 number).
 // opts.grab (css px, default Infinity): a press farther than this from the mark is not a pull; it goes to
 // opts.onFreeDrag(dxCss, dyCss, phase) instead (used to turn a 3D specimen). Phones never get free drags.
 import { PAL } from './engine/plate.js';
@@ -16,7 +17,7 @@ import { PAL } from './engine/plate.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export function createPull(sheet, opts = {}) {
-  const { free = false, bounds = [0, 0, 1920, 1080], k = 90, damping = 1.0, label = 'Pull', grab = Infinity, param = 'p' } = opts;
+  const { free = false, bounds = [0, 0, 1920, 1080], k = 90, damping = 1.0, label = 'Pull', grab = Infinity, param = 'p', valueText = null } = opts;
   // Both stay mutable: the host creates the pull before the scene's mount()
   // runs, so the scene supplies its own curve / free-drag handler afterwards
   // (setPath / onFreeDrag below).
@@ -46,7 +47,7 @@ export function createPull(sheet, opts = {}) {
     lastInput = performance.now(); emit(); sheet.invalidate();
   }
   const emit = () => { for (const fn of listeners) fn(free ? cur.slice() : cur); };
-  const aria = () => { c.setAttribute('role', 'slider'); c.setAttribute('aria-valuemin', '0'); c.setAttribute('aria-valuemax', '100'); c.setAttribute('aria-valuenow', free ? '50' : String(Math.round(cur * 100))); c.setAttribute('aria-label', label); };
+  const aria = () => { c.setAttribute('role', 'slider'); c.setAttribute('aria-valuemin', '0'); c.setAttribute('aria-valuemax', '100'); c.setAttribute('aria-valuenow', free ? '50' : String(Math.round(cur * 100))); c.setAttribute('aria-label', label); if (valueText && !free) c.setAttribute('aria-valuetext', valueText(cur)); };
   aria();
 
   const onPointerDown = e => {
@@ -109,8 +110,8 @@ export function createPull(sheet, opts = {}) {
     position: pos,
     // Re-target the curve (the host builds the pull before the scene knows
     // anything), and hand over a free-drag handler after mount().
-    setPath(fn) { path = fn; sheet.invalidate(); },
-    set onFreeDrag(fn) { onFreeDrag = fn; },
+    setPath(fn) { if (typeof fn !== 'function') throw new TypeError('pull.setPath expects a function p => [x, y]'); path = fn; sheet.invalidate(); },
+    set onFreeDrag(fn) { if (fn != null && typeof fn !== 'function') throw new TypeError('pull.onFreeDrag expects a function (dx, dy, phase) or null'); onFreeDrag = fn; },
     // End the pull: the spring leaves the sheet's frame loop and the canvas
     // listeners go with it — an unmounted (or re-cut) pull must not keep the
     // spring running against a detached sheet.

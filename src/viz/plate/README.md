@@ -104,3 +104,13 @@ heroes in `sketches/plates/`.
 
 Exit 0, then READ every PNG and check it against your spec and the anti-slop
 checklist in `docs/plates-direction.md` section 10.
+
+## Container mode, debug hooks and the pull API (9 Dec 2026)
+
+- `createSheet({ host })` mounts the layers inside `host` (found by `data-layer="paper|gl|ink|cap|nogl|codex"`,
+  never by global id), scopes its CSS to `.sheet-host`, sizes from the host through a `ResizeObserver`, and
+  makes `toWorld` / `toScreen` relative to the ink canvas. `stop()` disconnects and removes the style when the
+  last sheet using it stops. Without `host` the sheet is fullscreen, as the sketches expect.
+- `window.sketch` and PlateStage's frame log `window.__ft` exist outside production, or with `?debug`.
+- Pull: `opts.valueText(p)` sets `aria-valuetext`; `setPath(fn)` and `onFreeDrag = fn` throw on a non-function.
+  `?p=` overrides the lesson's `?step=` on load (the pull's first change report then moves the lesson): accepted, F6.

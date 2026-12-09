@@ -629,3 +629,22 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- plate stage (PlateStage): the sheet lives inside its figure ---- */
+.plate-stage {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  isolation: isolate; /* the multiply blend stays inside the figure */
+}
+.plate-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.plate-overlay > * { pointer-events: auto; }
+.plate-fallback { position: absolute; inset: auto 0 0 0; padding: 0.75rem 1rem; text-align: center; font-style: italic; }
+.plate-swap {
+  position: absolute; right: 4%; bottom: 14%;
+  padding: 0.4rem 0.9rem; border: 1px solid currentColor; background: transparent; color: inherit;
+  font: 600 12px/1 "Bodoni Moda", serif; letter-spacing: 0.16em; cursor: pointer;
+}
+.plate-swap:hover, .plate-swap:focus-visible { background: rgba(0, 0, 0, 0.06); outline: 1px solid currentColor; outline-offset: 2px; }

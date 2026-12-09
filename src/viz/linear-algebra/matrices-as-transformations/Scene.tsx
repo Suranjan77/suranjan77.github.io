@@ -456,7 +456,7 @@ export default function MatricesScene() {
       const yaw0 = q.get("yaw");
       if (yaw0 !== null) yawRef.current = +yaw0;
 
-      // ---- keyboard: R resets the bench; Space/Enter swaps the order at step 4 ----
+      // ---- keyboard: R resets the bench; S swaps the order at step 4 (Space/Enter stay with the pull) ----
       host.onKey((event: KeyboardEvent) => {
         const k = event.key;
         if (k === "r" || k === "R") {
@@ -466,7 +466,7 @@ export default function MatricesScene() {
           sheet.invalidate();
           return;
         }
-        if (host.step === 4 && (k === " " || k === "Enter")) {
+        if (host.step === 4 && (k === "s" || k === "S")) {
           event.preventDefault();
           swapRef.current();
           // The swap animates between A·B and B·A: wake the loop to run the animation.
@@ -474,9 +474,20 @@ export default function MatricesScene() {
         }
       });
 
+      // ---- the swap's pointer control: a real button in the overlay, shown only at step 4 (A3, E4) ----
+      const swapBtn = document.createElement("button");
+      swapBtn.type = "button";
+      swapBtn.className = "plate-swap";
+      swapBtn.textContent = "A·B ⇄ B·A";
+      swapBtn.setAttribute("aria-label", "Swap the order of the two matrices, A·B and B·A (key S)");
+      swapBtn.hidden = true;
+      swapBtn.addEventListener("click", () => { swapRef.current(); sheet.invalidate(); });
+      host.overlay.appendChild(swapBtn);
+
       // ---- a new observation: the swap returns to A·B and the turn tally starts fresh ----
       let lastIdx = -1;
       host.onStep((idx: number) => {
+        swapBtn.hidden = idx !== 4;
         if (idx === lastIdx) return;
         lastIdx = idx;
         swapGoalRef.current = 0;

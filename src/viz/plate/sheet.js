@@ -19,6 +19,10 @@
 import { drawSheet, PAL } from './engine/plate.js';
 
 export { PAL };
+// Debug globals (window.sketch, the frame log) exist outside production builds, or with ?debug.
+// Inside a bundler process.env.NODE_ENV is inlined; a bare sketch page has no process, so it stays debug.
+const PROD = (() => { try { return process.env.NODE_ENV === 'production'; } catch { return false; } })();
+export const isDebug = () => !PROD || new URLSearchParams(location.search).has('debug');
 export const PIGMENT = {
   probability: '#c8912e', 'linear-algebra': '#b4505a', calculus: '#6f8a3a', 'classical-ml': '#c4512f',
   'deep-learning': '#3f4f7a', diffusion: '#4f8f80', llms: '#3f5fa8', optimisation: '#a35a2e',
@@ -45,25 +49,53 @@ const CSS = `html,body{margin:0;height:100%;overflow:hidden;background:${PAL.pap
 #codex em{font-style:italic}
 @media (prefers-reduced-motion:reduce){#cap.cut{animation:none}}`;
 
+// Container mode: the same layers, scoped to a host element. No html/body rule: the page keeps its own scroll.
+const HOST_CSS = `.sheet-host{position:relative;overflow:hidden;isolation:isolate;background:${PAL.paper};color:${PAL.ink}}
+.sheet-host [data-layer=paper],.sheet-host [data-layer=gl],.sheet-host [data-layer=ink]{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sheet-host [data-layer=gl],.sheet-host [data-layer=ink]{mix-blend-mode:multiply}
+.sheet-host [data-layer=ink]{touch-action:none;outline:none;cursor:crosshair}
+.sheet-host [data-layer=ink]:focus-visible{outline:1px solid ${PAL.ink};outline-offset:-6px}
+.sheet-host [data-layer=cap]{position:absolute;left:8%;right:8%;bottom:max(3.2%,12px);z-index:4;text-align:center;pointer-events:none;font:italic 400 clamp(15px,1.55vw,21px)/1.4 "EB Garamond",Georgia,serif;color:${PAL.ink};clip-path:inset(0 0 0 0)}
+.sheet-host [data-layer=cap].cut{animation:write .9s cubic-bezier(.3,.1,.3,1) both}
+@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.sheet-host [data-layer=nogl]{position:absolute;inset:0;display:grid;place-items:center;padding:2rem;text-align:center;font:italic 18px/1.5 "EB Garamond",Georgia,serif;z-index:6;background:${PAL.paper}}
+.sheet-host [data-layer=nogl][hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.sheet-host [data-layer=cap].cut{animation:none}}`;
+let hostCssUsers = 0;
+function acquireHostCss() {
+  hostCssUsers++;
+  if (!document.getElementById('sheet-css-host')) { const st = document.createElement('style'); st.id = 'sheet-css-host'; st.textContent = HOST_CSS; document.head.appendChild(st); }
+}
+function releaseHostCss() {
+  hostCssUsers = Math.max(0, hostCssUsers - 1);
+  if (hostCssUsers === 0) document.getElementById('sheet-css-host')?.remove();
+}
+
 export async function createSheet(opts = {}) {
-  const { landscape = [1920, 1080], portrait = [1080, 1920], inset = 44, gl = false, back = '../index.html', codex = '', label = 'Engraved plate' } = opts;
+  const { host = null, landscape = [1920, 1080], portrait = [1080, 1920], inset = 44, gl = false, back = '../index.html', codex = '', label = 'Engraved plate' } = opts;
   const q = new URLSearchParams(location.search);
   const fast = q.has('fast'), still = q.has('still');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = matchMedia('(pointer: coarse)').matches;
 
-  if (!document.getElementById('sheet-css')) { const st = document.createElement('style'); st.id = 'sheet-css'; st.textContent = CSS; document.head.prepend(st); }
+  if (host) { host.classList.add('sheet-host'); acquireHostCss(); }
+  else if (!document.getElementById('sheet-css')) { const st = document.createElement('style'); st.id = 'sheet-css'; st.textContent = CSS; document.head.prepend(st); }
   if (!document.querySelector('link[rel*="icon"]')) { const lk = document.createElement('link'); lk.rel = 'icon'; lk.href = 'data:,'; document.head.appendChild(lk); }
-  const mk = (id, tag, fn) => { let el = document.getElementById(id); if (!el) { el = document.createElement(tag); el.id = id; fn?.(el); document.body.appendChild(el); } return el; };
+  const mk = (id, tag, fn) => {
+    let el = host ? host.querySelector(`[data-layer="${id}"]`) : document.getElementById(id);
+    if (!el) { el = document.createElement(tag); if (host) el.dataset.layer = id; else el.id = id; fn?.(el); (host || document.body).appendChild(el); }
+    return el;
+  };
+  const layerOf = id => host ? host.querySelector(`[data-layer="${id}"]`) : document.getElementById(id);
   const paper = mk('paper', 'canvas', c => c.setAttribute('aria-hidden', 'true'));
   const glc = gl ? mk('gl', 'canvas', c => c.setAttribute('aria-hidden', 'true')) : null;
   const ink = mk('ink', 'canvas', c => { c.tabIndex = 0; c.setAttribute('aria-label', label); });
-  if (back) mk('back', 'a', a => { a.href = back; a.textContent = '← LIST OF PLATES'; });
+  if (back && !host) mk('back', 'a', a => { a.href = back; a.textContent = '← LIST OF PLATES'; });
   const cap = mk('cap', 'div', c => c.setAttribute('aria-live', 'polite'));
   const nogl = mk('nogl', 'div', n => { n.hidden = true; n.textContent = 'This plate needs WebGL 2. The explanation of the plate (press ?) still describes it.'; });
   if (codex) mk('codex', 'details', d => { d.innerHTML = `<summary>EXPLANATION OF THE PLATE</summary><div>${codex}</div>`; });
   const onKey = e => {
-    const cx = document.getElementById('codex'); if (!cx) return;
+    const cx = layerOf('codex'); if (!cx) return;
     if (e.key === '?') { e.preventDefault(); cx.open = !cx.open; }
     else if (e.key === 'Escape' && cx.open) cx.open = false;
   };
@@ -77,7 +109,8 @@ export async function createSheet(opts = {}) {
   const frameFns = new Set();
 
   function fit() {
-    const cssW = innerWidth, cssH = innerHeight, mobile = coarse || Math.min(cssW, cssH) < 520;
+    const hr = host ? host.getBoundingClientRect() : null;
+    const cssW = hr ? Math.max(1, hr.width) : innerWidth, cssH = hr ? Math.max(1, hr.height) : innerHeight, mobile = coarse || Math.min(cssW, cssH) < 520;
     const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
     const por = !!portrait && cssW / cssH < 0.8;
     const [W, H] = por ? portrait : landscape;
@@ -92,13 +125,15 @@ export async function createSheet(opts = {}) {
   }
   function worldTransform(c) { c.setTransform(layout.dpr * layout.scale, 0, 0, layout.dpr * layout.scale, layout.dpr * layout.ox, layout.dpr * layout.oy); }
 
+  const origin = () => host ? ink.getBoundingClientRect() : { left: 0, top: 0 };
   const sheet = {
     paper, ink, glCanvas: glc, ctx, layout, reduced, fast, still, mobile: () => layout.mobile,
     cutTime: () => (reduced || still) ? 1e4 : (performance.now() - clock0) / 1000,
     restart() { clock0 = performance.now(); dirty = true; },
     invalidate() { dirty = true; },
-    toWorld: (clientX, clientY) => [(clientX - layout.ox) / layout.scale, (clientY - layout.oy) / layout.scale],
-    toScreen: (x, y) => [layout.ox + x * layout.scale, layout.oy + y * layout.scale],
+    // client (viewport) coordinates <-> world; in container mode the canvas origin is the host's, not the window's
+    toWorld: (clientX, clientY) => { const r = origin(); return [(clientX - r.left - layout.ox) / layout.scale, (clientY - r.top - layout.oy) / layout.scale]; },
+    toScreen: (x, y) => { const r = origin(); return [r.left + layout.ox + x * layout.scale, r.top + layout.oy + y * layout.scale]; },
     caption(text) {
       if (cap.textContent === text) return;
       cap.textContent = text; cap.classList.remove('cut'); void cap.offsetWidth; cap.classList.add('cut');
@@ -110,7 +145,8 @@ export async function createSheet(opts = {}) {
     // the test hook: scenes give set(p) / get() for their main pull
     hook({ set, get }) {
       const h = { ready: readyFlag, set, get p() { return get(); } };
-      window.sketch = h; return h;
+      if (isDebug()) window.sketch = h;
+      return h;
     },
     // End the sheet: cancel the pending frame, stop the loop and take back the
     // window listeners. Without it an unmounted plate page (SPA navigation)
@@ -121,6 +157,8 @@ export async function createSheet(opts = {}) {
       clearTimeout(resizeT);
       removeEventListener('keydown', onKey);
       removeEventListener('resize', onResize);
+      ro?.disconnect();
+      if (host) releaseHostCss();
     },
   };
 
@@ -128,7 +166,9 @@ export async function createSheet(opts = {}) {
   fit(); await rebuild();
   let resizeT = 0;
   const onResize = () => { clearTimeout(resizeT); resizeT = setTimeout(async () => { const flipped = fit(); if (flipped) await rebuild(); opts.resize?.(layout, sheet); dirty = true; }, 60); };
-  addEventListener('resize', onResize);
+  let ro = null;
+  if (host && typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(host); }
+  else addEventListener('resize', onResize);
 
   let last = performance.now();
   function frame() {

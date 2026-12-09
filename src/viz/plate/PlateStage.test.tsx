@@ -8,7 +8,7 @@
  * assertions pin the wiring, not the scene.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { LessonContext, type LessonContextValue } from "@/features/lesson/context";
 import PlateStage, { type PlateMount, type PlateHost } from "./PlateStage";
@@ -56,12 +56,12 @@ describe("PlateStage", () => {
     vi.restoreAllMocks();
   });
 
-  async function render(mount: PlateMount, label: string, lesson?: Partial<LessonContextValue>) {
-    const value: LessonContextValue = { slug: "plate-test", step: 0, stepCount: 6, setStep: () => {}, markReady, report: () => {}, ...lesson };
+  const lessonValue = (lesson?: Partial<LessonContextValue>): LessonContextValue => ({ slug: "plate-test", step: 0, stepCount: 6, setStep: () => {}, markReady, report: () => {}, ...lesson });
+  async function render(mount: PlateMount, label: string, lesson?: Partial<LessonContextValue>, props?: { stepTitles?: string[] }) {
     await act(async () => {
       root.render(
-        <LessonContext.Provider value={value}>
-          <PlateStage mount={mount} label={label} />
+        <LessonContext.Provider value={lessonValue(lesson)}>
+          <PlateStage mount={mount} label={label} {...props} />
         </LessonContext.Provider>,
       );
     });
@@ -82,7 +82,7 @@ describe("PlateStage", () => {
 
   it("labels the ink canvas as a slider carrying the plate's name", async () => {
     await render((host) => { host.ready(); }, "The cube turns inside-out");
-    const ink = document.getElementById("ink");
+    const ink = document.querySelector<HTMLElement>('[data-layer="ink"]');
     expect(ink?.getAttribute("role")).toBe("slider");
     expect(ink?.getAttribute("aria-label")).toBe("The cube turns inside-out");
   });
@@ -91,7 +91,7 @@ describe("PlateStage", () => {
     let host: PlateHost | undefined;
     const onStep = vi.fn();
     await render((h) => { host = h; h.onStep(onStep); h.ready(); }, "The cube turns inside-out");
-    document.getElementById("ink")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    document.querySelector<HTMLElement>('[data-layer="ink"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     // Parity lives in the pull's own space: one arrow steps the pull 0.04.
     expect(host!.pull.target).toBeCloseTo(0.04, 10);
     // The lesson sees the converted index: Math.round(0.04 × 5) = 0.
@@ -123,5 +123,79 @@ describe("PlateStage", () => {
     const calls = raf.mock.calls.length;
     act(() => { lastCb?.(performance.now()); }); // a stale callback fires late anyway
     expect(raf.mock.calls.length).toBe(calls); // …and reschedules nothing: the loop is dead
+  });
+
+  // --- A1: the pull drives the lesson ---------------------------------------------------------
+  it("A1: dragging the pull to 0.5 sets the lesson step to 3, exactly once", async () => {
+    const setStep = vi.fn();
+    await render((host) => { host.ready(); }, "The cube turns inside-out", { setStep });
+    act(() => { (window as unknown as { sketch: Sketch }).sketch.set(0.5); });
+    expect(setStep).toHaveBeenCalledTimes(1);
+    expect(setStep).toHaveBeenCalledWith(3);
+  });
+
+  it("A1: a drag across stations leaves the pull where the hand put it (no snap to a station)", async () => {
+    let host: PlateHost | undefined;
+    function Harness() {
+      const [step, setStep] = useState(0);
+      return (
+        <LessonContext.Provider value={lessonValue({ step, setStep })}>
+          <PlateStage mount={(h) => { host = h; h.ready(); }} label="The cube turns inside-out" />
+        </LessonContext.Provider>
+      );
+    }
+    await act(async () => { root.render(<Harness />); });
+    for (const v of [0.1, 0.3, 0.5]) act(() => { host!.pull.set(v, false); }); // 0→1→2→3, mid-drag
+    expect(host!.pull.target).toBeCloseTo(0.5, 10);
+  });
+
+  it("A1: Back/Next (a provider step change 0→2) springs the pull to 0.4 and tells each scene listener once", async () => {
+    let host: PlateHost | undefined;
+    const onStep = vi.fn();
+    const mount: PlateMount = (h) => { host = h; h.onStep(onStep); h.ready(); };
+    await render(mount, "The cube turns inside-out");
+    onStep.mockClear();
+    await render(mount, "The cube turns inside-out", { step: 2 });
+    expect(host!.pull.target).toBeCloseTo(0.4, 10);
+    expect(host!.pull.value as number).toBeLessThan(0.4); // sprung, not snapped
+    expect(onStep).toHaveBeenCalledTimes(1);
+    expect(onStep).toHaveBeenCalledWith(2);
+  });
+
+  // --- E1/E2 -----------------------------------------------------------------------------------
+  it("E1: exactly one aria-live region inside the figure", async () => {
+    await render((host) => { host.ready(); }, "The cube turns inside-out");
+    expect(document.querySelector("figure")!.querySelectorAll("[aria-live]").length).toBe(1);
+  });
+
+  it("E2: the slider carries aria-valuetext naming the observation", async () => {
+    await render((host) => { host.ready(); }, "The cube turns inside-out", { step: 2 }, { stepTitles: ["A", "B", "Volume is the determinant", "D", "E", "F"] });
+    expect(document.querySelector<HTMLElement>('[data-layer="ink"]')!.getAttribute("aria-valuetext")).toBe("Observation 3 of 6: Volume is the determinant");
+  });
+
+  // --- F1/F2 -----------------------------------------------------------------------------------
+  it("F1: a sheet that fails to create degrades to the fallback and still marks ready", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => { throw new Error("no 2d"); });
+    await render((host) => { host.ready(); }, "The cube turns inside-out");
+    expect(document.querySelector(".plate-fallback")).not.toBeNull();
+    expect(markReady).toHaveBeenCalled();
+  });
+
+  it("F2: unmounting before createSheet resolves leaves no running frame loop", async () => {
+    let pending: FrameRequestCallback | null = null;
+    let handle = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb: FrameRequestCallback) => { pending = cb; return ++handle; });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => { pending = null; });
+    act(() => { root.render(<LessonContext.Provider value={lessonValue()}><PlateStage mount={(h) => { h.ready(); }} label="x" /></LessonContext.Provider>); });
+    act(() => { root.unmount(); }); // before the sheet's fonts promise settles
+    root = createRoot(container); // keep afterEach's unmount valid
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(pending).toBeNull();
+  });
+
+  it("F5: the debug hook window.sketch is only installed outside production", async () => {
+    await render((host) => { host.ready(); }, "x");
+    expect((window as unknown as { sketch?: Sketch }).sketch).toBeDefined(); // vitest is not production
   });
 });
