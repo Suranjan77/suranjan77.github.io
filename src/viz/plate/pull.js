@@ -44,23 +44,22 @@ export function createPull(sheet, opts = {}) {
   const aria = () => { c.setAttribute('role', 'slider'); c.setAttribute('aria-valuemin', '0'); c.setAttribute('aria-valuemax', '100'); c.setAttribute('aria-valuenow', free ? '50' : String(Math.round(cur * 100))); c.setAttribute('aria-label', label); };
   aria();
 
-  c.addEventListener('pointerdown', e => {
+  const onPointerDown = e => {
     const [wx, wy] = sheet.toWorld(e.clientX, e.clientY), [mx, my] = sheet.toScreen(...pos());
     const far = Math.hypot(e.clientX - mx, e.clientY - my) > grab;
     try { c.setPointerCapture(e.pointerId); } catch {}
     pid = e.pointerId; playing = null; c.focus({ preventScroll: true });
     if (far && onFreeDrag && !sheet.mobile()) { freeDrag = [e.clientX, e.clientY]; onFreeDrag(0, 0, 'start'); return; }
     dragging = true; setTarget(free ? [wx, wy] : nearestP(wx, wy));
-  });
-  c.addEventListener('pointermove', e => {
+  };
+  const onPointerMove = e => {
     if (e.pointerId !== pid) return;
     if (freeDrag) { onFreeDrag(e.clientX - freeDrag[0], e.clientY - freeDrag[1], 'move'); freeDrag = [e.clientX, e.clientY]; sheet.invalidate(); return; }
     if (!dragging) return;
     const [wx, wy] = sheet.toWorld(e.clientX, e.clientY); setTarget(free ? [wx, wy] : nearestP(wx, wy));
-  });
-  const up = e => { if (e.pointerId !== pid) return; if (freeDrag) onFreeDrag(0, 0, 'end'); dragging = false; freeDrag = null; pid = -1; sheet.invalidate(); };
-  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-  c.addEventListener('keydown', e => {
+  };
+  const onPointerUp = e => { if (e.pointerId !== pid) return; if (freeDrag) onFreeDrag(0, 0, 'end'); dragging = false; freeDrag = null; pid = -1; sheet.invalidate(); };
+  const onKeyDown = e => {
     const step = e.shiftKey ? 0.15 : 0.04;
     if (free) {
       const s = step * (bounds[2] - bounds[0]), d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
@@ -73,9 +72,13 @@ export function createPull(sheet, opts = {}) {
     else if (e.key === 'Home') v = 0; else if (e.key === 'End') v = 1;
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); playing = { t0: performance.now(), from: target < 0.98 ? target : 0 }; return; }
     if (v !== null) { e.preventDefault(); playing = null; setTarget(v); }
-  });
+  };
+  c.addEventListener('pointerdown', onPointerDown);
+  c.addEventListener('pointermove', onPointerMove);
+  c.addEventListener('pointerup', onPointerUp); c.addEventListener('pointercancel', onPointerUp);
+  c.addEventListener('keydown', onKeyDown);
 
-  sheet.onFrame(dt => {
+  const offFrame = sheet.onFrame(dt => {
     let moved = false;
     if (playing) { const u = (performance.now() - playing.t0) / 9000; setTarget(playing.from + (1 - playing.from) * Math.min(1, u)); if (u >= 1) playing = null; moved = true; }
     if (!hopped && !free && !reduced && !dragging && performance.now() - lastInput > 7000 && cur < 0.08) { hopped = true; hop = 1; }
@@ -99,6 +102,17 @@ export function createPull(sheet, opts = {}) {
     set: (v, instant = true) => setTarget(v, instant),
     onChange(fn) { listeners.add(fn); fn(free ? cur.slice() : cur); return () => listeners.delete(fn); },
     position: pos,
+    // End the pull: the spring leaves the sheet's frame loop and the canvas
+    // listeners go with it — an unmounted (or re-cut) pull must not keep the
+    // spring running against a detached sheet.
+    dispose() {
+      offFrame();
+      c.removeEventListener('pointerdown', onPointerDown);
+      c.removeEventListener('pointermove', onPointerMove);
+      c.removeEventListener('pointerup', onPointerUp);
+      c.removeEventListener('pointercancel', onPointerUp);
+      c.removeEventListener('keydown', onKeyDown);
+    },
     // the surveyor's mark: double ring, a dot, four ticks; the ticks lengthen while held
     draw(ctx, { r = 15, at = null } = {}) {
       const [x, y] = at || pos(), lift = Math.sin(hop * Math.PI) * 10, held = dragging ? 1 : 0;

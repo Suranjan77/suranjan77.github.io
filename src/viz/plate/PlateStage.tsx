@@ -11,6 +11,12 @@
  * frame wrapper (world transform, the pull's mark, the frame log) stays in one
  * place. Everything the scene registers runs through one scope, so
  * client-side navigation away disposes it all.
+ *
+ * Spaces: the pull owns 0..1 (pull.js clamps to it); the lesson owns integer
+ * step indices (DivineHost's contract, so scenes port cleanly). PlateStage
+ * converts at its boundary — onStep listeners always receive an index,
+ * setStep(n) takes an index, and the pull starts at (and follows) the lesson's
+ * step. Nothing outside this file mixes the two units.
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -25,7 +31,13 @@ type PlateSheet = Awaited<ReturnType<typeof createSheet>>;
 type PlatePull = ReturnType<typeof createPull>;
 type PlateLayout = PlateSheet["layout"];
 
-/** What the site hands a plate scene when it mounts (see PlateStage). */
+/**
+ * What the site hands a plate scene when it mounts (see PlateStage).
+ *
+ * Step space: `onStep` listeners always receive the lesson's step INDEX (the
+ * `DivineHost` contract) and `setStep(n)` takes an index — the pull itself owns
+ * 0..1, and PlateStage converts between the two spaces at its boundary.
+ */
 export interface PlateHost extends Omit<DivineHost, "caption"> {
   /** The kit's sheet: paper/ink/gl layers, the world layout, hook and ready. */
   readonly sheet: PlateSheet;
@@ -47,6 +59,11 @@ export interface PlateScene {
 }
 
 export type PlateMount = (host: PlateHost) => void | PlateScene;
+
+// The pull owns 0..1 (pull.js clamps); the lesson owns integer step indices.
+// Convert at PlateStage's boundary — these are the only two conversions.
+const toIndex = (state: number, stepCount: number) => Math.round(state * Math.max(0, stepCount - 1));
+const toState = (index: number, stepCount: number) => index / Math.max(1, stepCount - 1);
 
 const DATA = "/data/divine/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
@@ -124,6 +141,9 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
       // plate. Scenes that need another path re-cut it through host.pull.
       const pull = createPull(sheet, {
         label,
+        // A deep link lands on the lesson's step: the mark starts where the
+        // lesson already is.
+        init: toState(live.current.step, live.current.stepCount),
         path: (p: number) => {
           const [x0, , x1, y1] = sheet.layout.plate as unknown as [number, number, number, number];
           return [x0 + 120 + p * Math.max(240, x1 - x0 - 240), y1 - 90];
@@ -131,9 +151,10 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
         grab: 70,
       });
       pullRef.current = pull;
-      // The pull drives the lesson: every state the mark passes reports it.
-      // (The target, not the sprung value — the step is where the reader goes.)
-      pull.onChange(() => { for (const fn of listeners) fn(pull.target); });
+      // The pull drives the lesson: every state the mark passes reports it — as
+      // an index, the lesson's own unit (the target, not the sprung value: the
+      // step is where the reader goes).
+      pull.onChange(() => { for (const fn of listeners) fn(toIndex(pull.target, live.current.stepCount)); });
       sheet.hook({ set: (p: number) => { pull.set(p); sheet.invalidate(); }, get: () => pull.value });
       sheet.ready();
 
@@ -150,9 +171,9 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
         onStep(fn) {
           listeners.add(fn);
           scope.add(() => listeners.delete(fn));
-          fn(pull.value);
+          fn(live.current.step); // an index — the lesson's own unit
         },
-        setStep(n) { pull.set(n); live.current.setStep?.(n); },
+        setStep(n) { pull.set(toState(n, live.current.stepCount)); live.current.setStep?.(n); },
         report: (status) => live.current.report?.(status),
         describe: (text) => { if (!scope.disposed) setDesc(text); },
         canvasAttrs(attrs) { for (const [k, v] of Object.entries(attrs)) ink.setAttribute(k, v); },
@@ -199,6 +220,10 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
       scope.clearTimeout(safety);
       try { disposeScene?.(); } catch { /* ignore */ }
       scope.dispose();
+      // The kit owns the frame loop: end the pull's spring and the sheet's
+      // cycle, so an SPA-navigated-away plate page leaves nothing running.
+      pullRef.current?.dispose();
+      sheetRef.current?.stop();
       sceneRef.current = null;
       sheetRef.current = null;
       pullRef.current = null;
@@ -207,10 +232,10 @@ export default function PlateStage({ mount, label, description = "" }: { mount: 
     };
   }, [mount, label]);
 
-  // The lesson's step changed (Back/Next, dots): report it to the scene so the
-  // scene can move the pull to that state — the log and the pull are two views
-  // of one state.
+  // The lesson's step changed (Back/Next, dots): the pull is another view of the
+  // same state, so move it to the matching pull state — and report the index.
   useEffect(() => {
+    pullRef.current?.set(toState(step, live.current.stepCount));
     stepListeners.current.forEach((fn) => fn(step));
   }, [step]);
 

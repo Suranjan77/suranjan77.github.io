@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { LessonContext, type LessonContextValue } from "@/features/lesson/context";
-import PlateStage, { type PlateMount } from "./PlateStage";
+import PlateStage, { type PlateMount, type PlateHost } from "./PlateStage";
 
 // PlateStage navigates client-side like DivineCanvas does; the test never does.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
@@ -72,11 +72,12 @@ describe("PlateStage", () => {
     expect(markReady).toHaveBeenCalled();
   });
 
-  it("moves the pull to a state and reports that state to the lesson (sheet.hook ↔ onStep)", async () => {
+  it("reports the pull's state to the lesson as a step index (0.5 of 6 steps → 3)", async () => {
     const onStep = vi.fn();
     await render((host) => { host.onStep(onStep); host.ready(); }, "The cube turns inside-out");
     act(() => { (window as unknown as { sketch: Sketch }).sketch.set(0.5); });
-    expect(onStep).toHaveBeenLastCalledWith(0.5);
+    // The conversion is pinned: Math.round(0.5 × (6 − 1)) = Math.round(2.5) = 3.
+    expect(onStep).toHaveBeenLastCalledWith(3);
   });
 
   it("labels the ink canvas as a slider carrying the plate's name", async () => {
@@ -87,9 +88,40 @@ describe("PlateStage", () => {
   });
 
   it("operates the pull from the keyboard, with full parity (arrows step 0.04)", async () => {
+    let host: PlateHost | undefined;
     const onStep = vi.fn();
-    await render((host) => { host.onStep(onStep); host.ready(); }, "The cube turns inside-out");
+    await render((h) => { host = h; h.onStep(onStep); h.ready(); }, "The cube turns inside-out");
     document.getElementById("ink")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-    expect(onStep).toHaveBeenLastCalledWith(0.04);
+    // Parity lives in the pull's own space: one arrow steps the pull 0.04.
+    expect(host!.pull.target).toBeCloseTo(0.04, 10);
+    // The lesson sees the converted index: Math.round(0.04 × 5) = 0.
+    expect(onStep).toHaveBeenLastCalledWith(0);
+  });
+
+  it("moves the pull to the lesson's step: setStep(3) on a 6-step lesson parks the pull at 3/5", async () => {
+    let host: PlateHost | undefined;
+    await render((h) => { host = h; h.ready(); }, "The cube turns inside-out");
+    act(() => { host!.setStep(3); });
+    // The index is converted to a pull state before the pull ever sees it: 3/5.
+    expect((window as unknown as { sketch: Sketch }).sketch.p).toBeCloseTo(0.6, 10);
+  });
+
+  it("stops the frame loop on unmount — SPA navigation leaves no orphaned 60fps cycle", async () => {
+    let pending: FrameRequestCallback | null = null;
+    let lastCb: FrameRequestCallback | null = null;
+    let handle = 0;
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb: FrameRequestCallback) => {
+      lastCb = pending = cb;
+      return ++handle;
+    });
+    const caf = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => { pending = null; });
+    await render((host) => { host.ready(); }, "The cube turns inside-out");
+    expect(pending).not.toBeNull(); // the loop is alive, waiting for its next frame
+    act(() => { root.unmount(); });
+    expect(caf).toHaveBeenCalledTimes(1); // stop() cancelled the pending frame
+    expect(pending).toBeNull();
+    const calls = raf.mock.calls.length;
+    act(() => { lastCb?.(performance.now()); }); // a stale callback fires late anyway
+    expect(raf.mock.calls.length).toBe(calls); // …and reschedules nothing: the loop is dead
   });
 });

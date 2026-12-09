@@ -14,6 +14,8 @@
 // draw(ctx, t, layout) gets a context already in world units; t is the CUTTING CLOCK in seconds (restart() resets it;
 // it is 1e4, everything finished, under reduced motion and ?still). Return true while anything is still being cut or
 // moving; the loop then keeps drawing, otherwise it sleeps until sheet.invalidate().
+// stop() ends the sheet: cancels the frame loop and takes back the window listeners — call it on unmount, so an
+// SPA-navigated-away plate page leaves no orphaned 60fps cycle against a detached canvas.
 import { drawSheet, PAL } from './engine/plate.js';
 
 export { PAL };
@@ -60,17 +62,18 @@ export async function createSheet(opts = {}) {
   const cap = mk('cap', 'div', c => c.setAttribute('aria-live', 'polite'));
   const nogl = mk('nogl', 'div', n => { n.hidden = true; n.textContent = 'This plate needs WebGL 2. The explanation of the plate (press ?) still describes it.'; });
   if (codex) mk('codex', 'details', d => { d.innerHTML = `<summary>EXPLANATION OF THE PLATE</summary><div>${codex}</div>`; });
-  addEventListener('keydown', e => {
+  const onKey = e => {
     const cx = document.getElementById('codex'); if (!cx) return;
     if (e.key === '?') { e.preventDefault(); cx.open = !cx.open; }
     else if (e.key === 'Escape' && cx.open) cx.open = false;
-  });
+  };
+  addEventListener('keydown', onKey);
 
   await Promise.all(['600 40px "Bodoni Moda"', 'italic 400 40px "Bodoni Moda"', '400 40px "Pinyon Script"', 'italic 400 20px "EB Garamond"'].map(f => document.fonts.load(f).catch(() => {})));
 
   const pctx = paper.getContext('2d'), ctx = ink.getContext('2d');
   const layout = { W: 0, H: 0, portrait: false, plate: null, scale: 1, ox: 0, oy: 0, dpr: 1, cssW: 0, cssH: 0, mobile: false };
-  let clock0 = performance.now(), dirty = true, busy = false, built = false, readyFlag = false;
+  let clock0 = performance.now(), dirty = true, busy = false, built = false, readyFlag = false, stopped = false, handle = 0;
   const frameFns = new Set();
 
   function fit() {
@@ -109,15 +112,27 @@ export async function createSheet(opts = {}) {
       const h = { ready: readyFlag, set, get p() { return get(); } };
       window.sketch = h; return h;
     },
+    // End the sheet: cancel the pending frame, stop the loop and take back the
+    // window listeners. Without it an unmounted plate page (SPA navigation)
+    // keeps a 60fps cycle running against a detached canvas.
+    stop() {
+      stopped = true;
+      if (fast) clearTimeout(handle); else cancelAnimationFrame(handle);
+      clearTimeout(resizeT);
+      removeEventListener('keydown', onKey);
+      removeEventListener('resize', onResize);
+    },
   };
 
   async function rebuild() { await opts.build?.(layout, sheet); built = true; dirty = true; }
   fit(); await rebuild();
   let resizeT = 0;
-  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(async () => { const flipped = fit(); if (flipped) await rebuild(); opts.resize?.(layout, sheet); dirty = true; }, 60); });
+  const onResize = () => { clearTimeout(resizeT); resizeT = setTimeout(async () => { const flipped = fit(); if (flipped) await rebuild(); opts.resize?.(layout, sheet); dirty = true; }, 60); };
+  addEventListener('resize', onResize);
 
   let last = performance.now();
   function frame() {
+    if (stopped) return; // a callback queued before stop() fires late: reschedule nothing
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     let moving = false;
     for (const fn of frameFns) moving = fn(dt) || moving;
@@ -129,7 +144,7 @@ export async function createSheet(opts = {}) {
     }
     schedule();
   }
-  const schedule = () => fast ? setTimeout(frame, 16) : requestAnimationFrame(frame);
+  const schedule = () => { handle = fast ? setTimeout(frame, 16) : requestAnimationFrame(frame); };
   schedule();
   return sheet;
 }
