@@ -430,3 +430,33 @@ be reached at all.
 ## H. Order of work
 
 The order of work is in [next-steps.md](next-steps.md) §1.
+
+---
+
+## Report: 1.1–1.6 (9 Dec 2026)
+
+**Landed:** A1, A2, A3 (code), A4, B1–B6 (`checks.ts`, 12 tests), C, D1, D2, E1–E4, F1–F5, F7, F9, F10, the F4 burin options
+(`flipFacing`, `shadowGain`), and the finished Scene mount. The matrices page now uses a `PlateLesson` layout
+(`src/viz/plate-lessons.ts` selects it).
+
+**Self-check (all run on this branch):**
+- `npx vitest run`: 68 files, 1622 tests pass. `npx tsc --noEmit` and `npx eslint src`: clean (3 vendored-engine warnings).
+- `npm run build`: passes. To get there I renamed `reverse-sampling/scene.js` to `mount.js`: on Windows `./scene.js`
+  resolved to `Scene.tsx` (the casing clash listed under G3).
+- `e2e/plate.spec.ts` (new, 5 tests) passes against the static export: dragging the mark sets `?step=`; body ArrowRight
+  gives `?step=2`; the page scrolls to the footer and `body` scrolls after navigating away; one live region and one codex;
+  no horizontal overflow at 375 px.
+- Run with `CHROMIUM_PATH` pointing at system Chrome (the Playwright browser is not installed here).
+- Screenshots taken in the in-app browser: desktop at state I, phone (375 px) at states VI and V. All six states at
+  every size, and the reduced-motion pass, are not yet done.
+
+**Not done / needs a decision:**
+- **axe** is not in `devDependencies`, so E's "axe finds no violations" check is missing. Adding `@axe-core/playwright` is a
+  dependency decision for the user.
+- `e2e/smoke.spec.ts` "mounts its scene" and "fits a phone" fail on this Windows setup for every lesson (vectors too), from
+  404s on `__next.*.txt` prefetch files in the static server and a `networkidle` that never settles. Not caused by this work.
+- A3's own test (S swaps, Space doesn't; button swaps) is not written: it needs WebGL in the page. Checked by hand only on
+  the code path.
+- Visual review items for the user: the caption sits over the ruler labels at the foot of the figure; the turn buttons overlap
+  the lower-left of the figure; the `?` key scrolls to the codex instead of opening a panel.
+- Fonts (F8) and F6's `?p=` rule: `?p=` wins over `?step=` on load (documented in the kit README).

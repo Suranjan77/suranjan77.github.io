@@ -1,7 +1,7 @@
 "use client";
 
 import DivineStage from "@/viz/divine/DivineStage";
-import { mount } from "./scene.js";
+import { mount } from "./mount.js";
 
 export default function ReverseSamplingScene() {
   return (

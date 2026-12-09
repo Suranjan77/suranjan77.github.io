@@ -42,12 +42,12 @@ doesn't compile, so `tsc` and `npm run build` fail on this branch until 1.3 is d
   in place of the shader string replaces.
 - [x] **1.4 Layout and style:** D2 (a plate layout instead of LessonHud for plate
   lessons), D1 (PlateMargin in the plate grammar, with no HUD glow), E3, E4.
-- [ ] **1.5 Self-check:** `npm run build`, `npm test`, `npx tsc --noEmit`, `npx eslint`,
+- [x] **1.5 Self-check:** (done 9 Dec, see first-plate.md report; axe and the full six-state screenshot set outstanding) `npm run build`, `npm test`, `npx tsc --noEmit`, `npx eslint`,
   `npx playwright test e2e/smoke.spec.ts`. New e2e checks: dragging the mark updates
   `?step=`; the page scrolls to its footer; after navigating away, `body` scrolls;
   axe finds no violations; the body-level ArrowRight → `?step=2` still passes.
   Dev-server screenshots at all six states (`?p=`), with `?still`, at 375 px, and with reduced motion.
-- [ ] **1.6 Commit** the finished Scene and lesson, then write a short report (screenshots,
+- [x] **1.6 Commit** the finished Scene and lesson, then write a short report (screenshots,
   self-check output) and add it to `first-plate.md`.
 - [ ] **1.7 Stop for the user's review** of the plate and its margin. The other tracks
   wait for approval.

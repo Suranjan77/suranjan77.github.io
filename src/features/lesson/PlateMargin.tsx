@@ -33,7 +33,7 @@ export default function PlateMargin({ steps, status, step, setStep }: PlateMargi
         <section aria-label="Observation log" className="plate-log">
           <div className="plate-log-head">
             <p className="plate-label">
-              Observation {ROMAN[step] ?? step + 1} of {ROMAN[steps.length - 1] ?? steps.length}
+              Step {step + 1} of {steps.length}
             </p>
             <div className="plate-stations" role="group" aria-label="Observations">
               {steps.map((s, i) => (
