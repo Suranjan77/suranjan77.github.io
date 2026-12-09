@@ -14,7 +14,7 @@ import { LessonContext, type LessonContextValue } from "@/features/lesson/contex
 import type { LessonStep } from "@/content/curriculum";
 import PlateStage, { type PlateMount, type PlateHost } from "./PlateStage";
 
-// PlateStage navigates client-side like DivineCanvas does; the test never does.
+// PlateStage navigates client-side; the test never does.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 /** jsdom ships no 2D canvas context; the sheet needs one, so hand it a no-op context. */

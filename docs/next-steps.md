@@ -102,12 +102,10 @@ sketches and docs behind. Clean up in the order below, because some remnants are
   - Then delete `sketches/divine/` (including the git-ignored local data and reports).
 - [x] **`public/data/divine/` → `public/data/`** (done 9 Dec): rename it, and update `DATA` in
   `PlateStage.tsx:68` and any scene that hard-codes the path.
-- [ ] **`src/viz/divine/`** (DivineCanvas, DivineStage, host, kit): PlateStage
-  imports `createScope` from `divine/kit/scope.js` and the `DivineHost` type from
-  `divine/host.ts`. Move both into `src/viz/plate/` (rename the type `StageHost`), then
-  delete the folder once `diffusion/reverse-sampling` no longer uses it. It is the
-  only divine scene; it can stay on the field like the others until its track
-  converts, or be converted early. Also delete the `.divine-*` rules in `site.css`.
+- [x] **`src/viz/divine/`** (done 9 Dec): `createScope` and the host type (now
+  `StageHost`) moved into `src/viz/plate/`; the folder and the `.divine-*` rules are
+  deleted, because `diffusion/reverse-sampling` was converted early to Plate XXXII
+  ([plate-reverse-sampling.md](plate-reverse-sampling.md)).
 - [ ] **The particle field** (`src/features/field/`, `FieldProvider` in
   `src/app/(site)/layout.tsx:61`, `LessonHud`, `HudSceneLayout`, `viz/kit/controls`,
   `hooks`, `tokens`, and every lesson's `form.ts`) still drives **44 live lessons**.
@@ -154,5 +152,4 @@ These are the work packages in [plates-session-plan.md](plates-session-plan.md) 
   removing them fully would need a history rewrite.
 - **History rewrite** to drop about 100 MB of PoC screenshots and the PDFs: yes or no.
   (It is optional, and disruptive to any other clones.)
-- **`diffusion/reverse-sampling`:** convert it early, so `src/viz/divine/` can go now, or
-  leave it until the diffusion track.
+- ~~**`diffusion/reverse-sampling`:** convert it early~~ Done 9 Dec: Plate XXXII.

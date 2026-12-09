@@ -13,7 +13,7 @@
  * client-side navigation away disposes it all.
  *
  * Spaces: the pull owns 0..1 (pull.js clamps to it); the lesson owns integer
- * step indices (DivineHost's contract, so scenes port cleanly). PlateStage
+ * step indices (StageHost's contract, so scenes port cleanly). PlateStage
  * converts at its boundary — onStep listeners always receive an index,
  * setStep(n) takes an index, and the pull starts at (and follows) the lesson's
  * step. Nothing outside this file mixes the two units.
@@ -22,8 +22,8 @@ import { useRouter } from "next/navigation";
 import type { LessonStep } from "@/content/curriculum";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLesson } from "@/features/lesson/context";
-import type { DivineHost } from "@/viz/divine/host";
-import { createScope } from "@/viz/divine/kit/scope.js";
+import type { StageHost } from "./host";
+import { createScope } from "./scope.js";
 import { createPull } from "./pull.js";
 import { createSheet, isDebug } from "./sheet.js";
 import "./fonts.css";
@@ -36,10 +36,10 @@ type PlateLayout = PlateSheet["layout"];
  * What the site hands a plate scene when it mounts (see PlateStage).
  *
  * Step space: `onStep` listeners always receive the lesson's step INDEX (the
- * `DivineHost` contract) and `setStep(n)` takes an index — the pull itself owns
+ * `StageHost` contract) and `setStep(n)` takes an index — the pull itself owns
  * 0..1, and PlateStage converts between the two spaces at its boundary.
  */
-export interface PlateHost extends Omit<DivineHost, "caption"> {
+export interface PlateHost extends StageHost {
   /** The kit's sheet: paper/ink/gl layers, the world layout, hook and ready. */
   readonly sheet: PlateSheet;
   /** The pull — the reader's hand. Its value is the observation state. */

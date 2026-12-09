@@ -1,13 +1,11 @@
-import type { Scope } from "./kit/scope.js";
+import type { Scope } from "./scope.js";
 
-/** What the site hands a Divine scene when it mounts (see DivineStage). */
-export interface DivineHost {
+/** What PlateStage hands a scene when it mounts (PlateHost adds the sheet, the pull and the caption). */
+export interface StageHost {
   /** The scene's canvas; it fills the stage. */
   canvas: HTMLCanvasElement;
   /** A layer over the canvas for scene-made DOM (doors, links, hidden ranges). Children get pointer events; the layer itself does not. */
   overlay: HTMLDivElement;
-  /** The stage's polite caption line; pass it to createCaptions. */
-  caption: HTMLDivElement;
   /** Owns every frame, timer, listener and worker; disposed on unmount. */
   scope: Scope;
   reduced: boolean;
@@ -44,5 +42,3 @@ export interface DivineHost {
   fail(error: unknown): void;
 }
 
-/** A scene module: src/viz/<track>/<slug>/scene.js exports `mount`. */
-export type DivineMount = (host: DivineHost) => void | { dispose?(): void };

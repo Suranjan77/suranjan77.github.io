@@ -28,7 +28,7 @@ it with something the reader can touch.
 | --- | --- |
 | Curriculum | 46 lessons in 8 tracks, all live. |
 | Direction | **The Atlas of Plates** (since 2026-12-08): every page and every lesson is an engraved copperplate. See [plates-direction.md](plates-direction.md). |
-| Lessons | 44 still run on the particle field and its floating HUD; `reverse-sampling` runs on the divine kit; **matrices** is being rebuilt as the first plate (PL. XXII). See [first-plate.md](first-plate.md). |
+| Lessons | 44 still run on the particle field and its floating HUD; two are plates: **matrices** (PL. XXII, [first-plate.md](first-plate.md)) and **reverse sampling** (PL. XXXII, [plate-reverse-sampling.md](plate-reverse-sampling.md)). |
 | Site design | Still "Night Observatory" (dark). It is replaced by the plate site pages (P-site) after the first plate is approved. |
 | Branch | `redesign/atlas-of-plates`, not merged. |
 | Quiz | v1 built, frozen. |

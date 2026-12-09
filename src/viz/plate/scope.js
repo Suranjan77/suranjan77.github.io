@@ -1,4 +1,4 @@
-// Lifetime of one mounted Divine scene: every frame, timer, listener, worker and
+// Lifetime of one mounted plate: every frame, timer, listener, worker and
 // late async result goes through a scope, so unmounting (client-side navigation
 // between lessons) stops everything at once and nothing touches a dead context.
 
@@ -58,7 +58,3 @@ export function createScope() {
   return scope;
 }
 
-const scopes = new WeakMap();
-export const bindScope = (gl, scope) => scopes.set(gl, scope);
-/** The scope a GL context was created in (kit modules use it for their own timers). */
-export const scopeOf = (gl) => scopes.get(gl) || null;

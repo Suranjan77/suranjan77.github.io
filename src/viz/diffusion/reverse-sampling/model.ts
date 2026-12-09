@@ -1,92 +1,69 @@
 /**
- * Reverse sampling as a resumable run: thousands of particles start as
- * Gaussian noise and are carried, one sampler step at a time, to the data.
+ * Plate XXXII's model, pure: the grids the samplers walk, what the pull means
+ * at each station, and the step counts the reader can choose. The solver itself
+ * is `flow.js` (self-contained, so it runs in a worker); the window is `window.ts`.
  */
-import { createDataset, epsHat, nearestComponent, reverseStep, scoreAt, timeGrid, type Sampler, type Schedule } from "@/viz/kit/math/diffusion";
-import { createRng, type Rng } from "@/viz/kit/math/rng";
+export const N_GRAINS = 4000;
+export const M_DATA = 3000;
+/** The exact flow stops just short of t = 0, where the score of a finite data set is singular. */
+export const T_END = 0.002;
+export const ODE_STEPS = 72;
+/** The six stations of the pull; I–III are one continuous flow, IV–VI are samplers. */
+export const STATIONS = 6;
+/** The pull's value at station III (home). */
+export const HOME = 2 / (STATIONS - 1);
+export const STEP_COUNTS = [1, 2, 3, 5, 8, 13, 21, 34] as const;
+export type Sampler = "ddim" | "ddpm";
 
-export const data = createDataset();
-
-export interface Run {
-  n: number;
-  steps: number;
+export interface Setting {
+  count: number;
   sampler: Sampler;
-  schedule: Schedule;
-  grid: number[];
-  /** Interleaved (x, y). */
-  pos: Float32Array;
-  /** Steps taken so far (0 … steps). */
-  done: number;
-  rng: Rng;
-  /** Paths of a few tracked particles. */
-  trails: [number, number][][];
-  tracked: number[];
+}
+/** What each sampler station shows when the reader arrives. */
+export const DEFAULTS: readonly (Setting | null)[] = [null, null, null, { count: 1, sampler: "ddim" }, { count: 8, sampler: "ddim" }, { count: 34, sampler: "ddpm" }];
+
+/** The exact flow's grid: from t = 1 to T_END, finer near the data where the detail forms. */
+export function odeGrid(steps = ODE_STEPS): Float64Array {
+  return Float64Array.from({ length: steps + 1 }, (_, k) => T_END + (1 - T_END) * Math.pow(1 - k / steps, 2.2));
 }
 
-export function createRun(n: number, seed: number, schedule: Schedule, steps: number, sampler: Sampler, tracked: readonly number[] = []): Run {
-  const rng = createRng(seed);
-  const pos = new Float32Array(2 * n);
-  for (let k = 0; k < 2 * n; k++) pos[k] = rng.gaussian();
-  return {
-    n,
-    steps,
-    sampler,
-    schedule,
-    grid: timeGrid(steps),
-    pos,
-    done: 0,
-    rng: createRng(seed * 31 + 7),
-    tracked: [...tracked],
-    trails: tracked.map((i) => [[pos[2 * i], pos[2 * i + 1]]]),
-  };
+/** A sampler's grid of K steps from t = 1 to t = 0, uniform in t. */
+export function samplerGrid(K: number): Float64Array {
+  return Float64Array.from({ length: K + 1 }, (_, k) => 1 - k / K);
 }
 
-/** Advances the run by up to `count` steps. Returns true when finished. */
-export function advance(run: Run, count = 1): boolean {
-  const score: [number, number] = [0, 0];
-  const p: [number, number] = [0, 0];
-  for (let c = 0; c < count && run.done < run.steps; c++) {
-    const t = run.grid[run.done];
-    const s = run.grid[run.done + 1];
-    for (let i = 0; i < run.n; i++) {
-      p[0] = run.pos[2 * i];
-      p[1] = run.pos[2 * i + 1];
-      scoreAt(data.mixture, run.schedule, t, p[0], p[1], score);
-      reverseStep(p, epsHat(score, run.schedule, t), run.schedule, t, s, run.sampler, run.rng);
-      run.pos[2 * i] = p[0];
-      run.pos[2 * i + 1] = p[1];
-    }
-    run.done++;
-    run.tracked.forEach((i, k) => run.trails[k].push([run.pos[2 * i], run.pos[2 * i + 1]]));
+/**
+ * The noise level the pull reads on the flow between stations I (t = 1) and III (t = T_END).
+ * It falls fast at first: half way along the ruler (station II) the noise is down to t ≈ 0.06,
+ * where the window shows through the blur.
+ */
+export function noiseAt(p: number): number {
+  const u = Math.max(0, Math.min(1, p / HOME));
+  return T_END + (1 - T_END) * Math.pow(1 - u, 4);
+}
+
+/** Where t falls on a descending grid: the step k and the fraction f towards ts[k + 1]. */
+export function frameAt(ts: ArrayLike<number>, t: number): { k: number; f: number } {
+  const K = ts.length - 1;
+  const tc = Math.max(ts[K], Math.min(ts[0], t));
+  let lo = 0, hi = K;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (ts[m] >= tc) lo = m;
+    else hi = m;
   }
-  return run.done >= run.steps;
+  const d = ts[lo] - ts[lo + 1];
+  return { k: lo, f: d > 0 ? (ts[lo] - tc) / d : 0 };
 }
 
-/** The current noise level of a run. */
-export const currentTime = (run: Run) => run.grid[run.done];
+/** The station nearest the pull's value. */
+export const stationOf = (p: number) => Math.max(0, Math.min(STATIONS - 1, Math.round(p * (STATIONS - 1))));
 
-export interface Quality {
-  /** Fraction of particles within `radius` of some data component. */
-  onData: number;
-  /** Share of particles landing nearest each class. */
-  classShare: number[];
+/** One step count down (dir −1) or up (+1), held inside STEP_COUNTS. */
+export function nextCount(count: number, dir: -1 | 1): number {
+  const i = STEP_COUNTS.indexOf(count as (typeof STEP_COUNTS)[number]);
+  const at = i < 0 ? 0 : i;
+  return STEP_COUNTS[Math.max(0, Math.min(STEP_COUNTS.length - 1, at + dir))];
 }
 
-export function quality(pos: Float32Array, radius = 0.22): Quality {
-  const n = pos.length / 2;
-  let near = 0;
-  const share = data.classNames.map(() => 0);
-  for (let i = 0; i < n; i++) {
-    const { index, distance } = nearestComponent(data.mixture, pos[2 * i], pos[2 * i + 1]);
-    if (distance < radius) near++;
-    share[data.classOf[index]]++;
-  }
-  return { onData: near / n, classShare: share.map((s) => s / n) };
-}
-
-/** Each class's share of the data (component weights summed). */
-export function dataShare(): number[] {
-  const share = data.classNames.map(() => 0);
-  data.mixture.components.forEach((c, k) => (share[data.classOf[k]] += c.weight));
-  return share;
-}
+export const runKey = (s: Setting) => `${s.sampler}:${s.count}`;
