@@ -1,0 +1,8 @@
+/**
+ * Lessons drawn as copperplate plates: their pages use PlateLesson (a plate
+ * layout, one codex below), not LessonHud. Server-safe, like hud.ts. Grow this
+ * set as each lesson becomes a plate (next-steps.md §3).
+ */
+const plateLessons: ReadonlySet<string> = new Set(["matrices-as-transformations"]);
+
+export const isPlateLesson = (slug: string): boolean => plateLessons.has(slug);

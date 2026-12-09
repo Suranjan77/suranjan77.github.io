@@ -7,9 +7,11 @@ import { findLesson, getLesson, getTrack, lessonPath, liveLessons, trackPath, ty
 import { dependents } from "@/content/curriculum/graph";
 import LessonCodex from "@/features/lesson/LessonCodex";
 import LessonHud from "@/features/lesson/LessonHud";
+import PlateLesson from "@/features/lesson/PlateLesson";
 import LessonStage from "@/features/lesson/LessonStage";
 import { getAbsoluteUrl } from "@/lib/site";
 import { isHudLesson } from "@/viz/hud";
+import { isPlateLesson } from "@/viz/plate-lessons";
 import { Tex } from "@/viz/kit/Tex";
 
 export const dynamicParams = false;
@@ -87,12 +89,22 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
       <span>{String(lesson.order).padStart(2, "0")}</span>
     </nav>
   );
-  const hud = isHudLesson(lesson.slug);
+  const plate = isPlateLesson(lesson.slug);
+  const hud = isHudLesson(lesson.slug) || plate; // plates also skip the stacked article below
 
   return (
     <article data-track={lesson.track} className={hud ? "" : "mx-auto max-w-page px-4 pt-10 sm:px-6"}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      {hud ? (
+      {plate ? (
+        <PlateLesson
+          slug={lesson.slug}
+          title={lesson.title}
+          question={lesson.question}
+          breadcrumb={breadcrumb}
+          codex={<LessonCodex lesson={lesson} prerequisites={prerequisites} next={next} embed={embed} />}
+          steps={lesson.steps ?? []}
+        />
+      ) : hud ? (
         <LessonHud
           slug={lesson.slug}
           title={lesson.title}

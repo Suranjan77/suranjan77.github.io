@@ -24,16 +24,18 @@ export interface PlateMarginProps {
  * of one state, session plan §4.2), `steps` from the curriculum, `status` from
  * the scene's live state.
  */
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
 export default function PlateMargin({ steps, status, step, setStep }: PlateMarginProps) {
   return (
-    <aside aria-label="In the margin" className="plate-margin grid gap-6">
+    <aside aria-label="In the margin" className="plate-margin">
       {steps.length ? (
-        <section aria-label="Observation log" className="hud-panel grid gap-3 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="instrument-label">
-              Step {step + 1} of {steps.length}
+        <section aria-label="Observation log" className="plate-log">
+          <div className="plate-log-head">
+            <p className="plate-label">
+              Observation {ROMAN[step] ?? step + 1} of {ROMAN[steps.length - 1] ?? steps.length}
             </p>
-            <div className="flex gap-1" role="group" aria-label="Observations">
+            <div className="plate-stations" role="group" aria-label="Observations">
               {steps.map((s, i) => (
                 <button
                   key={s.title}
@@ -41,37 +43,35 @@ export default function PlateMargin({ steps, status, step, setStep }: PlateMargi
                   onClick={() => setStep(i)}
                   aria-label={`Observation ${i + 1}: ${s.title}`}
                   aria-current={i === step ? "step" : undefined}
-                  className={`h-1.5 rounded-pill transition-all ${i === step ? "w-5 bg-accent shadow-[0_0_8px_var(--accent-glow)]" : i < step ? "w-2.5 bg-ink-faint" : "w-2.5 bg-line-strong"}`}
-                />
+                  className="plate-station"
+                >
+                  {ROMAN[i] ?? i + 1}
+                </button>
               ))}
             </div>
           </div>
 
-          <ol className="grid gap-4">
+          <ol className="plate-observations">
             {steps.map((s, i) => (
-              <li key={s.title} aria-current={i === step ? "step" : undefined} className="grid gap-1.5">
-                <h3 className="font-display text-xl leading-tight text-ink">{s.title}</h3>
-                <p className="text-sm text-ink-muted text-pretty">{s.observe}</p>
-                {i === step ? (
-                  <p className={`flex gap-2 font-mono text-xs leading-relaxed ${status.met ? "text-accent" : "text-ink"}`}>
-                    <span aria-hidden="true">{status.met ? "✓" : "→"}</span>
-                    <span>
-                      {s.prompt}
-                      {status.met ? <span className="sr-only"> Done.</span> : null}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="font-mono text-xs leading-relaxed text-ink-faint">{s.prompt}</p>
-                )}
+              <li key={s.title} aria-current={i === step ? "step" : undefined} className="plate-observation">
+                <h3 className="plate-observation-title">{s.title}</h3>
+                <p className="plate-observation-body">{s.observe}</p>
+                <p className={`plate-challenge${i === step ? " is-current" : ""}${i === step && status.met ? " is-met" : ""}`}>
+                  <span aria-hidden="true">{i === step && status.met ? "✓" : "→"}</span>
+                  <span>
+                    {s.prompt}
+                    {i === step && status.met ? <span className="sr-only"> Done.</span> : null}
+                  </span>
+                </p>
               </li>
             ))}
           </ol>
 
-          <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => setStep(step - 1)} disabled={step === 0} className="hud-step-button">
+          <div className="plate-log-foot">
+            <button type="button" onClick={() => setStep(step - 1)} disabled={step === 0} className="plate-step-button">
               ← Back
             </button>
-            <button type="button" onClick={() => setStep(step + 1)} disabled={step === steps.length - 1} className="hud-step-button">
+            <button type="button" onClick={() => setStep(step + 1)} disabled={step === steps.length - 1} className="plate-step-button">
               Next →
             </button>
           </div>
@@ -79,11 +79,9 @@ export default function PlateMargin({ steps, status, step, setStep }: PlateMargi
       ) : null}
 
       {status.notes.length ? (
-        <section aria-label="Live notes" className="plate-marginalia grid gap-2" style={{ fontFamily: '"Pinyon Script", cursive' }}>
+        <section aria-label="Live notes" aria-live="polite" className="plate-marginalia" style={{ fontFamily: '"Pinyon Script", cursive' }}>
           {status.notes.map((note) => (
-            <p key={note} className="text-lg leading-snug text-ink-muted">
-              {note}
-            </p>
+            <p key={note}>{note}</p>
           ))}
         </section>
       ) : null}

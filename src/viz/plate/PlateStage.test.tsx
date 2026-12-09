@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { LessonContext, type LessonContextValue } from "@/features/lesson/context";
+import type { LessonStep } from "@/content/curriculum";
 import PlateStage, { type PlateMount, type PlateHost } from "./PlateStage";
 
 // PlateStage navigates client-side like DivineCanvas does; the test never does.
@@ -57,7 +58,7 @@ describe("PlateStage", () => {
   });
 
   const lessonValue = (lesson?: Partial<LessonContextValue>): LessonContextValue => ({ slug: "plate-test", step: 0, stepCount: 6, setStep: () => {}, markReady, report: () => {}, ...lesson });
-  async function render(mount: PlateMount, label: string, lesson?: Partial<LessonContextValue>, props?: { steps?: { title: string; prompt: string; claim?: string }[] }) {
+  async function render(mount: PlateMount, label: string, lesson?: Partial<LessonContextValue>, props?: { steps?: LessonStep[] }) {
     await act(async () => {
       root.render(
         <LessonContext.Provider value={lessonValue(lesson)}>
@@ -169,13 +170,13 @@ describe("PlateStage", () => {
   });
 
   it("E2: the slider carries aria-valuetext naming the observation", async () => {
-    await render((host) => { host.ready(); }, "The cube turns inside-out", { step: 2 }, { steps: ["A", "B", "Volume is the determinant", "D", "E", "F"].map((title) => ({ title, prompt: "p " + title, claim: "c " + title })) });
+    await render((host) => { host.ready(); }, "The cube turns inside-out", { step: 2 }, { steps: ["A", "B", "Volume is the determinant", "D", "E", "F"].map((title) => ({ title, prompt: "p " + title, observe: "o", claim: "c " + title })) });
     expect(document.querySelector<HTMLElement>('[data-layer="ink"]')!.getAttribute("aria-valuetext")).toBe("Observation 3 of 6: Volume is the determinant");
   });
 
   // --- C: caption = the step's prompt, description = its claim, one source --------------------------
   it("C: the caption is the step's prompt and the description is its claim", async () => {
-    const steps = [0, 1, 2, 3, 4, 5].map((i) => ({ title: "T" + i, prompt: "Prompt " + i, claim: "Claim " + i }));
+    const steps = [0, 1, 2, 3, 4, 5].map((i) => ({ title: "T" + i, prompt: "Prompt " + i, observe: "o", claim: "Claim " + i }));
     await render((host) => { host.ready(); }, "x", { step: 1 }, { steps });
     expect(document.querySelector('[data-layer="cap"]')!.textContent).toBe("Prompt 1");
     expect(document.querySelector("figcaption")!.textContent).toBe("Claim 1");

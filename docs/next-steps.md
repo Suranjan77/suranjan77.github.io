@@ -37,10 +37,10 @@ doesn't compile, so `tsc` and `npm run build` fail on this branch until 1.3 is d
   whole matrices lesson object for the cube. Then apply §C: the caption is the
   step's `prompt`, the description is its `claim`, there is one server-rendered codex,
   and `STATES[].cap`, `STATE_DESC`, `host.codex` and PlateMargin's claims section go.
-- [ ] **1.3 Finish the Scene mount** (first-plate.md §0.7): the draw loop, `checkMet`
+- [x] **1.3 Finish the Scene mount** (done 9 Dec; visual check pending in 1.5) (first-plate.md §0.7): the draw loop, `checkMet`
   as specified in §B (tested), the keyboard and touch turn (B3), and F4's burin options
   in place of the shader string replaces.
-- [ ] **1.4 Layout and style:** D2 (a plate layout instead of LessonHud for plate
+- [x] **1.4 Layout and style:** D2 (a plate layout instead of LessonHud for plate
   lessons), D1 (PlateMargin in the plate grammar, with no HUD glow), E3, E4.
 - [ ] **1.5 Self-check:** `npm run build`, `npm test`, `npx tsc --noEmit`, `npx eslint`,
   `npx playwright test e2e/smoke.spec.ts`. New e2e checks: dragging the mark updates

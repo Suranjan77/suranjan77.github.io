@@ -150,6 +150,14 @@ void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); float k=uRef/max(-mv.z,
 void main(){ clipView(); vec2 q=gl_PointCoord*2.-1.; float r=length(q); float cov=clamp((1.0-r)*gl_PointSize*0.5,0.0,1.0)*vA; if(cov<=0.0) discard; gl_FragColor=vec4(mix(vec3(1.0),uInk,cov),1.0); }`,
 });
 
+// Patch a material's facing test; a silent no-op (the source moved) must fail loudly.
+function patchFacing(src, flip) {
+  if (!flip) return src;
+  const out = src.replace('if(!gl_FrontFacing) N=-N;', 'if(gl_FrontFacing) N=-N;');
+  if (out === src) throw new Error('burin3d: flipFacing patch target not found in the material shader');
+  return out;
+}
+
 export function createBurin(sheet, { antialias = false } = {}) {
   const canvas = sheet.glCanvas;
   let renderer;
@@ -227,6 +235,7 @@ export function createBurin(sheet, { antialias = false } = {}) {
     // a figure on the plate: camera + plate-world rect [x, y, w, h]; circle: true clips it to a roundel
     view(camera, rect, { circle = false, clear = true } = {}) { const v = { camera, rect, circle, clear, hidden: false }; views.push(v); return v; },
     views,
+    // o.flipFacing: light the BACK faces (a solid turned inside out is seen from behind). Throws if the shader source changed.
     material(o = {}) {
       const mode = o.glsl ? 'glsl' : o.uv ? 'uv' : 'planes';
       const pl = o.planes || [[1, 0.35, 0.1], [0.1, 1, -0.45], [-0.6, 0.3, 1]];
@@ -243,7 +252,7 @@ export function createBurin(sheet, { antialias = false } = {}) {
           uSeed: { value: o.seed ?? 1 }, uLines: { value: o.lines ?? 3 },
           ...(o.uniforms || {}),
         },
-        vertexShader: VERT, fragmentShader: fragment({ mode, glsl: o.glsl, toneGLSL: o.toneGLSL }),
+        vertexShader: VERT, fragmentShader: patchFacing(fragment({ mode, glsl: o.glsl, toneGLSL: o.toneGLSL }), o.flipFacing),
         side: o.side ?? THREE.FrontSide,
       });
       m.setWash = (hex, a) => { if (hex) m.uniforms.uWash.value.set(hex); m.uniforms.uWashA.value = a ?? m.uniforms.uWashA.value; };
@@ -253,13 +262,13 @@ export function createBurin(sheet, { antialias = false } = {}) {
       const rt = new THREE.WebGLRenderTarget(res, res); rt.depthTexture = new THREE.DepthTexture(res, res); rt.depthTexture.type = THREE.UnsignedIntType;
       shadow = { center, radius, rt, cam: new THREE.OrthographicCamera() }; return shadow;
     },
-    // a ground plane that shows only the cast shadow, as one or two families of hatching
+    // a ground plane that shows only the cast shadow, as one or two families of hatching (o.shadowGain: its darkness, default 0.75)
     catcher(sizeXZ = 6, y = 0, o = {}) {
       const g = new THREE.PlaneGeometry(sizeXZ, sizeXZ); g.rotateX(-Math.PI / 2);
       const m = burin.material({ planes: o.planes || [[1, 0, 0.35], [0.3, 0, -1], [1, 0, 1]], period: o.period ?? 0.045, tone: { bias: -0.04, gain: 0 }, lines: 2, wMax: o.wMax ?? 1.3,
         toneGLSL: 'float toneAdd(vec3 p, vec2 uv){ return 0.0; }' });
       // tone on the catcher = shadow only
-      m.fragmentShader = m.fragmentShader.replace('float lam=max(dot(N,normalize(uLightV)),0.0)*shadowAt(vWorld);', 'float lam=1.0; float sh=1.0-shadowAt(vWorld);').replace('float tone=clamp(uTone.x + uTone.y*(1.0-lam) + toneAdd(vObj,vUv), 0.0, 1.0);', 'float tone=clamp(sh*0.75*smoothstep(1.0,0.55,length(vUv-0.5)*2.0), 0.0, 1.0);');
+      m.fragmentShader = m.fragmentShader.replace('float lam=max(dot(N,normalize(uLightV)),0.0)*shadowAt(vWorld);', 'float lam=1.0; float sh=1.0-shadowAt(vWorld);').replace('float tone=clamp(uTone.x + uTone.y*(1.0-lam) + toneAdd(vObj,vUv), 0.0, 1.0);', 'float tone=clamp(sh*' + (o.shadowGain ?? 0.75).toFixed(3) + '*smoothstep(1.0,0.55,length(vUv-0.5)*2.0), 0.0, 1.0);');
       const mesh = new THREE.Mesh(g, m); mesh.position.y = y; mesh.userData.noShadow = true; mesh.userData.noEdge = true;
       scene.add(mesh); return mesh;
     },

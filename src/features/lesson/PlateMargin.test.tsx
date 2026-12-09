@@ -84,21 +84,21 @@ describe("PlateMargin", () => {
 
     // Back steps one observation back — and is disabled at the first observation.
     render({ met: false, notes: [] }, 1);
-    const [back] = container.querySelectorAll<HTMLButtonElement>(".hud-step-button");
+    const [back] = container.querySelectorAll<HTMLButtonElement>(".plate-step-button");
     expect(back.disabled).toBe(false);
     act(() => { back.click(); });
     expect(setStep).toHaveBeenLastCalledWith(0);
     render({ met: false, notes: [] }, 0);
-    expect(container.querySelectorAll<HTMLButtonElement>(".hud-step-button")[0].disabled).toBe(true);
+    expect(container.querySelectorAll<HTMLButtonElement>(".plate-step-button")[0].disabled).toBe(true);
 
     // Next steps one observation forward — and is disabled at the last observation.
     render({ met: false, notes: [] }, 0);
-    const next = container.querySelectorAll<HTMLButtonElement>(".hud-step-button")[1];
+    const next = container.querySelectorAll<HTMLButtonElement>(".plate-step-button")[1];
     expect(next.disabled).toBe(false);
     act(() => { next.click(); });
     expect(setStep).toHaveBeenLastCalledWith(1);
     render({ met: false, notes: [] }, steps.length - 1);
-    expect(container.querySelectorAll<HTMLButtonElement>(".hud-step-button")[1].disabled).toBe(true);
+    expect(container.querySelectorAll<HTMLButtonElement>(".plate-step-button")[1].disabled).toBe(true);
   });
 
   it("writes the live note as script marginalia", () => {
@@ -115,5 +115,16 @@ describe("PlateMargin", () => {
     expect(html).not.toContain(steps[0].claim);
     expect(html).toContain(steps[0].title);
     expect(html).toContain(notes[0]);
+  });
+
+  it("D1: wears the plate grammar — no HUD, glow, blur or radius classes", () => {
+    const html = renderToStaticMarkup(<PlateMargin steps={steps} status={{ met: true, notes }} step={0} setStep={() => {}} />);
+    expect(html).not.toMatch(/hud-|accent-glow|rounded-|backdrop|shadow-/);
+  });
+
+  it("E3: the live notes are announced politely, and nothing else in the margin is live", () => {
+    render({ met: true, notes });
+    expect(container.querySelector('[aria-label="Live notes"]')!.getAttribute("aria-live")).toBe("polite");
+    expect(container.querySelectorAll("[aria-live]").length).toBe(1);
   });
 });
