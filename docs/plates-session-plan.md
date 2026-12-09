@@ -1,5 +1,10 @@
 # The Atlas of Plates: session plan
 
+> **Status, 9 Dec 2026.** P-kit, P-stage and P-teach (§9 items 1–3) are built;
+> P-linear-algebra (matrices) is in progress. Its state and review findings are in
+> [first-plate.md](first-plate.md), and the order of work is in [next-steps.md](next-steps.md).
+> §5's open choice is settled: `claim` on `LessonStep`, with no `teaching.ts`.
+
 8 December 2026. This is the plan of work `docs/plates-direction.md` defers to
 (§ Credit, line 4: "The plan of work is in the session plan"). It does two
 things: it applies the copperplate direction to the main site, and it specifies
@@ -54,7 +59,7 @@ becomes **one plate**:
 
 One artifact teaches. The lesson page adds only the surrounding prose and
 navigation; the plate carries the observation, the challenge and the codex —
-the bar `docs/worlds-plan.md` §6–§7 set and the plates plan never carried
+the bar `docs/archive/worlds-plan.md` §6–§7 set and the plates plan never carried
 forward.
 
 ## 3. Architecture: React mount (decided)
@@ -113,7 +118,7 @@ The challenge is stated **in the caption** — the plate's reactive single line
 reaches state *k*, the caption poses the checkable claim: *"Find the state
 where det A changes sign — the cube is inside-out."* The log marks it met
 (`status.met`, the ✓) when the scene confirms the reader did it. This is the
-"stated, checkable claim in one caption" of `worlds-plan.md` §6, now per
+"stated, checkable claim in one caption" of `archive/worlds-plan.md` §6, now per
 observation instead of once per chapter.
 
 ### 4.4 Live notes (script marginalia)
@@ -132,7 +137,7 @@ not repeat.
 `sheet.js`'s codex (`?` key, `sheet.js:62-67`) carries the claim, the exact
 maths and the honesty tag (**exact / analogue / plain**). It must **restate
 every claim drawn into the canvas** (roundel equations, script notes) — the
-text alternative `worlds-plan.md` §6 requires. The React `LessonCodex`
+text alternative `archive/worlds-plan.md` §6 requires. The React `LessonCodex`
 (summary, KaTeX equations, In AI, What this picture simplifies, Further
 reading, Builds on / Leads to) merges into it: the plate page renders one
 codex, server-side so search and no-JS readers get it.
@@ -225,7 +230,7 @@ per-lesson decision.
 
 - **Teaching content lives in the lesson `.ts` files** — `LessonStep` is
   extended (challenge + live-note triggers); no separate `teaching.ts` modules.
-- **No sound** — the no-sound decision stands; `worlds-plan.md` §8.1 is closed.
+- **No sound** — the no-sound decision stands; `archive/worlds-plan.md` §8.1 is closed.
 - **The missing hero reports are struck** — HF, HM, HL, HA reports are not
   written; the four heroes stay proof-of-concept references for their tracks.
 - **`spike-glove.html` is struck** — removed from `heroes.md` and the plan;
