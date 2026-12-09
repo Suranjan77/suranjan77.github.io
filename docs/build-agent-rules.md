@@ -46,7 +46,7 @@ NOTES: <anything the lead must know, or "none">
 ## The check tool
 
 ```
-node sketches/divine/tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<name> --p=0.5
+node tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<name> --p=0.5
 ```
 
 It opens the page in a browser, waits for `window.sketch.ready`, saves a PNG,

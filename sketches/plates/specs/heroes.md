@@ -332,5 +332,5 @@ read them and paste the text in (no build step).
 
 **Acceptance:** screenshot each page at 1280×800 (full page) and 375×812 with
 Playwright (write a tiny script in `sketches/plates/site/shot-site.mjs` that
-reuses `sketches/divine/tools/serve.mjs`); every item of the anti-slop
+reuses `tools/serve.mjs`); every item of the anti-slop
 checklist holds; it reads as a book, not a web app.

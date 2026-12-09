@@ -1,6 +1,6 @@
 // Screenshots of the site mock, and the one-off paper tile.
 //   node sketches/plates/site/shot-site.mjs [--paper] [--pages=home,list,part,lesson] [--settle=ms]
-// Serves the repository with sketches/divine/tools/serve.mjs, opens each page in headless Chrome (Edge as fallback) and writes
+// Serves the repository with tools/serve.mjs, opens each page in headless Chrome (Edge as fallback) and writes
 //   sketches/plates/reports/shots/HS-<page>.png        1280x800, full page
 //   sketches/plates/reports/shots/HS-<page>-phone.png  375x812 (device scale 2), full page
 // --paper (also run when site/paper.png is missing) generates the seamless 768px laid-paper tile site/paper.png.
@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { serve, ROOT } from '../../divine/tools/serve.mjs';
+import { serve, ROOT } from '../../../tools/serve.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const opt = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split(/=(.*)/s); return [k, v ?? true]; }));

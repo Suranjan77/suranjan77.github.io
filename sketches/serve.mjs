@@ -27,4 +27,4 @@ createServer((req, res) => {
   }
   res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
   createReadStream(file).pipe(res);
-}).listen(port, () => console.log(`Sketches on http://localhost:${port}/light/`));
+}).listen(port, () => console.log(`Sketches on http://localhost:${port}/plates/`));

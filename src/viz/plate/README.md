@@ -93,9 +93,9 @@ crowds the lines with the surface (conserved ink).
 ## Self-check
 
 ```
-node sketches/divine/tools/shot.mjs src/viz/plate/test3d.html <out-dir>/<id> --p=0.5
-node sketches/divine/tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<id> --p=0,0.5,1
-node sketches/divine/tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<id>-phone --p=0,0.5,1 --mobile
+node tools/shot.mjs src/viz/plate/test3d.html <out-dir>/<id> --p=0.5
+node tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<id> --p=0,0.5,1
+node tools/shot.mjs sketches/plates/<page>.html sketches/plates/reports/shots/<id>-phone --p=0,0.5,1 --mobile
 ```
 
 The first line is the kit's own smoke test (the 3D specimen must engrave with a

@@ -92,7 +92,7 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 
 ### 2.2 Blocked until something moves out
 
-- [ ] **`sketches/divine/`** (149 files, 15 MB tracked; plus about 1 GB of untracked local
+- [x] **`sketches/divine/`** (done 9 Dec: the shot tools are in `tools/`, the data scripts in `scripts/data/` and they now write straight to `public/data/divine/`; the git-ignored `.venv` and `.cache` moved with them, and the folder is deleted) (149 files, 15 MB tracked; plus about 1 GB of untracked local
   reports): the Refocus worlds are superseded, but three things in it are still used:
   - `tools/shot.mjs`, `tools/serve.mjs`, `tools/diff.mjs`: the self-check harness
     (used by `src/viz/plate/README.md` and `docs/build-agent-rules.md`). Move them to `tools/`
