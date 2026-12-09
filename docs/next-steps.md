@@ -64,7 +64,7 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 
 - [x] **Delete `sketches/light/`** (done 9 Dec) (5 files). These are the instruments-of-light sketches,
   superseded. Only archived docs link to them.
-- [ ] **Delete `sketches/plates/kit/`** (19 files, 2.2 MB), the copy left behind
+- [x] **Delete `sketches/plates/kit/`** (done 9 Dec: heroes and site mock repointed; hero shots identical before and after, MAD 0) (19 files, 2.2 MB), the copy left behind
   when the kit moved to `src/viz/plate/`. It has already drifted (`sheet.js`,
   `pull.js`, `burin3d.js`, `README.md`, `test3d.html` differ). First repoint the
   four heroes and the site mock from `./kit/` to `../../src/viz/plate/` (and

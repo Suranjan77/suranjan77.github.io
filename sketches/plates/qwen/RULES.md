@@ -8,7 +8,7 @@ You are given ONE task file. Do exactly that task and nothing else.
 1. Edit ONLY the files the task names under "Files you may edit". Never create
    other files except your report.
 2. Never run git. Never install packages. Never download anything.
-3. Never edit anything in `sketches/plates/kit/` unless the task names the file.
+3. Never edit anything in `src/viz/plate/` (the kit) unless the task names the file.
 4. Make the smallest change that does the task. Do not reformat, rename or
    "tidy" code the task did not ask about.
 5. Before you change code, read the lines around it with the read tool. Use

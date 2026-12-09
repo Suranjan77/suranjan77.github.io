@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Descent: three ways down the same mountain</title>
-<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="../../src/viz/plate/fonts.css">
 <script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
 </head><body>
 <script type="module">
 // Plate XVIII, calculus: THE DESCENT. A loss surface (Rosenbrock's valley) as an engraved block, its plan with
 // hachures (the exact steepest-descent field), and a section along the route of one of three optimisers.
-import { createSheet, PIGMENT, ROMAN } from './kit/sheet.js';
-import { createBurin, THREE } from './kit/burin3d.js';
-import { createPull } from './kit/pull.js';
-import { B, engraveText, writeScript, Wash, borderInk, PAL } from './kit/engine/index.js';
+import { createSheet, PIGMENT, ROMAN } from '../../src/viz/plate/sheet.js';
+import { createBurin, THREE } from '../../src/viz/plate/burin3d.js';
+import { createPull } from '../../src/viz/plate/pull.js';
+import { B, engraveText, writeScript, Wash, borderInk, PAL } from '../../src/viz/plate/engine/index.js';
 
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const BENCH = new URLSearchParams(location.search).has('bench');

@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Plate XLI. Self-attention</title><link rel="stylesheet" href="kit/fonts.css">
+<title>Plate XLI. Self-attention</title><link rel="stylesheet" href="../../src/viz/plate/fonts.css">
 </head><body><script type="module">
 // Plate XLI, PART VII (language models): SELF-ATTENTION. Real attention weights of GPT-2 small.
 // Measure = ink: every arc from the asking word to an earlier word is a band whose hatch families, line weight and
 // width follow the softmax weight. One ultramarine wash, on the word that is looked at hardest.
-import { createSheet, PIGMENT } from './kit/sheet.js';
-import { createPull } from './kit/pull.js';
-import { B, Wash, engraveText, writeScript, roundelFrame, borderInk, measure, PAL } from './kit/engine/index.js';
+import { createSheet, PIGMENT } from '../../src/viz/plate/sheet.js';
+import { createPull } from '../../src/viz/plate/pull.js';
+import { B, Wash, engraveText, writeScript, roundelFrame, borderInk, measure, PAL } from '../../src/viz/plate/engine/index.js';
 
 const DATA = await (await fetch('/public/data/divine/gpt2-attention.json')).json();
 const SENT = DATA.sentences;

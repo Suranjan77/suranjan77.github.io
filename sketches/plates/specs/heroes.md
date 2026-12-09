@@ -4,8 +4,8 @@ Four plates and a site mock, built to judge the Atlas of Plates direction
 before anything goes into the site. Each is a package for one agent.
 
 **Before you start, read:** `docs/plates-direction.md` (the bar, the grammar,
-the anti-slop checklist), `sketches/plates/kit/README.md` (the kit), the
-header of `sketches/plates/kit/burin3d.js` if your piece is 3D, and look at
+the anti-slop checklist), `src/viz/plate/README.md` (the kit), the
+header of `src/viz/plate/burin3d.js` if your piece is 3D, and look at
 `C:/Users/suran/lemo-opuscar/styles/engraving/demo/stills/styleframe.jpg` (the
 finish to match) and `sketches/plates/reports/shots/test3d-p1.png` (what the 3D
 burin does today).
@@ -14,7 +14,7 @@ burin does today).
 
 1. **Your files only.** Write only the files your package names, your report
    `sketches/plates/reports/<ID>.md`, and PNGs in `sketches/plates/reports/shots/`.
-   Never edit `sketches/plates/kit/`, `src/`, `docs/`, another package's files,
+   Never edit `src/`, `docs/`, another package's files,
    or anything else. If the kit lacks something, add it inside your own page; if
    the kit is wrong, say so in your report with the fix you would make.
 2. **No git, no installs, no downloads.** Node, the repo's dev dependencies,

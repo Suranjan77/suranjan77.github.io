@@ -1,5 +1,5 @@
 /* The Atlas of Plates: the site as a bound book. One sheet of laid paper, one ink, rules and hairlines.
-   No shadows, glows, gradients, rounded corners, sans or monospace. Fonts from ../kit/fonts.css. */
+   No shadows, glows, gradients, rounded corners, sans or monospace. Fonts from src/viz/plate/fonts.css. */
 
 :root {
   --paper: #f1e8d2;

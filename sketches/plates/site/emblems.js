@@ -1,6 +1,6 @@
 // emblems.js: one small engraved emblem per track, drawn with the kit's engine into <canvas data-emblem data-track>.
 // Wash first (track pigment, laid a little off register and spilling past the line), then the burin on top.
-import { B, engraveShape } from '../kit/engine/index.js';
+import { B, engraveShape } from '../../../src/viz/plate/engine/index.js';
 
 const PIGMENT = {
   probability: '#c8912e', 'linear-algebra': '#b4505a', calculus: '#6f8a3a', 'classical-ml': '#c4512f',

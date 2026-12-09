@@ -8,7 +8,7 @@ plan; this file is the direction every page and every plate is judged against.
 [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) by Lemomo (LemoLab).
 Its style text is CC BY-NC 4.0, so it is not copied here: this file is our own
 description. Its drawing engine is MIT and is vendored, with its licence, in
-`sketches/plates/kit/engine/` (later `src/viz/plate/engine/`). Fonts: Bodoni Moda
+`src/viz/plate/engine/` (first vendored in `sketches/plates/kit/`, since deleted). Fonts: Bodoni Moda
 and Pinyon Script, SIL OFL 1.1.
 
 ## 1. The idea
