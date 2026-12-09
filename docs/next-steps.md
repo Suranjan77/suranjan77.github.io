@@ -82,10 +82,10 @@ sketches and docs behind. Clean up in the order below, because some remnants are
   `svg`, `scale` and `useUrlState` have no importers outside the kit. Confirm with
   `npx knip` (or by deleting them and running `tsc` and the tests), then delete them and
   their tests.
-- [ ] **`CONTRIBUTING.md`** step 3 says scenes are "built on `SceneLayout`". Rewrite
+- [x] **`CONTRIBUTING.md`** (done 9 Dec) step 3 says scenes are "built on `SceneLayout`". Rewrite
   the "add a lesson" steps for plates (PlateStage + PlateMargin + lesson `claim`s),
   and point to this file.
-- [ ] **`docs/.claude/launch.json`** is a stray preview config (it runs `npm --prefix ..`).
+- [x] **`docs/.claude/launch.json`** (done 9 Dec: moved to the root `.claude/launch.json`) is a stray preview config (it runs `npm --prefix ..`).
   Move it to the root `.claude/launch.json` if it is still used; otherwise delete it.
 - [ ] **`.superpowers/`** (the SDD ledger for the first plate) is local and untracked.
   Its rulings are now in `first-plate.md`, so it can be deleted locally.

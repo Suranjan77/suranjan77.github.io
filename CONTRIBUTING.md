@@ -12,15 +12,22 @@ Building one means turning it live:
 2. **Tests.** Add `model.test.ts` next to it. Test known answers (a textbook
    value, a closed form) and properties: softmax sums to one, a gradient
    matches finite differences, a sampler's histogram matches its density.
-3. **Scene.** Add `Scene.tsx` as a client component built on `SceneLayout`.
-   Use `Handle` for anything draggable, the kit controls, `useUrlState` for
-   settings worth sharing, and `useLesson().step` to respond to the lesson's
-   steps. Colours come from tokens only: CSS variables in SVG, `readPalette`
-   in canvas.
-4. **Register** the scene in `src/viz/registry.tsx`.
+3. **Scene.** Lessons are being redrawn as engraved plates ([docs/next-steps.md](docs/next-steps.md)
+   §3; the matrices lesson is the reference). Add `Scene.tsx` as a client component that renders
+   `<PlateStage mount={…} label={…} steps={…} />` from `@/viz/plate/PlateStage` and
+   `<PlateMargin …/>` from `@/features/lesson/PlateMargin`. The mount draws the plate with the kit in
+   `src/viz/plate/` (read its README): the pull along the ruler is the step control, so don't add
+   a separate step UI. Teaching checks go in a pure, tested `checks.ts`. Lessons not yet converted
+   still use the particle field (`HudSceneLayout`); don't start new work on it.
+4. **Register** the scene in `src/viz/registry.tsx`, and add the slug to `src/viz/plate-lessons.ts`
+   so its page uses the plate layout.
 5. **Content.** In `src/content/curriculum/lessons/<track>.ts`, set
    `status: "live"` and fill in `maths` (TeX, rendered at build time),
-   `steps`, `assumptions` and `references`.
+   `steps` (each with its `prompt`, the caption's challenge, and its `claim`, what the codex
+   states), `assumptions` and `references`. Write the text once there: the caption, the margin
+   and the codex all read it.
+6. **Check on desktop.** This version is desktop first: screenshot every state at desktop widths
+   with `?step=N&still`. Phones and tablets come in the next version.
 
 `npm run test` fails if a live lesson is missing its model, test, scene,
 registry entry or content.
@@ -35,7 +42,7 @@ registry entry or content.
   words.
 - **Reduced motion.** Nothing animates on its own. Animations become steps
   you trigger, and the end state is still reachable.
-- **Phones.** Works at 360px wide, with no hover needed. `touch-action: none`
+- **Phones (next version; this version is desktop first).** Works at 360px wide, with no hover needed. `touch-action: none`
   is set on the stage only.
 - **Performance.** No allocation in frame loops. Loops pause off screen and in
   hidden tabs. If an animation drives a readout, finish it instantly when its
