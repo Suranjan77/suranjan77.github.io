@@ -78,7 +78,7 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 - [ ] **Prune `sketches/plates/qwen/`**: tasks 01–04 and their reports are done. Keep
   `RULES.md` (the working rules for the local build agent), and move it to
   `docs/build-agent-rules.md` if it is meant to cover `src/` work too.
-- [ ] **Dead modules in `src/viz/kit/`**: `SceneLayout`, `instrument`, `plane`, `field`,
+- [x] **Dead modules in `src/viz/kit/`** (done 9 Dec: `SceneLayout`, `instrument`, `plane`, `field`, `svg`, `useUrlState` deleted; `scale` kept, `controls.tsx` imports it): `SceneLayout`, `instrument`, `plane`, `field`,
   `svg`, `scale` and `useUrlState` have no importers outside the kit. Confirm with
   `npx knip` (or by deleting them and running `tsc` and the tests), then delete them and
   their tests.
