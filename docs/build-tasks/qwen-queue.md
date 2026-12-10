@@ -97,7 +97,7 @@ Check: `npx tsc --noEmit -p .` and `npx vitest run`. Commit:
 | # | Plate | Lesson (`src/viz/<track>/<slug>`) | Design | A | B | C | D |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | IX | linear-algebra/eigenvectors | `pl-xxiii-eigenvectors.md` | [x] | [x] | [x] | [x] |
-| 2 | X | linear-algebra/svd-low-rank | `pl-xxiv-svd.md` | [ ] | [ ] | [ ] | [ ] |
+| 2 | X | linear-algebra/svd-low-rank | `pl-xxiv-svd.md` | [x] | [x] | [x] | [x] |
 | 3 | I | probability/distributions-and-sampling | `part-1-probability.md` | [ ] | [ ] | [ ] | [ ] |
 | 4 | II | probability/bayes-rule | `part-1-probability.md` | [ ] | [ ] | [ ] | [ ] |
 | 5 | III | probability/lln-and-clt | `part-1-probability.md` | [ ] | [ ] | [ ] | [ ] |

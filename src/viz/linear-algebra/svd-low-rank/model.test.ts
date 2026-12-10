@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apply, det, type Mat2 } from "@/viz/kit/math/mat2";
-import { addLayer, energyKept, mapAtStage, observatory, reconstruct, stagesOf, storage, svd, truncationError } from "./model";
+import { addLayer, energyKept, facade, mapAtStage, reconstruct, stagesOf, storage, svd, truncationError } from "./model";
 
 const frobenius = (a: Float64Array, b: Float64Array) => Math.sqrt(a.reduce((acc, x, i) => acc + (x - b[i]) ** 2, 0));
 
@@ -38,8 +38,25 @@ describe("rotate, stretch, rotate", () => {
   });
 });
 
+describe("the facade", () => {
+  it("draws a church front in values 0..1 at 48 × 64", () => {
+    const f = facade();
+    expect(f.rows).toBe(48);
+    expect(f.cols).toBe(64);
+    expect(f.data).toHaveLength(48 * 64);
+    for (const v of f.data) expect(v).toBeGreaterThanOrEqual(0);
+    for (const v of f.data) expect(v).toBeLessThanOrEqual(1);
+  });
+
+  it("is not rank one: the round shapes need more than a single layer", () => {
+    const s = svd(facade());
+    expect(s.sigma[1]).toBeGreaterThan(0);
+    expect(energyKept(s, 1)).toBeLessThan(0.999);
+  });
+});
+
 describe("image SVD", () => {
-  const image = observatory(24, 32);
+  const image = facade(24, 32);
   const s = svd(image);
 
   it("rebuilds the image exactly at full rank", () => {

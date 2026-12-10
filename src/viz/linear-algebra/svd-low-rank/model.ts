@@ -1,5 +1,7 @@
-import { createRng } from "@/viz/kit/math/rng";
 import { lerpMat, mul, rotation, scaling, svd2, type Mat2 } from "@/viz/kit/math/mat2";
+
+/** The six stations of the pull: I turn, II stretch, III turn again, IV rank one, V a few layers, VI enough. */
+export const STATIONS = 6;
 
 /* ------------------------------------------------------------------ */
 /* Geometry: A = U Σ Vᵀ as three moves.                                */
@@ -64,33 +66,58 @@ export interface Image {
 }
 
 /**
- * A small night scene, drawn procedurally: a sky gradient, a moon, stars, an
- * observatory and hills. Rectangles are low rank; the round moon and the
- * scattered stars need many components.
+ * A church front, drawn procedurally in values 0..1 (1 = ink): a rectangular
+ * wall under a gable, a rectangular door beneath a round-headed arch, a round
+ * rose window, two small round side windows, and a few horizontal courses of
+ * stone. Rectangles are low rank, so the wall and the door survive a single
+ * layer; the arch and the round windows need many components.
+ *
+ * Coordinates are cells, so a circle here is round on the grid, and every
+ * constant is a fraction of `rows` or `cols`, so any size draws the same front.
  */
-export function observatory(rows = 48, cols = 64): Image {
+export function facade(rows = 48, cols = 64): Image {
   const data = new Float64Array(rows * cols);
-  const rng = createRng(11);
-  const stars = Array.from({ length: 26 }, () => [rng.int(cols), rng.int(Math.floor(rows * 0.55))] as const);
+  const PAPER = 0.1;
+  const STONE = 0.5;
+  const COURSE = STONE * 0.64;
+  const MOULDING = Math.min(1, STONE + 0.14);
+  const GLASS = 0.9;
+
+  const half = cols * 0.42;
+  const eaves = -rows * 0.17;
+  const gableRise = rows * 0.25;
+  const doorHalf = cols * 0.094;
+  const doorTop = rows * 0.21;
+  const archOuter = doorHalf * 1.67;
+  const roseR = Math.min(cols, rows) * 0.104;
+  const roseY = eaves - gableRise * 0.5;
+  const sideR = Math.min(cols, rows) * 0.073;
+  const sideY = rows * 0.04;
+  const sideX = cols * 0.25;
+  const courses = new Set([Math.round(rows * 0.48), Math.round(rows * 0.6), Math.round(rows * 0.77)]);
+
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x = (c + 0.5) / cols;
-      const y = (r + 0.5) / rows;
-      let v = 0.18 + 0.32 * y;
-      const moon = Math.hypot((x - 0.76) * (cols / rows), y - 0.24);
-      if (moon < 0.12) v = 0.95;
-      else if (moon < 0.16) v = Math.max(v, 0.55 - (moon - 0.12) * 6);
-      if (x > 0.17 && x < 0.39 && y > 0.56 && y < 0.82) v = 0.62;
-      if (Math.hypot((x - 0.28) * (cols / rows), y - 0.56) < 0.13 && y <= 0.56) v = 0.74;
-      if (Math.abs(x - 0.285) < 0.012 && y > 0.44 && y < 0.56) v = 0.22;
-      if (x > 0.24 && x < 0.3 && y > 0.68 && y < 0.82) v = 0.3;
-      if (y > 0.76 + 0.05 * Math.sin(x * 7 + 0.6)) v = 0.08;
+      const px = c + 0.5 - cols / 2;
+      const py = r + 0.5 - rows / 2;
+      let v = PAPER;
+      // Wall: a rectangle from the ground up to the eaves.
+      if (Math.abs(px) < half && py > eaves) v = STONE;
+      // Gable: a triangle above the eaves, apex at the centre.
+      if (py <= eaves && py > eaves - gableRise && Math.abs(px) < (half * (eaves - py)) / gableRise) v = STONE;
+      // Courses of stone: one row of thinner stone across the wall.
+      if (courses.has(r) && Math.abs(px) < half && py > eaves) v = COURSE;
+      // Round-headed arch: a moulding band over the door's head.
+      const arch = Math.hypot(px, py - doorTop);
+      if (py <= doorTop && arch > doorHalf && arch < archOuter) v = MOULDING;
+      // Door: a rectangle under the arch.
+      if (Math.abs(px) < doorHalf && py > doorTop) v = GLASS;
+      // Rose window: a round window in the gable.
+      if (Math.hypot(px, py - roseY) < roseR) v = GLASS;
+      // Two small round side windows.
+      if (Math.hypot(px + sideX, py - sideY) < sideR || Math.hypot(px - sideX, py - sideY) < sideR) v = GLASS;
       data[r * cols + c] = v;
     }
-  }
-  for (const [c, r] of stars) {
-    const k = r * cols + c;
-    if (data[k] < 0.5) data[k] = 0.9;
   }
   return { rows, cols, data };
 }
