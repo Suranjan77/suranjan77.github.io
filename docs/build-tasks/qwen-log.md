@@ -1,4 +1,4 @@
-NOW: 4 bayes-rule task D started
+NOW: 6 entropy-cross-entropy-kl task A next
 
 # Local build log
 
@@ -22,3 +22,7 @@ One line per task: `<#> <slug> <task> done|failed — <check last line>`.
 4 bayes-rule B done -- Test Files 2 passed (2), Tests 25 passed (25); tsc clean; eslint clean; 1% gives 9 of 59 (15%), 20% gives 180 of 220 (82%), second test 8 of 11 (73%)
 4 bayes-rule C done -- tsc clean; eslint src/viz/probability/bayes-rule clean; screenshots of all six states at 1920x1080 checked, no console errors
 4 bayes-rule D done -- Test Files 74 passed (74), Tests 1714 passed (1714); build 65 pages; form.ts and the Beta-binomial helpers deleted (no importers)
+5 lln-and-clt A done -- Test Files 2 passed (2), Tests 17 passed (17)
+5 lln-and-clt B done -- Test Files 2 passed (2), Tests 20 passed (20); tsc clean; eslint clean; pile sd within 10% of sigma/sqrt(n) for all four parents at n = 1, 5, 30
+5 lln-and-clt C done -- tsc clean; eslint src/viz/probability/lln-and-clt clean; screenshots of all six states plus VI turned to two humps and the spike, no console errors
+5 lln-and-clt D done -- Test Files 75 passed (75), Tests 1726 passed (1726); build 65 pages; form.ts, runningMean and histogram deleted (no importers)

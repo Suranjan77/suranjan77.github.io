@@ -183,7 +183,8 @@ export const probabilityLessons: readonly Lesson[] = [
     question: "Why do averages behave so well, whatever you average?",
     summary:
       "The law of large numbers says sample means converge to the expectation; the central limit theorem says their fluctuations become Gaussian, with a width that shrinks like one over the square root of n.",
-    interaction: "Draw any distribution freehand and raise n to watch the mean of n draws turn Gaussian.",
+    interaction:
+      "Pull the mark along the ruler through six stations. Each grain on the pile is the mean of n draws from the parent engraved above it; at each station the pile of 1,500 means is burnished and re-cut for a larger n: 1, 2, 5, then 30. At the sixth station turn buttons (keys [ and ]) choose the parent: exponential, two humps, uniform or a spike. Rest at the sixth station having seen at least two parents.",
     technique: "webgl",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
@@ -199,29 +200,57 @@ export const probabilityLessons: readonly Lesson[] = [
     ],
     steps: [
       {
-        title: "One draw keeps its shape",
-        prompt: "Pick a lopsided distribution, or paint your own in the top panel.",
-        observe: "With n = 1 the bottom histogram is just the distribution itself: skewed, bumpy, whatever you drew.",
+        title: "The parent",
+        prompt: "Look how lopsided the parent is.",
+        observe:
+          "The top band holds the parent density, hatched under its curve: an exponential, tall at the left edge and trailing away to the right. Its mean μ is about 0.19 and its spread σ about 0.18. The pile below is empty.",
+        claim: "The exponential parent is piled against its left edge with a long tail to the right: nothing about it looks like a bell.",
       },
       {
-        title: "Running means settle down",
-        prompt: "Watch the middle panel, and press New random draws a few times.",
-        observe: "The running mean wanders early, then stays inside a band that narrows like 2σ/√k around the true mean μ. That is the law of large numbers.",
+        title: "n = 1",
+        prompt: "Compare the pile with the parent.",
+        observe:
+          "With n = 1 each grain is the mean of a single draw, which is just the draw. The pile of 1,500 grains takes the parent's own shape: a cliff at the left, a tail to the right.",
+        claim: "The mean of one draw is the draw itself, so the pile at n = 1 is the parent again, lopsided and all.",
       },
       {
-        title: "Averages turn Gaussian",
-        prompt: "Raise n.",
-        observe: "The histogram of means narrows and its shape turns into a bell, whatever shape you started with. Its spread matches σ/√n.",
+        title: "n = 2",
+        prompt: "Find the corner that disappeared.",
+        observe:
+          "Each grain is now the balance point of two draws. Two small draws are needed to land near zero, so the pile no longer stands tallest at the left edge: the cliff has become a rounded rise, and the peak has moved inward.",
+        claim: "At n = 2 the sharp corner at the left edge is gone: the pile's peak moves away from zero, because landing there needs both draws to be small.",
       },
       {
-        title: "The same bell every time",
-        prompt: "Turn on Rescale and change the distribution.",
-        observe: "Shift by μ and stretch by √n/σ and every distribution's means land on the same standard normal curve: the central limit theorem.",
+        title: "n = 5",
+        prompt: "Check the pile against the bell.",
+        observe:
+          "At n = 5 the pile is nearly symmetric, and the normal curve N(μ, σ²/5) is cut over it as a hairline, with the pile washed. The pile follows the curve closely; a slight lean to the right is all that is left of the tail.",
+        claim: "Five draws per mean already make a pile that follows the normal curve N(μ, σ²/n) closely, with only a slight lean left over from the parent's tail.",
+      },
+      {
+        title: "n = 30",
+        prompt: "Read how much narrower the pile is.",
+        observe:
+          "At n = 30 the pile is a narrow bell centred on μ. The roundel sets a measuring bar of the pile's spread against σ/√30, about 0.033: the means are about five and a half times (√30) narrower than the parent.",
+        claim: "At n = 30 the pile's spread matches σ/√30, about 0.033: averaging 30 draws narrows the spread by √30, about five and a half times.",
+      },
+      {
+        title: "Any parent",
+        prompt: "Find a parent that does not make a bell.",
+        observe:
+          "The turn buttons choose the parent: exponential, two humps, uniform or a spike. At n = 30 each pile is a bell centred on its own parent's mean, two humps included; the spike's bell is only very narrow, because its parent has very little spread.",
+        claim: "Every parent on the plate makes a bell at n = 30, even two humps; only the width changes, as σ/√n. A parent without a bell would need infinite variance, which a parent on [0, 1] cannot have.",
       },
     ],
+    codex: [
+      "A pile of means. The top band of the plate holds the parent density, hatched under its curve; the bottom band, on the same x axis, holds 1,500 grains, each the mean of n draws from that parent, stacked as stipple columns. Fig. 1 shows one draw of n: the n dots on a line and the fulcrum under their balance point. From n = 5 the normal curve N(μ, σ²/n) is cut over the pile, and Fig. 3 sets a measuring bar of the pile's spread against σ/√n.",
+      "Two theorems are at work. The law of large numbers says the mean of n draws settles on the parent's mean μ, so the pile gathers around μ. The central limit theorem says how it gathers: the spread shrinks like σ/√n, and the shape turns into the same bell whatever the parent was, because the lopsided parts of many draws cancel in the sum. Corners and tails survive one draw, soften by two, and are nearly gone by five.",
+      "Exact. Every grain is the mean of n seeded draws from the parent, so the same seed gives the same pile; the cut curve is N(μ, σ²/n) from the parent's own μ and σ, not a fit to the pile. The parents live on [0, 1] and so have finite variance, which the central limit theorem needs; a parent with infinite variance, such as the Cauchy, never makes a bell.",
+    ],
     assumptions: [
-      "Distributions live on [0, 1] and are drawn as 32-bin histograms, uniform within each bin, so they always have a finite mean and variance (the CLT needs that).",
-      "Each histogram uses 2,000 means; small wiggles in it are sampling noise, not failures of the theorem.",
+      "Honesty tag: exact. Each grain is the mean of n seeded draws, and the cut curve is N(μ, σ²/n) computed from the parent, not fitted to the pile.",
+      "Parents live on [0, 1] and are drawn as 32-bin histograms, uniform within each bin, so they always have a finite mean and variance (the central limit theorem needs that).",
+      "The pile holds 1,500 means; small wiggles in it are sampling noise, not failures of the theorem.",
     ],
     references: [
       { label: "Blitzstein & Hwang, Introduction to Probability, ch. 10", href: "https://projects.iq.harvard.edu/stat110/home" },

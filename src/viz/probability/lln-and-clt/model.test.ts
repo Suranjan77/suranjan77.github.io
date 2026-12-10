@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@/viz/kit/math/rng";
-import { histogram, moments, presetIds, runningMean, sampleMeans, sampleStats, sampler, shapeFrom, shapePresets } from "./model";
+import { PARENTS, PILE_N, meansPile, moments, nAt, oneDraw, parentOf, presetIds, sampleMeans, sampleStats, sampler, shapeFrom, shapePresets } from "./model";
 
 describe("law of large numbers and central limit theorem", () => {
   it("computes the moments of a uniform shape exactly", () => {
@@ -22,14 +22,6 @@ describe("law of large numbers and central limit theorem", () => {
     }
   });
 
-  it("settles the running mean on the true mean (LLN)", () => {
-    const shape = shapeFrom(shapePresets.skewed.f);
-    const m = moments(shape);
-    const run = runningMean(shape, 20000, createRng(9));
-    expect(Math.abs(run[19999] - m.mean)).toBeLessThan(4 * (m.sd / Math.sqrt(20000)));
-    expect(Math.abs(run[19999] - m.mean)).toBeLessThan(Math.abs(run[4] - m.mean) + 1e-9);
-  });
-
   it("shrinks the spread of means like σ/√n", () => {
     const shape = shapeFrom(shapePresets.bimodal.f);
     const m = moments(shape);
@@ -48,8 +40,49 @@ describe("law of large numbers and central limit theorem", () => {
     expect(skew1).toBeGreaterThan(1);
     expect(Math.abs(skew30)).toBeLessThan(skew1 / Math.sqrt(30) * 1.5);
   });
+});
 
-  it("bins values", () => {
-    expect(Array.from(histogram([0.05, 0.15, 0.16, 0.95, 1.2], 0, 1, 10))).toEqual([1, 2, 0, 0, 0, 0, 0, 0, 0, 1]);
+describe("Plate III: the pile of means", () => {
+  it("averages 1, 2, 5, then 30 draws per grain", () => {
+    expect([0, 1, 2, 3, 4, 5].map(nAt)).toEqual([0, 1, 2, 5, 30, 30]);
+    expect(meansPile("skewed", 0).length).toBe(0);
+  });
+
+  it("piles 1,500 means that centre on μ and spread like σ/√n", () => {
+    for (const id of PARENTS) {
+      const parent = parentOf(id);
+      for (const n of [1, 5, 30]) {
+        const pile = meansPile(id, n);
+        expect(pile.length).toBe(PILE_N);
+        const s = sampleStats(pile);
+        expect(Math.abs(s.mean - parent.mean)).toBeLessThan((4 * parent.sd) / Math.sqrt(n * PILE_N) + 1e-9);
+        expect(s.sd / (parent.sd / Math.sqrt(n))).toBeGreaterThan(0.9);
+        expect(s.sd / (parent.sd / Math.sqrt(n))).toBeLessThan(1.1);
+      }
+    }
+  });
+
+  it("loses the exponential's lean as n grows", () => {
+    const skew1 = sampleStats(meansPile("skewed", 1)).skewness;
+    const skew30 = sampleStats(meansPile("skewed", 30)).skewness;
+    expect(skew1).toBeGreaterThan(1);
+    expect(Math.abs(skew30)).toBeLessThan(0.5);
+  });
+
+  it("is seeded: the same pile every time", () => {
+    expect(meansPile("bimodal", 5)).toEqual(meansPile("bimodal", 5));
+  });
+
+  it("draws one sample of n with its balance point", () => {
+    const d = oneDraw("uniform", 5);
+    expect(d.xs.length).toBe(5);
+    expect(d.mean).toBeCloseTo(d.xs.reduce((a, b) => a + b, 0) / 5, 12);
+  });
+
+  it("gives the exponential parent μ ≈ 0.19 and σ ≈ 0.18, and the spike almost no spread", () => {
+    const e = parentOf("skewed");
+    expect(e.mean).toBeCloseTo(0.194, 2);
+    expect(e.sd).toBeCloseTo(0.182, 2);
+    expect(parentOf("spike").sd).toBeLessThan(0.01);
   });
 });

@@ -1,4 +1,4 @@
-import type { Rng } from "@/viz/kit/math/rng";
+import { createRng, type Rng } from "@/viz/kit/math/rng";
 
 /** A distribution on [0, 1] drawn as a histogram: `bins` equal-width bins with these weights. */
 export interface Shape {
@@ -12,6 +12,8 @@ export const shapePresets = {
   skewed: { label: "Skewed", f: (x: number) => Math.exp(-x * 5) },
   bimodal: { label: "Two bumps", f: (x: number) => Math.exp(-(((x - 0.22) / 0.08) ** 2)) + 0.7 * Math.exp(-(((x - 0.78) / 0.1) ** 2)) },
   edges: { label: "Edges", f: (x: number) => (x < 0.1 || x > 0.9 ? 1 : 0.02) },
+  /** All the mass in one bin: a parent with very little spread. */
+  spike: { label: "A spike", f: (x: number) => (Math.abs(x - 0.578125) < 0.016 ? 1 : 0) },
 } as const;
 
 export type PresetId = keyof typeof shapePresets;
@@ -81,18 +83,6 @@ export function sampleMeans(shape: Shape, n: number, count: number, rng: Rng): F
   return out;
 }
 
-/** The running mean of one long sequence of draws. */
-export function runningMean(shape: Shape, length: number, rng: Rng): Float64Array {
-  const draw = sampler(shape);
-  const out = new Float64Array(length);
-  let total = 0;
-  for (let k = 0; k < length; k++) {
-    total += draw(rng);
-    out[k] = total / (k + 1);
-  }
-  return out;
-}
-
 export function sampleStats(values: ArrayLike<number>) {
   const n = values.length;
   let mean = 0;
@@ -110,13 +100,40 @@ export function sampleStats(values: ArrayLike<number>) {
   return { mean, sd: Math.sqrt(m2), skewness: m2 > 0 ? m3 / Math.pow(m2, 1.5) : 0 };
 }
 
-/** Histogram counts of `values` over [lo, hi). */
-export function histogram(values: ArrayLike<number>, lo: number, hi: number, bins: number): Float64Array {
-  const counts = new Float64Array(bins);
-  const k = bins / (hi - lo);
-  for (let i = 0; i < values.length; i++) {
-    const b = Math.floor((values[i] - lo) * k);
-    if (b >= 0 && b < bins) counts[b]++;
-  }
-  return counts;
+/* ------------------------------------------------------------------ */
+/* Plate III: a pile of means.                                         */
+/* ------------------------------------------------------------------ */
+
+export const STATIONS = 6;
+/** The pile holds this many means. */
+export const PILE_N = 1500;
+/** How many draws each grain averages, per station (I has no pile). */
+export const N_AT = [0, 1, 2, 5, 30, 30] as const;
+/** VI's turn buttons step through these parents; I–V use the first. */
+export const PARENTS: readonly PresetId[] = ["skewed", "bimodal", "uniform", "spike"];
+export const PARENT_NAMES: Record<string, string> = { skewed: "exponential", bimodal: "two humps", uniform: "uniform", spike: "a spike" };
+const SEED = 23;
+
+export const nAt = (station: number) => N_AT[Math.max(0, Math.min(STATIONS - 1, station))];
+
+/** The parent's shape and moments. */
+export function parentOf(id: PresetId) {
+  const shape = shapeFrom(shapePresets[id].f);
+  return { id, shape, ...moments(shape) };
+}
+
+/** The pile: PILE_N seeded means of n draws each from the parent. */
+export function meansPile(id: PresetId, n: number): Float64Array {
+  if (n <= 0) return new Float64Array(0);
+  return sampleMeans(shapeFrom(shapePresets[id].f), n, PILE_N, createRng(SEED + n * 101 + PARENTS.indexOf(id) * 7919));
+}
+
+/** Fig. 1: one draw of n, and its balance point. */
+export function oneDraw(id: PresetId, n: number): { xs: Float64Array; mean: number } {
+  const draw = sampler(shapeFrom(shapePresets[id].f));
+  const rng = createRng(SEED * 3 + n);
+  const xs = Float64Array.from({ length: Math.max(0, n) }, () => draw(rng));
+  let total = 0;
+  for (const x of xs) total += x;
+  return { xs, mean: xs.length ? total / xs.length : NaN };
 }
