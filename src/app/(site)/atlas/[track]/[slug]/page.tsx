@@ -94,7 +94,8 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
   const hud = isHudLesson(lesson.slug) || plate; // plates also skip the stacked article below
 
   return (
-    <article data-track={lesson.track} className={hud ? "" : "mx-auto max-w-page px-4 pt-10 sm:px-6"}>
+    // Lessons not yet engraved keep the old dark design for their page only (site.css, the night scope).
+    <article data-track={lesson.track} data-night={plate ? undefined : ""} className={hud ? "" : "mx-auto max-w-page px-4 pt-10 sm:px-6"}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {plate ? (
         <PlateLesson

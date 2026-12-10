@@ -68,15 +68,15 @@ for (const path of lessons) {
   });
 }
 
-test("unknown pages show the lost-signal page", async ({ page }) => {
+test("unknown pages show the plate-wanting page", async ({ page }) => {
   await page.goto("/no-such-page");
-  await expect(page.getByRole("heading", { name: "Nothing resolved here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plate wanting." })).toBeVisible();
 });
 
-test("the star chart traces a lesson's prerequisites on focus", async ({ page }) => {
+test("the chart traces a plate's prerequisites on focus", async ({ page }) => {
   await page.goto("/atlas");
   await page.locator('[data-star="self-attention"]').focus();
-  await expect(page.getByText(/builds on \d+ earlier lessons?/)).toBeVisible();
+  await expect(page.getByText(/rests on \d+ earlier plates?/)).toBeVisible();
   expect(await page.locator(".chart-star.is-lit").count()).toBeGreaterThan(1);
 });
 

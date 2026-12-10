@@ -1,10 +1,13 @@
 /*
- * Night observatory: the design system for every page except the classroom
- * quiz (which has its own frozen stylesheet in src/app/(quiz)/quiz.css).
+ * The Atlas of Plates: the site as a bound book (docs/plates-direction.md).
+ * One sheet of laid paper, one ink, rules and hairlines; colour only as a
+ * transparent wash on the thing being taught. No shadows, glows, gradients,
+ * rounded corners, glass, sans or monospace.
  *
- * Colours are OKLCH. The eight track accents share a lightness band so no
- * track shouts louder than another; each track page sets --accent and
- * --counter through [data-track], and visualisations read those.
+ * Lessons that still run on the particle field (LessonHud) are not plates
+ * yet: their page carries [data-night], which restores the old dark tokens
+ * for that page only, so they keep working until each becomes a plate.
+ * The classroom quiz has its own frozen stylesheet (src/app/(quiz)/quiz.css).
  */
 @import "tailwindcss" source(none);
 @source "./";
@@ -15,19 +18,20 @@
 @source "../../viz";
 @source not "../../features/play";
 
-@theme {
-  /* Ground and ink */
-  --color-void: oklch(0.13 0.03 265);
-  --color-ground: oklch(0.16 0.035 262);
-  --color-surface: oklch(0.2 0.04 262);
-  --color-raised: oklch(0.24 0.045 262);
-  --color-line: oklch(0.85 0.03 262 / 0.12);
-  --color-line-strong: oklch(0.85 0.03 262 / 0.24);
-  --color-ink: oklch(0.95 0.01 262);
-  --color-ink-muted: oklch(0.79 0.03 262);
-  --color-ink-faint: oklch(0.62 0.035 262);
+/* static: every token is emitted, because src/components/book/book.css (plain CSS) reads them too. */
+@theme static {
+  /* Paper and ink. "Quiet" ink is the same ink, lighter, never a grey hex of its own hue. */
+  --color-void: #e7dbbf;
+  --color-ground: #f1e8d2;
+  --color-surface: #ece2c9;
+  --color-raised: #e4d7b9;
+  --color-line: rgb(28 21 16 / 0.22);
+  --color-line-strong: rgb(28 21 16 / 0.5);
+  --color-ink: #1c1510;
+  --color-ink-muted: #3f3327;
+  --color-ink-faint: #6b5c4a;
 
-  /* Track accents (equal lightness band, hues roughly 45 degrees apart) */
+  /* Night accents: only the field lessons ([data-night]) use these. */
   --color-track-classical-ml: oklch(0.77 0.15 20);
   --color-track-probability: oklch(0.84 0.14 70);
   --color-track-calculus: oklch(0.86 0.17 115);
@@ -37,7 +41,7 @@
   --color-track-deep-learning: oklch(0.75 0.15 290);
   --color-track-diffusion: oklch(0.76 0.17 335);
 
-  /* Type scale */
+  /* Type scale (the night lessons still use hero/display/title) */
   --text-hero: clamp(3rem, 8vw, 7.5rem);
   --text-hero--line-height: 0.92;
   --text-display: clamp(2.25rem, 5vw, 4.5rem);
@@ -47,44 +51,90 @@
   --text-label: 0.6875rem;
   --text-label--line-height: 1.2;
 
-  /* Shape */
-  --radius-card: 6px;
-  --radius-pill: 999px;
+  /* Shape: square on paper; the night scope rounds them again */
+  --radius-card: var(--shape-card);
+  --radius-pill: var(--shape-pill);
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Layout */
-  --container-page: 76rem;
+  --container-page: 72rem;
   --container-prose: 40rem;
-  --spacing-header: 3.75rem;
+  --spacing-header: 4.25rem;
 }
 
-/* Values that point at runtime variables (fonts from next/font, the track accent). */
+/* Values that point at runtime variables (the faces, the track accent). */
 @theme inline {
-  --font-display: var(--font-instrument), "Iowan Old Style", "Times New Roman", serif;
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-display: var(--face-display);
+  --font-sans: var(--face-body);
+  --font-mono: var(--face-label);
+  --font-roman: var(--face-roman);
+  --font-book: var(--face-book);
+  --font-script: var(--face-script);
 
   --color-accent: var(--accent);
   --color-accent-dim: var(--accent-dim);
   --color-counter: var(--counter);
+  --color-pigment: var(--pigment);
 }
 
-/* Track scoping. --counter is the accent of the opposite hue, used for a second series. */
+/*
+ * Paper is the default. Track pigments are transparent washes, laid by
+ * multiply: they are never used for text.
+ */
 :root {
+  --face-display: "Bodoni Moda", "Didot", "Bodoni 72", serif;
+  --face-body: "EB Garamond", "Garamond", Georgia, serif;
+  --face-label: "Bodoni Moda", "Didot", "Bodoni 72", serif;
+  --face-roman: "Bodoni Moda", "Didot", "Bodoni 72", serif;
+  --face-book: "EB Garamond", "Garamond", Georgia, serif;
+  --face-script: "Pinyon Script", "Snell Roundhand", cursive;
+  --shape-card: 0px;
+  --shape-pill: 0px;
+  --pigment: #8a6a3a;
+  --accent: #1c1510;
+  --counter: #6b5c4a;
+  --quiet: rgb(28 21 16 / 0.62);
+}
+
+[data-track="probability"] { --pigment: #c8912e; }
+[data-track="linear-algebra"] { --pigment: #b4505a; }
+[data-track="calculus"] { --pigment: #6f8a3a; }
+[data-track="classical-ml"] { --pigment: #c4512f; }
+[data-track="deep-learning"] { --pigment: #3f4f7a; }
+[data-track="diffusion"] { --pigment: #4f8f80; }
+[data-track="llms"] { --pigment: #3f5fa8; }
+[data-track="optimisation"] { --pigment: #a35a2e; }
+
+/* ---- the night scope: field lessons keep the old dark design until they become plates ---- */
+html:has([data-night]) {
+  --color-void: oklch(0.13 0.03 265);
+  --color-ground: oklch(0.16 0.035 262);
+  --color-surface: oklch(0.2 0.04 262);
+  --color-raised: oklch(0.24 0.045 262);
+  --color-line: oklch(0.85 0.03 262 / 0.12);
+  --color-line-strong: oklch(0.85 0.03 262 / 0.24);
+  --color-ink: oklch(0.95 0.01 262);
+  --color-ink-muted: oklch(0.79 0.03 262);
+  --color-ink-faint: oklch(0.62 0.035 262);
+  --face-display: var(--font-instrument), "Iowan Old Style", "Times New Roman", serif;
+  --face-body: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --face-label: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  --shape-card: 6px;
+  --shape-pill: 999px;
   --accent: oklch(0.86 0.08 220);
   --counter: oklch(0.84 0.14 70);
 }
-[data-track="classical-ml"] { --accent: var(--color-track-classical-ml); --counter: var(--color-track-linear-algebra); }
-[data-track="linear-algebra"] { --accent: var(--color-track-linear-algebra); --counter: var(--color-track-classical-ml); }
-[data-track="probability"] { --accent: var(--color-track-probability); --counter: var(--color-track-llms); }
-[data-track="llms"] { --accent: var(--color-track-llms); --counter: var(--color-track-probability); }
-[data-track="calculus"] { --accent: var(--color-track-calculus); --counter: var(--color-track-deep-learning); }
-[data-track="deep-learning"] { --accent: var(--color-track-deep-learning); --counter: var(--color-track-calculus); }
-[data-track="optimisation"] { --accent: var(--color-track-optimisation); --counter: var(--color-track-diffusion); }
-[data-track="diffusion"] { --accent: var(--color-track-diffusion); --counter: var(--color-track-optimisation); }
+html:has([data-night]) [data-track="classical-ml"] { --accent: var(--color-track-classical-ml); --counter: var(--color-track-linear-algebra); }
+html:has([data-night]) [data-track="linear-algebra"] { --accent: var(--color-track-linear-algebra); --counter: var(--color-track-classical-ml); }
+html:has([data-night]) [data-track="probability"] { --accent: var(--color-track-probability); --counter: var(--color-track-llms); }
+html:has([data-night]) [data-track="llms"] { --accent: var(--color-track-llms); --counter: var(--color-track-probability); }
+html:has([data-night]) [data-track="calculus"] { --accent: var(--color-track-calculus); --counter: var(--color-track-deep-learning); }
+html:has([data-night]) [data-track="deep-learning"] { --accent: var(--color-track-deep-learning); --counter: var(--color-track-calculus); }
+html:has([data-night]) [data-track="optimisation"] { --accent: var(--color-track-optimisation); --counter: var(--color-track-diffusion); }
+html:has([data-night]) [data-track="diffusion"] { --accent: var(--color-track-diffusion); --counter: var(--color-track-optimisation); }
 
 :root,
 [data-track] {
@@ -99,11 +149,18 @@
 
 /* Base */
 html {
-  /* The ground colour lives on html so the field canvas (z-index −1) shows through body. */
-  background: var(--color-ground);
-  color-scheme: dark;
+  background-color: var(--color-ground);
+  background-image: url("/paper.jpg");
+  background-blend-mode: multiply;
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scroll-padding-top: 1.5rem;
+}
+html:has([data-night]) {
+  /* The ground colour lives on html so the field canvas (z-index −1) shows through body. */
+  background-image: none;
+  color-scheme: dark;
   scroll-padding-top: calc(var(--spacing-header) + 1rem);
 }
 
@@ -112,9 +169,18 @@ body {
   background: transparent;
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 1.1875rem;
+  line-height: 1.6;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-feature-settings: "kern", "liga", "onum";
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+html:has([data-night]) body {
   font-size: 1.0625rem;
   line-height: 1.65;
-  overflow-x: hidden;
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
 }
 
 button,
@@ -124,11 +190,19 @@ summary {
 }
 
 ::selection {
+  background: rgb(200 145 46 / 0.38);
+  color: var(--color-ink);
+}
+html:has([data-night]) ::selection {
   background: var(--accent);
   color: var(--color-void);
 }
 
 :focus-visible {
+  outline: 1.5px solid var(--color-ink);
+  outline-offset: 4px;
+}
+html:has([data-night]) :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
@@ -141,12 +215,17 @@ a {
 
 /* The field: one fixed canvas behind every page (src/features/field). */
 .field-canvas {
+  display: none;
   position: fixed;
   inset: 0;
   z-index: -1;
   width: 100vw;
   height: 100vh;
   pointer-events: none;
+}
+
+html:has([data-night]) .field-canvas {
+  display: block;
 }
 
 /* Lessons drawn by the field (LessonHud): the world fills the viewport, panels float over it. */
@@ -428,42 +507,6 @@ a {
   outline-offset: 3px;
 }
 
-/* Spotlight card (adapted from Forever AI Components, cards/04) */
-.spotlight-card {
-  --spot-x: 30%;
-  --spot-y: 20%;
-}
-.spotlight-card__light {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: radial-gradient(22rem circle at var(--spot-x) var(--spot-y), var(--accent-dim), transparent 45%);
-  opacity: 0.55;
-  transition: opacity 300ms var(--ease-standard);
-}
-.spotlight-card__grid {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--color-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
-  background-size: 26px 26px;
-  opacity: 0;
-  mask: radial-gradient(16rem circle at var(--spot-x) var(--spot-y), #000 0%, transparent 60%);
-  transition: opacity 300ms var(--ease-standard);
-}
-.spotlight-card:hover .spotlight-card__light,
-.spotlight-card:focus-visible .spotlight-card__light {
-  opacity: 1;
-}
-.spotlight-card:hover .spotlight-card__grid,
-.spotlight-card:focus-visible .spotlight-card__grid {
-  opacity: 0.8;
-}
-
 /* Orbit loader (adapted from Forever AI Components, svg-animations/08) */
 .orbit-spin {
   transform-origin: 100px 100px;
@@ -482,50 +525,7 @@ a {
   50% { transform: scale(1.25); opacity: 1; }
 }
 
-/* Star chart */
-.chart-star .chart-focus-ring {
-  opacity: 0;
-  transition: opacity 200ms var(--ease-standard);
-}
-.chart-star:hover .chart-focus-ring,
-.chart-star:focus-visible .chart-focus-ring {
-  opacity: 1;
-}
-.chart-star,
-.chart-edges line {
-  transition: opacity 250ms var(--ease-standard), stroke-opacity 250ms var(--ease-standard);
-}
-.star-chart.is-tracing .chart-star:not(.is-lit) {
-  opacity: 0.25;
-}
-.star-chart.is-tracing .chart-edges line {
-  stroke-opacity: 0.06;
-}
-.star-chart.is-tracing .chart-edges line.is-lit {
-  stroke: var(--color-ink);
-  stroke-opacity: 0.85;
-  stroke-width: 1.5;
-}
-.chart-track-label text {
-  transition: opacity 200ms var(--ease-standard);
-}
-.chart-track-label:hover text,
-.chart-track-label:focus-visible text {
-  text-decoration: underline;
-}
-
-@media (max-width: 40rem) {
-  .chart-track-label {
-    display: none;
-  }
-  .chart-star circle {
-    transform-box: fill-box;
-    transform-origin: center;
-    scale: 1.8;
-  }
-}
-
-/* KaTeX on a dark ground */
+/* KaTeX */
 .katex {
   font-size: 1.08em;
   color: var(--color-ink);

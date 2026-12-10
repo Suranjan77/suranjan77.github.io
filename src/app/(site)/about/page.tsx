@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Fleuron from "@/components/book/Fleuron";
 import { siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -13,8 +14,8 @@ const sections = [
     id: "how",
     title: "How it is built",
     body: [
-      "Each lesson pairs a small, pure model with a scene. The model holds the maths: seeded random numbers, exact formulas where they exist, and numerical methods where they do not. It is tested on its own against known answers and properties. The scene only draws what the model says.",
-      "Where a lesson simplifies something, it says so under “What this picture simplifies”. Where a result comes from the literature, the lesson links to it.",
+      "Each plate pairs a small, pure model with an engraving. The model holds the maths: seeded random numbers, exact formulas where they exist, and numerical methods where they do not. It is tested on its own against known answers and properties. The engraving only draws what the model says, in one ink, with tone made of lines and colour laid only on the thing being taught.",
+      "Where a plate simplifies something, its explanation says so. Where a result comes from the literature, the plate links to it.",
       "Equations are typeset with KaTeX when the site is built, so no maths renderer is sent to your browser.",
     ],
   },
@@ -22,8 +23,8 @@ const sections = [
     id: "access",
     title: "Accessibility",
     body: [
-      "Every draggable handle can also be moved with the keyboard: focus it and use the arrow keys, holding Shift for bigger steps. Steps move with ← and →. Each scene keeps a text description of its current state for screen readers.",
-      "If your system asks for reduced motion, nothing animates on its own; animations become buttons you press.",
+      "Every mark you can pull on a plate can also be moved with the keyboard: focus it and use the arrow keys, holding Shift for bigger steps. The states of a plate move with ← and →. Each plate keeps a text description of its current state for screen readers, and every claim drawn on a plate is also in the text.",
+      "If your system asks for reduced motion, nothing is cut in front of you: every plate and every figure appears finished.",
     ],
   },
   {
@@ -37,81 +38,94 @@ const sections = [
     id: "embed",
     title: "Embedding",
     body: [
-      "Every lesson has a “Copy embed code” button. Adding ?embed=1 to a lesson's address hides the site's header, footer and text, leaving only the visualisation, which suits slides and course pages.",
+      "Every plate has a “Copy embed code” button. Adding ?embed=1 to a plate's address hides the running head and colophon, leaving only the plate, which suits slides and course pages.",
     ],
   },
 ];
 
 export default function AboutPage() {
   return (
-    <div className="mx-auto max-w-page px-4 pt-14 sm:px-6">
-      <header className="max-w-3xl">
-        <p className="label-mono text-ink-faint">About</p>
-        <h1 className="mt-4 font-display text-display tracking-tight text-balance">Maths you can push on</h1>
-        <p className="mt-5 text-lg text-ink-muted text-pretty">
-          {siteConfig.author} builds {siteConfig.name}, an atlas of the mathematics behind modern AI. It starts from probability, linear algebra and
-          calculus, and climbs through classical machine learning and deep networks to diffusion models and language models. Each lesson asks one
-          question and lets you answer it by dragging, sliding and breaking things.
-        </p>
+    <div className="bk-wrap">
+      <header className="bk-title-block">
+        <span className="bk-label">Preface</span>
+        <h1 className="bk-h1">About this atlas.</h1>
+        <p className="bk-sub">maths you can push on</p>
       </header>
+      <div style={{ margin: "2.25rem 0 0" }}>
+        <Fleuron />
+      </div>
 
-      <div className="mt-16 grid max-w-prose gap-14">
-        {sections.map((section) => (
-          <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-24">
-            <h2 id={`${section.id}-title`} className="font-display text-title">
-              {section.title}
+      <div className="bk-page">
+        <div className="bk-body">
+          <section aria-labelledby="preface-title">
+            <h2 id="preface-title" className="bk-h3">
+              To the reader
             </h2>
-            <div className="mt-4 grid gap-4 text-ink-muted">
-              {section.body.map((paragraph) => (
-                <p key={paragraph} className="text-pretty">
-                  {paragraph}
-                </p>
-              ))}
-              {section.id === "privacy" ? (
-                <p className="text-pretty">
-                  The <a href="/play" className="text-ink underline decoration-line-strong hover:decoration-accent">classroom quiz</a> passes messages through a
-                  relay only while a session runs. Its{" "}
-                  <a href="/play/privacy" className="text-ink underline decoration-line-strong hover:decoration-accent">
-                    own privacy page
-                  </a>{" "}
-                  sets out what that involves.
-                </p>
-              ) : null}
-            </div>
+            <p className="first flush">
+              {siteConfig.author} makes {siteConfig.name}, an atlas of the mathematics behind modern AI. It begins with probability, linear algebra and
+              calculus, and climbs through classical machine learning and deep networks to diffusion models and language models. Each plate asks one
+              question and lets you answer it with your own hand: pull the mark, and the plate is cut again in front of you.
+            </p>
           </section>
-        ))}
+          {sections.map((section) => (
+            <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`}>
+              <h2 id={`${section.id}-title`} className="bk-h3">
+                {section.title}
+              </h2>
+              {section.body.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </section>
+          ))}
 
-        <section id="credits" aria-labelledby="credits-title" className="scroll-mt-24">
-          <h2 id="credits-title" className="font-display text-title">
-            Source and credits
-          </h2>
-          <div className="mt-4 grid gap-4 text-ink-muted">
-            <p className="text-pretty">
+          <section id="credits" aria-labelledby="credits-title">
+            <h2 id="credits-title" className="bk-h3">
+              Source and credits
+            </h2>
+            <p>
               The source is on{" "}
-              <a href="https://github.com/suranjan77/suranjan77.github.io" className="text-ink underline decoration-line-strong hover:decoration-accent" rel="noopener">
+              <a href="https://github.com/suranjan77/suranjan77.github.io" className="bk-link" rel="noopener">
                 GitHub
               </a>
               . It has no explicit software licence, so being able to read it is not permission to redistribute it.
             </p>
-            <p className="text-pretty">
-              Several decorative pieces (the starfield, the text decode, the card spotlight, the loader, the copy confirmation, the step track, the
-              command palette and the lost-signal art) are adapted from{" "}
-              <a href="https://github.com/isas1/forever-ai-components" className="text-ink underline decoration-line-strong hover:decoration-accent" rel="noopener">
+            <p>
+              A few interface pieces (the search, the copy confirmation, the step track and the loader of the earlier edition) are adapted from{" "}
+              <a href="https://github.com/isas1/forever-ai-components" className="bk-link" rel="noopener">
                 Forever AI Components
               </a>{" "}
-              by isas1, used under the MIT licence. The hero&rsquo;s denoising maths is this site&rsquo;s own.
+              by isas1, used under the MIT licence.
             </p>
-            <p className="text-pretty">
-              Type is set in Instrument Serif, Geist and Geist Mono. Built with Next.js, React, Tailwind CSS and KaTeX.
+            <p>
+              Set in Bodoni Moda, EB Garamond and Pinyon Script, under the SIL Open Font Licence. Built with Next.js, React, Tailwind CSS and KaTeX; the
+              equations are typeset when the site is built, so no maths renderer is sent to your browser.
             </p>
-          </div>
-        </section>
+          </section>
 
-        <p>
-          <Link href="/atlas" className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-6 text-sm font-medium text-void hover:brightness-110">
-            Enter the atlas <span aria-hidden="true">→</span>
-          </Link>
-        </p>
+          <p className="flush" style={{ marginTop: "2.5rem", textAlign: "left" }}>
+            <Link href="/atlas" className="bk-btn">
+              Open the List of Plates
+            </Link>
+          </p>
+        </div>
+
+        <aside className="bk-margin" aria-labelledby="contents-title">
+          <h2 id="contents-title" className="bk-label">
+            Contents
+          </h2>
+          <ol>
+            {[{ id: "preface-title", title: "To the reader" }, ...sections, { id: "credits", title: "Source and credits" }].map((s) => (
+              <li key={s.id}>
+                <a href={`#${s.id}`} className="bk-link" style={{ textDecorationThickness: "0.6px" }}>
+                  {s.title}
+                </a>
+              </li>
+            ))}
+          </ol>
+          <p className="bk-script" style={{ marginTop: "1.5rem" }}>
+            nothing is tracked
+          </p>
+        </aside>
       </div>
     </div>
   );

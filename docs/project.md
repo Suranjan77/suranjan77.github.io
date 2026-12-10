@@ -5,7 +5,7 @@ why, and where it is going. Update it whenever a decision is made or
 reversed: add a row to the decision log, and change the sections above it. The
 work in progress is tracked in [next-steps.md](next-steps.md), not here.
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## What it is
 
@@ -20,7 +20,9 @@ it with something the reader can touch.
   no cookies.
 - **Classroom quiz:** a live quiz at `/play`, with its own relay on
   Cloudflare. It is frozen against site redesigns (see
-  [classroom-quiz.md](classroom-quiz.md)).
+  [classroom-quiz.md](classroom-quiz.md)). It is a hidden path the author
+  shares with a class: no link to it from the header, footer, search, About
+  page or sitemap.
 
 ## Where it stands
 
@@ -28,8 +30,8 @@ it with something the reader can touch.
 | --- | --- |
 | Curriculum | 46 lessons in 8 tracks, all live. |
 | Direction | **The Atlas of Plates** (since 2026-12-08): every page and every lesson is an engraved copperplate. See [plates-direction.md](plates-direction.md). |
-| Lessons | 44 still run on the particle field and its floating HUD; two are plates: **matrices** (PL. XXII, [first-plate.md](first-plate.md)) and **reverse sampling** (PL. XXXII, [plate-reverse-sampling.md](plate-reverse-sampling.md)). |
-| Site design | Still "Night Observatory" (dark). It is replaced by the plate site pages (P-site) after the first plate is approved. |
+| Lessons | 9 are engraved plates (the slugs in `src/viz/plate-lessons.ts`); 37 still run on the particle field and its floating HUD, and are queued for the local build agent ([build-tasks/qwen-queue.md](build-tasks/qwen-queue.md)). |
+| Site design | Paper and ink (P-site, 10 Dec, desktop; waiting for review). Field lessons keep the old dark design on their own page until each becomes a plate. |
 | Branch | `redesign/atlas-of-plates`, not merged. |
 | Quiz | v1 built, frozen. |
 
@@ -76,6 +78,8 @@ one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-10 | The classroom quiz is a hidden path: not linked from the site's header, footer, search, About page or sitemap | The user shares it with classes separately |
+| 2026-12-10 | The site pages follow the plates: paper and ink, running head, colophon, engraved emblems; no copper-plate frame (plate mark or bevel) on site pages. Lessons still on the field keep the dark look for their page only | The user: pages up to the standard of the plates, inspired by the site mock but without its plate frame |
 | 2026-12-09 | Desktop first: this version of the site is built, checked and reviewed on desktop only. Phone and tablet work (portrait layouts, touch, 375 px checks) is deferred to the next version. Existing portrait code stays but is not extended or reviewed | The user, after the first plate's review; the matrices plate approved on desktop the same day |
 | 2026-12-09 | Matrices states 1 and 5 are retitled to what the plate draws ("A shear keeps the volume", "Below zero, the solid turns inside out"); the readout-neuron and core-in-ring ideas move to the classical-ML plates | The bridging titles claimed ideas the plate did not show |
 | 2026-12-09 | Docs consolidated: [next-steps.md](next-steps.md) is the single to-do list; superseded plans moved to [archive/](archive/README.md); repository cleanup of earlier directions is planned in next-steps §2 | Five art directions had left docs, sketches and code behind |

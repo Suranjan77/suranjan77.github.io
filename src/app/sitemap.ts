@@ -11,6 +11,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...orderedTracks.map((track) => ({ url: getAbsoluteUrl(trackPath(track.id)), priority: 0.7, changeFrequency: "weekly" as const })),
     ...liveLessons().map((lesson) => ({ url: getAbsoluteUrl(lessonPath(lesson)), priority: 0.8, changeFrequency: "monthly" as const })),
     { url: getAbsoluteUrl("/about"), priority: 0.4, changeFrequency: "yearly" },
-    { url: getAbsoluteUrl("/play"), priority: 0.5, changeFrequency: "monthly" },
   ];
 }

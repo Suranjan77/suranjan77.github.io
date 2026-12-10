@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import NoiseToMeaning from "@/components/cosmos/NoiseToMeaning";
-import ScrambleText from "@/components/cosmos/ScrambleText";
-import SpotlightCard from "@/components/cosmos/SpotlightCard";
-import TrackGlyph from "@/components/cosmos/TrackGlyph";
-import { featuredLessons, lessonPath, lessons, liveLessons, orderedTracks, trackPath, trackStats } from "@/content/curriculum";
-import { trackNeighbours } from "@/content/curriculum/graph";
-import LessonCard from "@/features/atlas/LessonCard";
-import RouteStrip from "@/features/atlas/RouteStrip";
+import Fleuron from "@/components/book/Fleuron";
+import Frontispiece from "@/components/book/Frontispiece";
+import { featuredLessons, lessonPath, lessons, liveLessons, orderedTracks } from "@/content/curriculum";
+import { plateNumber, roman } from "@/content/curriculum/plates";
+import Itinerary from "@/features/atlas/Itinerary";
+import PartCard from "@/features/atlas/PartCard";
+import PlateCard from "@/features/atlas/PlateCard";
 import { siteConfig } from "@/lib/site";
+import { isPlateLesson } from "@/viz/plate-lessons";
 
 export const metadata: Metadata = {
   title: { absolute: siteConfig.title },
@@ -17,116 +17,98 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   const live = liveLessons();
-  const featured = [...featuredLessons()].sort((a, b) => Number(b.status === "live") - Number(a.status === "live")).slice(0, 6);
-  const firstLive = live[0];
+  const engraved = lessons.filter((l) => isPlateLesson(l.slug)).length;
+  const firstPlate = [...live].sort((a, b) => plateNumber(a.slug) - plateNumber(b.slug))[0];
+  // Engraved plates first: they are the finished book.
+  const featured = [...featuredLessons()]
+    .filter((l) => l.status === "live")
+    .sort((a, b) => Number(isPlateLesson(b.slug)) - Number(isPlateLesson(a.slug)) || plateNumber(a.slug) - plateNumber(b.slug))
+    .slice(0, 6);
 
   return (
-    <>
-      <section className="relative isolate overflow-hidden border-b border-line" aria-labelledby="hero-title">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_68%_50%,color-mix(in_oklch,var(--color-surface)_55%,transparent),transparent_62%)]" />
-        <div className="absolute inset-0 -z-10">
-          <NoiseToMeaning tracks={orderedTracks.map(({ id, title }) => ({ id, title }))} />
-        </div>
-        <div className="mx-auto flex min-h-[calc(100svh-var(--spacing-header))] max-w-page flex-col justify-end px-4 pb-16 pt-24 sm:px-6 md:justify-center md:pb-24">
-          <p className="label-mono text-ink-faint">An atlas of the maths behind AI</p>
-          <h1 id="hero-title" className="mt-5 max-w-[11ch] font-display text-hero tracking-tight text-balance">
-            <ScrambleText text="From noise to meaning" />
-          </h1>
-          <p className="mt-6 max-w-[34rem] text-lg text-ink-muted text-pretty">
-            Probability, linear algebra and calculus, and the models built from them: classical machine learning, deep networks, diffusion and large
-            language models. Every idea is something you can drag, slide and break.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <Link href="/atlas" className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-6 text-sm font-medium text-void transition hover:brightness-110">
-              Enter the atlas
-              <span aria-hidden="true">→</span>
+    <div className="bk-wrap">
+      <section aria-labelledby="hero-title" className="bk-title-block" style={{ paddingTop: "2.75rem" }}>
+        <span className="bk-label">An atlas of the mathematics of artificial intelligence</span>
+        <h1 id="hero-title" className="bk-h1">
+          From noise to meaning.
+        </h1>
+        <p className="bk-sub">in {roman(lessons.length)} plates, bound in {roman(orderedTracks.length)} parts</p>
+      </section>
+
+      <div style={{ marginTop: "2rem" }}>
+        <Frontispiece />
+      </div>
+
+      <div className="bk-narrow" style={{ textAlign: "center", marginTop: "2.25rem" }}>
+        <p className="bk-lead">
+          Probability, linear algebra and calculus, and the models built from them: classical machine learning, deep networks, diffusion and
+          large language models. Each idea is a plate that engraves itself in front of you, and your hand re-cuts it.
+        </p>
+        <div className="flex flex-wrap justify-center gap-5" style={{ marginTop: "1.75rem" }}>
+          <Link href="/atlas" className="bk-btn">
+            Open the List of Plates
+          </Link>
+          {firstPlate ? (
+            <Link href={lessonPath(firstPlate)} className="bk-btn">
+              Begin with Plate {roman(plateNumber(firstPlate.slug))}.
             </Link>
-            {firstLive ? (
-              <Link
-                href={lessonPath(firstLive)}
-                data-track={firstLive.track}
-                className="inline-flex min-h-11 items-center gap-2 rounded-pill hairline px-6 text-sm text-ink-muted transition hover:text-ink hover:glow"
-              >
-                Start with {firstLive.title.toLowerCase()}
-              </Link>
-            ) : null}
-          </div>
-          <p className="mt-10 font-mono text-xs text-ink-faint">
-            {lessons.length} lessons charted · {live.length} live · 8 tracks
-          </p>
+          ) : null}
         </div>
-      </section>
+        <p className="bk-label bk-quiet" style={{ marginTop: "1.4rem" }}>
+          {lessons.length} plates · {engraved} engraved · {orderedTracks.length} parts · one ink
+        </p>
+      </div>
 
-      <section className="mx-auto max-w-page px-4 pt-24 sm:px-6" aria-labelledby="tracks-title">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="label-mono text-ink-faint">Eight constellations</p>
-            <h2 id="tracks-title" className="mt-3 font-display text-display tracking-tight">
-              The tracks
-            </h2>
-          </div>
-          <p className="max-w-md text-ink-muted">
-            Start anywhere. Each track is a constellation of lessons, and every lesson names the ideas it builds on.
-          </p>
-        </div>
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {orderedTracks.map((track) => {
-            const stats = trackStats(track.id);
-            const { needs } = trackNeighbours(track.id);
-            return (
-              <li key={track.id}>
-                <SpotlightCard href={trackPath(track.id)} track={track.id} className="h-full">
-                  <span className="flex h-full flex-col gap-4 p-5">
-                    <span className="flex items-start justify-between">
-                      <TrackGlyph kind={track.glyph} size={44} />
-                      <span className="label-mono text-ink-faint">{String(track.order).padStart(2, "0")}</span>
-                    </span>
-                    <span>
-                      <span className="block font-display text-[1.7rem] leading-tight">{track.title}</span>
-                      <span className="mt-1 block text-sm text-ink-muted">{track.tagline}</span>
-                    </span>
-                    <span className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3 font-mono text-xs text-ink-faint">
-                      <span>
-                        <span className="text-accent">{stats.live}</span> live · {stats.total} charted
-                      </span>
-                      <span>{needs.length ? `builds on ${needs.length}` : "foundation"}</span>
-                    </span>
-                  </span>
-                </SpotlightCard>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="mx-auto max-w-page px-4 pt-24 sm:px-6" aria-labelledby="featured-title">
-        <p className="label-mono text-ink-faint">Bright stars</p>
-        <h2 id="featured-title" className="mt-3 font-display text-display tracking-tight">
-          Start with these
-        </h2>
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((lesson) => (
-            <li key={lesson.slug}>
-              <LessonCard lesson={lesson} showTrack />
+      <section className="bk-section" aria-labelledby="parts-title">
+        <header className="bk-section-head">
+          <Fleuron />
+          <h2 id="parts-title" className="bk-h2">
+            The Eight Parts
+          </h2>
+          <p className="bk-sub bk-quiet">Begin anywhere. Each Part&rsquo;s page names the Parts it draws on.</p>
+        </header>
+        <ul className="bk-grid is-4">
+          {orderedTracks.map((track) => (
+            <li key={track.id}>
+              <PartCard track={track} />
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="mx-auto max-w-page px-4 pt-24 sm:px-6" aria-labelledby="routes-title">
-        <p className="label-mono text-ink-faint">Routes</p>
-        <h2 id="routes-title" className="mt-3 font-display text-display tracking-tight">
-          Roads to the frontier
-        </h2>
-        <p className="mt-4 max-w-2xl text-ink-muted">
-          Each route is every lesson a destination depends on, in an order that never asks for something you have not met. Bright stars are live;
-          rings are charted and on their way.
-        </p>
-        <div className="mt-10 grid gap-4 lg:grid-cols-2">
-          <RouteStrip target="sampling-and-decoding" title="The road to language models" blurb="From vectors and probability to a model that writes." />
-          <RouteStrip target="guidance" title="The road to diffusion" blurb="From Gaussian noise to prompt-guided generation." />
-        </div>
+      <section className="bk-section" aria-labelledby="begin-title">
+        <header className="bk-section-head">
+          <Fleuron />
+          <h2 id="begin-title" className="bk-h2">
+            Plates to begin with
+          </h2>
+          <p className="bk-sub bk-quiet">Each asks one question, and answers it under your hand.</p>
+        </header>
+        <ul className="bk-grid is-3">
+          {featured.map((lesson) => (
+            <li key={lesson.slug}>
+              <PlateCard lesson={lesson} showPart />
+            </li>
+          ))}
+        </ul>
       </section>
-    </>
+
+      <section className="bk-section" id="routes" aria-labelledby="routes-title">
+        <header className="bk-section-head">
+          <Fleuron />
+          <h2 id="routes-title" className="bk-h2">
+            Two itineraries
+          </h2>
+          <p className="bk-sub bk-quiet">Every plate a destination rests on, in an order that never asks for one you have not met.</p>
+        </header>
+        <div className="grid gap-14 lg:grid-cols-2 lg:gap-20">
+          <Itinerary target="sampling-and-decoding" title="To the language models" blurb="From vectors and chance to a model that writes." />
+          <Itinerary target="guidance" title="To diffusion" blurb="From Gaussian noise to a picture guided by a prompt." />
+        </div>
+        <p className="bk-quiet italic" style={{ textAlign: "center", marginTop: "1.75rem", fontSize: "1.02rem" }}>
+          Plates set in italic are shown in the earlier edition while their engraving is in preparation.
+        </p>
+      </section>
+    </div>
   );
 }

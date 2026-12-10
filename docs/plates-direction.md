@@ -161,12 +161,17 @@ The 3D renderer (three.js) draws the same way as the 2D engine:
 - Links are ink with a hairline underline; a hovered link gets a heavier rule
   cut under it. Buttons are engraved labels inside a ruled box with square
   corners. No pills, no rounded cards, no glass, no drop shadows.
-- Track cards are small plates: plate mark, part number in roman numerals, a
-  tiny engraved emblem, title in capitals, italic tagline, a swatch of the
-  track's wash.
-- The header is a running head; the footer is a colophon (*del. et sculp.*,
-  credits, the Lemo-Opuscar credit).
-- The 404 is a blank copper plate: *Plate wanting*.
+- Site pages carry no plate mark and no bevel (ruling of 10 Dec): the plates
+  have their own engraved border, and the pages around them are open paper.
+  Cards are a hairline ruled box whose rule is cut heavier on hover.
+- Part cards: part number in roman numerals, a small emblem engraved by the
+  burin when it comes into view, title in capitals, italic tagline, a swatch of
+  the track's wash.
+- The header is a running head with the page's folio at the right (*Pl. VI.*,
+  *Part II.*); the footer is a colophon (*del. et sculp.*, type credits).
+- The home page's figure is engraved on arrival: scattered stipple gathering
+  under a curve that is cut and washed (noise to meaning).
+- The 404 is *Plate wanting*.
 
 ## 10. The anti-slop checklist
 

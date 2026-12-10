@@ -4,7 +4,7 @@
 Work top to bottom. Each item names the doc that holds its detail. Tick items
 off in this file as they land, in the same commit.
 
-Updated: 2026-12-09.
+Updated: 2026-12-10.
 
 **Desktop first** (decision 9 Dec, project.md): build, check and review on desktop only. Phone
 and tablet work is deferred to the next version (§5). Don't extend or review portrait layouts until then.
@@ -113,8 +113,8 @@ sketches and docs behind. Clean up in the order below, because some remnants are
   engine, `FieldProvider` and the `.hud-*` rules in `site.css` together with the
   last converted lesson. Each lesson's old `form.ts` and `data.ts` go in the same
   commit as its plate scene (for matrices this is G1 in first-plate.md).
-- [ ] **Night Observatory site styling** (dark tokens, glass panels, glow) goes in
-  P-site (§3), not piecemeal.
+- [x] **Night Observatory site styling** (dark tokens, glass panels, glow) went in
+  P-site (§3). What is left of it is the `[data-night]` scope for field lessons.
 
 ## 3. After the first plate is approved
 
@@ -132,8 +132,11 @@ These are the work packages in [plates-session-plan.md](plates-session-plan.md) 
   separates a core from its ring", taken out of matrices (A4-d), go into the
   perceptron / classical-ML plates.
 - [ ] **P-number:** the plate numbering table; align `sketches/plates/site/lesson.html` and the emblems.
-- [ ] **P-site:** home, list, part and lesson pages in the plate grammar
-  (`plates-direction.md` §9). This retires the Night Observatory look.
+- [x] **P-site** (built 10 Dec on desktop, waiting for the user's review): home, List of Plates, Part pages,
+  About, the search sheet, running head, colophon and the *Plate wanting* 404 are paper and ink
+  (`src/components/book/`, `book.css`). No plate mark or bevel on site pages (the user's ruling).
+  Lessons not yet engraved keep the dark design for their page only (`[data-night]` in `site.css`);
+  that scope goes with the last field lesson.
 - [ ] **Merge into `main`** once every lesson is a plate, the field is deleted, and
   `npm run budget` passes. Fonts (F8) must be subset before then.
 - [ ] Remove `sketches/plates/` itself once the site pages replace the mock and the

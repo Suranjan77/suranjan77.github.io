@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Lights up a star's full prerequisite chain while it is hovered or focused,
+ * Cuts a plate's full prerequisite chain heavier while it is hovered or focused,
  * by toggling classes on the server-rendered SVG. Shows the lesson's name in
  * a caption below the chart.
  */
@@ -69,14 +69,14 @@ export default function StarChartHighlighter({
   const count = active ? countChain(active, prerequisites) : 0;
 
   return (
-    <p ref={anchor} className="mt-4 min-h-6 text-center text-sm text-ink-muted" aria-live="polite">
+    <p ref={anchor} className="mt-3 min-h-7 text-center italic" style={{ fontSize: "1.1rem" }} aria-live="polite">
       {active ? (
         <>
-          <span className="text-ink">{titles[active]}</span>
-          {count > 0 ? ` builds on ${count} earlier lesson${count === 1 ? "" : "s"}, traced in light.` : " starts from scratch."}
+          <span className="not-italic bk-caps" style={{ fontSize: "0.85rem", letterSpacing: "0.12em" }}>{titles[active]}</span>
+          {count > 0 ? ` rests on ${count} earlier plate${count === 1 ? "" : "s"}, its chain cut heavier.` : " rests on no earlier plate."}
         </>
       ) : (
-        "Hover or focus a star to trace what it builds on."
+        <span className="bk-quiet">Rest the pointer on a plate, or focus it, to trace what it rests on.</span>
       )}
     </p>
   );

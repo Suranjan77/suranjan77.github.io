@@ -49,7 +49,12 @@ The finished plates to copy from, simplest first:
    and delete any new files you made in that folder. Move on to the next plate.
    A broken plate must never be left in the tree.
 3. Edit only the files a task names. Never edit `src/viz/plate/`, `src/features/`,
-   `src/app/`, `site.css`, or another lesson's folder.
+   `src/app/`, `src/components/`, `site.css`, `book.css`, or another lesson's folder.
+   The site pages are finished (P-site, 10 Dec). Adding a slug to
+   `src/viz/plate-lessons.ts` is all it takes for the site to show that lesson as
+   engraved: its card on the home, List of Plates and Part pages changes, and its
+   lesson page drops the dark field look. Nothing else in the site needs touching.
+   Never add a link to `/play` (the classroom quiz is a hidden path).
 4. The design numbers in `docs/plates/README.md` are the plate numbers. The site's
    `?step=` is 1-based (state I is `?step=1`).
 5. You cannot judge images: do not spend time on screenshots. The lead reviews
@@ -144,5 +149,11 @@ its plate needs: read it before task B and reuse it.
 
 ## Not in this run
 
-The particle field's removal (`src/features/field/`, `FieldProvider`), the site
-pages (P-site) and merging into `main` wait for the lead's review of these plates.
+The particle field's removal (`src/features/field/`, `FieldProvider`, the
+`[data-night]` scope in `site.css`) and merging into `main` wait for the lead's
+review of these plates. The site pages (P-site) are already done.
+
+Known failures that are not yours: in `e2e/smoke.spec.ts`, `calculus/jacobians`
+overflows a 390 px phone by 1 px, and `calculus/gradients` sometimes logs a
+TypeError. Both happen on the field version of those lessons; turning them into
+plates should clear them.

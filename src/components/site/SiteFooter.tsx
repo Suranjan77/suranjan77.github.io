@@ -1,74 +1,37 @@
 import Link from "next/link";
-import { orderedTracks, trackPath } from "@/content/curriculum";
-import StarDivider from "@/components/cosmos/StarDivider";
 import { siteConfig } from "@/lib/site";
-import { SiteMark } from "./Wordmark";
+import Fleuron, { Rule } from "@/components/book/Fleuron";
 
+/** The colophon: who made the book, how, and in what type. */
 export default function SiteFooter() {
+  const year = 2026;
   return (
-    <footer className="site-footer site-chrome mt-24 border-t border-line bg-void/60">
-      <div className="mx-auto max-w-page px-4 py-14 sm:px-6">
-        <StarDivider className="mb-12" />
-        <div className="grid gap-10 sm:grid-cols-[1.4fr_1fr_1fr]">
-          <div className="max-w-sm">
-            <Link href="/" className="flex items-center gap-2.5">
-              <SiteMark />
-              <span className="font-display text-xl">{siteConfig.name}</span>
-            </Link>
-            <p className="mt-4 text-sm text-ink-muted">{siteConfig.shortDescription}. Every visualisation runs in your browser; nothing is tracked.</p>
-          </div>
-          <nav aria-label="Tracks">
-            <h2 className="label-mono text-ink-faint">Tracks</h2>
-            <ul className="mt-4 grid gap-2 text-sm">
-              {orderedTracks.map((track) => (
-                <li key={track.id} data-track={track.id}>
-                  <Link href={trackPath(track.id)} className="inline-flex items-center gap-2 text-ink-muted hover:text-ink">
-                    <span className="size-1.5 rounded-pill bg-accent" aria-hidden="true" />
-                    {track.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <nav aria-label="Site">
-            <h2 className="label-mono text-ink-faint">Site</h2>
-            <ul className="mt-4 grid gap-2 text-sm text-ink-muted">
-              <li>
-                <Link href="/atlas" className="hover:text-ink">
-                  The atlas
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" className="hover:text-ink">
-                  About
-                </Link>
-              </li>
-              <li>
-                <Link href="/about#privacy" className="hover:text-ink">
-                  Privacy
-                </Link>
-              </li>
-              <li>
-                <a href="/play" className="hover:text-ink">
-                  Classroom quiz
-                </a>
-              </li>
-              <li>
-                <a href="/play/privacy" className="hover:text-ink">
-                  Quiz privacy
-                </a>
-              </li>
-            </ul>
-          </nav>
-        </div>
-        <p className="mt-12 text-xs text-ink-faint">
-          © {siteConfig.author}. Animated ornaments adapted from{" "}
-          <a href="https://github.com/isas1/forever-ai-components" className="underline hover:text-ink-muted">
-            Forever AI Components
-          </a>{" "}
-          (MIT).
-        </p>
-      </div>
+    <footer className="site-footer site-chrome bk-colophon bk-wrap">
+      <Rule />
+      <Fleuron />
+      <p className="bk-caps" style={{ fontSize: "0.85rem", letterSpacing: "0.2em" }}>
+        {siteConfig.name}
+      </p>
+      <p className="italic">An Atlas of the Mathematics of Artificial Intelligence</p>
+      <nav aria-label="Colophon">
+        <Link href="/">Frontispiece</Link>
+        <Link href="/atlas">List of Plates</Link>
+        <Link href="/about">About</Link>
+        <Link href="/about#privacy">Privacy</Link>
+      </nav>
+      <p className="bk-script" lang="la">
+        del. et sculp. {siteConfig.author}, {year}
+      </p>
+      <p className="bk-quiet italic">
+        Every plate is drawn in your browser by your own hand, cut line by line in one ink. Nothing is tracked.
+      </p>
+      <p className="bk-quiet italic">
+        Set in Bodoni Moda, EB Garamond and Pinyon Script (SIL Open Font Licence 1.1). A few interface pieces are adapted from{" "}
+        <a href="https://github.com/isas1/forever-ai-components" className="bk-link" rel="noopener">
+          Forever AI Components
+        </a>{" "}
+        (MIT).
+      </p>
     </footer>
   );
 }

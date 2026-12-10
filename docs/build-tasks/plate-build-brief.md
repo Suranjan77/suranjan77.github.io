@@ -46,7 +46,8 @@ you never run git.
 - Any existing test that pins the old copy (grep the test files for the old
   step titles) must be updated to the new content, not deleted.
 
-Do not edit anything in `src/viz/plate/`, `src/features/`, `src/app/` or `site.css`.
+Do not edit anything in `src/viz/plate/`, `src/features/`, `src/app/`, `src/components/`,
+`site.css` or `book.css`. The site picks up a new plate from `plate-lessons.ts` alone.
 If the plate needs a kit change, stop and say so in your report.
 
 ## Rules of the plate (common mistakes)
