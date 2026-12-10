@@ -30,7 +30,13 @@ everything you need **on disk**, never only in your head:
 
 Read, once: `docs/build-agent-rules.md`, `docs/build-tasks/plate-build-brief.md`,
 `docs/plates/README.md` (numbering, conventions, copy pass), and
-`docs/plates-direction.md` §2, §5, §6, §10.
+`docs/plates-direction.md` §2, §5, §6, §10 and **§11 (reader-facing wording, 10 Dec)**.
+
+**Changed 10 Dec 2026, after plates I–III, VI–X and XXXII were built:** the site now
+says *lesson*, *topic*, *step* and *slider*. Readers never see plate or engraving words.
+The finished plates were rewritten to match, so copy from them as they are now. Their
+canvases show the topic name alone and no `PL.` number. Don't add `PL.` or `PART N ·`
+to new plates.
 
 The finished plates to copy from, simplest first:
 `src/viz/linear-algebra/vectors-and-dot-product/` (Plate VI),
@@ -51,11 +57,12 @@ The finished plates to copy from, simplest first:
 3. Edit only the files a task names. Never edit `src/viz/plate/`, `src/features/`,
    `src/app/`, `src/components/`, `site.css`, `book.css`, or another lesson's folder.
    The site pages are finished (P-site, 10 Dec). Adding a slug to
-   `src/viz/plate-lessons.ts` is all it takes for the site to show that lesson as
-   engraved: its card on the home, List of Plates and Part pages changes, and its
+   `src/viz/plate-lessons.ts` is all it takes for the site to show that lesson in the
+   new style: its card on the home, All lessons and topic pages changes, and its
    lesson page drops the dark field look. Nothing else in the site needs touching.
    Never add a link to `/play` (the classroom quiz is a hidden path).
-4. The design numbers in `docs/plates/README.md` are the plate numbers. The site's
+4. The design numbers in `docs/plates/README.md` are internal ids only (the queue
+   order and commit messages). They are never drawn or written anywhere a reader sees. The site's
    `?step=` is 1-based (state I is `?step=1`).
 5. You cannot judge images: do not spend time on screenshots. The lead reviews
    every plate afterwards. Do make sure no label is placed on top of another by
@@ -70,7 +77,9 @@ in the queue:
   lesson's `interaction`, its six `steps` (`title`, `prompt` = the design's
   challenge, `observe`, `claim`), add a three-paragraph `codex` (what the plate
   shows; the idea; the honesty sentence starting "Exact." or "Approximate."), and
-  fix `assumptions`. Copy pass: none of the banned words (README). Check:
+  fix `assumptions`. Copy pass: none of the banned words (README and
+  `plates-direction.md` §11). Translate the design's internal words (state, station,
+  mark, ruler, ink, wash, roundel, burnish/re-cut, plate) into lesson words. Check:
   `npx vitest run src/content` passes. If a test pins the old text, update the test.
 - **B · the model and checks.** Add what the design needs to `model.ts` (pure
   functions, no DOM), with tests in `model.test.ts`; write `checks.ts` (`checkMet`
@@ -79,14 +88,17 @@ in the queue:
 - **C · the scene.** Rewrite `Scene.tsx` as the plate: start from a copy of the
   closest finished plate's Scene, keep its structure (layout constants, `MET_NOTE`,
   `PlateStage` with `steps`, `report`, `cutBorder` then `host.legend`, roundel,
-  ruler), then replace the figures with the design's. Check:
+  ruler), then replace the figures with the design's. The running head is the topic
+  name alone; no `PL.` line. All canvas text, `MET_NOTE` and `LABEL` follow §11. Check:
   `npx tsc --noEmit -p .` and `npx eslint src/viz/<track>/<slug>`.
 - **D · register and clean up.** Add the slug to `src/viz/plate-lessons.ts`; delete
   `form.ts` (and `form.test.ts`) if nothing else imports it (grep first). Check, all
   must pass: `npx tsc --noEmit -p .`, `npx eslint src`, `npx vitest run`,
   `npm run build`. Then commit (rule 1).
 
-## Task 0 · renumber the finished plates (do this first)
+## Task 0 · renumber the finished plates (done; superseded 10 Dec)
+
+The `PL.` strings were later removed from every canvas (§11). Nothing to do here.
 
 Change only the engraved `PL.` string (search the Scene for `PL.`), nothing else:
 

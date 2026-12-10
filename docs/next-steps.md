@@ -4,14 +4,14 @@
 Work top to bottom. Each item names the doc that holds its detail. Tick items
 off in this file as they land, in the same commit.
 
-Updated: 2026-12-10.
+Updated: 2026-12-10 (evening: site type and reader-facing wording).
 
 **Desktop first** (decision 9 Dec, project.md): build, check and review on desktop only. Phone
 and tablet work is deferred to the next version (§5). Don't extend or review portrait layouts until then.
 
 | Read | For |
 |---|---|
-| [plates-direction.md](plates-direction.md) | The bar every page and plate is judged against |
+| [plates-direction.md](plates-direction.md) | The bar every page and plate is judged against. **§11 is the reader-facing wording rule (10 Dec): read it before writing any copy** |
 | [plates-session-plan.md](plates-session-plan.md) | The architecture, the teaching apparatus (§4) and the work packages (§9) |
 | [first-plate.md](first-plate.md) | The matrices plate: state, rulings, and the review findings (A1–G3) |
 | [project.md](project.md) | What the project is, and the decision log |
@@ -118,27 +118,50 @@ sketches and docs behind. Clean up in the order below, because some remnants are
 
 ## 3. After the first plate is approved
 
+**Status 10 Dec:** Plates I–III, VI–X and XXXII are built and rewritten to the §11 wording.
+The other plates are queued in [build-tasks/qwen-queue.md](build-tasks/qwen-queue.md), which
+now points the build agent at §11 (no `PL.` or `PART N ·` on canvases, no plate or
+engraving words in lesson objects, and design docs translated rather than copied).
+
 **Status 9 Dec:** Plates VI (vectors) and VII (norms) built (Sonnet, reviewed). Every other plate is designed: [docs/plates/](plates/README.md) (with the numbering table, P-number decided). The rest of the plates are queued for the local build agent in [build-tasks/qwen-queue.md](build-tasks/qwen-queue.md); the lead reviews each one afterwards.
 
 These are the work packages in [plates-session-plan.md](plates-session-plan.md) §9, in order:
 
 - [ ] **P-copy and P-46, track by track:** linear algebra (the other four lessons),
   then calculus, probability, deep learning, classical ML, diffusion, LLMs, optimisation.
-  Per lesson: a plate scene, its teaching apparatus, the copy pass from divine to plate,
-  and the deletion of that lesson's field code (§2.2). Use `archive/light-plan.md` and
+  Per lesson: a plate scene, its teaching apparatus, the copy pass (plates-direction.md §11:
+  plain lesson words, no light *and* no plate or engraving words), and the deletion of that
+  lesson's field code (§2.2). Use `archive/light-plan.md` and
   `archive/worlds-plan.md` only for **what each lesson teaches**, never for how it looks.
   The four hero sketches are the visual references for their tracks.
 - [ ] **Move ideas between lessons:** the readout-neuron "shadow" and "no flat wall
   separates a core from its ring", taken out of matrices (A4-d), go into the
   perceptron / classical-ML plates.
-- [ ] **P-number:** the plate numbering table; align `sketches/plates/site/lesson.html` and the emblems.
-- [x] **P-site** (built 10 Dec on desktop, waiting for the user's review): home, List of Plates, Part pages,
-  About, the search sheet, running head, colophon and the *Plate wanting* 404 are paper and ink
+- [x] **P-number:** the numbering table is decided (docs/plates/README.md). Since 10 Dec the numbers are internal ids only, never shown to readers.
+- [x] **P-site** (built 10 Dec on desktop): home, All lessons, topic pages,
+  About, the search sheet, header, footer and the 404 are paper and ink
   (`src/components/book/`, `book.css`). No plate mark or bevel on site pages (the user's ruling).
+- [x] **Site type** (10 Dec, commit ae229a9): Fraunces and Source Serif 4 on site pages
+  (plates-direction.md §4). The user approved ("it's better").
+- [x] **P-voice** (10 Dec): every reader-facing string on the site and in the nine built plates
+  (pages, lesson objects, canvas text, notes, aria labels) rewritten to plates-direction.md §11.
+  Read through and approved by the user.
+- [x] **Readable explanations panel** (10 Dec): wider, larger text, open leading, numbered
+  steps (plates-direction.md §4). The canvases themselves are untouched.
   Lessons not yet engraved keep the dark design for their page only (`[data-night]` in `site.css`);
   that scope goes with the last field lesson.
+- [ ] **Voice check of the older lessons:** the lessons still on the field (not in
+  `plate-lessons.ts`) haven't been checked against §11. Most of their copy gets rewritten
+  when each becomes a plate. Until then, a quick pass over `src/content/curriculum/lessons/*.ts`
+  for any lesson outside `plate-lessons.ts` can catch plate or engraving words (`grep -nE
+  "plate|engrav|\bink\b|wash|burnish|roundel|station|ruler|the mark"`); `deep-learning.ts`'s
+  "Drag the marker" is fine. Don't touch their scenes.
+- [ ] **Docs wording:** `docs/plates/*.md` keep the internal words on purpose (§11). Don't
+  rewrite them; translate when building.
 - [ ] **Merge into `main`** once every lesson is a plate, the field is deleted, and
-  `npm run budget` passes. Fonts (F8) must be subset before then.
+  `npm run budget` passes. Fonts (F8) must be subset before then: the site faces come from
+  `next/font` (self-hosted, latin subset at build), so only the canvas TTFs in
+  `src/viz/plate/fonts/` still need subsetting. They stay; the canvases keep their lettering.
 - [ ] Remove `sketches/plates/` itself once the site pages replace the mock and the
   heroes have been ported.
 
@@ -158,3 +181,5 @@ These are the work packages in [plates-session-plan.md](plates-session-plan.md) 
 - **History rewrite** to drop about 100 MB of PoC screenshots and the PDFs: yes or no.
   (It is optional, and disruptive to any other clones.)
 - ~~**`diffusion/reverse-sampling`:** convert it early~~ Done 9 Dec: Plate XXXII.
+- ~~**Canvas lettering faces**~~ Decided 10 Dec: the canvases keep Bodoni Moda, EB Garamond
+  and Pinyon Script ("leave the visualisation, it's a work of art").

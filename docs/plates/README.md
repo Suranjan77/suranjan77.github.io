@@ -23,7 +23,9 @@ follow this table.
 | VII | Language models | XXXV tokenisation · XXXVI embeddings · XXXVII self-attention · XXXVIII heads and position · XXXIX transformer block · XL next-token training · XLI decoding · XLII RLHF |
 | VIII | Optimisation and search | XLIII local search · XLIV genetic algorithm · XLV particle swarm · XLVI annealing |
 
-Running head: `PART <n> · <TRACK IN CAPITALS>` left, `PL. <n>.` right.
+Running head: `<TRACK IN CAPITALS>` left, nothing at right (changed 10 Dec: no
+`PART <n> ·` and no `PL. <n>.`). The plate numbers above are internal ids only and
+never shown to readers ([plates-direction.md](../plates-direction.md) §11).
 Pigments (the track's wash): `PIGMENT[<track>]` in `src/viz/plate/sheet.js`.
 
 ## Conventions every design assumes (so the designs don't repeat them)
@@ -46,7 +48,10 @@ Pigments (the track's wash): `PIGMENT[<track>]` in `src/viz/plate/sheet.js`.
   with the honesty sentence.
 - The **copy pass**: no light, beam, lamp, lens, glow, star, comet, constellation,
   crystal, observatory, cosmos, galaxy, amphitheatre, spotlight words anywhere in
-  the lesson object.
+  the lesson object. **And** (10 Dec) no plate or engraving words anywhere a reader
+  sees, including canvas text and notes. The designs below use plate, state,
+  station, mark, ruler, ink, wash, roundel and burnish/re-cut as working words, so
+  translate them with the table in [plates-direction.md](../plates-direction.md) §11.
 - Tone is hatching or stipple; colour is the wash only on what the plate
   teaches; nothing fades, slides or pops.
 

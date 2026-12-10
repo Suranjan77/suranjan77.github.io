@@ -15,7 +15,7 @@ Working examples: `test3d.html` (3D, in this directory) and
 | `sheet.js` | The page shell: paper, plate mark, world fit, loop, captions, codex, test hook. |
 | `pull.js` | The reader's hand: a surveyor's mark dragged along a path or freely. |
 | `burin3d.js` | 3D specimens as engraving, on three.js (hatch lines from line fields, outlines, shadow, wash, stipple). |
-| `fonts.css` | Bodoni Moda, Pinyon Script, EB Garamond (OFL). |
+| `fonts.css` | Bodoni Moda, Pinyon Script, EB Garamond (OFL): the canvas lettering only. Site pages use Fraunces and Source Serif 4 (`src/app/(site)/fonts.ts`). |
 
 ## Page skeleton
 

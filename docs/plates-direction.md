@@ -66,6 +66,24 @@ meaning "both".
 
 ## 4. Type
 
+**Site pages (decided 10 Dec 2026):** HTML text on every page, the lesson side panel and
+the controls is set in **Fraunces** (titles, spaced capitals, labels, the italic
+signature; `--face-roman`, `--face-display`, `--face-label`, `--face-script`) and
+**Source Serif 4** (reading text; `--face-body`, `--face-book`), loaded with
+`next/font/google` in `src/app/(site)/fonts.ts` and wired in `site.css`. The user
+found Bodoni Moda's hairlines and Pinyon Script hard to read. Don't put Bodoni, EB
+Garamond or Pinyon back on site pages. Script is used only for the footer line, set in
+Fraunces italic.
+
+**Inside the plate canvases** the lettering stays as it is: `engraveText` in the faces
+below (`src/viz/plate/fonts.css`). The user decided this on 10 Dec: "leave the
+visualisation, it's a work of art." Don't restyle canvas lettering to match the site.
+
+**The explanations panel** (`.plate-lens*` in `site.css`) is for reading. It's 36rem
+wide, Source Serif 4 at 17 px with 1.7 leading, lining figures, a roman (not italic)
+lead paragraph, sections divided by a hairline, and numbered steps with the title on its
+own line. Keep it that way. Don't shrink it back to small caps and tight leading.
+
 - **Roman capitals**, Bodoni Moda 600, tracking 0.12–0.18em: plate titles, figure
   labels (`FIG. 2 · THE NULL SPACE`), the running head.
 - **Italic**, Bodoni Moda: the lesson's question, scientific-style names
@@ -75,7 +93,7 @@ meaning "both".
 - **Book text** (long reading on the site): a sturdy book serif chosen in the
   pilot (EB Garamond or Libre Caslon Text), 17–19 px, old-style figures in prose
   and tabular lining figures in readouts. No monospace anywhere on the site.
-- Plate numbers in roman numerals: `PL. XXII.`
+- No plate numbers on the canvas (removed 10 Dec, §11).
 
 ## 5. Motion: the verbs
 
@@ -110,17 +128,18 @@ With reduced motion, every state appears finished, with no cutting.
 | A detail | a roundel: double-ruled circle, magnified, joined by a leader |
 | Not in use | bare paper |
 
-Lesson vocabulary: a lesson is **Plate N**; its steps are the plate's
-**states** (*First state*, *Second state* …); the codex is the **Explanation of
-the Plate**; labels are **figures** (`FIG. 1`). The atlas index is the
-**List of Plates**; a track is a **Part**.
+Internal vocabulary (for the team and the docs only; never shown to readers, see §11):
+a lesson is a **plate**; its steps are **states**; the slider is the **pull** or
+**ruler** with six **stations**. Readers see **lessons**, **steps**, **the slider**,
+an **Explanation** panel, **figures** (`FIG. 1`), the **All lessons** page and
+**topics**.
 
 ## 7. Layout of a plate
 
 - A plate mark (pressed bevel) and a ruled border (heavy rule plus hairline,
   9 px apart at 1920 wide) frame the figure.
-- Running head inside the border: part name at left, `PL. N.` at right, title in
-  capitals centred with its italic subtitle below.
+- Running head inside the border: the topic name in capitals at left (`LINEAR ALGEBRA`,
+  no "PART N ·"), nothing at right, the title in capitals centred with its italic subtitle below.
 - The subject is centred; roundels and their labels sit in the margins; leaders
   run from a dot on the part to the roundel rim, never crossing the subject.
 - On portrait phones the plate is portrait (natural-history plates often were):
@@ -164,14 +183,14 @@ The 3D renderer (three.js) draws the same way as the 2D engine:
 - Site pages carry no plate mark and no bevel (ruling of 10 Dec): the plates
   have their own engraved border, and the pages around them are open paper.
   Cards are a hairline ruled box whose rule is cut heavier on hover.
-- Part cards: part number in roman numerals, a small emblem engraved by the
-  burin when it comes into view, title in capitals, italic tagline, a swatch of
-  the track's wash.
-- The header is a running head with the page's folio at the right (*Pl. VI.*,
-  *Part II.*); the footer is a colophon (*del. et sculp.*, type credits).
-- The home page's figure is engraved on arrival: scattered stipple gathering
-  under a curve that is cut and washed (noise to meaning).
-- The 404 is *Plate wanting*.
+- Topic cards: an emblem drawn when it comes into view, the title in capitals, an
+  italic tagline, a swatch of the track's colour and a lesson count. No numerals.
+- The header holds the site name, *All lessons*, the *Topics* menu, *About* and search.
+  There's no page label at the right. The footer gives the site name, a one-line
+  description, links, "Made by …" and the type credits.
+- The home page's figure draws itself on arrival: scattered stipple gathering
+  under a curve (noise to meaning), captioned *Noise* and *Meaning*.
+- The 404 says *Page not found*.
 
 ## 10. The anti-slop checklist
 
@@ -182,9 +201,72 @@ Every page and plate is checked against this before anyone sees it:
 - [ ] No pill buttons, rounded cards or floating panels.
 - [ ] No monospace labels, no ALL-CAPS sans labels, no emoji, no stock icons.
 - [ ] No space or star copy (constellation, cosmos, galaxy, observatory).
+- [ ] No craft or design-system words in anything a reader sees (§11).
 - [ ] Every tone is lines or stipple; no flat grey shapes.
 - [ ] Every line swells; no even-width vector strokes except rules.
 - [ ] Colour appears only as a wash, on the thing being taught.
 - [ ] Nothing fades, slides or pops in.
 - [ ] Side by side with the Lemo-Opuscar honeybee plate, the page would not
       look out of place in the same book.
+
+## 11. Reader-facing wording (decided 10 Dec 2026)
+
+This overrides §4, §6, §7 and §9 wherever they differ. The engraving vocabulary in
+this doc is how *we* design. Readers never see it. To a reader, the site is **a set of
+interactive lessons on the maths behind AI**, where they learn by dragging,
+adjusting and watching. Write it the way a clear textbook or a good teacher talks:
+plain, direct and specific. No craft metaphors, no showing off the design, nothing
+cringe. The user's words: "don't make it sound like the design system".
+
+**What readers see:**
+
+| Instead of (internal) | Write |
+| --- | --- |
+| plate, Plate N, Pl. N | lesson (no number) |
+| Part, Part N | topic |
+| List of Plates, the atlas | All lessons |
+| state, station, First state | step, the first step |
+| the mark, the ruler, pull the mark | the slider, drag the slider |
+| itinerary | learning path |
+| engraved / earlier edition / in preparation | new style / older version, being updated / coming soon |
+| Explanation of the Plate | Explanation |
+| amount of ink, the ink (as a quantity) | area, shading, detail (whichever is literally true) |
+| washed, laid the wash | shaded, highlighted |
+| cut, cut heavy (drawing) | drawn, drawn heavy |
+| burnished and re-cut | redrawn, changes to |
+| roundel | Fig. 3, the circle on the right |
+| proof (SVD picture) | the approximation, the picture |
+| stipple pile, hairline | the pile, a thin line |
+| "Honesty tag: exact." | "Nothing is approximated." (`codex` still ends with a paragraph starting "Exact." or "Approximate.") |
+| frontispiece, preface, colophon, folio, del. et sculp. | home, about, footer, (nothing), "Made by …" |
+
+**Banned anywhere a reader can see it.** That covers page copy, every field of a lesson
+object (`summary`, `interaction`, `steps`, `codex`, `assumptions`), text drawn on a
+canvas, `MET_NOTE` and log notes, the scene's `LABEL` and other aria labels, and
+button titles. The banned words: plate, engrave/engraving/engraved, burin, cut/re-cut
+(meaning drawing), burnish, ink (as a medium or quantity), wash/washed, stipple, hairline,
+proof, roundel, station, state (meaning a step), "the mark", ruler, folio, frontispiece,
+colophon, Part with a numeral, roman numerals used as numbers, and Latin. The older copy
+pass list still applies too: light, beam, lamp, lens, glow, star, comet, constellation,
+crystal, observatory, cosmos, galaxy, amphitheatre, spotlight.
+
+**On the canvas:** the running head is the topic name alone (`engraveText(ctx, "LINEAR ALGEBRA", …)`).
+There's no `PL.` number. Figure labels `FIG. N · …` are fine; keep their words plain
+(`FIG. 2 · THE APPROXIMATION`, not `THE PROOF`).
+
+**Not covered by this rule:** code names (`PlateStage`, `plate-lessons.ts`,
+`isPlateLesson`, `.plate-*` CSS, `stations` in models), the `/atlas/...` URLs,
+tests and these docs. Don't rename them; it would churn files for no reader benefit.
+
+**Design docs in `docs/plates/` still use the internal words** in their challenges and
+state descriptions. Whoever turns a design into a lesson object or canvas text translates
+it with the table above. Never copy it word for word.
+
+Examples of the voice (from the finished lessons):
+
+- "Drag the slider through six steps. Between the first and the second, grains fall
+  from the u scale, run across to the curve F(x) and drop to the floor, where they pile up."
+- "Nine of the ten ill squares are shaded and one is not: a sensitivity of 90% finds
+  nine ill people in ten and misses the tenth."
+- Home: "Each lesson is a visualisation you can drag, adjust and step through, so you can
+  see why the maths works rather than just read that it does."
