@@ -11,7 +11,8 @@ export const probabilityLessons: readonly Lesson[] = [
     question: "What does it mean to draw a number from a distribution?",
     summary:
       "A distribution assigns probability to ranges of values; its area is probability. Push uniform random numbers through the inverse of the cumulative distribution and you get samples from any shape you like.",
-    interaction: "Drop uniform dots through the CDF and watch them pile up into the density.",
+    interaction:
+      "Pull the mark along the ruler through six stations. Between the first and the second the grains fall from the u rule, run across to the ramp F(x) and drop to the floor, piling up as stipple; at the fourth and the fifth the figure is burnished and re-cut with the exponential ramp and the two-hump mixture. Rest at the second station with at least 1,000 grains fallen.",
     technique: "webgl",
     prerequisites: [],
     status: "live",
@@ -28,30 +29,63 @@ export const probabilityLessons: readonly Lesson[] = [
     ],
     steps: [
       {
-        title: "Probability is area",
-        prompt: "Drag the two edges of the shaded band across the density.",
-        observe: "The probability readout is the shaded area. A tall, narrow peak can hold less probability than a low, wide shoulder.",
+        title: "The rule",
+        prompt: "Look at the grains: every height is as likely as any other.",
+        observe:
+          "The grains sit evenly spaced along the vertical u rule, from 0 to 1, and nothing has fallen. The rule is the chute's supply: every height between 0 and 1 is held with the same weight, which is what a uniform draw means.",
+        claim:
+          "The grains are evenly spaced on the u rule: every height between 0 and 1 is as likely as any other, and none has fallen yet.",
       },
       {
-        title: "The CDF accumulates",
-        prompt: "Watch the upper curve while you move the band.",
-        observe: "The cumulative curve climbs fastest where the density is tallest. The band's probability is the CDF's rise across it.",
+        title: "Falling",
+        prompt: "Watch where the grains crowd as they fall.",
+        observe:
+          "Pulling from the first to the second station lets the grains fall: each takes a hairline across to the ramp F(x) at its own height and drops straight to the floor, where it stacks into a stipple pile. n climbs from 0 toward 2,000 as the station is held, and the crowd of landings thickens where the ramp is steep.",
+        claim:
+          "The grains crowd where the ramp F(x) is steep: the pile's columns grow tallest under the steepest part of the ramp, because many u-heights map into one narrow stretch of x.",
       },
       {
-        title: "Sampling runs the CDF backwards",
-        prompt: "Press Drop to release uniform dots on the vertical axis.",
-        observe: "Each dot travels across to the CDF and down to the x-axis. Steep parts of the CDF catch many dots, so they land where the density is high.",
+        title: "The pile",
+        prompt: "Compare the pile with the density curve.",
+        observe:
+          "At n = 2,000 the true density is cut over the pile as a hairline and the pile is washed with the track pigment. The stipple columns follow the curve column by column: tall under the steep parts of the ramp, thin under the flat.",
+        claim:
+          "At 2,000 seeded draws the washed stipple pile follows the cut density curve column by column: the pile is the density, drawn by falling.",
       },
       {
-        title: "Histograms converge",
-        prompt: "Drop a few hundred dots, then switch distributions.",
-        observe: "With more samples the histogram settles onto the density. Change the shape and the same uniform numbers produce a different crowd.",
+        title: "Exponential",
+        prompt: "Find where the steep part of the new ramp sends the grains.",
+        observe:
+          "The figure is burnished and re-cut with the exponential ramp: steep at the left, flattening away to the right. The grains now crowd at the left and thin to the right — the same chute, a different crowd.",
+        claim:
+          "On the exponential ramp the steep part is at the left, so the grains crowd at the left and the pile thins away to the right: the crowd follows the slope, not the shape.",
+      },
+      {
+        title: "Two humps",
+        prompt: "Find the flat stretch of the ramp, and the gap it leaves.",
+        observe:
+          "Re-cut again with a two-component Gaussian mixture. Its ramp climbs twice, with a flat stretch between the humps; few grains land in the gap, so the pile shows a thin band there.",
+        claim:
+          "Between the two humps the ramp is flat, so few grains land there: the pile leaves a thin gap under the flat stretch.",
+      },
+      {
+        title: "Steep is dense",
+        prompt: "Read the roundel: equal drops, unequal landings.",
+        observe:
+          "Fig. 3 is cut and labelled: five equally spaced u-lines meet the ramp where it is steep and where it is flat. The steep meeting points lie close together on the x axis; the flat ones lie far apart. Equal drops, unequal landings.",
+        claim:
+          "Five equally spaced u-lines land at unequal gaps on the x axis: equal drops in u become unequal landings in x, and the crowd of landings is the density.",
       },
     ],
+    codex: [
+      "A chute. The vertical rule at the left holds u, the uniform draw, its grains evenly spaced; the engraved ramp is the cumulative distribution F(x). Each grain takes its hairline across to the ramp at its own height and drops straight to the floor, where it stacks into a stipple pile — one column per bin. The last twelve grains keep their hairline paths so the journey stays legible; older grains are just dots in the pile. Fig. 1 cuts the ramp alone with a slope triangle at one point, writing p(x) = F′(x) beneath it; Fig. 3 magnifies five equally spaced u-lines meeting the ramp where it is steep and where it is flat.",
+      "Inverse-transform sampling. A height u on the rule is a chance; the ramp answers with the x whose cumulative probability is u — F⁻¹(u). Where the ramp is steep, many heights map into a narrow stretch of x, so grains crowd there; where it is flat, the same heights spread over a wide stretch. The pile's height is therefore the ramp's slope, the density p(x): the chute converts equal chances in u into unequal landings in x, and the crowd of landings traces the density exactly.",
+      "Exact. Every grain is a seeded inverse-CDF draw — the same seed gives the same pile, and the cut density curve is the distribution's own p(x), not a fit to the pile. The pile is a sample of 2,000 draws, so it wobbles about the curve by the sampling error; that wobble is what Fig. 3 explains, not a flaw in the plate.",
+    ],
     assumptions: [
-      "Distributions are drawn on a bounded window; tails beyond it are clipped from the picture but included in the CDF.",
-      "The bimodal shape is a mixture of two Gaussians; its inverse CDF is found numerically by bisection.",
-      "Dots use a seeded random generator, so the same seed gives the same sample.",
+      "Honesty tag: exact. Every grain is a seeded inverse-CDF draw, so the same seed gives the same pile; the cut curve is the distribution's own p(x), not a fit.",
+      "Distributions are drawn on a bounded window (−4 to 4); tails beyond it are clipped from the picture but included in the CDF. The two-hump shape is a mixture of two Gaussians whose inverse CDF is found numerically by bisection.",
+      "The pile is a sample of 2,000 draws: it wobbles about the true density by the sampling error, which Fig. 3 explains.",
     ],
     references: [
       { label: "Devroye, Non-Uniform Random Variate Generation (1986), ch. 2", href: "https://luc.devroye.org/rnbookindex.html" },

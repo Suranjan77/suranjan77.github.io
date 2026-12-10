@@ -1,4 +1,4 @@
-NOW: 2 svd-low-rank task D started
+NOW: 3 distributions-and-sampling task B started
 
 # Local build log
 
