@@ -97,7 +97,7 @@ export default function AboutPage() {
               by isas1, used under the MIT licence.
             </p>
             <p>
-              Set in Bodoni Moda, EB Garamond and Pinyon Script, under the SIL Open Font Licence. Built with Next.js, React, Tailwind CSS and KaTeX; the
+              Set in Fraunces and Source Serif 4, under the SIL Open Font Licence; the lettering engraved inside the plates is cut in Bodoni Moda, EB Garamond and Pinyon Script. Built with Next.js, React, Tailwind CSS and KaTeX; the
               equations are typeset when the site is built, so no maths renderer is sent to your browser.
             </p>
           </section>

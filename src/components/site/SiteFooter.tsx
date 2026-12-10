@@ -26,7 +26,7 @@ export default function SiteFooter() {
         Every plate is drawn in your browser by your own hand, cut line by line in one ink. Nothing is tracked.
       </p>
       <p className="bk-quiet italic">
-        Set in Bodoni Moda, EB Garamond and Pinyon Script (SIL Open Font Licence 1.1). A few interface pieces are adapted from{" "}
+        Set in Fraunces and Source Serif 4 (SIL Open Font Licence 1.1). A few interface pieces are adapted from{" "}
         <a href="https://github.com/isas1/forever-ai-components" className="bk-link" rel="noopener">
           Forever AI Components
         </a>{" "}

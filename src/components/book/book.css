@@ -63,7 +63,9 @@
 }
 .bk-script {
   font-family: var(--face-script);
-  font-size: 1.75rem;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.5rem;
   line-height: 1.2;
 }
 .bk-lead {
