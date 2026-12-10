@@ -134,19 +134,17 @@ a lesson is a **plate**; its steps are **states**; the slider is the **pull** or
 an **Explanation** panel, **figures** (`FIG. 1`), the **All lessons** page and
 **topics**.
 
-## 7. Layout of a plate
+## 7. Composition: every lesson its own picture
 
-- A plate mark (pressed bevel) and a ruled border (heavy rule plus hairline,
-  9 px apart at 1920 wide) frame the figure.
-- Running head inside the border: the topic name in capitals at left (`LINEAR ALGEBRA`,
-  no "PART N ·"), nothing at right, the title in capitals centred with its italic subtitle below.
-- The subject is centred; roundels and their labels sit in the margins; leaders
-  run from a dot on the part to the roundel rim, never crossing the subject.
-- On portrait phones the plate is portrait (natural-history plates often were):
-  the subject above, roundels below in a row.
-- Spacing of hatching is set relative to the figure (about 1/180 of its height)
-  with a minimum line width of 0.6 CSS px on projectors and 0.35 px elsewhere,
-  so hair lines survive a projector without going grey on a laptop.
+There is no shared layout. Each lesson draws a real subject whose parts are the maths, in the
+world of its topic, with its own composition, control and number of steps. The rules are in
+[the design](superpowers/specs/2026-12-10-lesson-compositions-design.md) (the bar, the
+anti-goals, the eight worlds, what stays common). This section is rewritten in full by the
+plan's task L6, after the two proof lessons are approved.
+
+What stays from the old layout: a ruled border (heavy rule plus hairline, 9 px apart at
+1920 wide) frames the figure, and hatching is spaced relative to the figure (about 1/180 of
+its height) with a minimum line width of 0.6 CSS px on projectors and 0.35 px elsewhere.
 
 ## 8. 3D: engraved specimens
 
@@ -258,9 +256,9 @@ There's no `PL.` number. Figure labels `FIG. N · …` are fine; keep their word
 `isPlateLesson`, `.plate-*` CSS, `stations` in models), the `/atlas/...` URLs,
 tests and these docs. Don't rename them; it would churn files for no reader benefit.
 
-**Design docs in `docs/plates/` still use the internal words** in their challenges and
-state descriptions. Whoever turns a design into a lesson object or canvas text translates
-it with the table above. Never copy it word for word.
+**Lesson designs (`docs/lessons/`) may use the internal words.** Whoever turns a design into
+a lesson object, a card or canvas text translates it with the table above. Never copy it word
+for word.
 
 Examples of the voice (from the finished lessons):
 

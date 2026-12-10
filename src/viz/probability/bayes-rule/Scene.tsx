@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Bayes' rule — PL. II (docs/plates/part-1-probability.md).
+ * Bayes' rule — PL. II.
  *
  * A thousand people, each a small engraved square in a 40 × 25 grid. The ill
  * carry two crossing families of hatching, the well one; a positive test lays

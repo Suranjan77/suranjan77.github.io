@@ -12,7 +12,7 @@ Building one means turning it live:
 2. **Tests.** Add `model.test.ts` next to it. Test known answers (a textbook
    value, a closed form) and properties: softmax sums to one, a gradient
    matches finite differences, a sampler's histogram matches its density.
-3. **Scene.** Lessons are being redrawn as engraved plates ([docs/next-steps.md](docs/next-steps.md)
+3. **Scene.** Lessons are being redrawn as engraved plates ([the plan](docs/superpowers/plans/2026-12-10-lesson-compositions.md)
    §3; the matrices lesson is the reference). Add `Scene.tsx` as a client component that renders
    `<PlateStage mount={…} label={…} steps={…} />` from `@/viz/plate/PlateStage` and
    `<PlateMargin …/>` from `@/features/lesson/PlateMargin`. The mount draws the plate with the kit in

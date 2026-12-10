@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Eigenvectors — PL. IX (docs/plates/pl-xxiii-eigenvectors.md).
+ * Eigenvectors — PL. IX.
  *
  * A field of needles: every direction v on the unit circle carries a needle
  * from v to Av. Almost every needle leans off its own spoke; where one lies

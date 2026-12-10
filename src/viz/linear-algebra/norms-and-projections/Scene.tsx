@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Norms and projections — PL. XXI (docs/plates/pl-xxi-norms.md).
+ * Norms and projections — PL. XXI.
  *
  * "Closest" is found by cutting rings. Contour rings of equal distance are cut
  * outward from a point, one after another, until a ring first touches a line;

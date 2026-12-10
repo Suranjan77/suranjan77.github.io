@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The law of averages — PL. III (docs/plates/part-1-probability.md).
+ * The law of averages — PL. III.
  *
  * A pile of means. The top band holds the parent density, hatched under its
  * curve; the bottom band, on the same x axis, holds 1,500 grains, each the mean

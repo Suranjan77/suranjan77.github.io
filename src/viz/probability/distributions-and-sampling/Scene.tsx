@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Drawing from a distribution — PL. I (docs/plates/part-1-probability.md).
+ * Drawing from a distribution — PL. I.
  *
  * The CDF is a chute. A vertical u rule at the left holds the uniform draws,
  * evenly spaced: every height between 0 and 1 is as likely as any other. A grain

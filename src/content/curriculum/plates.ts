@@ -1,6 +1,6 @@
 /**
  * The book's numbering: plates run straight through in Part order
- * (docs/plates/README.md, "Numbering"), Parts are the tracks in order.
+ * (internal ids, never shown to readers); Parts are the tracks in order.
  */
 import { lessons, lessonsInTrack, orderedTracks } from "./index";
 import type { LessonSlug, TrackId } from "./slugs";

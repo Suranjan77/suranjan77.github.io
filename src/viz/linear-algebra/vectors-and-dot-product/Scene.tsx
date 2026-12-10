@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Vectors and the dot product — PL. XX (docs/plates/pl-xx-vectors.md).
+ * Vectors and the dot product — PL. XX.
  *
  * The dot product is an amount of ink. a's shadow on the rod b, times |b|, is a
  * hatched rectangle hung under the rod; the same ink counted by components

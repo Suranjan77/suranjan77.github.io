@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Reverse sampling — PL. XXXII (docs/plate-reverse-sampling.md).
+ * Reverse sampling — PL. XXXII.
  *
  * Four thousand grains of static run backwards along the exact score of a rose
  * window until they lie on its tracery. The window exists only as where the

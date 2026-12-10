@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * SVD and low rank — PL. X (docs/plates/pl-xxiv-svd.md).
+ * SVD and low rank — PL. X.
  *
  * The picture is a matrix, and the plate is re-engraved from its rank-k
  * approximation. Fig. 2 is the proof at the centre: stations I–III take a marked

@@ -1,5 +1,5 @@
 /**
- * The matrices plate's teaching checks, pure (first-plate.md §B). The Scene's draw
+ * The matrices plate's teaching checks, pure. The Scene's draw
  * loop gathers the inputs and calls `checkMet`; nothing here touches the DOM.
  *
  * Baseline for every step (B1): arriving is not enough — the mark must come to
