@@ -48,55 +48,82 @@ export function expectedCounts(setup: TestSetup, n = 1000): Counts {
 }
 
 /* ------------------------------------------------------------------ */
-/* Beta–binomial updating.                                             */
+/* Plate II: a thousand people in a grid.                              */
 /* ------------------------------------------------------------------ */
 
-const LANCZOS = [
-  0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
-  -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
-];
+/** The ruler's six stations. */
+export const STATIONS = 6;
+export const GRID_COLS = 40;
+export const GRID_ROWS = 25;
+export const POPULATION = GRID_COLS * GRID_ROWS;
 
-/** ln Γ(x) for x > 0 (Lanczos approximation, about 15 digits). */
-export function logGamma(x: number): number {
-  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
-  const z = x - 1;
-  let a = LANCZOS[0];
-  const t = z + 7.5;
-  for (let i = 1; i < 9; i++) a += LANCZOS[i] / (z + i);
-  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a);
+/** The plate's test: 1% prevalence, 90% sensitivity, 95% specificity. */
+export const BASE: TestSetup = { prevalence: 0.01, sensitivity: 0.9, specificity: 0.95 };
+/** V: the commoner illness. */
+export const HIGH_PREVALENCE = 0.2;
+
+/** What a square is: ill or well, washed (positive) or not. */
+export const Role = { TruePositive: 0, FalseNegative: 1, FalsePositive: 2, TrueNegative: 3 } as const;
+export type Role = (typeof Role)[keyof typeof Role];
+
+const stationOf = (p: number) => Math.max(0, Math.min(STATIONS - 1, Math.round(p * (STATIONS - 1))));
+
+/**
+ * The prevalence the plate shows at pull value p: 1% everywhere except between
+ * IV and V, where pulling raises it continuously to 20%, and at V itself.
+ */
+export function prevalenceAt(p: number): number {
+  const s4 = 3 / (STATIONS - 1), s5 = 4 / (STATIONS - 1);
+  if (p <= s4) return BASE.prevalence;
+  if (p <= s5) return BASE.prevalence + ((p - s4) / (s5 - s4)) * (HIGH_PREVALENCE - BASE.prevalence);
+  return stationOf(p) === 4 ? HIGH_PREVALENCE : BASE.prevalence;
 }
 
-export function betaPdf(x: number, alpha: number, beta: number): number {
-  if (x <= 0 || x >= 1) {
-    if ((x === 0 && alpha === 1) || (x === 1 && beta === 1)) return Math.exp(logGamma(alpha + beta) - logGamma(alpha) - logGamma(beta));
-    return 0;
+/** A seeded permutation of 0..n-1 (mulberry32 + Fisher–Yates). */
+export function permutation(n: number, seed: number): number[] {
+  let a = seed >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
   }
-  const logB = logGamma(alpha) + logGamma(beta) - logGamma(alpha + beta);
-  return Math.exp((alpha - 1) * Math.log(x) + (beta - 1) * Math.log(1 - x) - logB);
+  return out;
 }
 
-export const betaMean = (alpha: number, beta: number) => alpha / (alpha + beta);
-export const betaSd = (alpha: number, beta: number) => Math.sqrt((alpha * beta) / ((alpha + beta) ** 2 * (alpha + beta + 1)));
+/**
+ * Which square is which. The ill are the first `ill` squares of one seeded order,
+ * so raising the prevalence only adds ill squares and never moves the old ones;
+ * among the ill (and among the well) the positives are the first of a second order.
+ */
+export function assignRoles(c: Counts, n = POPULATION, seed = 11): Uint8Array {
+  const roles = new Uint8Array(n).fill(Role.TrueNegative);
+  const illOrder = permutation(n, seed);
+  const testRank = new Int32Array(n);
+  permutation(n, seed * 7 + 3).forEach((cell, rank) => (testRank[cell] = rank));
+  const nIll = c.truePositive + c.falseNegative;
+  const ill = illOrder.slice(0, nIll).sort((a, b) => testRank[a] - testRank[b]);
+  const well = illOrder.slice(nIll).sort((a, b) => testRank[a] - testRank[b]);
+  ill.forEach((cell, i) => (roles[cell] = i < c.truePositive ? Role.TruePositive : Role.FalseNegative));
+  well.forEach((cell, i) => (roles[cell] = i < c.falsePositive ? Role.FalsePositive : Role.TrueNegative));
+  return roles;
+}
 
-/** Posterior after h heads and t tails from a Beta(α, β) prior: Beta(α + h, β + t). */
-export const updateBeta = (alpha: number, beta: number, heads: number, tails: number) => ({ alpha: alpha + heads, beta: beta + tails });
+/** The posterior as a count: ill and positive over all positive. */
+export const countedPosterior = (c: Counts) => (c.truePositive + c.falsePositive === 0 ? 0 : c.truePositive / (c.truePositive + c.falsePositive));
 
-/** The central interval holding `mass` of a Beta distribution, by numerical integration. */
-export function betaInterval(alpha: number, beta: number, mass = 0.9, grid = 2000): [number, number] {
-  const cdf = new Float64Array(grid + 1);
-  let total = 0;
-  for (let i = 1; i <= grid; i++) {
-    const x = (i - 0.5) / grid;
-    total += betaPdf(x, alpha, beta) / grid;
-    cdf[i] = total;
-  }
-  const lower = ((1 - mass) / 2) * total;
-  const upper = (1 - (1 - mass) / 2) * total;
-  let lo = 0;
-  let hi = 1;
-  for (let i = 1; i <= grid; i++) {
-    if (cdf[i - 1] < lower && cdf[i] >= lower) lo = i / grid;
-    if (cdf[i - 1] < upper && cdf[i] >= upper) hi = i / grid;
-  }
-  return [lo, hi];
+/**
+ * VI: the positives tested again, with errors independent of the first test.
+ * The first posterior is the second test's prior; the counts are whole people
+ * out of the positives, rounded so they still add up.
+ */
+export function secondTest(first: Counts, setup: TestSetup = BASE): Counts {
+  const positives = first.truePositive + first.falsePositive;
+  return expectedCounts({ ...setup, prevalence: countedPosterior(first) }, positives);
 }

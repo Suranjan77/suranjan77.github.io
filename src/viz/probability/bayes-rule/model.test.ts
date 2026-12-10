@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betaInterval, betaMean, betaPdf, expectedCounts, logGamma, posteriorNegative, posteriorPositive, updateBeta } from "./model";
+import { BASE, HIGH_PREVALENCE, POPULATION, Role, assignRoles, countedPosterior, expectedCounts, permutation, posteriorNegative, posteriorPositive, prevalenceAt, secondTest } from "./model";
 
 describe("Bayes' rule for a diagnostic test", () => {
   const classic = { prevalence: 0.01, sensitivity: 0.9, specificity: 0.91 };
@@ -37,38 +37,60 @@ describe("Bayes' rule for a diagnostic test", () => {
   });
 });
 
-describe("Beta–binomial updating", () => {
-  it("computes ln Γ accurately", () => {
-    expect(logGamma(1)).toBeCloseTo(0, 12);
-    expect(logGamma(5)).toBeCloseTo(Math.log(24), 12);
-    expect(logGamma(0.5)).toBeCloseTo(Math.log(Math.sqrt(Math.PI)), 12);
+describe("Plate II: the thousand", () => {
+  it("counts 10 ill, 9 washed, 50 false alarms at 1%", () => {
+    const c = expectedCounts(BASE, POPULATION);
+    expect(c).toEqual({ truePositive: 9, falseNegative: 1, falsePositive: 50, trueNegative: 940 });
+    expect(c.truePositive + c.falsePositive).toBe(59);
+    expect(countedPosterior(c)).toBeCloseTo(9 / 59, 12);
+    expect(Math.abs(countedPosterior(c) - posteriorPositive(BASE))).toBeLessThan(0.002);
   });
 
-  it("has a density that integrates to one", () => {
-    for (const [a, b] of [[1, 1], [2, 5], [12, 4], [0.7, 0.9]]) {
-      let area = 0;
-      const n = 20000;
-      for (let i = 0; i < n; i++) area += betaPdf((i + 0.5) / n, a, b) / n;
-      expect(area).toBeCloseTo(1, a < 1 || b < 1 ? 1 : 4);
-    }
+  it("counts 180 of 220 positives ill at 20%", () => {
+    const c = expectedCounts({ ...BASE, prevalence: HIGH_PREVALENCE }, POPULATION);
+    expect(c.truePositive).toBe(180);
+    expect(c.falsePositive).toBe(40);
+    expect(Math.round(countedPosterior(c) * 100)).toBe(82);
   });
 
-  it("adds heads and tails to the prior's counts", () => {
-    expect(updateBeta(2, 2, 7, 3)).toEqual({ alpha: 9, beta: 5 });
-    expect(betaMean(9, 5)).toBeCloseTo(9 / 14, 12);
+  it("raises the prevalence only between IV and V, and holds it at V", () => {
+    expect(prevalenceAt(0)).toBe(0.01);
+    expect(prevalenceAt(0.6)).toBe(0.01);
+    expect(prevalenceAt(0.7)).toBeCloseTo(0.105, 12);
+    expect(prevalenceAt(0.8)).toBeCloseTo(0.2, 12);
+    expect(prevalenceAt(0.85)).toBe(0.2);
+    expect(prevalenceAt(1)).toBe(0.01);
+    for (let p = 0.6; p < 0.8; p += 0.01) expect(prevalenceAt(p + 0.01)).toBeGreaterThanOrEqual(prevalenceAt(p));
   });
 
-  it("gives the same posterior whatever order the flips arrive in", () => {
-    const a = updateBeta(...(Object.values(updateBeta(1, 1, 1, 0)) as [number, number]), 0, 1);
-    const b = updateBeta(...(Object.values(updateBeta(1, 1, 0, 1)) as [number, number]), 1, 0);
-    expect(a).toEqual(b);
+  it("assigns every square one role, matching the counts", () => {
+    const c = expectedCounts(BASE, POPULATION);
+    const roles = assignRoles(c);
+    const tally = [0, 0, 0, 0];
+    roles.forEach((r) => tally[r]++);
+    expect(tally).toEqual([c.truePositive, c.falseNegative, c.falsePositive, c.trueNegative]);
   });
 
-  it("narrows its credible interval as evidence accumulates", () => {
-    const [lo1, hi1] = betaInterval(1 + 3, 1 + 2);
-    const [lo2, hi2] = betaInterval(1 + 300, 1 + 200);
-    expect(hi2 - lo2).toBeLessThan((hi1 - lo1) / 5);
-    expect(lo2).toBeLessThan(0.6);
-    expect(hi2).toBeGreaterThan(0.6);
+  it("keeps the ill squares in place as the prevalence rises", () => {
+    const low = assignRoles(expectedCounts(BASE, POPULATION));
+    const high = assignRoles(expectedCounts({ ...BASE, prevalence: HIGH_PREVALENCE }, POPULATION));
+    const ill = (r: number) => r === Role.TruePositive || r === Role.FalseNegative;
+    low.forEach((r, i) => {
+      if (ill(r)) expect(ill(high[i])).toBe(true);
+    });
+  });
+
+  it("is a permutation", () => {
+    const p = permutation(50, 3);
+    expect([...p].sort((a, b) => a - b)).toEqual(Array.from({ length: 50 }, (_, i) => i));
+    expect(permutation(50, 3)).toEqual(p);
+  });
+
+  it("tests the 59 positives again: 8 of 11 ill", () => {
+    const second = secondTest(expectedCounts(BASE, POPULATION));
+    expect(second.truePositive + second.falseNegative + second.falsePositive + second.trueNegative).toBe(59);
+    expect(second.truePositive).toBe(8);
+    expect(second.falsePositive).toBe(3);
+    expect(Math.round(countedPosterior(second) * 100)).toBe(73);
   });
 });

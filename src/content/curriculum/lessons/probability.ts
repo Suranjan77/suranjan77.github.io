@@ -100,7 +100,8 @@ export const probabilityLessons: readonly Lesson[] = [
     question: "How should a piece of evidence change what you believe?",
     summary:
       "Bayes' rule turns a prior and a likelihood into a posterior. Counting people in a grid makes base rates visible; flipping coins updates a Beta distribution one observation at a time.",
-    interaction: "Drag prior, sensitivity and specificity on a 1,000-person grid, then flip coins to update a posterior.",
+    interaction:
+      "Pull the mark along the ruler through six stations. A thousand people stand in a 40 by 25 grid of engraved squares: the ill are cross-hatched, and a positive test lays the wash. At the fourth station every unwashed square is burnished out and the roundel counts what is left; pulling from the fourth to the fifth raises the prevalence from 1% to 20%, and at the sixth the positives are tested again. Rest at the fifth station with the prevalence at 10% or more.",
     technique: "webgl",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
@@ -108,38 +109,65 @@ export const probabilityLessons: readonly Lesson[] = [
     inAI:
       "Classifier outputs are posteriors; spam filters are naive Bayes; classifier-free guidance in diffusion is Bayes' rule on scores; calibration asks whether a model's posteriors can be trusted.",
     minutes: 7,
-    tags: ["prior", "posterior", "likelihood", "base rate", "beta distribution"],
+    tags: ["prior", "posterior", "likelihood", "base rate", "sensitivity", "specificity"],
     maths: [
       { label: "Bayes' rule", tex: tex`P(H \mid E) = \frac{P(E \mid H)\,P(H)}{P(E)} = \frac{P(E \mid H)\,P(H)}{P(E \mid H)P(H) + P(E \mid \neg H)P(\neg H)}` },
-      { label: "In counts", tex: tex`P(\text{has it} \mid +) = \frac{\text{true positives}}{\text{true positives} + \text{false positives}}` },
-      { label: "Beta–binomial update", tex: tex`\text{Beta}(\alpha, \beta) \;\xrightarrow{\;h \text{ heads},\, t \text{ tails}\;}\; \text{Beta}(\alpha + h,\ \beta + t)` },
+      { label: "In counts", tex: tex`P(\text{ill} \mid +) = \frac{\text{ill and positive}}{\text{all positive}} = \frac{9}{59} \approx 15\%` },
+      { label: "A second test", tex: tex`\frac{P(H \mid E_1, E_2)}{P(\neg H \mid E_1, E_2)} = \frac{P(H)}{P(\neg H)} \cdot \frac{P(E_1 \mid H)}{P(E_1 \mid \neg H)} \cdot \frac{P(E_2 \mid H)}{P(E_2 \mid \neg H)}` },
     ],
     steps: [
       {
-        title: "Start with the base rate",
-        prompt: "Look at the grid: 1,000 people, sorted by whether they have the condition and what the test says.",
-        observe: "With a prevalence of 1%, only about ten people have it. Everyone else is healthy, and even a good test makes mistakes on some of them.",
+        title: "The population",
+        prompt: "Count the ill: how rare is it?",
+        observe:
+          "A thousand people, each a small engraved square in a 40 by 25 grid. At a prevalence of 1%, ten of them are ill and carry two crossing families of hatching; the other 990 carry one. The prior rod in Fig. 1 is marked at 1%.",
+        claim: "Ten squares of a thousand are cross-hatched: before any test, the chance that a person is ill is 1%.",
       },
       {
-        title: "Condition on a positive test",
-        prompt: "Keep only the people who test positive.",
-        observe: "Amber squares are real cases, blue ones false alarms. There are far more false alarms, so a positive result means only about a 9% chance of having the condition.",
+        title: "The test finds the ill",
+        prompt: "Find the one the test missed.",
+        observe:
+          "The test has a sensitivity of 90%, so nine of the ten ill squares take the wash: they tested positive. One ill square stays unwashed. That is the false negative.",
+        claim: "Nine of the ten ill squares are washed and one is not: a sensitivity of 90% finds nine ill people in ten and misses the tenth.",
       },
       {
-        title: "Priors matter",
-        prompt: "Raise the prevalence, then improve the specificity.",
-        observe: "The same test is far more convincing when the condition is common, or when false positives are rarer. The evidence never speaks alone; it updates a prior.",
+        title: "False alarms",
+        prompt: "Compare the washed well cells with the washed ill ones.",
+        observe:
+          "The specificity is 95%, so 5% of the 990 well people test positive too. About fifty single-hatched squares take the wash, scattered through the grid. The tally under the grid reads ill 10, positive 59, ill and positive 9.",
+        claim: "Fifty well squares are washed against nine ill ones: when the illness is rare, false alarms outnumber the true positives more than five to one.",
       },
       {
-        title: "Updating one flip at a time",
-        prompt: "Switch to coin flips, pick a prior and flip.",
-        observe: "Each flip reshapes the belief about the coin's bias. A strong prior needs more evidence to move; with enough flips every prior ends up near the true bias.",
+        title: "The posterior",
+        prompt: "Read the chance that a positive person is ill.",
+        observe:
+          "Every unwashed square is burnished out. What remains is everyone who tested positive. The roundel gathers the 59 washed squares into one block with the ill ones first: 9 of 59. The posterior rod in Fig. 1 is marked at 15%.",
+        claim: "Of the 59 people who test positive, 9 are ill: the chance that a positive person is ill is 9 of 59, about 15%, counted rather than computed.",
+      },
+      {
+        title: "A commoner illness",
+        prompt: "Watch the posterior climb with the prior.",
+        observe:
+          "Pulling from the fourth to the fifth station raises the prevalence from 1% to 20%, and the grid is re-cut at each new count. At 20%, 200 squares are ill, 180 of them washed, against 40 false alarms: 180 of 220 positives are ill. The posterior rod climbs past 80%.",
+        claim: "With the same test, a prevalence of 20% makes 180 of 220 positives ill, about 82%: the evidence did not change, the prior did, and the posterior followed it.",
+      },
+      {
+        title: "Test again",
+        prompt: "Read the posterior after two positives.",
+        observe:
+          "Back at 1%, the 59 positives are tested again, with errors independent of the first test. A second, smaller grid holds those 59: about 8 of the 9 ill test positive again, and about 3 of the 50 well. 8 of 11 are ill.",
+        claim: "After two positive tests, 8 of the 11 who remain are ill, about 73%: the first posterior became the second test's prior.",
       },
     ],
+    codex: [
+      "A thousand people, each a small engraved square in a 40 by 25 grid. The ill are cross-hatched in two families of lines; the well carry one. A positive test lays the track's wash over a square, whether the person is ill or not. Fig. 1 holds two measuring rods, prior and posterior, from 0 to 100%; Fig. 3, the roundel, gathers only the washed squares into one block, ill ones first, so the posterior can be read as a count.",
+      "Bayes' rule is a count of the people who are left. A positive result rules out everyone who tested negative; the chance of being ill is then the ill share of those who remain: ill and positive over all positive. When the illness is rare, the few true positives are swamped by false alarms from the many well people, so a good test still gives a modest posterior. Raise the prior and the same test becomes convincing; test the positives again and the first posterior becomes the next prior.",
+      "Exact, in counts. Every number on the plate is an expected count, rounded to whole people so the groups still add up (to 1,000, or to 59 for the second test); 9 of 59 is 15.3%, where the formula gives 15.4%, and 8 of 11 is 73%, where it gives 76%. The second test assumes its errors are independent of the first.",
+    ],
     assumptions: [
-      "Sensitivity and specificity are treated as known exactly; real tests report them with uncertainty.",
-      "Grid counts are expected numbers, rounded to whole people so they still total 1,000.",
-      "Coin flips are independent and the bias never changes, which is what makes the Beta prior conjugate.",
+      "Honesty tag: exact. The squares are expected counts, rounded to whole people so the groups still add up; the rounding moves the posteriors by a few percent at most, and the plate says so.",
+      "Sensitivity (90%) and specificity (95%) are treated as known exactly; real tests report them with uncertainty.",
+      "The second test's errors are independent of the first's, given whether the person is ill. Real repeat tests are often correlated, which makes a second positive worth less.",
     ],
     references: [
       { label: "Gigerenzer & Hoffrage, How to improve Bayesian reasoning without instruction: frequency formats (1995)", href: "https://doi.org/10.1037/0033-295X.102.4.684" },
