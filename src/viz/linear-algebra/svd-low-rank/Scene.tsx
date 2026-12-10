@@ -28,7 +28,7 @@ import { B, Wash, engraveText, borderInk, roundelFrame, leader, wrapLines } from
 import { checkMet, ENOUGH } from "./checks";
 import { STATIONS, energyKept, facade, mapAtStage, reconstruct, stagesOf, storage, svd } from "./model";
 
-const LABEL = "SVD and low rank: a church front drawn as a matrix, and re-engraved from its rank-k approximation";
+const LABEL = "SVD and low rank: a church front stored as a matrix, and redrawn from its rank-k approximation";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 /** A = [[2, 1], [0.5, 1.2]]: two clearly different singular values, 2.47 and 0.77. */
@@ -56,12 +56,12 @@ const TURNS_AT = [1565, 845] as const;
 
 // A step's "met" note, logged once when the check first passes.
 const MET_NOTE = [
-  "The marked circle: v₁ cut heavy, v₂ light, at right angles.",
+  "The marked circle: v₁ drawn heavy, v₂ light, at right angles.",
   "Vᵀ has turned v₁ onto the x axis.",
   "Σ has stretched it: the ellipse's semi-axes are σ₁ and σ₂.",
   "One layer keeps the wall and the door; the arch and the round windows are gone.",
   "More layers bring the arch back a little at a time.",
-  "Enough layers: the engraving is the front.",
+  "Enough layers: the approximation looks like the original.",
 ];
 
 const SUB = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"];
@@ -334,7 +334,7 @@ export default function SvdLowRankScene() {
           const energy = energyKept(decomp, k);
           const mem = storage(ROWS, COLS, k);
           if (stNow === 4 && k >= ARCH_K && !archLogged) { archLogged = true; log("Round shapes need many layers."); }
-          if (stNow === 5 && energy >= ENOUGH && !enoughLogged) { enoughLogged = true; log(`Most of it is in a few numbers: ${k} layers keep ${Math.round(energy * 100)} % of the ink.`); }
+          if (stNow === 5 && energy >= ENOUGH && !enoughLogged) { enoughLogged = true; log(`Most of it is in a few numbers: ${k} layers keep ${Math.round(energy * 100)} % of the detail.`); }
           if (!metNow && checkMet({ step: stNow, value: p, dragging: moving, kChanges, energy })) {
             metNow = true;
             setMet(true);
@@ -346,8 +346,7 @@ export default function SvdLowRankScene() {
           const prog = (a: number, b: number) => (reduced ? 1 : clamp01((t - a) / b));
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART II · LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: prog(0.2, 1.4) });
-          engraveText(ctx, "PL. X.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: prog(0.2, 1) });
+          engraveText(ctx, "LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: prog(0.2, 1.4) });
           engraveText(ctx, "THE SINGULAR VALUE DECOMPOSITION.", 960, 150, { size: 50, weight: 600, track: 0.12, p: prog(0.4, 2.2) });
           engraveText(ctx, "How much of a matrix can you throw away?", 960, 192, { size: 26, italic: true, weight: 400, p: prog(2.0, 1.4) });
           const lab = (s: string, x: number, y: number, size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: 600, track: 0.14, p: prog(tt, 1.2), ...o });
@@ -388,9 +387,9 @@ export default function SvdLowRankScene() {
           lab("FIG. 1 · THE ORIGINAL", FIG1.cx, FIG1.cy + (ROWS * FIG1.cell) / 2 + 28, 17, 3.2);
 
           // ---- Fig. 2: the proof, and the tally of what these layers cost
-          lab("FIG. 2 · THE PROOF", O2[0], O2[1] - (ROWS * CELL) / 2 - 20, 17, 3.0);
+          lab("FIG. 2 · THE APPROXIMATION", O2[0], O2[1] - (ROWS * CELL) / 2 - 20, 17, 3.0);
           if (stNow >= 3) {
-            engraveText(ctx, `RANK ${k} · ${mem.factored.toLocaleString("en-GB")} OF ${mem.full.toLocaleString("en-GB")} NUMBERS · ${Math.round(energy * 100)} % OF THE INK`, O2[0], O2[1] + (ROWS * CELL) / 2 + 30, { size: 19, weight: 600, track: 0.14, p: prog(3.4, 1.2) });
+            engraveText(ctx, `RANK ${k} · ${mem.factored.toLocaleString("en-GB")} OF ${mem.full.toLocaleString("en-GB")} NUMBERS · ${Math.round(energy * 100)} % OF THE DETAIL`, O2[0], O2[1] + (ROWS * CELL) / 2 + 30, { size: 19, weight: 600, track: 0.14, p: prog(3.4, 1.2) });
           }
 
           // ---- Fig. 3: the roundel, the unit square or the plaid, and the leader

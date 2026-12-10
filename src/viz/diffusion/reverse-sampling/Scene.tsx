@@ -30,7 +30,7 @@ import { checkMet } from "./checks";
 import { DEFAULTS, HOME, M_DATA, N_GRAINS, STATIONS, frameAt, nextCount, noiseAt, odeGrid, runKey, samplerGrid, stationOf, type Sampler, type Setting } from "./model";
 import { PARTS, partAt, partShares, staticCloud, tally, targets, tracery, type Tally } from "./window";
 
-const LABEL = "Reverse sampling: drag the mark along the ruler to run the static backwards into a rose window";
+const LABEL = "Reverse sampling: drag the slider to run the noise backwards into a rose window";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 const FIG1 = { c: [330, 520], s: 82 };
@@ -412,8 +412,7 @@ export default function ReverseSamplingScene() {
           // ---- ink: the border and the lettering
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART VI · DIFFUSION MODELS", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. XXXII.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "DIFFUSION MODELS", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
           engraveText(ctx, "REVERSE SAMPLING.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, "How does static turn into a picture?", 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
 

@@ -11,7 +11,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     question: "How can a single number say how alike two vectors are?",
     summary:
       "The dot product multiplies matching components and adds them up. Geometrically it is the length of one vector's shadow on the other, scaled; divide out the lengths and you get the cosine of the angle between them.",
-    interaction: "Pull the mark along the ruler to swing a, double it and watch the ink; at the last two states turn a query, with [ and ] or the buttons, against ten words.",
+    interaction: "Drag the slider to swing a, double it and watch the shaded area; at the last two steps, turn a query against ten words with [ and ] or the buttons.",
     technique: "webgl",
     prerequisites: [],
     status: "live",
@@ -30,21 +30,21 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     steps: [
       {
         title: "Two arrows",
-        prompt: "Compare the two counts of the ink: the rectangle and the strip.",
-        observe: "The rectangle under the rod, a's shadow times |b|, and the strip in Fig. 1, a₁b₁ + a₂b₂, are the same amount of ink: the dot product counted two ways.",
-        claim: "With a at 30° and b = (2, 0), the shadow of a times |b| and the sum a₁b₁ + a₂b₂ give the same number, 3.12: one amount of ink counted by geometry and by components.",
+        prompt: "Compare the two ways of counting the area: the rectangle and the strip.",
+        observe: "The rectangle under b, a's shadow times |b|, and the strip in Fig. 1, a₁b₁ + a₂b₂, have the same area: the dot product counted two ways.",
+        claim: "With a at 30° and b = (2, 0), the shadow of a times |b| and the sum a₁b₁ + a₂b₂ give the same number, 3.12: one quantity, counted by geometry and by components.",
       },
       {
         title: "Edge on",
         prompt: "Swing a until it casts no shadow on b.",
-        observe: "At a right angle the shadow is gone, so the rectangle is bare paper: no shadow, no ink, a dot product of zero.",
+        observe: "At a right angle the shadow disappears, so the rectangle is empty: no shadow, no area, a dot product of zero.",
         claim: "At 90° the plumb from a's tip lands on the origin, the shadow has no length, and the dot product is zero.",
       },
       {
         title: "Behind",
-        prompt: "Find where the ink turns negative.",
-        observe: "Past 90° the shadow falls behind the origin, and the rectangle hangs on the other side, counter-hatched and washed in the second colour: negative ink.",
-        claim: "Beyond a right angle the shadow is signed negative, so the dot product is negative and the ink is counter-hatched.",
+        prompt: "Find where the area turns negative.",
+        observe: "Past 90° the shadow falls behind the origin, and the rectangle flips to the other side, cross-hatched in the second colour: negative area.",
+        claim: "Beyond a right angle the shadow counts as negative, so the dot product is negative and the rectangle is cross-hatched.",
       },
       {
         title: "Twice as long",
@@ -66,12 +66,12 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       },
     ],
     codex: [
-      "The dot product is an amount of ink. The shadow that a casts on the rod b, times the length of b, is a hatched rectangle hung under the rod; the same ink counted by components, a₁b₁ + a₂b₂, is the same rectangle cut in two pieces in Fig. 1. Behind the origin the ink is counter-hatched, and the dot product is negative.",
-      "Fig. 3 reads the angle on a dial marked in cosines. Doubling a doubles the ink but leaves the needle where it was: the cosine divides both lengths out, so it measures direction alone. Ranking words by cosine with a query is how semantic search compares meanings, in many more dimensions.",
-      "Exact. Every number on the plate is computed from the arrows shown. The ten words are hand-placed toys in two dimensions; real embeddings have hundreds of dimensions and are learned, but the geometry of the ranking is the same.",
+      "Think of the dot product as an area. The shadow that a casts on b, times the length of b, is a hatched rectangle under b; counting the same thing by components, a₁b₁ + a₂b₂, splits the rectangle into two pieces, shown in Fig. 1. Behind the origin the rectangle is cross-hatched, and the dot product is negative.",
+      "Fig. 3 reads the angle off a dial marked in cosines. Doubling a doubles the area but leaves the needle where it was: the cosine divides out both lengths, so it measures direction alone. Ranking words by their cosine with a query is how semantic search compares meanings, just in many more dimensions.",
+      "Exact. Every number shown is computed from the arrows on screen. The ten words are hand-placed toy examples in two dimensions; real embeddings have hundreds of dimensions and are learned, but the geometry of the ranking is the same.",
     ],
     assumptions: [
-      "Honesty tag: exact. The dot products, shadows and cosines are computed from the arrows shown.",
+      "Nothing is approximated. The dot products, shadows and cosines are computed from the arrows shown.",
       "Vectors are two-dimensional so they can be drawn; every formula works unchanged in any number of dimensions.",
       "The word vectors are hand-placed toy embeddings chosen to make the geometry visible, not learned from text.",
     ],
@@ -88,7 +88,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     question: "What is the closest point, and what does 'close' mean?",
     summary:
       "A norm measures length; changing the norm changes the shape of the unit ball and which point counts as closest. Orthogonal projection finds the nearest point on a line or plane: the geometry of least squares.",
-    interaction: "Pull the mark along the ruler: p slides from 2 to 1 to ∞ as the rings are re-cut, then the rings grow from the origin; at the last state turn the line, with [ and ] or the buttons, and count the touches that land on an axis.",
+    interaction: "Drag the slider: p slides from 2 to 1 to ∞ and the rings change shape, then the rings grow from the origin; at the last step, turn the line with [ and ] or the buttons, and count how often the touch lands on an axis.",
     technique: "webgl",
     prerequisites: ["vectors-and-dot-product"],
     status: "live",
@@ -106,13 +106,13 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       {
         title: "L2",
         prompt: "Find where the first circle touches the line: at a right angle.",
-        observe: "Circles are cut outward from b, one after another, until one first touches the line. The touching circle is cut heavy, and the radius to the contact meets the line at a right angle: the foot of the perpendicular, which is least squares.",
+        observe: "Circles grow outward from b, one after another, until one first touches the line. The touching circle is drawn heavy, and the radius to the contact meets the line at a right angle: the foot of the perpendicular, which is least squares.",
         claim: "With the L2 norm the first circle to reach the line touches it where the residual from b is perpendicular to the line, at distance 1.58.",
       },
       {
         title: "L1",
         prompt: "Watch the touching point move as the circles turn into diamonds.",
-        observe: "As p falls from 2 to 1 every ring is re-cut, round to diamond, and the touch slides along the line onto a corner of the diamond, straight above the line, at distance 1.74.",
+        observe: "As p falls from 2 to 1 every ring changes from round to diamond, and the touch slides along the line onto a corner of the diamond, straight above the line, at distance 1.74.",
         claim: "With the L1 norm the first diamond reaches the line at one of its corners, a different point from the foot of the perpendicular, and the distance is 1.74 where the circle's was 1.58.",
       },
       {
@@ -130,7 +130,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       {
         title: "Smallest weights, L1",
         prompt: "Find which weight became exactly zero.",
-        observe: "With diamonds the first touch is a corner, and a corner of the diamond lies on an axis. The axis is washed from O to the contact: w = (2.08, 0), so the second weight is exactly zero.",
+        observe: "With diamonds the first touch is a corner, and a corner of the diamond lies on an axis. The axis is highlighted from O to the contact: w = (2.08, 0), so the second weight is exactly zero.",
         claim: "The smallest L1 point on the same line is w = (2.08, 0): a corner on an axis, so one weight is exactly zero, a sparse answer.",
       },
       {
@@ -141,12 +141,12 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       },
     ],
     codex: [
-      "Closest is found by cutting rings. Contour rings of equal distance are cut outward from a point, one after another, until a ring first touches the line; that ring is cut heavy, and its contact is washed. Fig. 1 holds the three unit balls, the diamond, the circle and the square, and the readout beneath gives the distance from b to the contact in each norm.",
-      "Change the norm and every ring is burnished and re-cut in a new shape, and the first touch moves: with circles it is the foot of a right angle, the least-squares answer; with diamonds or squares a corner touches first. Grow the rings from the origin and ask for the smallest weights on a line, and the diamond's corner lies on an axis: one weight is exactly zero, which is why an L1 penalty gives sparse answers.",
-      "Exact. The rings, the contacts and the norms are computed from the same formulas as the figure: the p-norm, the nearest point on a line, and the smallest-norm point on a line. The plate is in two dimensions only; in higher dimensions the L1 ball has far more corners, so sparse answers are even more likely.",
+      "Closest is found by growing rings. Rings of equal distance grow outward from a point, one after another, until one first touches the line; that ring is drawn heavy and its contact highlighted. Fig. 1 shows the three unit balls, the diamond, the circle and the square, and the readout underneath gives the distance from b to the contact in each norm.",
+      "Change the norm and every ring changes shape, and the first touch moves: with circles it is the foot of a right angle, the least-squares answer; with diamonds or squares a corner touches first. Grow the rings from the origin and look for the smallest weights on a line, and the diamond's corner lies on an axis: one weight is exactly zero, which is why an L1 penalty gives sparse answers.",
+      "Exact. The rings, the contacts and the norms are computed from the same formulas as the figure: the p-norm, the nearest point on a line, and the smallest-norm point on a line. This is two-dimensional only; in higher dimensions the L1 ball has far more corners, so sparse answers are even more likely.",
     ],
     assumptions: [
-      "Honesty tag: exact. The rings, contacts and norms are computed, not drawn by eye.",
+      "Nothing is approximated. The rings, contacts and norms are computed, not drawn by eye.",
       "Everything is in two dimensions; the corners of the L1 ball multiply in higher dimensions, which makes sparsity even more likely there.",
       "The sparsity picture is the constrained form of a penalised fit: minimising ‖w‖ subject to fitting the data exactly.",
     ],
@@ -163,8 +163,8 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     title: "Matrices as transformations",
     question: "What does a matrix do to space?",
     summary:
-      "A 3×3 matrix is a rule that sends every point of space somewhere new: the unit cube goes to the solid whose edges are the columns of A, and its volume is multiplied by det A. Pull a mark along a ruler through six states (a shear, a stretch, a flattening, a composition, a solid turned inside out) and read the hatching, which is conserved ink.",
-    interaction: "Pull the mark along the ruler, drag the plate to turn the solid, and swap A·B with B·A.",
+      "A 3×3 matrix is a rule that sends every point of space somewhere new: the unit cube goes to the solid whose edges are the columns of A, and its volume is multiplied by det A. Drag the slider through six steps (a shear, a stretch, a flattening, a composition, a solid turned inside out) and watch the hatching, which keeps the same number of lines throughout.",
+    interaction: "Drag the slider, drag the picture to turn the solid, and swap A·B with B·A.",
     technique: "webgl",
     prerequisites: ["vectors-and-dot-product"],
     status: "live",
@@ -181,25 +181,25 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     steps: [
       {
         title: "One mark moves all of space",
-        prompt: "Drag the mark a little way along the ruler, then bring it back to the first station.",
-        observe: "The whole solid moved with the mark and came back to rest. A matrix is one rule for every point, not a rule for the cube alone.",
-        claim: "The unit cube stands rigid at the first state: a linear map carries the whole of space with it, so moving the mark moves every point at once.",
+        prompt: "Drag the slider a little way, then bring it back to the first step.",
+        observe: "The whole solid moved with the slider and came back to rest. A matrix is one rule for every point, not a rule for the cube alone.",
+        claim: "The unit cube stays rigid at the first step: a linear map carries the whole of space with it, so moving the slider moves every point at once.",
       },
       {
         title: "A shear keeps the volume",
-        prompt: "Pull the mark to the second state, then turn the solid: drag the plate, or press [ and ].",
-        observe: "Each layer slides over the one below, yet the hatching holds the same ink from every side. The volume has not changed.",
-        claim: "A shear slides each layer of the solid over the one below, and det A = 1, so the volume and the ink are unchanged.",
+        prompt: "Move to the second step, then turn the solid: drag the picture, or press [ and ].",
+        observe: "Each layer slides over the one below, yet the hatching looks equally dense from every side. The volume has not changed.",
+        claim: "A shear slides each layer of the solid over the one below, and det A = 1, so the volume and the density of the hatching are unchanged.",
       },
       {
         title: "Volume is the determinant",
-        prompt: "Pull the mark to the third state and read det A under Fig. 2.",
+        prompt: "Move to the third step and read det A under Fig. 2.",
         observe: "The same lines are drawn across twice the space, so the hatching spreads and the solid lightens.",
-        claim: "A stretch to det A = 2 doubles the volume; the conserved ink spreads over twice the space and the solid lightens.",
+        claim: "A stretch to det A = 2 doubles the volume; the same lines spread over twice the space and the solid looks lighter.",
       },
       {
         title: "Flat loses information",
-        prompt: "Pull the mark to the fourth state and watch the lines crowd together.",
+        prompt: "Move to the fourth step and watch the lines crowd together.",
         observe: "Nearly all the volume is gone (det A = 0.02). The lines crowd and the sheet darkens, and no matrix can turn a flat sheet back into a solid.",
         claim: "Flattened, det A = 0.02: the lines held in the solid crowd together and the sheet darkens, and the lost depth cannot be recovered.",
       },
@@ -211,18 +211,18 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       },
       {
         title: "Below zero, the solid turns inside out",
-        prompt: "Pull the mark to the last state, then turn the solid to see its far side.",
-        observe: "The madder wash blooms on the solid: its faces are reversed, and the volume is counted as negative.",
-        claim: "With det A < 0 the solid is turned inside out and orientation is reversed; the madder wash is laid on it.",
+        prompt: "Move to the last step, then turn the solid to see its far side.",
+        observe: "The solid turns red: its faces are reversed, and the volume counts as negative.",
+        claim: "With det A < 0 the solid is turned inside out and orientation is reversed, shown in red.",
       },
     ],
     codex: [
       "A 3×3 matrix A is a rule that sends every point of space to another: the unit cube goes to the solid whose edges are the columns of A. Its volume is multiplied by the determinant, det A. When det A is less than one the solid is squeezed, at zero it is flattened into a sheet, and below zero it is turned inside out.",
-      "The hatching is cut in the cube's own space and carried along with the solid, so it is conserved ink: when the volume grows the same lines spread, when it shrinks they crowd and darken. The density of lines per unit of volume is 1/|det A| times its value in the cube.",
+      "The hatching is drawn in the cube's own space and carried along with the solid, so the number of lines never changes: when the volume grows the same lines spread out, and when it shrinks they crowd together and darken. The density of lines per unit of volume is 1/|det A| times its value in the cube.",
       "Exact. The matrices, the determinant (read under Fig. 2) and the corner in Fig. 3 are computed, not drawn by eye. The pull moves entry by entry between neighbouring states.",
     ],
     assumptions: [
-      "Honesty tag: exact. The matrices, det A and the conserved-ink hatching (line density ∝ 1/|det A|) are computed, not drawn by eye.",
+      "Nothing is approximated. The matrices, det A and the hatching density (∝ 1/|det A|) are computed, not drawn by eye.",
       "Shown in three dimensions because volume, orientation and a solid turning inside out need a third axis; the 2×2 case is one face of this cube.",
       "The camera stays at a fixed elevation and the solid turns at most 50° either way, so no face is hidden for good.",
     ],
@@ -240,7 +240,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     summary:
       "An eigenvector keeps its direction under a matrix; its eigenvalue is the stretch factor. Repeatedly applying the matrix pulls every vector towards the dominant eigenvector: power iteration.",
     interaction:
-      "Pull the mark along the ruler through six stations. Between the first two a heavy probe needle swings from 0° to 45° round the circle, and the wedge beside it closes. At the last state press ↷ (or ]) to apply A once more and watch the needle settle.",
+      "Drag the slider through six steps. Between the first two, a heavy probe needle swings from 0° to 45° round the circle, and the wedge beside it closes. At the last step press ↷ (or ]) to apply A once more and watch the needle settle.",
     technique: "webgl",
     prerequisites: ["matrices-as-transformations"],
     status: "live",
@@ -259,7 +259,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
         title: "The needles",
         prompt: "Find the needles that do not lean.",
         observe:
-          "Forty-eight needles are cut from every direction on the hairline circle to its image. Almost every one leans off its own spoke; the two that lie exactly along it are cut heavier, so the eye finds the lines before they are named.",
+          "Forty-eight needles are drawn from every direction on the unit circle to its image. Almost every one leans off its own spoke; the two that lie exactly along it are drawn heavier, so you spot the eigen-directions before they are named.",
         claim:
           "With A = [[2, 1], [1, 2]] the needles that do not lean lie at 45° and at −45°: two heavy needles among forty-eight leaning ones.",
       },
@@ -267,7 +267,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
         title: "The probe",
         prompt: "Turn the probe until its needle lies along its spoke.",
         observe:
-          "The heavy probe swings from 0° to 45°. As it turns, the hatched wedge in Fig. 3 between v and Av closes, and cos(v, Av) climbs to 1. At the station the eigen-line is ruled through O and washed.",
+          "The heavy probe swings from 0° to 45°. As it turns, the hatched wedge in Fig. 3 between v and Av closes, and cos(v, Av) climbs to 1. At that step the eigen-line is drawn through O and highlighted.",
         claim:
           "At 45° the needle lies along its spoke: Av = 3v, only stretched, by three. The wedge has closed to a line and the cos is 1.",
       },
@@ -275,7 +275,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
         title: "A flip",
         prompt: "Find the direction the matrix turns inside out.",
         observe:
-          "The figure is burnished and re-cut with A = [[1, 2], [2, 1]]. Two perpendicular lines appear; on one, λ = 3, and on the other the needle points back through O to the far side.",
+          "The matrix changes to A = [[1, 2], [2, 1]]. Two perpendicular lines appear; on one, λ = 3, and on the other the needle points back through O to the far side.",
         claim:
           "A flip has eigenvalues 3 and −1: the −45° line is stretched by one and turned around, its needle pointing back through O.",
       },
@@ -283,7 +283,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
         title: "A shear",
         prompt: "Count the eigen-lines of a shear.",
         observe:
-          "With the shear A = [[1, 1], [0, 1]] only one line is cut, the x axis. Every other needle leans the same way, away from its spoke, however far round the circle it starts.",
+          "With the shear A = [[1, 1], [0, 1]] only one line appears, the x axis. Every other needle leans the same way, away from its spoke, however far round the circle it starts.",
         claim: "A shear has exactly one eigen-line, the x axis: one line to count, not two.",
       },
       {
@@ -298,18 +298,18 @@ export const linearAlgebraLessons: readonly Lesson[] = [
         title: "Power iteration",
         prompt: "Apply A until the needle settles on a line.",
         observe:
-          "Start v₀ at 100°. Each press of ↷ applies A and normalises, and the iterates stay on the plate as numbered needles, the earlier ones thinner. The readout v · Av climbs with every press.",
+          "Start v₀ at 100°. Each press of ↷ applies A and normalises, and the earlier iterates stay on screen as numbered needles, the older ones thinner. The readout v · Av climbs with every press.",
         claim:
           "Power iteration drags the needle onto the strongest direction: within four applications it is a degree from the 45° line, and v · Av has risen from 1.66 to 3.00.",
       },
     ],
     codex: [
-      "A field of needles. Every direction v on a hairline unit circle carries a needle pointing to Av, cut heavier the more nearly it lies along its own spoke, so the eigen-directions are found by the eye before they are named. Where a needle does lie along its spoke a straight line is ruled through O across the whole figure and laid with the track wash, with λ written in italic at its end. Fig. 1 holds the matrix as the unit square and its image; Fig. 3 magnifies one needle, with the angle between v and Av as a hatched wedge that closes to a line at an eigen-direction.",
-      "An eigenvector is a direction a matrix only stretches: Av = λv. The wedge's width is the whole content of the plate — how far off the needle is from lying along its spoke — and it closes to nothing exactly on an eigen-direction. Power iteration is the same fact used as a method: apply A to a start vector and normalise, and the needle is dragged onto the strongest eigen-direction, each application shrinking the gap by the ratio |λ₂ / λ₁|. A shear has one eigen-line and a rotation none, which is why the two cases look so different on the plate.",
+      "A field of needles. Every direction v on the unit circle gets a needle pointing to Av, drawn heavier the more nearly it lies along its own spoke, so you can spot the eigen-directions before they are named. Where a needle lies exactly along its spoke, a straight line is drawn through O across the whole figure and highlighted, with λ written at its end. Fig. 1 shows the matrix as the unit square and its image; Fig. 3 zooms in on one needle, with the angle between v and Av shown as a hatched wedge that closes to a line at an eigen-direction.",
+      "An eigenvector is a direction a matrix only stretches: Av = λv. The width of the wedge is the whole story: how far the needle is from lying along its spoke. It closes to nothing exactly on an eigen-direction. Power iteration uses the same fact as a method: apply A to a start vector and normalise, and the needle is pulled onto the strongest eigen-direction, each step shrinking the gap by the ratio |λ₂ / λ₁|. A shear has one eigen-line and a rotation none, which is why those two cases look so different.",
       "Exact. Every needle, wedge, eigen-line and readout is computed from the matrices shown, not drawn by eye. Two by two only: an n × n matrix has up to n eigen-directions, and may have fewer real ones — a rotation has none.",
     ],
     assumptions: [
-      "Honesty tag: exact. The needles, the wedges, the eigen-lines and the readouts are computed from the matrices shown.",
+      "Nothing is approximated. The needles, wedges, eigen-lines and readouts are computed from the matrices shown.",
       "The forty-eight needles are sampled directions, so the heaviest lie near an eigen-direction rather than exactly on it; the ruled lines and the readouts are exact.",
       "Two by two only. An n × n matrix has up to n eigen-directions, and may have fewer real ones: a rotation by any angle has none.",
     ],
@@ -328,7 +328,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     summary:
       "Every matrix is a rotation, a stretch along perpendicular axes and another rotation. Keep only the largest stretches and you get the best low-rank approximation.",
     interaction:
-      "Pull the mark along the ruler through six stations. The first three play Vᵀ, Σ and U on a marked circle: it turns until the heavy diameter v₁ lies on the x axis, stretches along the axes by σ₁ and σ₂, and turns into place as A's ellipse. From the fourth the proof is burnished and re-cut as the line engraving of A_k; press ↶ or ↷ (or [ and ]) to choose k.",
+      "Drag the slider through six steps. The first three play Vᵀ, Σ and U on a marked circle: it turns until the heavy diameter v₁ lies on the x axis, stretches along the axes by σ₁ and σ₂, and turns into place as A's ellipse. From the fourth step the picture is rebuilt as A_k, the rank-k approximation; press ↶ or ↷ (or [ and ]) to choose k.",
     technique: "webgl",
     prerequisites: ["eigenvectors", "norms-and-projections"],
     status: "live",
@@ -364,29 +364,29 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       {
         title: "Rank one",
         prompt: "Find what a single layer can draw.",
-        observe: "The proof is burnished and re-cut as A₁, one outer product σ₁u₁v₁ᵀ: a column pattern woven against a row pattern, like plaid. The wall and the door are rectangles, so one layer draws them; the gable, the arch and the round windows are not.",
+        observe: "The picture is rebuilt as A₁, one outer product σ₁u₁v₁ᵀ: a column pattern woven against a row pattern, like plaid. The wall and the door are rectangles, so one layer can draw them; the gable, the arch and the round windows are not.",
         claim: "One layer draws only rectangles: A₁ is a column pattern against a row pattern, and the wall and the door survive it while the arch and the round windows do not.",
       },
       {
         title: "A few layers",
         prompt: "Add layers until the arch appears.",
-        observe: "Each extra layer σ_k u_k v_kᵀ is added to the proof, which is burnished and re-cut. Rectangles come first; the arch and the round-headed windows need k ≥ 6, because a round shape is many rectangles added together.",
+        observe: "Each extra layer σ_k u_k v_kᵀ is added to the picture, which is redrawn. Rectangles come first; the arch and the round-headed windows need k ≥ 6, because a round shape takes many rectangles added together.",
         claim: "Round shapes need many layers: the arch appears at k ≥ 6, while the wall and the door are already drawn at k = 1.",
       },
       {
         title: "Enough",
-        prompt: "Find the fewest layers that keep 95 % of the ink.",
-        observe: "The tally under Fig. 2 counts the numbers stored, k(m + n + 1), against the numbers in the whole matrix, mn. The singular values fall fast, so a handful of layers keeps most of the ink for a fraction of the storage.",
-        claim: "Two layers keep 97 % of this facade's ink from 226 of its 3,072 numbers, and no other rank-2 matrix is closer in the Frobenius norm (Eckart–Young).",
+        prompt: "Find the fewest layers that keep 95 % of the detail.",
+        observe: "The tally under Fig. 2 compares the numbers stored, k(m + n + 1), with the numbers in the whole matrix, mn. The singular values fall fast, so a handful of layers keeps most of the detail for a fraction of the storage.",
+        claim: "Two layers keep 97 % of this facade's energy using 226 of its 3,072 numbers, and no other rank-2 matrix is closer in the Frobenius norm (Eckart–Young).",
       },
     ],
     codex: [
-      "Fig. 2 is the proof, drawn large at the centre of the plate. States I to III play Vᵀ, Σ and U on a marked circle: it turns until v₁ lies on the x axis, stretches along the axes to semi-axes σ₁ and σ₂, and turns into place as A's image of the unit circle. States IV to VI burnish that proof and re-cut it as the line engraving of A_k, with 48 horizontal lines, one per row of the facade, each line's width set by the value in its layer. Fig. 1 shows the whole facade at full rank; Fig. 3 is a roundel showing the unit square under the current stage, or the newest layer alone as a plaid.",
+      "Fig. 2 is the main picture, in the centre. Steps 1 to 3 play Vᵀ, Σ and U on a marked circle: it turns until v₁ lies on the x axis, stretches along the axes to semi-axes σ₁ and σ₂, and turns into place as A's image of the unit circle. Steps 4 to 6 redraw the picture as A_k, with 48 horizontal lines, one per row of the facade, each line's thickness set by the value in its layer. Fig. 1 shows the whole facade at full rank; Fig. 3, in the circle, shows the unit square at the current stage, or the newest layer on its own as a plaid.",
       "Every matrix is three moves: turn, stretch, turn. Written out, A = U Σ Vᵀ = Σ σ_k u_k v_kᵀ, a sum of layers, each one a column pattern σ_k u_k woven against a row pattern v_kᵀ. Keeping the k largest stretches gives A_k, the best rank-k approximation: no other rank-k matrix is closer in the Frobenius norm, which is Eckart–Young. Rectangles are low rank, so the wall and the door survive one layer; round shapes are not, so the arch needs many. That is why a photograph compresses well and a photograph of a crowd compresses worse, and why LoRA fine-tunes a large model by learning a few low-rank layers instead of all of them.",
-      "Exact. The singular values are computed in the browser by one-sided Jacobi rotations on the 48 × 64 facade, so every number on the plate is computed from the picture shown, and no other rank-k matrix is closer in the Frobenius norm. The facade is drawn procedurally for this lesson rather than photographed, and \"ink\" here means the Frobenius energy, the sum of squared values, not the ink on the page.",
+      "Exact. The singular values are computed in your browser with one-sided Jacobi rotations on the 48 × 64 facade, so every number shown comes from the picture on screen, and no other rank-k matrix is closer in the Frobenius norm. The facade is generated for this lesson rather than photographed. \"Detail\" here means the Frobenius energy, the sum of squared values.",
     ],
     assumptions: [
-      "The facade is drawn procedurally at 48 × 64 for this lesson; a photograph has more detail and needs more layers to keep the same share of its ink.",
+      "The facade is generated at 48 × 64 for this lesson; a photograph has more detail and needs more layers to keep the same share of its energy.",
       "\"Ink\" is the Frobenius energy, the sum of squared values, and the tally counts numbers stored, k(m + n + 1), against the whole matrix's mn.",
       "The SVD is computed in your browser by one-sided Jacobi rotations: accurate, but too slow for large matrices.",
     ],

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getTrack, lessonPath, trackPath, type Lesson } from "@/content/curriculum";
-import { plateNumber, roman } from "@/content/curriculum/plates";
 import { isPlateLesson } from "@/viz/plate-lessons";
 
 /**
@@ -17,8 +16,8 @@ export default function PlateCard({ lesson, showPart = false }: { lesson: Lesson
       className={`bk-card is-plate${engraved ? "" : " is-proof"}`}
     >
       <span className="bk-card-top">
-        <span className="bk-label">Pl. {roman(plateNumber(lesson.slug))}.</span>
-        <span className="bk-label bk-quiet">{showPart ? getTrack(lesson.track).title : `${lesson.minutes} min`}</span>
+        <span className="bk-label">{lesson.minutes} min</span>
+        <span className="bk-label bk-quiet">{showPart ? getTrack(lesson.track).title : ""}</span>
       </span>
       <span className="bk-h3">{lesson.title}</span>
       <span className="q">{lesson.question}</span>
@@ -26,11 +25,10 @@ export default function PlateCard({ lesson, showPart = false }: { lesson: Lesson
         {engraved ? (
           <>
             <span className="bk-swatch" aria-hidden="true" />
-            <span className="bk-label bk-quiet">Engraved</span>
           </>
         ) : (
           <span className="bk-quiet italic" style={{ fontSize: "1rem" }}>
-            {live ? "Earlier edition; engraving in preparation" : "In preparation"}
+            {live ? "Older version, being updated" : "Coming soon"}
           </span>
         )}
       </span>

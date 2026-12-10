@@ -33,6 +33,6 @@ describe("matrices lesson — A4: describes the cube the plate draws", () => {
 
   it("carries the plate's explanation as the one codex text", () => {
     expect(lesson.codex?.length).toBeGreaterThanOrEqual(3);
-    expect(lesson.codex!.join(" ")).toContain("conserved ink");
+    expect(lesson.codex!.join(" ")).toContain("the number of lines never changes");
   });
 });

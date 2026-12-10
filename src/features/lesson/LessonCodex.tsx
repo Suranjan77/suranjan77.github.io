@@ -24,8 +24,8 @@ export default function LessonCodex({ lesson, prerequisites, next, embed }: { le
       <p className="text-ink-muted text-pretty">{lesson.summary}</p>
 
       {lesson.codex?.length || lesson.steps?.some((s) => s.claim) ? (
-        <section aria-label="Explanation of the Plate" className="grid gap-3">
-          <h2 className="instrument-label">Explanation of the Plate</h2>
+        <section aria-label="Explanation" className="grid gap-3">
+          <h2 className="instrument-label">Explanation</h2>
           {lesson.codex?.map((paragraph) => (
             <p key={paragraph} className="text-ink text-pretty">
               {paragraph}

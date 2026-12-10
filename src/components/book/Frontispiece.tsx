@@ -12,11 +12,11 @@ export default function Frontispiece() {
       <canvas
         ref={canvas}
         role="img"
-        aria-label="Fig. 1: points scattered at random on the left gather, moving right, under a bell-shaped curve, which is engraved and washed in ochre on the right."
+        aria-label="Fig. 1: points scattered at random on the left gather, moving right, under a bell-shaped curve, which is shaded in ochre on the right."
       />
       <figcaption className="bk-figs">
-        <span className="bk-label">Fig. 1. Noise</span>
-        <span className="bk-label">Fig. 2. Meaning</span>
+        <span className="bk-label">Noise</span>
+        <span className="bk-label">Meaning</span>
       </figcaption>
     </figure>
   );

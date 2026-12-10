@@ -32,7 +32,7 @@ import {
   QUERY_STEP, ROD, STATIONS, words, analysePair, arrowAt, modeOf, polar, queryAt, rankByDot, rankBySimilarity, stationOf, type Mode, type Ranked,
 } from "./model";
 
-const LABEL = "Vectors and the dot product: drag the mark along the ruler to swing a, double it, and rank ten words against a query";
+const LABEL = "Vectors and the dot product: drag the slider to swing a, double it, and rank ten words against a query";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 const O2 = [820, 540] as const; // Fig. 2's origin in states I–IV
@@ -54,10 +54,10 @@ const TURNS = 360 / QUERY_STEP;
 const GARAMOND = "EB Garamond";
 
 const MET_NOTE = [
-  "Two arrows, two counts, one amount of ink: the rectangle and the strip are the same size.",
-  "edge on: no shadow, no ink",
-  "Behind the origin the ink is counter-hatched: the dot product is negative.",
-  "twice the ink, the same angle",
+  "Two arrows, two ways to count, one answer: the rectangle and the strip are the same size.",
+  "at right angles: no shadow, no area",
+  "Behind the origin the area is cross-hatched: the dot product is negative.",
+  "twice the area, the same angle",
   "A different word leads the ledger: the query points another way.",
   "length no longer counts: only direction",
 ];
@@ -545,7 +545,7 @@ export default function VectorsScene() {
           if (geo.mode === "words" && !moving && station === 4) leadersSeen = noteLeader(leadersSeen, geo.byDot[0].word);
           const a15 = polar(30, 1);
           const cosI = a15[0];
-          if (geo.mode === "arrow" && !moving && stNow === 1 && Math.abs(geo.a[0]) < NO_SHADOW && !edgeLogged) { edgeLogged = true; log("edge on: no shadow, no ink"); }
+          if (geo.mode === "arrow" && !moving && stNow === 1 && Math.abs(geo.a[0]) < NO_SHADOW && !edgeLogged) { edgeLogged = true; log("at right angles: no shadow, no area"); }
           if (Math.abs(geo.a[0]) > 0.3) edgeLogged = false;
           const topDot = geo.mode === "cosine" ? rankByDot(geo.a)[0].word : geo.byDot[0]?.word ?? "";
           const topCos = geo.mode === "cosine" ? geo.byCos[0].word : geo.byCos[0]?.word ?? "";
@@ -559,8 +559,7 @@ export default function VectorsScene() {
           const k = (a: number, b: number) => (reduced ? 1 : clamp01((t - a) / b));
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART II · LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. VI.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
           engraveText(ctx, "THE DOT PRODUCT.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, "How can one number say how alike two arrows are?", 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
           const lab = (s: string, x: number, y: number, size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: 600, track: 0.14, p: k(tt, 1.2), ...o });

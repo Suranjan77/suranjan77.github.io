@@ -1,6 +1,5 @@
 import { getLesson, lessonPath, orderedTracks, trackPath } from "@/content/curriculum";
 import { edges, starChart, trackAngle } from "@/content/curriculum/graph";
-import { partNumber, plateNumber, roman } from "@/content/curriculum/plates";
 import { isPlateLesson } from "@/viz/plate-lessons";
 import StarChartHighlighter from "./StarChartHighlighter";
 
@@ -23,7 +22,7 @@ export default function StarChart() {
 
   return (
     <div className="star-chart bk-chart relative">
-      <svg viewBox={`${-PAD_X} -10 ${SIZE + 2 * PAD_X} ${SIZE + 20}`} className="mx-auto block h-auto w-full max-w-[66rem]" role="group" aria-label="Chart of every plate and what it rests on">
+      <svg viewBox={`${-PAD_X} -10 ${SIZE + 2 * PAD_X} ${SIZE + 20}`} className="mx-auto block h-auto w-full max-w-[66rem]" role="group" aria-label="Map of every lesson and what it builds on">
         {[0.25, 0.5, 0.75, 1].map((k) => (
           <circle key={k} cx={C} cy={C} r={R * (0.2 + 0.74 * k)} fill="none" stroke="var(--color-ink)" strokeOpacity={k === 1 ? 0.9 : 0.35} strokeWidth={k === 1 ? 1.6 : 0.6} strokeDasharray={k === 1 ? undefined : "1 5"} strokeLinecap="round" />
         ))}
@@ -60,10 +59,7 @@ export default function StarChart() {
           const anchor = Math.abs(Math.cos(a)) < 0.3 ? "middle" : Math.cos(a) > 0 ? "start" : "end";
           return (
             <a key={track.id} href={trackPath(track.id)} data-track={track.id} className="chart-track-label">
-              <text x={x} y={y - 9} textAnchor={anchor} dominantBaseline="middle" fill="var(--color-ink)" fontSize="12" opacity="0.7">
-                Part {roman(partNumber(track.id))}.
-              </text>
-              <text x={x} y={y + 10} textAnchor={anchor} dominantBaseline="middle" fill="var(--color-ink)" fontSize="15">
+              <text x={x} y={y} textAnchor={anchor} dominantBaseline="middle" fill="var(--color-ink)" fontSize="15">
                 {track.title}
               </text>
             </a>
@@ -81,7 +77,7 @@ export default function StarChart() {
               data-star={star.slug}
               data-track={lesson.track}
               className="chart-star"
-              aria-label={`Plate ${roman(plateNumber(lesson.slug))}: ${lesson.title}${engraved ? "" : live ? " (earlier edition)" : " (in preparation)"}`}
+              aria-label={`${lesson.title}${engraved ? "" : live ? " (older version)" : " (coming soon)"}`}
             >
               <circle cx={x} cy={y} r="18" fill="transparent" />
               <g className="mark">
@@ -100,7 +96,7 @@ export default function StarChart() {
               </g>
               <circle cx={x} cy={y} r="13" fill="none" stroke="var(--color-ink)" strokeWidth="1.4" className="chart-focus-ring" />
               <circle cx={x} cy={y} r="16" fill="none" stroke="var(--color-ink)" strokeWidth="0.6" className="chart-focus-ring" />
-              <title>{`Pl. ${roman(plateNumber(lesson.slug))}. ${lesson.title}`}</title>
+              <title>{lesson.title}</title>
             </a>
           );
         })}

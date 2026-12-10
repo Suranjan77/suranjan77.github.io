@@ -31,7 +31,7 @@ import { PAL } from "@/viz/plate/engine/plate.js";
 import { B, engraveText, borderInk, roundelFrame, leader, wrapLines } from "@/viz/plate/engine/index.js";
 import { applyTurn, checkMet, parseYaw } from "./checks";
 
-const LABEL = "Matrices as transformations: drag the mark along the ruler, or turn the solid by dragging elsewhere on the plate";
+const LABEL = "Matrices as transformations: drag the slider, or turn the solid by dragging anywhere else in the picture";
 
 // ---------- the maths (row-major 3×3, A·v — JS copies of the hero's engraving maths) ----------
 const det3 = (m: number[]) =>
@@ -269,9 +269,9 @@ const TONE = "float toneAdd(vec3 p, vec2 uv){ return 0.16*(1.0-p.y) - 0.04; }";
 
 // A step's "met" note, logged once when the check first passes.
 const MET_NOTE = [
-  "The whole space moved with the mark, and came back to rest.",
-  "The solid turned and the ink stayed the same: a shear keeps the volume.",
-  "det A = 2: twice the volume, the same ink spread thinner.",
+  "The whole space moved with the slider, and came back to rest.",
+  "The solid turned and the shading stayed the same: a shear keeps the volume.",
+  "det A = 2: twice the volume, the same lines spread thinner.",
   "det A is almost zero: the lines crowd, and the depth is lost.",
   "Both orders seen: A·B and B·A land the solid in different places.",
   "The solid is turned inside out: det A is below zero.",
@@ -675,8 +675,7 @@ export default function MatricesScene() {
           const k = (a: number, b: number) => Math.max(0, Math.min(1, (t - a) / b));
           border.draw(ctx);
           const H = LY.head;
-          engraveText(ctx, "PART II · LINEAR ALGEBRA", L.plate![0] + 48, H.y, { size: H.size, weight: wb, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. VIII.", L.plate![2] - 48, H.y + (L.portrait ? 0 : 2), { size: L.portrait ? 34 : 30, weight: wb, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "LINEAR ALGEBRA", L.plate![0] + 48, H.y, { size: H.size, weight: wb, track: 0.16, align: "left", p: k(0.2, 1.4) });
           for (const ln of LY.title) engraveText(ctx, ln.s, L.W / 2, ln.y, { size: LY.titleSize, weight: wb, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, "What does a matrix do to space?", L.W / 2, LY.subY, { size: LY.subSize, italic: true, weight: L.portrait ? 500 : 400, p: k(2.2, 1.4) });
           const lab = (s: string, [x, y]: number[], size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: wb, track: 0.14, p: k(tt, 1.2), ...o });

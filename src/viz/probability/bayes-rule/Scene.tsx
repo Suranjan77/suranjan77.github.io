@@ -47,7 +47,7 @@ import {
   type Counts,
 } from "./model";
 
-const LABEL = "Bayes' rule: drag the mark along the ruler to test a thousand people and count how many of the positives are ill";
+const LABEL = "Bayes' rule: drag the slider to test a thousand people and count how many of the positives are ill";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 const CELL = 18; // a square's side
@@ -69,8 +69,8 @@ const STAMP_S = 0.45; // seconds the burin takes over one square
 
 const MET_NOTE = [
   "Ten squares of a thousand are cross-hatched: before any test, the chance that a person is ill is 1%.",
-  "Nine of the ten ill squares are washed and one is not: the test finds nine ill people in ten and misses the tenth.",
-  "Fifty well squares are washed against nine ill ones: when the illness is rare, false alarms outnumber the true positives.",
+  "Nine of the ten ill squares are shaded and one is not: the test finds nine ill people in ten and misses the tenth.",
+  "Fifty healthy squares are shaded against nine ill ones: when the illness is rare, false alarms outnumber the true positives.",
   "Of the 59 people who test positive, 9 are ill: about 15%, counted rather than computed.",
   "The evidence did not change, the prior did, and the posterior followed it.",
   "After two positive tests, 8 of the 11 who remain are ill: the first posterior became the second test's prior.",
@@ -241,8 +241,7 @@ export default function BayesScene() {
           // ---- ink: the border and the lettering
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART I · PROBABILITY", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. II.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "PROBABILITY", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
           engraveText(ctx, "BAYES' RULE.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, question, 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
 
@@ -291,7 +290,7 @@ export default function BayesScene() {
           const ill = counts.truePositive + counts.falseNegative;
           const tally =
             st === 0 ? `ill ${ill} · well ${(POPULATION - ill).toLocaleString()}`
-            : st === 1 ? `ill ${ill} · washed ${counts.truePositive} · missed ${counts.falseNegative}`
+            : st === 1 ? `ill ${ill} · caught ${counts.truePositive} · missed ${counts.falseNegative}`
             : st === 5 ? `positive ${pos} · tested again: positive ${again.truePositive + again.falsePositive}, ill ${again.truePositive}`
             : `ill ${ill} · positive ${pos} · ill and positive ${counts.truePositive}`;
           engraveText(ctx, "FIG. 2 · THE THOUSAND", GRID_X + GRID_W / 2, GRID_Y + GRID_H + 40, { size: 17, weight: 600, track: 0.14, p: k(3.0, 1.2) });
@@ -391,7 +390,7 @@ export default function BayesScene() {
             const num = blk.truePositive;
             const den = st === 5 ? blk.truePositive + blk.falsePositive : n;
             engraveText(ctx, `${num} of ${den} = ${pct(num / Math.max(1, den))}`, rcx, rcy + 106, { size: 26, weight: 500, p: rp });
-            engraveText(ctx, st === 5 ? "washed again, of the 59" : "ill, of the washed", rcx, rcy + 134, { size: 17, italic: true, weight: 400, p: rp });
+            engraveText(ctx, st === 5 ? "positive again, of the 59" : "ill, of the positives", rcx, rcy + 134, { size: 17, italic: true, weight: 400, p: rp });
             // a leader from a washed square near the grid's right edge to the roundel's rim
             let anchor = 0, bestScore = -Infinity;
             for (let i = 0; i < POPULATION; i++) {
@@ -403,12 +402,12 @@ export default function BayesScene() {
             const from = [ax + CELL + 3, ay + CELL / 2];
             const dx = rcx - from[0], dy = rcy - from[1], dl = Math.hypot(dx, dy) || 1;
             leader(ctx, from, [rcx - (dx / dl) * (rr + 1), rcy - (dy / dl) * (rr + 1)], { p: rp, w: 1.0 });
-            const title = st === 5 ? "FIG. 3 · THE POSITIVES, TESTED AGAIN" : "FIG. 3 · THE WASHED, COUNTED";
+            const title = st === 5 ? "FIG. 3 · THE POSITIVES, TESTED AGAIN" : "FIG. 3 · THE POSITIVES, COUNTED";
             engraveText(ctx, title, rcx, rcy + rr + 42, { size: 17, weight: 600, track: 0.14, p: rp });
             const noteStr =
               st === 5
-                ? "The 59 positives, tested again: 8 of the 9 ill are washed again, and 3 of the 50 well."
-                : "Only the washed squares, ill ones first: the posterior is a count of the people who are left.";
+                ? "The 59 positives, tested again: 8 of the 9 ill test positive again, and 3 of the 50 healthy."
+                : "Only the positives, ill ones first: the posterior is a count of the people who are left.";
             const note = wrapLines(ctx, noteStr, 360, { size: 18, italic: true, weight: 400 });
             note.forEach((line: string, i: number) => engraveText(ctx, line, rcx, rcy + rr + 72 + i * 24, { size: 18, italic: true, weight: 400, p: rp }));
           }

@@ -606,30 +606,41 @@ html:has(.plate-lesson) .site-header, html:has(.plate-lesson) .site-footer { dis
   color: var(--plate-ink); background: none; border: 0; cursor: pointer; opacity: 0.7;
 }
 .plate-lens-toggle:hover, .plate-lens-toggle:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: 4px; outline: none; }
-[data-lenses=open] .plate-lens-toggle { right: calc(min(30rem, 92vw) + 1.25rem); opacity: 1; }
+[data-lenses=open] .plate-lens-toggle { right: calc(min(36rem, 92vw) + 1.25rem); opacity: 1; }
 .plate-lens-toggle kbd, .plate-lens-tab kbd { font: 500 0.62rem / 1 var(--face-book); letter-spacing: 0; padding: 0.1rem 0.3rem; border: 1px solid currentColor; opacity: 0.6; }
 .plate-lenses {
-  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(30rem, 92vw); box-sizing: border-box;
-  overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 1.1rem; padding: 1.1rem 1.5rem 2.5rem;
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(36rem, 92vw); box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 1.4rem; padding: 1.6rem 2.5rem 4rem;
   background: var(--plate-paper); color: var(--plate-ink); border-left: 2px solid var(--plate-ink); box-shadow: -14px 0 32px rgba(28, 21, 16, 0.16);
 }
 .plate-lenses[hidden], .plate-lens[hidden] { display: none; }
 .plate-lenses-head nav, .plate-lenses-head nav a { font: 600 0.68rem / 1.4 var(--face-roman); letter-spacing: 0.16em; text-transform: uppercase; color: var(--plate-soft); text-decoration: none; }
 .plate-lenses-head nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.plate-lens-tabs { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; border-bottom: 2px solid var(--plate-ink); padding-bottom: 0.5rem; }
-.plate-lens-tab { display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0; font: 600 0.74rem / 1 var(--face-roman); letter-spacing: 0.12em; text-transform: uppercase; color: inherit; background: none; border: 0; border-bottom: 1px solid transparent; cursor: pointer; opacity: 0.6; }
+.plate-lens-tabs { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; border-bottom: 1px solid rgba(28, 21, 16, 0.35); }
+.plate-lens-tab { display: flex; align-items: center; gap: 0.35rem; padding: 0.55rem 0; margin-bottom: -1px; font: 600 0.8rem / 1 var(--face-roman); letter-spacing: 0.1em; text-transform: uppercase; color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; opacity: 0.55; }
 .plate-lens-tab[aria-selected=true] { opacity: 1; border-bottom-color: currentColor; }
 .plate-lens-tab:hover, .plate-lens-tab:focus-visible { opacity: 1; outline: 1px solid currentColor; outline-offset: 2px; }
-.plate-lens { display: grid; gap: 1rem; font-size: 1.08rem; line-height: 1.5; }
-.plate-lens section { display: grid; gap: 0.6rem; }
+/* the panel is for reading: a comfortable measure, open leading, lining figures, roman text */
+.plate-lens {
+  display: grid; gap: 1.1rem; max-width: 34em;
+  font-family: var(--face-book); font-size: 1.0625rem; line-height: 1.7; color: var(--plate-ink);
+  font-variant-numeric: lining-nums proportional-nums; font-feature-settings: "kern", "liga", "lnum";
+  text-wrap: pretty; hyphens: manual;
+}
+.plate-lens section { display: grid; gap: 0.75rem; }
+.plate-lens section section { margin-top: 0.9rem; padding-top: 1.3rem; border-top: 1px solid rgba(28, 21, 16, 0.2); }
 .plate-lens p { margin: 0; }
+.plate-lens .plate-label { font-size: 0.78rem; line-height: 1.3; letter-spacing: 0.1em; color: var(--plate-soft); }
 .plate-lens a { color: var(--plate-ink); text-decoration: underline; text-decoration-color: rgba(28, 21, 16, 0.35); text-underline-offset: 3px; }
 .plate-lens a:hover { text-decoration-color: var(--plate-ink); }
-.plate-lens-lead { font-style: italic; }
-.plate-lens-claims, .plate-lens-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.55rem; }
-.plate-lens-claim-title { font: 600 0.9rem / 1 var(--face-roman); letter-spacing: 0.04em; }
+.plate-lens-lead { font-size: 1.2rem; line-height: 1.55; color: var(--plate-soft); }
+.plate-lens-claims, .plate-lens-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.7rem; }
+.plate-lens-claims { list-style: none; padding-left: 0; gap: 1.1rem; counter-reset: step; }
+.plate-lens-claims li { counter-increment: step; position: relative; padding-left: 2rem; }
+.plate-lens-claims li::before { content: counter(step); position: absolute; left: 0; top: 0.1rem; font: 600 0.85rem / 1.5 var(--face-roman); color: var(--plate-soft); }
+.plate-lens-claim-title { display: block; font: 600 1.02rem / 1.4 var(--face-roman); margin-bottom: 0.15rem; }
 .plate-lens-maths { margin: 0; display: grid; gap: 1rem; }
-.plate-lens-maths dt { font: 600 0.68rem / 1.4 var(--face-roman); letter-spacing: 0.12em; text-transform: uppercase; color: var(--plate-soft); }
+.plate-lens-maths dt { font: 600 0.78rem / 1.4 var(--face-roman); letter-spacing: 0.1em; text-transform: uppercase; color: var(--plate-soft); }
 .plate-lens-maths dd { margin: 0.35rem 0 0; padding-left: 0.9rem; border-left: 1px solid rgba(28, 21, 16, 0.4); overflow-x: auto; }
 .plate-lens-share { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .plate-label { font: 600 0.7rem / 1 var(--face-roman); letter-spacing: 0.16em; text-transform: uppercase; margin: 0; }

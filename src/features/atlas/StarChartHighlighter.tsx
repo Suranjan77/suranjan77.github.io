@@ -73,10 +73,10 @@ export default function StarChartHighlighter({
       {active ? (
         <>
           <span className="not-italic bk-caps" style={{ fontSize: "0.85rem", letterSpacing: "0.12em" }}>{titles[active]}</span>
-          {count > 0 ? ` rests on ${count} earlier plate${count === 1 ? "" : "s"}, its chain cut heavier.` : " rests on no earlier plate."}
+          {count > 0 ? ` builds on ${count} earlier lesson${count === 1 ? "" : "s"}, shown in bold.` : " doesn't need any earlier lesson."}
         </>
       ) : (
-        <span className="bk-quiet">Rest the pointer on a plate, or focus it, to trace what it rests on.</span>
+        <span className="bk-quiet">Hover over a lesson, or focus it, to see what it builds on.</span>
       )}
     </p>
   );

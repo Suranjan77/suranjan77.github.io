@@ -33,7 +33,7 @@ import { normalPdf } from "@/viz/kit/math/stats";
 import { checkMet } from "./checks";
 import { PARENTS, PARENT_NAMES, PILE_N, STATIONS, meansPile, nAt, oneDraw, parentOf, sampleStats, shapePresets, type PresetId } from "./model";
 
-const LABEL = "The law of averages: drag the mark along the ruler to pile up the means of more and more draws and watch the pile turn into a bell";
+const LABEL = "The law of averages: drag the slider to pile up the means of more and more draws and watch the pile turn into a bell";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 const X_LO = 640, X_HI = 1320; // the shared x axis: 0 .. 1
@@ -60,7 +60,7 @@ const MET_NOTE = [
   "At n = 2 the corner at the left edge is gone: landing near zero needs both draws to be small.",
   "Five draws per mean already make a pile that follows the normal curve closely.",
   "At n = 30 the pile's spread matches σ/√30: averaging narrows the spread by √30.",
-  "Every parent on the plate makes a bell at n = 30; only the width changes, as σ/√n.",
+  "Every starting distribution here makes a bell at n = 30; only the width changes, as σ/√n.",
 ];
 
 const stationOf = (p: number) => Math.max(0, Math.min(STATIONS - 1, Math.round(p * (STATIONS - 1))));
@@ -250,8 +250,7 @@ export default function LlnCltScene() {
           // ---- ink: the border and the lettering
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART I · PROBABILITY", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. III.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "PROBABILITY", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
           engraveText(ctx, "THE LAW OF AVERAGES.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, question, 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
 

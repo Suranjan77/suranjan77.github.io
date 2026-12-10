@@ -39,7 +39,7 @@ import { B, Wash, engraveText, borderInk, roundelFrame, leader, wrapLines } from
 import { checkMet } from "./checks";
 import { BIN_COUNT, PILE_N, ROUNDUL_US, STATIONS, WINDOW, binIndex, binWidth, distributions, pileCounts, type Distribution } from "./model";
 
-const LABEL = "Drawing from a distribution: drag the mark along the ruler to drop the grains from the u rule through the ramp's chute into the stipple pile";
+const LABEL = "Drawing from a distribution: drag the slider to drop the grains from the u scale, through the curve, into the pile";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 const RULE_X = 618; // the u rule: u = 0 on the floor, u = 1 at RAMP_TOP
@@ -66,7 +66,7 @@ const SEED = 17;
 const MET_NOTE = [
   "Every height on the rule is as likely as any other: the grains are evenly spaced, and none has fallen.",
   "The grains crowd where the ramp F(x) is steep: many u-heights map into one narrow stretch of x.",
-  "The washed stipple pile follows the cut density curve column by column: the pile is the density, drawn by falling.",
+  "The pile follows the density curve column by column: the pile is the density, built up one grain at a time.",
   "On the exponential ramp the steep part is at the left, so the grains crowd at the left and the pile thins away to the right.",
   "Between the two humps the ramp is flat, so few grains land there: the pile leaves a thin gap under the flat stretch.",
   "Equal drops in u become unequal landings in x: the crowd of landings is the density.",
@@ -219,8 +219,7 @@ export default function DistributionsScene() {
           // ---- ink: the border and the lettering
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART I · PROBABILITY", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. I.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "PROBABILITY", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
           engraveText(ctx, "DRAWING FROM A DISTRIBUTION.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, question, 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
 

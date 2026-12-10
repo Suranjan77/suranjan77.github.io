@@ -33,7 +33,7 @@ import { B, Wash, engraveText, measure, borderInk, roundelFrame, leader, wrapLin
 import { checkMet } from "./checks";
 import { DEG, STATIONS, SYMMETRIC, alignment, direction, eigenLines, lineAngle, matrixAt, powerIteration, probeAngleAt, startVector, sweep } from "./model";
 
-const LABEL = "Eigenvectors: drag the mark along the ruler to find the directions a matrix only stretches";
+const LABEL = "Eigenvectors: drag the slider to find the directions a matrix only stretches";
 
 // ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
 const O2 = [900, 540] as const; // Fig. 2's origin
@@ -372,8 +372,7 @@ export default function EigenvectorsScene() {
           const k = (a: number, b: number) => (reduced ? 1 : clamp01((t - a) / b));
           border.draw(ctx);
           const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "PART II · LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "PL. IX.", px1 - 48, 100, { size: 30, weight: 600, track: 0.1, align: "right", p: k(0.2, 1) });
+          engraveText(ctx, "LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
           engraveText(ctx, "EIGENVECTORS.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
           engraveText(ctx, "Which directions does a matrix only stretch?", 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
           const lab = (s: string, x: number, y: number, size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: 600, track: 0.14, p: k(tt, 1.2), ...o });

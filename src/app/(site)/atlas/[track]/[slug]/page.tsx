@@ -76,7 +76,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className="label-mono text-ink-faint">
       <Link href="/atlas" className="hover:text-ink">
-        Atlas
+        All lessons
       </Link>
       <span className="mx-2" aria-hidden="true">
         /

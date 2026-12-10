@@ -33,16 +33,16 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
     label: "Explanation",
     key: "1",
     body: (
-      <section aria-label="Explanation of the Plate">
+      <section aria-label="Explanation">
         <p className="plate-lens-lead">{lesson.summary}</p>
         {lesson.codex?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
         {lesson.steps?.some((s) => s.claim) ? (
-          <section aria-label="What each state shows">
-            <h3 className="plate-label">What each state shows</h3>
+          <section aria-label="What each step shows">
+            <h3 className="plate-label">What each step shows</h3>
             <ol className="plate-lens-claims">
               {lesson.steps.map((step) => (step.claim ? (
                 <li key={step.title}>
-                  <span className="plate-lens-claim-title">{step.title}.</span> {step.claim}
+                  <span className="plate-lens-claim-title">{step.title}</span> {step.claim}
                 </li>
               ) : null))}
             </ol>
@@ -60,8 +60,8 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
       <>
         <p className="plate-lens-lead">{lesson.inAI}</p>
         {lesson.assumptions?.length ? (
-          <section aria-label="What this plate simplifies">
-            <h3 className="plate-label">What this plate simplifies</h3>
+          <section aria-label="What this lesson simplifies">
+            <h3 className="plate-label">What this lesson simplifies</h3>
             <ul className="plate-lens-list">
               {lesson.assumptions.map((item) => <li key={item}>{item}</li>)}
             </ul>

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getLesson, lessonPath, trackPath, type LessonSlug } from "@/content/curriculum";
-import { plateNumber, roman } from "@/content/curriculum/plates";
 import { pathTo } from "@/content/curriculum/graph";
 import { isPlateLesson } from "@/viz/plate-lessons";
 
@@ -13,7 +12,7 @@ export default function Itinerary({ target, title, blurb }: { target: LessonSlug
         {title}
       </h3>
       <p className="bk-sub" style={{ textAlign: "center", fontSize: "1.15rem", margin: "0.35rem 0 1.25rem" }}>
-        {blurb} <span className="bk-quiet">{route.length} plates.</span>
+        {blurb} <span className="bk-quiet">{route.length} lessons.</span>
       </p>
       <ol className="bk-toc">
         {route.map((lesson, i) => (
@@ -23,7 +22,7 @@ export default function Itinerary({ target, title, blurb }: { target: LessonSlug
               {lesson.title}
             </Link>
             <span className="dots" aria-hidden="true" />
-            <span className="p">Pl. {roman(plateNumber(lesson.slug))}</span>
+            <span className="p">{lesson.minutes} min</span>
           </li>
         ))}
       </ol>

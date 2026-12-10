@@ -2,24 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Fleuron from "@/components/book/Fleuron";
 import { lessonPath, lessons, lessonsInTrack, orderedTracks, trackPath } from "@/content/curriculum";
-import { partNumber, plateNumber, roman } from "@/content/curriculum/plates";
+import { plateNumber } from "@/content/curriculum/plates";
 import StarChart from "@/features/atlas/StarChart";
 import { isPlateLesson } from "@/viz/plate-lessons";
 
 export const metadata: Metadata = {
-  title: "List of Plates",
-  description: "Every plate in the atlas, by Part, and a chart of what each rests on: probability, linear algebra, calculus, classical machine learning, deep learning, diffusion, language models and optimisation.",
+  title: "All lessons",
+  description: "Every lesson, grouped by topic, with a map of how they connect: probability, linear algebra, calculus, classical machine learning, deep learning, diffusion, language models and optimisation.",
   alternates: { canonical: "/atlas" },
 };
 
 export default function AtlasPage() {
-  const engraved = lessons.filter((l) => isPlateLesson(l.slug)).length;
+  const updated = lessons.filter((l) => isPlateLesson(l.slug)).length;
   return (
     <div className="bk-wrap">
       <header className="bk-title-block">
-        <span className="bk-label">{`${lessons.length} plates in ${orderedTracks.length} parts`}</span>
-        <h1 className="bk-h1">List of Plates.</h1>
-        <p className="bk-sub">with the Part in which each is bound, and what it rests on</p>
+        <span className="bk-label">{`${lessons.length} lessons in ${orderedTracks.length} topics`}</span>
+        <h1 className="bk-h1">All lessons</h1>
+        <p className="bk-sub">grouped by topic, in the suggested order</p>
       </header>
 
       <div style={{ margin: "2.25rem 0 2.5rem" }}>
@@ -33,7 +33,7 @@ export default function AtlasPage() {
               <span className="bk-swatch" aria-hidden="true" />
               <h2 id={`part-${track.id}`} className="bk-h3" style={{ fontSize: "0.95rem", letterSpacing: "0.16em" }}>
                 <Link href={trackPath(track.id)} style={{ textDecoration: "none", color: "inherit" }} className="hover:underline">
-                  Part {roman(partNumber(track.id))}. {track.title}
+                  {track.title}
                 </Link>
               </h2>
             </div>
@@ -45,7 +45,7 @@ export default function AtlasPage() {
                 const live = lesson.status === "live";
                 return (
                   <li key={lesson.slug} className={`bk-entry${isPlateLesson(lesson.slug) ? "" : " is-proof"}`}>
-                    <span className="n">Pl. {roman(plateNumber(lesson.slug))}.</span>
+                    <span className="n">{plateNumber(lesson.slug)}.</span>
                     <Link className="t" href={live ? lessonPath(lesson) : trackPath(lesson.track)}>
                       {lesson.title}
                     </Link>
@@ -59,17 +59,16 @@ export default function AtlasPage() {
         ))}
       </div>
       <p className="bk-quiet italic" style={{ textAlign: "center", fontSize: "1.02rem" }}>
-        {engraved} of {lessons.length} plates are engraved. Those set in italic are shown in the earlier edition while their engraving is in
-        preparation.
+        {updated} of {lessons.length} lessons are in the new style. Those in italic are older versions that are being updated.
       </p>
 
       <section className="bk-section" aria-labelledby="chart-title">
         <header className="bk-section-head">
           <Fleuron />
           <h2 id="chart-title" className="bk-h2">
-            Chart of the Plates
+            How the lessons connect
           </h2>
-          <p className="bk-sub bk-quiet">Foundations near the centre; the further out a plate, the more it rests on.</p>
+          <p className="bk-sub bk-quiet">The basics sit near the centre; the further out a lesson is, the more it builds on.</p>
         </header>
         <StarChart />
         <dl className="flex justify-center gap-10" style={{ marginTop: "1.5rem" }}>
@@ -80,7 +79,7 @@ export default function AtlasPage() {
                 <circle r="5" fill="var(--color-ink)" />
               </svg>
             </dt>
-            <dd className="bk-label">Engraved</dd>
+            <dd className="bk-label">New style</dd>
           </div>
           <div className="flex items-center gap-2.5">
             <dt>
@@ -89,7 +88,7 @@ export default function AtlasPage() {
                 <circle r="1.4" fill="var(--color-ink)" />
               </svg>
             </dt>
-            <dd className="bk-label">Earlier edition</dd>
+            <dd className="bk-label">Older version</dd>
           </div>
         </dl>
       </section>

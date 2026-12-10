@@ -37,13 +37,11 @@ export function partNumber(track: TrackId): number {
   return orderedTracks.findIndex((t) => t.id === track) + 1;
 }
 
-/** "Pls. I–V." for a Part. */
+/** "6 lessons" for a topic. */
 export function plateRange(track: TrackId): string {
   const inTrack = lessonsInTrack(track);
   if (!inTrack.length) return "";
-  const first = roman(plateNumber(inTrack[0].slug));
-  const last = roman(plateNumber(inTrack[inTrack.length - 1].slug));
-  return first === last ? `Pl. ${first}.` : `Pls. ${first}–${last}.`;
+  return `${inTrack.length} ${inTrack.length === 1 ? "lesson" : "lessons"}`;
 }
 
 export const plateCount = lessons.length;

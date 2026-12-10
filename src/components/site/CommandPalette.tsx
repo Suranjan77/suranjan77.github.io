@@ -125,8 +125,8 @@ export default function CommandPalette({ entries }: { entries: readonly PaletteE
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={results[selected] ? `${listId}-${selected}` : undefined}
-            aria-label="Search plates, Parts and pages"
-            placeholder="Search plates, Parts and pages"
+            aria-label="Search lessons, topics and pages"
+            placeholder="Search lessons, topics and pages"
           />
           <kbd className="bk-label bk-quiet">esc</kbd>
         </div>
