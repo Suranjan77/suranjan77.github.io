@@ -1,4 +1,4 @@
-NOW: 3 distributions-and-sampling task B started
+NOW: 3 distributions-and-sampling task D started
 
 # Local build log
 
@@ -14,3 +14,7 @@ One line per task: `<#> <slug> <task> done|failed — <check last line>`.
 2 svd-low-rank B done -- Test Files 2 passed (2), Tests 19 passed (19); tsc clean; facade energy 92.6% at k=1, 97.2% at k=2 (95% first at k=2), STONE 0.5 so the threshold straddles
 2 svd-low-rank C done -- tsc clean; eslint src/viz/linear-algebra/svd-low-rank clean; browser: no console errors, pull drives all six steps, turns buttons reveal at step IV
 2 svd-low-rank D done -- Test Files 72 passed (72), Tests 1687 passed (1687); build 65 pages
+3 distributions-and-sampling A done -- Test Files 2 passed (2), Tests 17 passed (17)
+3 distributions-and-sampling B done -- Test Files 2 passed (2), Tests 36 passed (36); tsc clean; eslint clean; exponential pinned to the window's left edge, check II = rest at station II with fallen >= 1,000
+3 distributions-and-sampling C done -- tsc clean; eslint clean; browser: all six states render (screenshots in _temp), the roundel cuts only at VI
+3 distributions-and-sampling D done -- Test Files 73 passed (73), Tests 1704 passed (1704); build 65 pages; form.ts deleted (no importers)

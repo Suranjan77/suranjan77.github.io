@@ -1,10 +1,13 @@
 import { invertMonotone, normalCdf, normalPdf } from "@/viz/kit/math/stats";
-import type { Rng } from "@/viz/kit/math/rng";
+import { createRng, type Rng } from "@/viz/kit/math/rng";
 
 /** Every distribution is drawn on this window. */
 export const WINDOW: readonly [number, number] = [-4, 4];
 
-export type DistributionId = "normal" | "bimodal" | "skewed" | "uniform";
+/** The plate's six stations, I through VI; the pull's ruler carries one mark each. */
+export const STATIONS = 6;
+
+export type DistributionId = "normal" | "exponential" | "bimodal" | "skewed" | "uniform";
 
 export interface Distribution {
   id: DistributionId;
@@ -17,6 +20,8 @@ export interface Distribution {
 
 const SKEW_SHAPE_SCALE = 0.85;
 const SKEW_SHIFT = -3;
+/** State IV's rate: the exponential's support starts at the window's left edge. */
+export const EXPONENTIAL_RATE = 2;
 
 function fromCdf(id: DistributionId, label: string, pdf: (x: number) => number, cdf: (x: number) => number): Distribution {
   return {
@@ -30,6 +35,19 @@ function fromCdf(id: DistributionId, label: string, pdf: (x: number) => number, 
 
 export const distributions: Record<DistributionId, Distribution> = {
   normal: fromCdf("normal", "Normal", (x) => normalPdf(x, 0, 1), (x) => normalCdf(x, 0, 1)),
+  // Steepest at the left edge, flattening away to the right: the crowd follows the slope.
+  exponential: fromCdf(
+    "exponential",
+    "Exponential",
+    (x) => {
+      const t = x - WINDOW[0];
+      return t < 0 ? 0 : EXPONENTIAL_RATE * Math.exp(-EXPONENTIAL_RATE * t);
+    },
+    (x) => {
+      const t = x - WINDOW[0];
+      return t <= 0 ? 0 : 1 - Math.exp(-EXPONENTIAL_RATE * t);
+    },
+  ),
   bimodal: fromCdf(
     "bimodal",
     "Bimodal",
@@ -71,6 +89,30 @@ export function bandProbability(d: Distribution, a: number, b: number): number {
 export function drawSample(d: Distribution, rng: Rng): { u: number; x: number } {
   const u = rng.next();
   return { u, x: d.quantile(u) };
+}
+
+/** State III: the pile is a sample of this many seeded draws. */
+export const PILE_N = 2000;
+
+/** Fig. 3: five equally spaced chances on the u rule — equal drops, unequal landings. */
+export const ROUNDUL_US: readonly number[] = [0.1, 0.3, 0.5, 0.7, 0.9];
+
+/** `n` seeded inverse-CDF draws from `d`: the chute's grain landings. */
+export function drawSamples(d: Distribution, n: number, seed: number): number[] {
+  const rng = createRng(seed);
+  const xs: number[] = [];
+  for (let i = 0; i < n; i++) xs.push(drawSample(d, rng).x);
+  return xs;
+}
+
+/** The stipple pile: one column per bin, counting where each landing falls. */
+export function pileCounts(xs: readonly number[]): number[] {
+  const counts = new Array<number>(BIN_COUNT).fill(0);
+  for (const x of xs) {
+    const b = binIndex(x);
+    if (b >= 0) counts[b] += 1;
+  }
+  return counts;
 }
 
 export const BIN_COUNT = 40;
