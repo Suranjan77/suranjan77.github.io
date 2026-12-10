@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { apply, eig2, svd2 } from "@/viz/kit/math/mat2";
-import { alignment, lineAngle, powerIteration, presetIds, presets, sweep } from "./model";
+import {
+  DEG,
+  FLIP,
+  NEEDLES,
+  ROTATED,
+  SHEAR,
+  STATIONS,
+  START_DEG,
+  SYMMETRIC,
+  alignment,
+  direction,
+  eigenLines,
+  lineAngle,
+  matrixAt,
+  powerIteration,
+  presetIds,
+  presets,
+  probeAngleAt,
+  startVector,
+  sweep,
+} from "./model";
 
 describe("eigenvectors", () => {
   it("has alignment ±1 exactly along the eigenvectors", () => {
@@ -51,5 +71,57 @@ describe("eigenvectors", () => {
     const v = powerIteration(presets.general.matrix, [1, 0], 1)[1].v;
     const av = apply(presets.general.matrix, [1, 0]);
     expect(v[0] / v[1]).toBeCloseTo(av[0] / av[1], 12);
+  });
+});
+
+describe("the six stations", () => {
+  it("cuts I, II and VI with the symmetric S, III with the flip, IV with the shear and V with the rotation", () => {
+    expect(matrixAt(0)).toBe(SYMMETRIC);
+    expect(matrixAt(1)).toBe(SYMMETRIC);
+    expect(matrixAt(2)).toBe(FLIP);
+    expect(matrixAt(3)).toBe(SHEAR);
+    expect(matrixAt(4)).toBe(ROTATED);
+    expect(matrixAt(5)).toBe(SYMMETRIC);
+    expect(STATIONS).toBe(6);
+  });
+
+  it("gives S the eigenvalues 3 and 1, on the 45° and 135° lines", () => {
+    const lines = eigenLines(SYMMETRIC);
+    expect(lines.map((l) => l.lambda)).toEqual([3, 1]);
+    expect(lineAngle(lines[0].v, direction(45 * DEG))).toBeLessThan(1e-5);
+    expect(lineAngle(lines[1].v, direction(135 * DEG))).toBeLessThan(1e-5);
+  });
+
+  it("gives the flip a negative eigenvalue on the turned-around line", () => {
+    const lines = eigenLines(FLIP);
+    expect(lines.map((l) => l.lambda)).toEqual([3, -1]);
+    expect(lineAngle(lines[1].v, direction(135 * DEG))).toBeLessThan(1e-5);
+  });
+
+  it("gives a shear exactly one eigen-line, the x axis", () => {
+    const lines = eigenLines(SHEAR);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].lambda).toBe(1);
+    expect(lineAngle(lines[0].v, [1, 0])).toBeLessThan(1e-5);
+  });
+
+  it("gives a rotation no eigen-line at all", () => {
+    expect(eigenLines(ROTATED)).toHaveLength(0);
+  });
+
+  it("swings the probe from 0° to the 45° eigen-direction between I and II, and holds it there", () => {
+    expect(probeAngleAt(0)).toBe(0);
+    expect(probeAngleAt(0.1)).toBeCloseTo(22.5, 9);
+    expect(probeAngleAt(0.2)).toBeCloseTo(45, 9);
+    expect(probeAngleAt(1)).toBeCloseTo(45, 9);
+    expect(probeAngleAt(-1)).toBe(0);
+  });
+
+  it("samples NEEDLES needles and starts the power iteration at 100°", () => {
+    expect(NEEDLES).toBe(48);
+    expect(sweep(SYMMETRIC)).toHaveLength(NEEDLES);
+    expect(START_DEG).toBe(100);
+    expect(Math.atan2(startVector[1], startVector[0]) / DEG).toBeCloseTo(100, 9);
+    expect(Math.hypot(...startVector)).toBeCloseTo(1, 12);
   });
 });

@@ -239,7 +239,8 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     question: "Which directions does a matrix only stretch?",
     summary:
       "An eigenvector keeps its direction under a matrix; its eigenvalue is the stretch factor. Repeatedly applying the matrix pulls every vector towards the dominant eigenvector: power iteration.",
-    interaction: "Sweep a polar lighthouse beam until it flares on an eigenvector, then bounce light inside a Fox–Li laser cavity.",
+    interaction:
+      "Pull the mark along the ruler through six stations. Between the first two a heavy probe needle swings from 0° to 45° round the circle, and the wedge beside it closes. At the last state press ↷ (or ]) to apply A once more and watch the needle settle.",
     technique: "webgl",
     prerequisites: ["matrices-as-transformations"],
     status: "live",
@@ -255,29 +256,62 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     ],
     steps: [
       {
-        title: "A circle becomes an ellipse",
-        prompt: "Look at where every unit vector lands.",
-        observe: "Each faint spoke joins a direction v on the circle to its image Av. Most directions turn as well as stretch.",
+        title: "The needles",
+        prompt: "Find the needles that do not lean.",
+        observe:
+          "Forty-eight needles are cut from every direction on the hairline circle to its image. Almost every one leans off its own spoke; the two that lie exactly along it are cut heavier, so the eye finds the lines before they are named.",
+        claim:
+          "With A = [[2, 1], [1, 2]] the needles that do not lean lie at 45° and at −45°: two heavy needles among forty-eight leaning ones.",
       },
       {
-        title: "Find the directions that only stretch",
-        prompt: "Drag the probe v round the circle until Av lies along it.",
-        observe: "At an eigen-direction cos(v, Av) reaches ±1 and the spokes glow. A value of −1 means the eigenvalue is negative: A flips v as it stretches it.",
+        title: "The probe",
+        prompt: "Turn the probe until its needle lies along its spoke.",
+        observe:
+          "The heavy probe swings from 0° to 45°. As it turns, the hatched wedge in Fig. 3 between v and Av closes, and cos(v, Av) climbs to 1. At the station the eigen-line is ruled through O and washed.",
+        claim:
+          "At 45° the needle lies along its spoke: Av = 3v, only stretched, by three. The wedge has closed to a line and the cos is 1.",
       },
       {
-        title: "Eigenvalues are the stretch factors",
-        prompt: "Reveal the eigenvectors, then try the presets.",
-        observe: "A symmetric matrix has perpendicular eigenvectors. A shear has only one. A rotation has none at all: its eigenvalues are complex.",
+        title: "A flip",
+        prompt: "Find the direction the matrix turns inside out.",
+        observe:
+          "The figure is burnished and re-cut with A = [[1, 2], [2, 1]]. Two perpendicular lines appear; on one, λ = 3, and on the other the needle points back through O to the far side.",
+        claim:
+          "A flip has eigenvalues 3 and −1: the −45° line is stretched by one and turned around, its needle pointing back through O.",
       },
       {
-        title: "Power iteration finds the biggest",
-        prompt: "Start v anywhere and press Apply A a few times.",
-        observe: "Each application pulls v towards the eigenvector with the largest |λ|, faster when |λ₁| / |λ₂| is large. v·Av settles on λ₁.",
+        title: "A shear",
+        prompt: "Count the eigen-lines of a shear.",
+        observe:
+          "With the shear A = [[1, 1], [0, 1]] only one line is cut, the x axis. Every other needle leans the same way, away from its spoke, however far round the circle it starts.",
+        claim: "A shear has exactly one eigen-line, the x axis: one line to count, not two.",
+      },
+      {
+        title: "A rotation",
+        prompt: "Look for a needle that does not lean.",
+        observe:
+          "With a rotation by 40° the needles swirl and none lies along its spoke. The wedge in Fig. 3 never closes; the italic note reads *the eigenvalues are complex*.",
+        claim:
+          "A rotation has no real eigen-direction at all: its eigenvalues are complex, e^{±40°i}, so no needle can ever lie along its own spoke.",
+      },
+      {
+        title: "Power iteration",
+        prompt: "Apply A until the needle settles on a line.",
+        observe:
+          "Start v₀ at 100°. Each press of ↷ applies A and normalises, and the iterates stay on the plate as numbered needles, the earlier ones thinner. The readout v · Av climbs with every press.",
+        claim:
+          "Power iteration drags the needle onto the strongest direction: within four applications it is a degree from the 45° line, and v · Av has risen from 1.66 to 3.00.",
       },
     ],
+    codex: [
+      "A field of needles. Every direction v on a hairline unit circle carries a needle pointing to Av, cut heavier the more nearly it lies along its own spoke, so the eigen-directions are found by the eye before they are named. Where a needle does lie along its spoke a straight line is ruled through O across the whole figure and laid with the track wash, with λ written in italic at its end. Fig. 1 holds the matrix as the unit square and its image; Fig. 3 magnifies one needle, with the angle between v and Av as a hatched wedge that closes to a line at an eigen-direction.",
+      "An eigenvector is a direction a matrix only stretches: Av = λv. The wedge's width is the whole content of the plate — how far off the needle is from lying along its spoke — and it closes to nothing exactly on an eigen-direction. Power iteration is the same fact used as a method: apply A to a start vector and normalise, and the needle is dragged onto the strongest eigen-direction, each application shrinking the gap by the ratio |λ₂ / λ₁|. A shear has one eigen-line and a rotation none, which is why the two cases look so different on the plate.",
+      "Exact. Every needle, wedge, eigen-line and readout is computed from the matrices shown, not drawn by eye. Two by two only: an n × n matrix has up to n eigen-directions, and may have fewer real ones — a rotation has none.",
+    ],
     assumptions: [
-      "2×2 matrices have at most two eigen-directions; an n×n matrix has up to n.",
-      "The glow uses 48 sampled directions, so it brightens near an eigenvector rather than exactly on it; the readouts are exact.",
+      "Honesty tag: exact. The needles, the wedges, the eigen-lines and the readouts are computed from the matrices shown.",
+      "The forty-eight needles are sampled directions, so the heaviest lie near an eigen-direction rather than exactly on it; the ruled lines and the readouts are exact.",
+      "Two by two only. An n × n matrix has up to n eigen-directions, and may have fewer real ones: a rotation by any angle has none.",
     ],
     references: [
       { label: "Strang, Introduction to Linear Algebra, ch. 6: eigenvalues and eigenvectors", href: "https://math.mit.edu/~gs/linearalgebra/" },
