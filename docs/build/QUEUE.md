@@ -16,8 +16,8 @@ The lead marks lead and user rows `done` by hand.
 | K5 | qwen | done | `cards/K5-stage-steps.md` | steps without the ruler; `host.controls` |
 | K6 | qwen | done | `cards/K6-caption-and-docs.md` | the caption's place; focus ring; kit docs |
 | L1 | lead | done | — | review the kit: findings in the plan |
-| L2 | lead | todo | — | every lesson's design: Bayes and gradients first, then topic by topic |
-| L3 | lead | todo | — | the rules docs (plates-direction §6, §7; docs/lessons/README.md) |
+| L2 | lead | done | — | every lesson's design: Bayes and gradients first, then topic by topic |
+| L3 | lead | done | — | the rules docs (plates-direction §6, §7; docs/lessons/README.md) |
 | L4 | lead | todo | — | every card, rows inserted below in build order, plus the closing cards |
 | L5 | lead | todo | — | the final pass: all checks, every step screenshotted, findings recorded |
 | U1 | user | todo | — | the review of everything |
