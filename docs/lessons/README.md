@@ -27,7 +27,8 @@ standing rules live in `docs/plates-direction.md` §6 (available marks) and
 
 ## Writing rules for scenes built from these designs
 
-- Every mark comes from the shared kit (`src/viz/plate/kit.js`); colours come
+- Every mark comes from the shared kit (`src/viz/plate/controls/`, the engine in
+  `src/viz/plate/engine/`); colours come
   from `PIGMENT` in `src/viz/plate/sheet.js`; lettering only through
   `engraveText`, `writeScript`, `fitLines`.
 - Canvas words are reader-facing (plain language, no plate vocabulary, no

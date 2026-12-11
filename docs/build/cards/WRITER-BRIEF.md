@@ -47,10 +47,14 @@ truth:
 1. **Model** — `model.ts` + `model.test.ts` (tests copied verbatim from the
    design's "Its model"; the card replaces the existing files).
 2. **Checks** — `checks.ts` + `checks.test.ts`: export `START` per step and
-   `checkMet({ step, controls, settled, seen })` per the design. Only the old
-   ruler-style lessons (`bayes-rule`, `distributions-and-sampling`,
-   `lln-and-clt`, `reverse-sampling`) have a `checks.ts` with `STATIONS`/
-   `restsOn` — their checks card deletes those and their tests.
+   `checkMet({ step, controls, settled, seen })` per the design. NINE old
+   lessons export `restsOn` from `checks.ts`: `bayes-rule`,
+   `distributions-and-sampling`, `lln-and-clt`, `reverse-sampling`,
+   `vectors-and-dot-product`, `matrices-as-transformations`,
+   `norms-and-projections`, `eigenvectors`, `svd-low-rank` — their checks
+   cards delete `restsOn` and every test that pins it. Eight of them also
+   export `STATIONS` from `model.ts` (all but `matrices-as-transformations`);
+   the model card replaces those files wholesale.
 3. **Lesson text** — rewrite the lesson object's fields in
    `src/content/curriculum/lessons/<topic>.ts` with the design's "Its lesson
    text" copy verbatim. Before writing the card, grep the repo for the old
