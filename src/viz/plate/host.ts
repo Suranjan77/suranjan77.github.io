@@ -1,6 +1,6 @@
 import type { Scope } from "./scope.js";
 
-/** What PlateStage hands a scene when it mounts (PlateHost adds the sheet, the pull and the caption). */
+/** What PlateStage hands a scene when it mounts (PlateHost adds the sheet, the controls, the caption and, for lessons not yet redesigned, the ruler). */
 export interface StageHost {
   /** The scene's canvas; it fills the stage. */
   canvas: HTMLCanvasElement;

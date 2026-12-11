@@ -27,10 +27,12 @@ import type { StageHost } from "./host";
 import { createScope } from "./scope.js";
 import { createPull } from "./pull.js";
 import { createSheet, isDebug } from "./sheet.js";
+import { createControls } from "./controls/index.js";
 import "./fonts.css";
 
 type PlateSheet = Awaited<ReturnType<typeof createSheet>>;
 type PlatePull = ReturnType<typeof createPull>;
+type PlateControls = ReturnType<typeof createControls>;
 type PlateLayout = PlateSheet["layout"];
 
 /**
@@ -43,7 +45,9 @@ type PlateLayout = PlateSheet["layout"];
 export interface PlateHost extends StageHost {
   /** The kit's sheet: paper/ink/gl layers, the world layout, hook and ready. */
   readonly sheet: PlateSheet;
-  /** The pull — the reader's hand. Its value is the observation state. */
+  /** The K1 control registry: the lesson places its own controls here. */
+  readonly controls: PlateControls;
+  /** The pull — the reader's hand, made on first read (a getter). Its value is the observation state. */
   readonly pull: PlatePull;
   /** The plate's caption line: write-on animation, aria-live. */
   caption(text: string): void;
@@ -91,6 +95,9 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
   const sceneRef = useRef<PlateScene | null>(null);
   const sheetRef = useRef<PlateSheet | null>(null);
   const pullRef = useRef<PlatePull | null>(null);
+  // The last step index the scene was told about: shared by the sheet's pull
+  // handler and the step effect, so a change is announced exactly once.
+  const lastIndexRef = useRef(0);
 
   useEffect(() => {
     const figure = figureRef.current;
@@ -123,8 +130,12 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
     };
     let readyOnce = false;
     let frameErrorLogged = false;
-    let lastIndex = toIndex(live.current.step, live.current.stepCount);
+    lastIndexRef.current = toIndex(live.current.step, live.current.stepCount);
     let disposeScene: (() => void) | undefined;
+    let controls: PlateControls | undefined;
+    // The ruler this host run made on first read. Kept after cleanup, so a stale
+    // host answers with its own (ended) pull instead of re-cutting a fresh one.
+    let runPull: PlatePull | null = null;
     const markReadyOnce = () => {
       if (readyOnce) return;
       readyOnce = true;
@@ -163,7 +174,8 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
         try { busy = !!sceneRef.current?.draw?.(ctx, t, layout, dt); } catch (error) {
           if (!frameErrorLogged && isDebug()) { frameErrorLogged = true; console.error("Plate frame failed:", error); }
         }
-        // The pull's mark is cut last, on top of the engraving.
+        // The controls' marks and the pull's mark are cut last, on top of the engraving.
+        controls?.draw(ctx);
         pullRef.current?.draw(ctx);
         placeLegend();
         // Frame log for shot.mjs, which prints the median/p95.
@@ -178,37 +190,20 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       if (cancelled) { sheet.stop(); return; }
       sheetRef.current = sheet;
       applyCaption();
-      // The pull is the step control: a surveyor's mark along the foot of the
-      // plate. Scenes that need another path re-cut it through host.pull.
-      const pull = createPull(sheet, {
-        label,
-        // A deep link lands on the lesson's step: the mark starts where the
-        // lesson already is.
-        init: toState(live.current.step, live.current.stepCount),
-        path: (p: number) => {
-          const [x0, , x1, y1] = sheet.layout.plate as unknown as [number, number, number, number];
-          return [x0 + 120 + p * Math.max(240, x1 - x0 - 240), y1 - 90];
+      // The registry from K1: lessons place their own controls here, before the
+      // scene mounts. Drawn and disposed by PlateStage.
+      controls = createControls(sheet, overlay);
+      sheet.hook({
+        // The hook is the test's hand: with a ruler it moves the mark; without
+        // one it drives the lesson's step directly.
+        set: (p: number) => {
+          const ruler = pullRef.current;
+          if (ruler) ruler.set(p);
+          else live.current.setStep?.(toIndex(p, live.current.stepCount));
+          sheet.invalidate();
         },
-        grab: 70,
-        valueText: (p: number) => {
-          const n = live.current.stepCount, i = toIndex(p, n), title = live.current.steps?.[i]?.title;
-          return `Observation ${i + 1} of ${n}${title ? `: ${title}` : ""}`;
-        },
+        get: () => pullRef.current ? pullRef.current.value : toState(live.current.step, live.current.stepCount),
       });
-      pullRef.current = pull;
-      // The pull drives the lesson: every state the mark passes reports it — as
-      // an index, the lesson's own unit (the target, not the sprung value: the
-      // step is where the reader goes).
-      // Two views of one state: when the target crosses into another step the lesson
-      // follows (once), then every scene listener hears the index (once).
-      pull.onChange(() => {
-        const idx = toIndex(pull.target, live.current.stepCount);
-        if (idx === lastIndex) return;
-        lastIndex = idx;
-        if (idx !== live.current.step) live.current.setStep?.(idx);
-        for (const fn of listeners) fn(idx);
-      });
-      sheet.hook({ set: (p: number) => { pull.set(p); sheet.invalidate(); }, get: () => pull.value });
       sheet.ready();
 
       const host: PlateHost = {
@@ -226,8 +221,13 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
           scope.add(() => listeners.delete(fn));
           fn(live.current.step); // an index — the lesson's own unit
         },
-        // The pull's change handler carries the index on to the lesson.
-        setStep(n) { pull.set(toState(n, live.current.stepCount)); },
+        // With a ruler the mark carries the step on to the lesson; without one,
+        // the host asks the lesson directly.
+        setStep(n) {
+          const ruler = pullRef.current;
+          if (ruler) ruler.set(toState(n, live.current.stepCount));
+          else live.current.setStep?.(n);
+        },
         report: (status) => live.current.report?.(status),
         describe: (text) => { if (!scope.disposed) setDesc(text); },
         canvasAttrs(attrs) { for (const [k, v] of Object.entries(attrs)) ink.setAttribute(k, v); },
@@ -255,7 +255,44 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
         caption: (text) => { if (!scope.disposed) sheet.caption(text); },
         legend(rect) { legendRect.current = rect; legendKey = ""; sheet.invalidate(); },
         sheet,
-        pull,
+        controls,
+        // The ruler is made on first read: a lesson that never asks for host.pull
+        // never gets one, and its steps come from the lesson itself.
+        get pull(): PlatePull {
+          if (runPull) return runPull;
+          // The pull is the step control: a surveyor's mark along the foot of the
+          // plate. Scenes that need another path place their own control instead.
+          const ruler = createPull(sheet, {
+            label,
+            // A deep link lands on the lesson's step: the mark starts where the
+            // lesson already is.
+            init: toState(live.current.step, live.current.stepCount),
+            path: (p: number) => {
+              const [x0, , x1, y1] = sheet.layout.plate as unknown as [number, number, number, number];
+              return [x0 + 120 + p * Math.max(240, x1 - x0 - 240), y1 - 90];
+            },
+            grab: 70,
+            valueText: (p: number) => {
+              const n = live.current.stepCount, i = toIndex(p, n), title = live.current.steps?.[i]?.title;
+              return `Step ${i + 1} of ${n}${title ? `: ${title}` : ""}`;
+            },
+          });
+          runPull = ruler;
+          pullRef.current = ruler;
+          // The pull drives the lesson: every state the mark passes reports it — as
+          // an index, the lesson's own unit (the target, not the sprung value: the
+          // step is where the reader goes).
+          // Two views of one state: when the target crosses into another step the lesson
+          // follows (once), then every scene listener hears the index (once).
+          ruler.onChange(() => {
+            const idx = toIndex(ruler.target, live.current.stepCount);
+            if (idx === lastIndexRef.current) return;
+            lastIndexRef.current = idx;
+            if (idx !== live.current.step) live.current.setStep?.(idx);
+            for (const fn of listeners) fn(idx);
+          });
+          return ruler;
+        },
       };
 
       try {
@@ -279,10 +316,11 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       cancelled = true;
       scope.clearTimeout(safety);
       try { disposeScene?.(); } catch { /* ignore */ }
+      controls?.dispose();
       scope.dispose();
       // The kit owns the frame loop: end the pull's spring and the sheet's
       // cycle, so an SPA-navigated-away plate page leaves nothing running.
-      pullRef.current?.dispose();
+      runPull?.dispose();
       sheetRef.current?.stop();
       sceneRef.current = null;
       sheetRef.current = null;
@@ -299,11 +337,19 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
   // A drag already put the pull on this step: leave it under the reader's hand.
   // Otherwise (Back/Next/dots) spring the mark there; the pull's change handler
   // then notifies the scene listeners.
+  // Without a ruler the lesson's step is the only state: tell the scene listeners
+  // the index directly, once.
   useEffect(() => {
     const pull = pullRef.current;
-    if (!pull) return;
-    if (toIndex(pull.target as number, live.current.stepCount) === step) return;
-    pull.set(toState(step, live.current.stepCount), false);
+    if (pull) {
+      if (toIndex(pull.target as number, live.current.stepCount) === step) return;
+      pull.set(toState(step, live.current.stepCount), false);
+      return;
+    }
+    if (step !== lastIndexRef.current) {
+      lastIndexRef.current = step;
+      for (const fn of stepListeners.current) fn(step);
+    }
   }, [step, steps]);
 
   // The caption on the plate: the step's challenge; once met, a tick and what the
@@ -330,9 +376,9 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       <div data-layer="cap" className="plate-cap" aria-hidden="true" />
       <div data-layer="legend" className="plate-legend" ref={(el) => { legendRef.current = el; setLegendSlot(el); }} hidden />
       <div data-layer="nogl" className="plate-nogl" hidden>
-        This plate needs WebGL 2. The explanation of the plate below still describes it.
+        This lesson needs WebGL 2. The explanation still describes it.
       </div>
-      {failed ? <div className="plate-fallback">The observations and the codex still describe it.</div> : null}
+      {failed ? <div className="plate-fallback">The explanation still describes it.</div> : null}
       <figcaption className="sr-only" aria-live="polite">{steps?.[step]?.claim ?? desc}</figcaption>
     </figure>
   );

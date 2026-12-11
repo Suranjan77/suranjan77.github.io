@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { LessonContext, type LessonContextValue } from "@/features/lesson/context";
 import type { LessonStep } from "@/content/curriculum";
 import PlateStage, { type PlateMount, type PlateHost } from "./PlateStage";
+import { createPathHandle } from "./controls/index.js";
 
 // PlateStage navigates client-side; the test never does.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
@@ -75,14 +76,14 @@ describe("PlateStage", () => {
 
   it("reports the pull's state to the lesson as a step index (0.5 of 6 steps → 3)", async () => {
     const onStep = vi.fn();
-    await render((host) => { host.onStep(onStep); host.ready(); }, "The cube turns inside-out");
+    await render((host) => { host.onStep(onStep); host.pull.onChange(() => {}); host.ready(); }, "The cube turns inside-out");
     act(() => { (window as unknown as { sketch: Sketch }).sketch.set(0.5); });
     // The conversion is pinned: Math.round(0.5 × (6 − 1)) = Math.round(2.5) = 3.
     expect(onStep).toHaveBeenLastCalledWith(3);
   });
 
   it("labels the ink canvas as a slider carrying the plate's name", async () => {
-    await render((host) => { host.ready(); }, "The cube turns inside-out");
+    await render((host) => { host.pull.onChange(() => {}); host.ready(); }, "The cube turns inside-out");
     const ink = document.querySelector<HTMLElement>('[data-layer="ink"]');
     expect(ink?.getAttribute("role")).toBe("slider");
     expect(ink?.getAttribute("aria-label")).toBe("The cube turns inside-out");
@@ -91,7 +92,7 @@ describe("PlateStage", () => {
   it("operates the pull from the keyboard, with full parity (arrows step 0.04)", async () => {
     let host: PlateHost | undefined;
     const onStep = vi.fn();
-    await render((h) => { host = h; h.onStep(onStep); h.ready(); }, "The cube turns inside-out");
+    await render((h) => { host = h; h.onStep(onStep); h.pull.onChange(() => {}); h.ready(); }, "The cube turns inside-out");
     document.querySelector<HTMLElement>('[data-layer="ink"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     // Parity lives in the pull's own space: one arrow steps the pull 0.04.
     expect(host!.pull.target).toBeCloseTo(0.04, 10);
@@ -101,7 +102,7 @@ describe("PlateStage", () => {
 
   it("moves the pull to the lesson's step: setStep(3) on a 6-step lesson parks the pull at 3/5", async () => {
     let host: PlateHost | undefined;
-    await render((h) => { host = h; h.ready(); }, "The cube turns inside-out");
+    await render((h) => { host = h; h.pull.onChange(() => {}); h.ready(); }, "The cube turns inside-out");
     act(() => { host!.setStep(3); });
     // The index is converted to a pull state before the pull ever sees it: 3/5.
     expect((window as unknown as { sketch: Sketch }).sketch.p).toBeCloseTo(0.6, 10);
@@ -153,7 +154,7 @@ describe("PlateStage", () => {
   it("A1: Back/Next (a provider step change 0→2) springs the pull to 0.4 and tells each scene listener once", async () => {
     let host: PlateHost | undefined;
     const onStep = vi.fn();
-    const mount: PlateMount = (h) => { host = h; h.onStep(onStep); h.ready(); };
+    const mount: PlateMount = (h) => { host = h; h.onStep(onStep); h.pull.onChange(() => {}); h.ready(); };
     await render(mount, "The cube turns inside-out");
     onStep.mockClear();
     await render(mount, "The cube turns inside-out", { step: 2 });
@@ -170,8 +171,8 @@ describe("PlateStage", () => {
   });
 
   it("E2: the slider carries aria-valuetext naming the observation", async () => {
-    await render((host) => { host.ready(); }, "The cube turns inside-out", { step: 2 }, { steps: ["A", "B", "Volume is the determinant", "D", "E", "F"].map((title) => ({ title, prompt: "p " + title, observe: "o", claim: "c " + title })) });
-    expect(document.querySelector<HTMLElement>('[data-layer="ink"]')!.getAttribute("aria-valuetext")).toBe("Observation 3 of 6: Volume is the determinant");
+    await render((host) => { host.pull.onChange(() => {}); host.ready(); }, "The cube turns inside-out", { step: 2 }, { steps: ["A", "B", "Volume is the determinant", "D", "E", "F"].map((title) => ({ title, prompt: "p " + title, observe: "o", claim: "c " + title })) });
+    expect(document.querySelector<HTMLElement>('[data-layer="ink"]')!.getAttribute("aria-valuetext")).toBe("Step 3 of 6: Volume is the determinant");
   });
 
   // --- C: caption = the step's prompt, description = its claim, one source --------------------------
@@ -215,5 +216,65 @@ describe("PlateStage", () => {
   it("F5: the debug hook window.sketch is only installed outside production", async () => {
     await render((host) => { host.ready(); }, "x");
     expect((window as unknown as { sketch?: Sketch }).sketch).toBeDefined(); // vitest is not production
+  });
+
+  // --- K5: steps without the ruler -------------------------------------------------------------
+  const handle = (h: PlateHost) => createPathHandle(h.sheet, { path: (p: number) => [100 + 800 * p, 500], label: "Prevalence" });
+
+  it("K5: a scene that never reads host.pull gets no ruler", async () => {
+    await render((h) => { h.ready(); }, "Town");
+    expect(document.querySelector('[data-layer="ink"]')!.getAttribute("role")).toBeNull();
+    expect(document.querySelector('[role="slider"]')).toBeNull();
+  });
+
+  it("K5: host.controls exists at mount, and a control's proxy goes in the overlay", async () => {
+    await render((h) => { h.controls.add(handle(h)); h.ready(); }, "Town");
+    expect(document.querySelector('[data-layer="overlay"] [role="slider"]')?.getAttribute("aria-label")).toBe("Prevalence");
+  });
+
+  it("K5: arrow keys on a control do not change the lesson step", async () => {
+    const setStep = vi.fn();
+    await render((h) => { h.controls.add(handle(h)); h.ready(); }, "Town", { setStep });
+    const proxy = document.querySelector<HTMLElement>('[data-layer="overlay"] [role="slider"]')!;
+    act(() => { proxy.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+    expect(setStep).not.toHaveBeenCalled();
+  });
+
+  it("K5: without a ruler, window.sketch drives the steps", async () => {
+    const setStep = vi.fn();
+    await render((h) => { h.ready(); }, "Town", { stepCount: 4, setStep });
+    act(() => { (window as unknown as { sketch: Sketch }).sketch.set(1); });
+    expect(setStep).toHaveBeenCalledWith(3);
+  });
+
+  it("K5: without a ruler, host.setStep asks the lesson", async () => {
+    const setStep = vi.fn();
+    let host: PlateHost | undefined;
+    await render((h) => { host = h; h.ready(); }, "Town", { stepCount: 4, setStep });
+    act(() => { host!.setStep(2); });
+    expect(setStep).toHaveBeenCalledWith(2);
+  });
+
+  it("K5: a deep link to step 3 of 4 tells the scene 2 first", async () => {
+    const onStep = vi.fn();
+    await render((h) => { h.onStep(onStep); h.ready(); }, "Town", { step: 2, stepCount: 4 });
+    expect(onStep.mock.calls[0][0]).toBe(2);
+  });
+
+  it("K5: without a ruler, a lesson step change tells each scene listener once", async () => {
+    const onStep = vi.fn();
+    const mount: PlateMount = (h) => { h.onStep(onStep); h.ready(); };
+    await render(mount, "Town", { stepCount: 4 });
+    onStep.mockClear();
+    await render(mount, "Town", { step: 2, stepCount: 4 });
+    expect(onStep).toHaveBeenCalledTimes(1);
+    expect(onStep).toHaveBeenCalledWith(2);
+  });
+
+  it("K5: unmounting removes the controls' proxies", async () => {
+    await render((h) => { h.controls.add(handle(h)); h.ready(); }, "Town");
+    act(() => { root.unmount(); });
+    expect(document.querySelector('[role="slider"]')).toBeNull();
+    root = createRoot(container);
   });
 });
