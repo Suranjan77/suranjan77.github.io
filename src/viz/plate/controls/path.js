@@ -107,6 +107,7 @@ export function createPathHandle(sheet, opts = {}) {
 
   return {
     proxy,
+    place: sync,
     grab,
     get value() { return cur; },
     get target() { return target; },

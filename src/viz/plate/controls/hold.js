@@ -49,6 +49,9 @@ export function createHold(sheet, opts = {}) {
   const onKeyUp = e => { if (e.key !== ' ') return; e.preventDefault(); setHeld(false); };
   proxy.addEventListener('keydown', onKeyDown);
   proxy.addEventListener('keyup', onKeyUp);
+  // Focus leaving mid-press must not leave the hold running.
+  const onBlur = () => { if (held) setHeld(false); };
+  proxy.addEventListener('blur', onBlur);
 
   // Each frame: while held, the value grows at its rate up to 1; otherwise, with decay, it is lost
   // down to 0. There is no spring; target always equals value.
@@ -63,6 +66,7 @@ export function createHold(sheet, opts = {}) {
 
   return {
     proxy,
+    place: sync,
     grab,
     get value() { return cur; },
     get target() { return cur; },
@@ -72,7 +76,7 @@ export function createHold(sheet, opts = {}) {
     press(wx, wy) { setHeld(true); },
     move() {},
     release() { setHeld(false); },
-    set(v) { cur = Math.max(0, Math.min(1, v)); emit(); sync(); },
+    set(v) { cur = Math.max(0, Math.min(1, v)); emit(); sync(); sheet.invalidate(); },
     onChange(fn) { listeners.add(fn); fn(cur); return () => listeners.delete(fn); },
     // a ring of radius r at at, and an inner arc that fills clockwise with the value, cut with the burin
     draw(ctx) {
@@ -89,6 +93,6 @@ export function createHold(sheet, opts = {}) {
       }
       ink.draw(ctx);
     },
-    dispose() { offFrame(); proxy.removeEventListener('keydown', onKeyDown); proxy.removeEventListener('keyup', onKeyUp); },
+    dispose() { offFrame(); proxy.removeEventListener('keydown', onKeyDown); proxy.removeEventListener('keyup', onKeyUp); proxy.removeEventListener('blur', onBlur); },
   };
 }

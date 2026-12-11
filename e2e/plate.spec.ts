@@ -39,7 +39,7 @@ test.describe("the matrices plate", () => {
     await page.goto(path);
     await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
     await expect(page.locator("figure [aria-live]")).toHaveCount(1);
-    await expect(page.locator('[aria-label="Explanation of the Plate"]')).toHaveCount(1);
+    await expect(page.locator('[aria-label="Explanation"]')).toHaveCount(1);
   });
 
   test("fits a phone without horizontal overflow", async ({ page }) => {

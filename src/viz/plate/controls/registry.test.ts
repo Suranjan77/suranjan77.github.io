@@ -94,4 +94,22 @@ describe("createControls", () => {
     pointer(sheet.ink, "pointerdown", 100, 100);
     expect(a.presses.length).toBe(0);
   });
+
+  it("a free drag asks for a redraw as it moves", () => {
+    const { sheet, controls } = setup();
+    const invalidate = vi.spyOn(sheet, "invalidate");
+    controls.onFreeDrag(() => {});
+    pointer(sheet.ink, "pointerdown", 900, 900);
+    pointer(sheet.ink, "pointermove", 910, 905);
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("draw puts each proxy back over its handle first", () => {
+    const { controls, a } = setup();
+    const order: string[] = [];
+    Object.assign(a, { place: vi.fn(() => { order.push("place"); }) });
+    a.draw = vi.fn(() => { order.push("draw"); });
+    controls.draw({} as CanvasRenderingContext2D);
+    expect(order).toEqual(["place", "draw"]);
+  });
 });

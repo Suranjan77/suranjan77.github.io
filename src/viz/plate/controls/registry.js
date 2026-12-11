@@ -19,6 +19,7 @@
  * @property {(v: number, instant: boolean) => void} set move the value, eased or instantly
  * @property {(fn: () => void) => void} onChange watch the value
  * @property {(ctx: CanvasRenderingContext2D) => void} draw the control
+ * @property {() => void} [place] put the proxy back over the handle (after a resize)
  * @property {() => void} dispose tear the control down
  */
 
@@ -47,7 +48,7 @@ export function createControls(sheet, overlay) {
   const onPointerMove = e => {
     if (e.pointerId !== pid) return;
     if (active) { const [wx, wy] = sheet.toWorld(e.clientX, e.clientY); active.move(wx, wy); return; }
-    if (freeFrom) { freeDrag(e.clientX - freeFrom[0], e.clientY - freeFrom[1], 'move'); freeFrom = [e.clientX, e.clientY]; }
+    if (freeFrom) { freeDrag(e.clientX - freeFrom[0], e.clientY - freeFrom[1], 'move'); freeFrom = [e.clientX, e.clientY]; sheet.invalidate(); }
   };
   const onPointerUp = e => {
     if (e.pointerId !== pid) return;
@@ -66,8 +67,8 @@ export function createControls(sheet, overlay) {
     add(control) { overlay.appendChild(control.proxy); list.push(control); return control; },
     /** Set the handler for presses that no control takes. */
     onFreeDrag(fn) { freeDrag = fn; },
-    /** Draw every control, in the order added. */
-    draw(ctx) { for (const c of list) c.draw(ctx); },
+    /** Draw every control, in the order added; each proxy follows its handle through a resize. */
+    draw(ctx) { for (const c of list) { c.place?.(); c.draw(ctx); } },
     dispose() {
       sheet.ink.removeEventListener('pointerdown', onPointerDown);
       sheet.ink.removeEventListener('pointermove', onPointerMove);

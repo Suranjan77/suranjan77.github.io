@@ -295,14 +295,13 @@ agent (8-bit, 64k context) writes the code one card at a time; the lead designs 
 1. **Kit change**, with tests. The nine built lessons keep working on the ruler
    primitive until they're redesigned.
 2. **Two proof lessons**, designed by the lead: **Bayes' rule** (a redesign) and
-   **gradients** (new). Stop for the user's review. If the bar isn't met, revise the
-   approach before going further.
+   **gradients** (new). They are designed first and built first, so they set the standard
+   for the rest.
 3. **Rewrite the designs:** plates-direction.md §6 and §7 (layout rules out, the bar and
    the worlds in), and every lesson's design in the new format in `docs/lessons/`.
-   **Review (the user's choice): all 46 designs at once.** Once every lesson's design
-   is rewritten, stop. The user reads them all together, with the two built proof lessons
-   as the reference, before anything else is built or redesigned. Revisions from that review
-   land in the designs first.
+   **Review (changed 11 Dec 2026, the user's call): no stops on the way.** The lead writes
+   every design and every card first; the local agent builds them all; the user reviews
+   everything once, at the end.
 4. **Build and redesign the rest.** The other eight built lessons (distributions, LLN and
    CLT, vectors, norms, matrices, eigenvectors, SVD and reverse sampling) are redesigned, and
    the 36 unbuilt ones left after gradients are built from their new designs. No lesson stays

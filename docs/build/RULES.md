@@ -13,7 +13,8 @@ Repository: `E:\repo\suranjan77.github.io` (Windows, Next.js, TypeScript, Vitest
   section, and only the line ranges given (use `offset` and `limit`).
 - Never read whole folders, `node_modules`, `.next`, lock files or the docs, unless
   the card lists them.
-- Never run the whole test suite. Run only the card's `CHECK:` command.
+- Never run the whole test suite. Run only the card's `CHECK:` command, and run it
+  through cmd, as `cmd /c "<the CHECK line>"`: Windows PowerShell 5.1 rejects `&&`.
 - If a command prints a long error list, fix the **first** error only, then run it again.
 - Write a new file in parts if it is over about 200 lines: write the first part, then
   append with edits.
@@ -63,7 +64,9 @@ ruler, mark, burnish, observation or roman numerals there. Code names (`PlateSta
 ## Drawing rules (cards that draw)
 
 - Every line goes through the burin (`B.Ink`, `B.outline`, `B.hatch` from
-  `src/viz/plate/engine/index.js`). Use plain `ctx.stroke()` only for ruled borders and axes.
+  `src/viz/plate/engine/index.js`). Use plain `ctx.stroke()` only for ruled borders, axes,
+  and the controls' default handles (the kit's own mark). A lesson whose handle is part of
+  the picture passes `draw: false` and draws its own with the burin.
 - Tone is hatching, never a flat fill. Colour only as a `Wash`, and only on the thing
   the lesson teaches.
 - All lettering uses `engraveText`. Keep labels off figures.

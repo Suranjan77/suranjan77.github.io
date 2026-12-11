@@ -131,4 +131,13 @@ describe("createPathHandle", () => {
     key(h.proxy, "Home");
     expect(h.target).toBe(1);
   });
+
+  it("place() moves the proxy after the canvas is refitted", () => {
+    const { sheet, h } = make({ init: 0.5 });
+    expect(h.proxy.style.left).toBe("500px");
+    sheet.layout = { ox: 10, oy: 20, scale: 0.5 };
+    h.place();
+    expect(h.proxy.style.left).toBe("260px");
+    expect(h.proxy.style.top).toBe("270px");
+  });
 });

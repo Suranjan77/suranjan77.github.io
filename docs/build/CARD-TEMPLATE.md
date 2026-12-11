@@ -17,6 +17,11 @@ fresh on every card, so a card must hold everything it needs.
 - **Decisions:** none left to the agent beyond code-level ones. Compositions, coordinates,
   words the reader sees, step starts and goals all come from the lesson's design,
   copied into the card.
+- **Behaviour checklist** (from the kit review, 11 Dec): every card that makes something
+  interactive says, in its Interface, what happens:
+  - when the canvas is refitted (window resize): anything placed in screen pixels follows;
+  - when keyboard focus leaves mid-gesture: nothing stays held or running;
+  - which actions ask for a redraw (`sheet.invalidate()`): every one that changes what is drawn.
 - **CHECK:** one line, run through `cmd /c` by the runner, with commands joined by `&&`.
   Use the narrowest test path, then `npx tsc --noEmit -p .`, then `npx eslint <folder>`.
   Add `npm run build` only to the last card of a lesson.

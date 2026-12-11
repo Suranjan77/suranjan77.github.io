@@ -90,6 +90,19 @@ describe("createHold", () => {
     expect(h.proxy.getAttribute("role")).toBe("slider");
     expect(h.proxy.getAttribute("aria-roledescription")).toBe("press and hold");
   });
+
+  it("letting go of the keyboard focus ends a hold", () => {
+    const sheet = fakeSheet();
+    const h = createHold(sheet, opts);
+    document.body.appendChild(h.proxy);
+    key(h.proxy, " ");
+    expect(h.dragging).toBe(true);
+    h.proxy.dispatchEvent(new FocusEvent("blur"));
+    expect(h.dragging).toBe(false);
+    const v = h.value;
+    sheet.tick(30);
+    expect(h.value).toBe(v);
+  });
 });
 
 describe("index", () => {
