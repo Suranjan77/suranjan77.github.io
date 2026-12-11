@@ -114,3 +114,39 @@ checklist in `docs/plates-direction.md` section 10.
 - `window.sketch` and PlateStage's frame log `window.__ft` exist outside production, or with `?debug`.
 - Pull: `opts.valueText(p)` sets `aria-valuetext`; `setPath(fn)` and `onFreeDrag = fn` throw on a non-function.
   `?p=` overrides the lesson's `?step=` on load (the pull's first change report then moves the lesson): accepted, F6.
+
+## Controls and steps
+
+Lessons have steps: `?step=N` deep-links one, and the page's Back/Next move between
+them. A step is a starting state plus a challenge (the caption line). Steps live in the
+lesson, not in the scene: on `host.onStep(i)` a scene sets each of its controls to that
+step's start with `set(value, true)` — `true` lands instantly, no easing — and never
+plays the moment for the reader.
+
+`host.controls` is the registry (`controls/`): `host.controls.add(control)` registers a
+control, and PlateStage draws them all each frame and disposes them on unmount. Each
+control keeps a hidden keyboard element (its proxy, `role=slider` or `role=radiogroup`)
+in the overlay, so the keyboard works when the hand is on the canvas. Five factories,
+each taking a `label` (for screen readers) and a `draw` option — default `true`, the
+control draws its own handle; `draw: false` leaves the drawing to the lesson:
+
+- `createPathHandle({ path, ... })` — a handle dragged along a curve the lesson chooses.
+  Value: a number in [0, 1] along the path. `snaps` (an integer ≥ 2) gives it rest
+  positions; `play` (default true) lets Space/Enter play to the end.
+- `createPoint({ bounds, ... })` — a point dragged anywhere inside a box the lesson
+  chooses. Value: `[x, y]` in world units, clamped to `bounds`.
+- `createChoice({ options, ... })` — a choice between things drawn on the canvas.
+  Value: the chosen option's `id`; each option is `{ id, label, at: [x, y] }`.
+- `createDial({ centre, radius, min, max, from, to, ... })` — a dial turned around a
+  centre. Value: a number in [min, max], mapped onto the arc from `from` to `to`.
+- `createHold({ at, r, rate, ... })` — a press-and-hold whose value grows while held.
+  Value: a number in [0, 1]; `decay` lets it fall back while not held.
+
+The scene places its own text too: `host.captionBox([x, y, w, h], align?)` moves the
+caption (the step's challenge) to a box in world units — `align` is `"left"`, `"center"`
+(default) or `"right"` — and `host.legend([x, y, w, h])` gives the lesson's equations a
+box that shrinks to fit. Without either call the caption keeps its band at the bottom.
+
+`host.pull` is the old ruler, made only when a lesson first reads it. It is kept for
+lessons not yet redesigned; new lessons place their own controls instead and never
+touch `host.pull`.

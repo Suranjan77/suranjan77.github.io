@@ -12,7 +12,7 @@ for each lesson when its design is written, and marks lead and user rows `done` 
 | K3 | qwen | done | `cards/K3-point-and-choice.md` | a point in a box; a choice between drawn things |
 | K4 | qwen | done | `cards/K4-dial-and-hold.md` | a dial; press-and-hold; the controls' index |
 | K5 | qwen | done | `cards/K5-stage-steps.md` | steps without the ruler; `host.controls` |
-| K6 | qwen | todo | `cards/K6-caption-and-docs.md` | the caption's place; focus ring; kit docs |
+| K6 | qwen | done | `cards/K6-caption-and-docs.md` | the caption's place; focus ring; kit docs |
 | L1 | lead | todo | — | review the kit (plan, Task L1) |
 | L2 | lead | todo | — | Bayes' rule: design and cards B1… (plan, Task L2) |
 | L3 | lead | todo | — | Bayes' rule: screenshot review (plan, Task L3) |

@@ -53,6 +53,8 @@ export interface PlateHost extends StageHost {
   caption(text: string): void;
   /** Where on the plate (world [x, y, w, h]) the lesson's equations are written; they shrink to fit. */
   legend(rect: readonly [number, number, number, number]): void;
+  /** Where the caption line sits (world [x, y, w, h]); `align` picks the text alignment, default "center". */
+  captionBox(rect: readonly [number, number, number, number], align?: "left" | "center" | "right"): void;
 }
 
 /** A plate scene: engraves the plate on the sheet. */
@@ -79,6 +81,9 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
   const setLegendSlot = useContext(PlateLegendSlot);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const legendRect = useRef<readonly number[] | null>(null);
+  const capRef = useRef<HTMLDivElement | null>(null);
+  const capRect = useRef<readonly number[] | null>(null);
+  const capAlign = useRef<"left" | "center" | "right">("center");
   const router = useRouter();
   const figureRef = useRef<HTMLElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +108,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
     const figure = figureRef.current;
     const overlay = overlayRef.current;
     const ink = inkRef.current;
+    const cap = capRef.current;
     if (!figure || !overlay || !ink) return;
     const scope = createScope();
     const listeners = stepListeners.current;
@@ -127,6 +133,16 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       el.style.transform = `scale(${L.scale * fit})`;
       el.style.width = `${r[2] / fit}px`;
       el.style.height = `${r[3] / fit}px`;
+    };
+    // The caption's box follows the plate's fit; without one it keeps its band.
+    let capKey = "";
+    const placeCaption = () => {
+      const el = capRef.current, r = capRect.current, L = sheetRef.current?.layout as unknown as { ox: number; oy: number; scale: number } | undefined;
+      if (!el || !r || !L) return;
+      const key = `${L.ox}|${L.oy}|${L.scale}|${r.join(",")}|${capAlign.current}`;
+      if (key === capKey) return;
+      capKey = key;
+      Object.assign(el.style, { left: `${L.ox + r[0] * L.scale}px`, top: `${L.oy + r[1] * L.scale}px`, width: `${r[2] * L.scale}px`, right: "auto", bottom: "auto", textAlign: capAlign.current });
     };
     let readyOnce = false;
     let frameErrorLogged = false;
@@ -178,6 +194,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
         controls?.draw(ctx);
         pullRef.current?.draw(ctx);
         placeLegend();
+        placeCaption();
         // Frame log for shot.mjs, which prints the median/p95.
         if (isDebug()) {
           const w = window as Window & { __ft?: number[] };
@@ -254,6 +271,13 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
         },
         caption: (text) => { if (!scope.disposed) sheet.caption(text); },
         legend(rect) { legendRect.current = rect; legendKey = ""; sheet.invalidate(); },
+        captionBox(rect, align = "center") {
+          capRect.current = rect;
+          capAlign.current = align;
+          capKey = "";
+          placeCaption();
+          sheet.invalidate();
+        },
         sheet,
         controls,
         // The ruler is made on first read: a lesson that never asks for host.pull
@@ -328,6 +352,9 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       overlay.replaceChildren();
       legendRect.current = null;
       if (legendRef.current) legendRef.current.hidden = true;
+      capRect.current = null;
+      capAlign.current = "center";
+      cap?.removeAttribute("style");
       delete figure.dataset.plateReady;
     };
   }, [mount, label]);
@@ -373,7 +400,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       <canvas data-layer="gl" aria-hidden="true" />
       <canvas data-layer="ink" ref={inkRef} tabIndex={0} aria-label={label} />
       <div data-layer="overlay" ref={overlayRef} className="plate-overlay" />
-      <div data-layer="cap" className="plate-cap" aria-hidden="true" />
+      <div data-layer="cap" className="plate-cap" aria-hidden="true" ref={capRef} />
       <div data-layer="legend" className="plate-legend" ref={(el) => { legendRef.current = el; setLegendSlot(el); }} hidden />
       <div data-layer="nogl" className="plate-nogl" hidden>
         This lesson needs WebGL 2. The explanation still describes it.

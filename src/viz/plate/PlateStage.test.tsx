@@ -277,4 +277,21 @@ describe("PlateStage", () => {
     expect(document.querySelector('[role="slider"]')).toBeNull();
     root = createRoot(container);
   });
+
+  // --- K6: the caption's place -----------------------------------------------------------------
+  it("K6: captionBox moves the caption to the scene's place", async () => {
+    let host: PlateHost | undefined;
+    await render((h) => { host = h; h.captionBox([100, 200, 600, 60], "left"); h.ready(); }, "Town");
+    const L = host!.sheet.layout as unknown as { ox: number; oy: number; scale: number };
+    const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
+    expect(parseFloat(cap.style.left)).toBeCloseTo(L.ox + 100 * L.scale, 3);
+    expect(parseFloat(cap.style.top)).toBeCloseTo(L.oy + 200 * L.scale, 3);
+    expect(parseFloat(cap.style.width)).toBeCloseTo(600 * L.scale, 3);
+    expect(cap.style.textAlign).toBe("left");
+  });
+
+  it("K6: without captionBox the caption keeps its band", async () => {
+    await render((h) => { h.ready(); }, "Town");
+    expect(document.querySelector<HTMLElement>('[data-layer="cap"]')!.style.left).toBe("");
+  });
 });
