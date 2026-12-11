@@ -112,7 +112,11 @@ While the reader drags, the affected region is cut as a fast **trial proof**
 (wider spacing, fewer families); when the hand rests the **fine proof** is cut.
 With reduced motion, every state appears finished, with no cutting.
 
-## 6. The grammar of a plate
+## 6. The grammar of a plate: what the marks can do
+
+The grammar below is the **available-marks list**, not a layout. A lesson picks the marks
+its subject needs and composes its own picture around them (see §7). The table stays as
+the meaning-to-mark correspondence every scene draws from.
 
 | Meaning | On the plate |
 | --- | --- |
@@ -137,10 +141,31 @@ an **Explanation** panel, **figures** (`FIG. 1`), the **All lessons** page and
 ## 7. Composition: every lesson its own picture
 
 There is no shared layout. Each lesson draws a real subject whose parts are the maths, in the
-world of its topic, with its own composition, control and number of steps. The rules are in
-[the design](superpowers/specs/2026-12-10-lesson-compositions-design.md) (the bar, the
-anti-goals, the eight worlds, what stays common). This section is rewritten in full by the
-plan's task L6, after the two proof lessons are approved.
+world of its topic, with its own composition, control and number of steps. The rules live in
+[the design](superpowers/specs/2026-12-10-lesson-compositions-design.md) — the bar, the
+anti-goals, the eight worlds, what stays common — and each lesson's finished picture is
+designed in `docs/lessons/<topic>.md`, one section per lesson, in the seven-part format the
+design defines (subject, moment, composition, control, steps, honesty, anti-generic check).
+
+The standing rules, in brief:
+
+- **No two lessons in a topic share a composition.** The banned anchors of the old layout —
+  the three fixed panel positions and the six-station ruler — appear in no design.
+- **The subject is the maths.** Every element of a composition is a part of the thing being
+  taught: a contour line is a level set, a bird's tail is a velocity, a glowing billet is a
+  temperature. Nothing is decorative that carries no meaning.
+- **The state changes; the marks redraw.** Nothing fades, slides or pops in to explain a
+  change; the picture is cut again in the new state.
+- **Every design steps from its lesson object.** The steps, claims and assumptions in
+  `src/content/curriculum/lessons/` are unchanged by a design; only the picture and the
+  controls are new. A step shows a starting state and poses a challenge; it never plays the
+  resolution.
+- **The model is the only truth.** A scene reads its numbers from the lesson's pinned model
+  functions; the scene never invents data and never reads `host.pull`.
+- **Reader-facing words are plain** (§11): the picture may be a forge, but the canvas text
+  says what it means.
+- **Keyboard parity.** Every picture-native control is reachable and operable by keyboard,
+  and ← → on the page still move steps.
 
 What stays from the old layout: a ruled border (heavy rule plus hairline, 9 px apart at
 1920 wide) frames the figure, and hatching is spaced relative to the figure (about 1/180 of
