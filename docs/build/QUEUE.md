@@ -8,7 +8,7 @@ for each lesson when its design is written, and marks lead and user rows `done` 
 | Id | Owner | Status | Card | What |
 | --- | --- | --- | --- | --- |
 | K1 | qwen | done | `cards/K1-registry.md` | the control registry |
-| K2 | qwen | todo | `cards/K2-path-handle.md` | a handle dragged along a path |
+| K2 | qwen | done | `cards/K2-path-handle.md` | a handle dragged along a path |
 | K3 | qwen | todo | `cards/K3-point-and-choice.md` | a point in a box; a choice between drawn things |
 | K4 | qwen | todo | `cards/K4-dial-and-hold.md` | a dial; press-and-hold; the controls' index |
 | K5 | qwen | todo | `cards/K5-stage-steps.md` | steps without the ruler; `host.controls` |
