@@ -213,7 +213,7 @@ The onStep order P4 pinned is kept: `hold.set(0)`, the wheel written from
 and in `draw`, after the running head:
 
 ```tsx
-        engraveText(ctx, "A THOUSAND HOUSEHOLDS", LAYOUT.planTitle[0], LAYOUT.planTitle[1], { font: FONTS.roman, size: 20, track: 3 });
+        engraveText(ctx, "A THOUSAND HOUSEHOLDS", LAYOUT.planTitle[0], LAYOUT.planTitle[1], { font: FONTS.roman, size: 20, track: 0.14 });
 ```
 
 Behaviour checklist:

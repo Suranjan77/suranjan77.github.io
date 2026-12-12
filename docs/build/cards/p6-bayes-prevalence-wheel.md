@@ -141,7 +141,7 @@ import { drawWheel } from "./draw-wheel";
         const [hx, hy] = dial.position();
         const u = (dial.value - LAYOUT.wheel.min) / (LAYOUT.wheel.max - LAYOUT.wheel.min);
         drawWheel(ctx, u * Math.PI * 2, [hx, hy], LAYOUT.wheel);
-        engraveText(ctx, `${Math.round(dial.value * 100)} in 100`, LAYOUT.wheelRate[0], LAYOUT.wheelRate[1], { font: FONTS.roman, size: 16, track: 2 });
+        engraveText(ctx, `${Math.round(dial.value * 100)} in 100`, LAYOUT.wheelRate[0], LAYOUT.wheelRate[1], { font: FONTS.roman, size: 16, track: 0.14 });
 ```
 
 (`LAYOUT.wheel` carries `min`/`max` beyond `WheelDraw`'s fields — a variable with extra

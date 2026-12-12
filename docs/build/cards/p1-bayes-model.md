@@ -107,7 +107,7 @@ export default function BayesScene() {
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
-        engraveText(ctx, "Bayes' rule", 960, 100, { font: FONTS.roman, size: 30, track: 5 });
+        engraveText(ctx, "Bayes' rule", 960, 100, { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
       },
     };

@@ -392,8 +392,8 @@ hold and sprung the wheel for this frame:
         ink.draw(ctx, Infinity); // border and town — the world stands still
         const wob = hold.dragging ? Math.sin(rock * Math.PI * 2) * 3 : 0;
         sieveInk.draw(ctx, Infinity, { dx: wob }); // the riddle rocks while the hold is down
-        engraveText(ctx, "Bayes' rule", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 5 });
-        engraveText(ctx, "A THOUSAND HOUSEHOLDS", LAYOUT.planTitle[0], LAYOUT.planTitle[1], { font: FONTS.roman, size: 20, track: 3 });
+        engraveText(ctx, "Bayes' rule", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        engraveText(ctx, "A THOUSAND HOUSEHOLDS", LAYOUT.planTitle[0], LAYOUT.planTitle[1], { font: FONTS.roman, size: 20, track: 0.14 });
         return false;
       },
 ```
