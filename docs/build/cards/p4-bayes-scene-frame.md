@@ -56,8 +56,11 @@ Wiring, in short:
   the town is rebuilt from `START[step].town` (its drawing lands in P5), then `feed()`.
 - `feed()` reports `checkMet({ step, controls: { wheel: dial.value }, settled, seen })`
   with `notes: []`. `settled` is provisional — the wheel at rest and no shake running;
-  the figure cards extend it to the sift's progress. `seen` starts at zeros; P8 and
-  P10 write the counts.
+  the figure cards extend it to the sift's progress. `seen` starts at zeros; the
+  sift's landings write them (P7).
+- **Cut timing:** the border is cut inside the mount and re-cut by `build()` on an
+  orientation flip — `createSheet` runs its build before the mount lands, so nothing
+  waits for `build()`.
 - No `host.legend` — the design has no legend box; the tally board carries the counts
   and is drawn later. The scene never reads `host.pull`, so the stage carries no ruler.
 
@@ -118,7 +121,7 @@ export default function BayesScene() {
   // on the mount's identity, and a remount would lose the wheel mid-story.
   const mount: PlateMount = useMemo(() => (host: PlateHost) => {
     let ink: B.Ink | null = null;
-    // The counts the figure cards write; checkMet reads them (P8, P10).
+    // The counts the sift's landings write; checkMet reads them (P7).
     const seen: CheckInputs["seen"] = { cartIll: 0, cartWell: 0, secondIll: 0, secondWell: 0 };
 
     const dial = createDial(host.sheet, {
@@ -185,15 +188,19 @@ export default function BayesScene() {
     dial.onChange(feed); // fires once now, then on every turn
     hold.onChange(feed);
 
+    // Cut inside the mount: createSheet runs its build before the mount lands, so
+    // a scene that waits for build() draws nothing until an orientation flip.
+    const cut = () => {
+      ink = new B.Ink();
+      borderInk(ink, LAYOUT.border);
+      ink.instant("main");
+      ink.build();
+    };
+    cut();
     host.captionBox(LAYOUT.captionBox, "left");
     host.ready();
     return {
-      build() {
-        ink = new B.Ink();
-        borderInk(ink, LAYOUT.border);
-        ink.instant("main");
-        ink.build();
-      },
+      build() { cut(); },
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
@@ -248,6 +255,13 @@ describe("BayesScene", () => {
     // aria-valuenow follows the keys without waiting for the frame loop.
     window.matchMedia = vi.fn((query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)", media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
     (document as unknown as { fonts?: { load(f: string): Promise<unknown> } }).fonts = { load: () => Promise.resolve([]) };
+    // jsdom ships no Path2D, and Ink.build() buckets every stroke into one — without
+    // this the sheet's rebuild throws before the scene's controls ever exist.
+    (globalThis as { Path2D?: unknown }).Path2D = class {
+      moveTo() { /* the stub keeps no path */ }
+      lineTo() { /* the stub keeps no path */ }
+      closePath() { /* the stub keeps no path */ }
+    };
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => stubContext());
     container = document.createElement("div");
     document.body.appendChild(container);
