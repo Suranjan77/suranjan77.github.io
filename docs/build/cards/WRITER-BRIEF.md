@@ -75,7 +75,13 @@ The design is the single source of truth, and each part drives cards:
    actions), and the codex entry that describes the figures. The step
    `title`s, `claim`s, the `assumptions`, `maths`, `summary`, `question` and
    `references` stay untouched — the design changes only how the picture
-   works, never what the lesson claims. Before writing the card, grep the
+   works, never what the lesson claims. Exception: when an old `summary`,
+   `claim` or `assumption` still carries the previous picture's vocabulary
+   (e.g. says "squares" after the grid is gone, or names a deprecated
+   sub-picture), the task prompt may widen this card's scope to those exact
+   strings — rewrite them in the new picture's words, keep their mathematical
+   content, and extend the word-pinning test to cover them (see the bayes P3
+   card for the pattern). Before writing the card, grep the
    repo for the old phrasings (`grep -rn "<old phrase>" src --include=*.test.*`)
    and include the updated word-pinning tests in the card.
 4. **Scene frame** — rewrite `Scene.tsx`: page layout, controls from
