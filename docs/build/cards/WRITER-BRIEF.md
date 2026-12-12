@@ -14,16 +14,26 @@ Repository: `E:\repo\suranjan77.github.io` (Windows, PowerShell 5.1 — no `&&`)
 ## Background
 
 Every lesson is getting a new hand-drawn "copperplate" scene. Each lesson has a
-design section in `docs/lessons/<topic>.md`. The design is the single source of
-truth:
+design section in `docs/lessons/<topic>.md` in the seven-part format
+(`docs/lessons/README.md` explains how to read one): **Subject**, **Moment**,
+**Composition**, **Control**, **Steps**, **Honesty**, **Anti-generic check**.
+The design is the single source of truth, and each part drives cards:
 
-- **"Its model"** — exact model API and test code. Copy the tests VERBATIM into
-  the model card.
-- **"Its steps"** — the lesson's step titles and challenges (a step = starting
-  state + challenge; the scene never plays the moment of resolution).
-- **"The picture"** — the composition and every drawn element. This drives the
-  scene-frame card and one draw card per element.
-- **"Its lesson text"** — the new reader-facing copy for the lesson object.
+- **Honesty** — pins the model functions the scene must call (exact names,
+  parameters and defaults) and the numbers the unit tests must check. The
+  model card replaces the lesson's `model.ts` wholesale and writes its tests
+  from these pins.
+- **Composition** — the drawing brief: every element named, with its world
+  coordinates in the 1920 × 1080 canvas and what it does when state changes.
+  This drives the scene-frame card and one draw card per element.
+- **Control** — what the reader works (gestures, dials, holds), the keyboard
+  and screen-reader behaviour, and what resets between steps.
+- **Steps** — the lesson's own step titles, and per step its starting state,
+  its challenge, what changes and its check. A step = starting state +
+  challenge; the scene never plays the moment of resolution. These drive
+  `START` and `checkMet`, and the prompts in the lesson text card.
+- **Subject / Moment / Anti-generic check** — context and the smell test.
+  They never become code, but no card may violate the anti-generic check.
 
 ## Read first, in this order
 
@@ -44,8 +54,11 @@ truth:
 
 ## Card order per lesson (exactly this order)
 
-1. **Model** — `model.ts` + `model.test.ts` (tests copied verbatim from the
-   design's "Its model"; the card replaces the existing files).
+1. **Model** — `model.ts` + `model.test.ts`, replacing the existing files
+   wholesale. The design's **Honesty** section pins the function names,
+   parameters, defaults and the test numbers; write the tests from those
+   pins, and read the existing `model.ts` first so the card can say what
+   replaces what.
 2. **Checks** — `checks.ts` + `checks.test.ts`: export `START` per step and
    `checkMet({ step, controls, settled, seen })` per the design. NINE old
    lessons export `restsOn` from `checks.ts`: `bayes-rule`,
@@ -55,18 +68,24 @@ truth:
    cards delete `restsOn` and every test that pins it. Eight of them also
    export `STATIONS` from `model.ts` (all but `matrices-as-transformations`);
    the model card replaces those files wholesale.
-3. **Lesson text** — rewrite the lesson object's fields in
-   `src/content/curriculum/lessons/<topic>.ts` with the design's "Its lesson
-   text" copy verbatim. Before writing the card, grep the repo for the old
-   phrasings (`grep -rn "<old phrase>" src --include=*.test.*`) and include the
-   updated word-pinning tests in the card.
+3. **Lesson text** — the lesson object in
+   `src/content/curriculum/lessons/<topic>.ts`. Rewrite only the fields that
+   describe the picture: `interaction`, each step's `observe`, each step's
+   `prompt` (the design's Steps carry the challenges, which name the new
+   actions), and the codex entry that describes the figures. The step
+   `title`s, `claim`s, the `assumptions`, `maths`, `summary`, `question` and
+   `references` stay untouched — the design changes only how the picture
+   works, never what the lesson claims. Before writing the card, grep the
+   repo for the old phrasings (`grep -rn "<old phrase>" src --include=*.test.*`)
+   and include the updated word-pinning tests in the card.
 4. **Scene frame** — rewrite `Scene.tsx`: page layout, controls from
    `host.controls`, `onStep` sets `START`, `report` on settle, caption box,
    legend, title/question lettering via `engraveText`/`writeScript`/`fitLines`,
    plate border. No figures. The scene NEVER reads `host.pull`.
-5. **Draw cards** — one card per drawn element named in the design's "The
-   picture" (each a `draw-<part>.ts` module + its Scene wiring). Picture-native
-   handles pass `draw: false` to the control and the scene draws them.
+5. **Draw cards** — one card per drawn element named in the design's
+   **Composition** section (each a `draw-<part>.ts` module + its Scene
+   wiring). Picture-native handles pass `draw: false` to the control and the
+   scene draws them.
 6. **Finish** — if the slug is not yet in `src/viz/plate-lessons.ts`, the card
    adds it; delete the lesson's `form.ts` (and `data.ts` only after a grep shows
    no other importer) if they exist. CHECK runs the lesson folder's full tests,
