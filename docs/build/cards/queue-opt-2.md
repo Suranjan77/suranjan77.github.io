@@ -13,7 +13,7 @@
 | O38 | qwen | done | `cards/o38-particle-swarm-controls.md` | PSO · lever, horn & c₁ tablet |
 | O39 | qwen | done | `cards/o39-particle-swarm-ledger.md` | PSO · sweep ledger |
 | O40 | qwen | done | `cards/o40-particle-swarm-finish.md` | PSO · finish |
-| O45 | qwen | todo | `cards/o45-simulated-annealing-model.md` | SA · model |
+| O45 | qwen | done | `cards/o45-simulated-annealing-model.md` | SA · model |
 | O46 | qwen | todo | `cards/o46-simulated-annealing-checks.md` | SA · checks |
 | O47 | qwen | todo | `cards/o47-simulated-annealing-lesson-text.md` | SA · lesson text |
 | O48 | qwen | todo | `cards/o48-simulated-annealing-scene-frame.md` | SA · scene frame |
