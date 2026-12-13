@@ -78,12 +78,12 @@ describe("EntropyScene", () => {
   it("the ten sacks are the overlay's sliders, truth row first", async () => {
     await render();
     const sacks = sliders();
-    expect(sacks).toHaveLength(10); // no wheel yet — p67 adds it
+    expect(sacks).toHaveLength(11); // ten sacks, then the transfer wheel (p67)
     expect(sacks[0].getAttribute("aria-label")).toBe("wheat, truth");
     expect(sacks[0].getAttribute("aria-roledescription")).toBe("2D handle");
     expect(sacks[5].getAttribute("aria-label")).toBe("wheat, belief");
     // Printer-verified round trips at the init places: the start rows read back whole.
-    expect(sacks.map((s) => s.getAttribute("aria-valuetext"))).toEqual([
+    expect(sacks.slice(0, 10).map((s) => s.getAttribute("aria-valuetext"))).toEqual([
       "wheat, truth: 45 per cent",
       "barley, truth: 25 per cent",
       "oats, truth: 20 per cent",
@@ -112,6 +112,39 @@ describe("EntropyScene", () => {
     expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
     // The x-lock holds: the handle never leaves its column (valuenow stays 50).
     expect(barley.getAttribute("aria-valuenow")).toBe("50");
+  });
+
+  it("the wheel is the eleventh slider, after the belief row", async () => {
+    await render();
+    const wheel = sliders()[10];
+    expect(wheel.getAttribute("role")).toBe("slider");
+    expect(wheel.getAttribute("aria-label")).toBe("pour the truth into the belief");
+    expect(wheel.getAttribute("aria-valuemin")).toBe("0");
+    expect(wheel.getAttribute("aria-valuemax")).toBe("1");
+    expect(wheel.getAttribute("aria-valuenow")).toBe("0");
+    expect(wheel.getAttribute("aria-valuetext")).toBe("0 per cent poured");
+  });
+
+  it("End pours the truth into the belief whole — and step zero stays unmet", async () => {
+    await render();
+    // End turns the dial to its stop. Under the reduced-motion mock the spring is skipped, so
+    // cur lands at 1 inside this dispatch, and the rising crossing of 0.99 fires the pour
+    // synchronously — no animation window a test would have to wait through.
+    turn(sliders()[10], "End");
+    // The truth row landed in the belief row whole: the five belief valuetexts read the
+    // truth row's shares back (the same printer-verified round trips as the first test).
+    expect(sliders().slice(5, 10).map((s) => s.getAttribute("aria-valuetext"))).toEqual([
+      "wheat, belief: 45 per cent",
+      "barley, belief: 25 per cent",
+      "oats, belief: 20 per cent",
+      "rye, belief: 7 per cent",
+      "beans, belief: 3 per cent",
+    ]);
+    // The wheel springs home inside the pour; its own text returns to zero.
+    expect(sliders()[10].getAttribute("aria-valuetext")).toBe("0 per cent poured");
+    // The guard holds: step zero's gate is qMoved — a hand on the belief row — and the pour
+    // raises no drag fact, so the step stays unmet even with the rows identical.
+    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
   });
 
   it("step four arrives with the wheat sack brim-full and the gap already shut", async () => {

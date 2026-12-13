@@ -8,13 +8,14 @@
 import { useMemo } from "react";
 import { findLesson } from "@/content/curriculum";
 import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
-import { createPoint } from "@/viz/plate/controls/index.js";
+import { createPoint, createDial } from "@/viz/plate/controls/index.js";
 import { BRIM_SLACK, LEVEL_SLACK, MOVED, checkMet, type Seen } from "./checks";
 import { CROPS, FLOOR, crossEntropy, entropy, kl, perplexity, setProbability } from "./model";
 import { BELIEF_SACK, CLOTH, TRUTH_SACK, drawFloor, drawGallery, drawGrain, polyPath, sackBody, sackMouth } from "./draw-granary";
 import { drawWalls } from "./draw-walls";
 import { GAP_CLOTH, SLAT_GAP, SLAT_PAID, SLAT_UNAVOIDABLE, drawGallerySlates, drawSlatFrames, formatBits, gapFill, slateBits } from "./draw-slats";
-import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
+import { BRASS, FACE_R, LABEL_POS, WHEEL_C, drawWheel } from "./draw-wheel";
+import { B, borderInk, engraveText, FONTS, PAL, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. p64–p67 draw against these. */
 const LAYOUT = {
@@ -36,6 +37,11 @@ const QBAND = [160, 310] as const; // belief handles, inside the gallery
 const shareFromY = (y: number, b: readonly [number, number]) =>
   FLOOR + ((b[1] - y) / (b[1] - b[0])) * (1 - 5 * FLOOR);
 const pct = (s: number) => { const t = (s * 100).toFixed(1); return t.endsWith(".0") ? t.slice(0, -2) : t; };
+
+/** Where a share stands in its band — shareFromY turned around. The bands are linear, so the
+ *  round trip is exact algebra; float dust lands far under any threshold on this plate. */
+const yForShare = (s: number, b: readonly [number, number]) =>
+  b[1] - ((s - FLOOR) / (1 - 5 * FLOOR)) * (b[1] - b[0]);
 
 /** The two start rows and the handles' init places — printer-verified round trips. */
 const P_START = [0.45, 0.25, 0.2, 0.07, 0.03] as const;
@@ -158,6 +164,12 @@ export default function EntropyScene() {
       }
     };
 
+    // The wheel's brass face: one tinted disc tucked inside the inner rim's line, added once,
+    // drawn multiply under the ink. Colour is the wheel's metal; the cuts are its picture.
+    const brassWash = new Wash({ scale: 1 });
+    const face = B.ellipsePts(WHEEL_C[0], WHEEL_C[1], FACE_R, FACE_R);
+    brassWash.add({ path: polyPath(face as [number, number][]), polys: [face as [number, number][]], color: BRASS, alpha: 0.42 });
+
     const feed = () => {
       recutGrain(); // the stipple reads the handles' own ys — picture and speech agree
       recutWalls(); // the walls read the q handles' ys and the step gate
@@ -194,6 +206,49 @@ export default function EntropyScene() {
     // Tab order is the overlay's DOM order, and the design names it: truth row, then belief.
     pHandles.forEach((pt, i) => { host.controls.add(pt); pt.onChange(watchTruth(i)); });
     qHandles.forEach((pt, i) => { host.controls.add(pt); pt.onChange(watchBelief(i)); });
+
+    // The transfer wheel: the eleventh slider, after the ten sacks — Tab walks the sacks
+    // first, then the wheel (probability.md 330–331). Its arc runs from the top of the rim to
+    // its bottom, so at the stop the grip sits in the chute's mouth; the span is exactly π,
+    // inside dial.js's 2π. The scene draws its own grip (draw: false) — a crank on the spring.
+    const wheel = createDial(host.sheet, {
+      centre: [LAYOUT.wheel[0], LAYOUT.wheel[1]],
+      radius: LAYOUT.wheel[2],
+      min: 0,
+      max: 1,
+      from: -Math.PI / 2,
+      to: Math.PI / 2,
+      label: "pour the truth into the belief",
+      valueText: (v: number) => `${Math.round(v * 100)} per cent poured`,
+      init: 0,
+      draw: false,
+    });
+
+    // The pour is a RISING crossing of POUR_AT, not a latch. dial.js snaps silently below
+    // 1e-4 with no emit at the settle frame, so a crossing at exactly 1 would never be seen —
+    // POUR_AT sits just under the stop, where emits still arrive on the spring's approach.
+    // lastWheel moves BEFORE pour(), so the set-home re-entry mid-pour cannot see a stale low
+    // value and pour twice; the spring-down after reset passes POUR_AT downward and never
+    // crosses upward, so it never pours again.
+    const POUR_AT = 0.99;
+    let lastWheel = 0;
+    const pour = () => {
+      seen.poured = true;      // the wheel's own fact — raised by the pour itself (P61)
+      auto = true;             // hold the guard over every write below: no frame counts a hand
+      rowsQ = [...rowsP]; // the truth row lands in the belief row whole — instant, like every
+                          // programmatic write on this plate: P63's arrivals land the same way
+      for (let i = 0; i < CROPS.length; i++) qHandles[i].set([XS[i], yForShare(rowsP[i], QBAND)]);
+      auto = false;            // guard down inside one synchronous block
+      wheel.set(0, false);     // the wheel springs home — its design motion (probability.md 321)
+      feed();                  // report once: poured true, rows copied, no drag fact raised
+    };
+    const watchWheel = (v: number) => {
+      const crossed = lastWheel < POUR_AT && v >= POUR_AT;
+      lastWheel = v;
+      if (crossed) pour();
+    };
+    host.controls.add(wheel);
+    wheel.onChange(watchWheel);
 
     // Every arrival resets the flags before any write, so an arrival never counts as a
     // hand. Step zero stands both rows on their starts; step four fills the wheat sack to
@@ -235,6 +290,7 @@ export default function EntropyScene() {
       }
       drawSlatFrames(ink);               // the three plaster boards on the right wall
       drawGallerySlates(ink, XS, SLATE_BASE_Y); // five leaning slates in the gallery
+      drawWheel(ink); // the brass transfer wheel and its feed-chute, under the rim's own lines
       ink.instant("main");
       ink.build();
     };
@@ -246,6 +302,7 @@ export default function EntropyScene() {
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
         wash.draw(ctx, Infinity); // the cloth tints under the ink — multiply
+        brassWash.draw(ctx, Infinity); // the wheel's metal under its cuts — multiply, painted whole
         ink.draw(ctx, Infinity);
         gInk?.draw(ctx, Infinity); // recut with every move — drawn whole, never grown
         wInk?.draw(ctx, Infinity); // the walls stand over the grain, under the letters
@@ -272,6 +329,22 @@ export default function EntropyScene() {
           const q = shareFromY(qHandles[i].value[1], QBAND);
           engraveText(ctx, slateBits(q), XS[i] + 96, 298, { font: FONTS.roman, size: 13, track: 0.02 });
         }
+        engraveText(ctx, "the transfer wheel", LABEL_POS[0], LABEL_POS[1], { font: FONTS.roman, size: 14, track: 0.1 });
+        // The crank grip rides the dial's spring — direct ctx strokes like dial.js's own mark,
+        // drawn whole each frame; no burin work, so no taper trap.
+        const [gx, gy] = wheel.position();
+        const ga = Math.atan2(gy - LAYOUT.wheel[1], gx - LAYOUT.wheel[0]);
+        ctx.save();
+        ctx.strokeStyle = PAL.ink; ctx.fillStyle = PAL.ink; ctx.lineCap = "round";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(gx, gy, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(gx + Math.cos(ga) * 14, gy + Math.sin(ga) * 14);
+        ctx.lineTo(gx + Math.cos(ga) * 21, gy + Math.sin(ga) * 21);
+        ctx.stroke();
+        ctx.restore();
         return false;
       },
     };

@@ -9,5 +9,5 @@
 | P64 | qwen | done | `cards/p64-entropy-granary-picture.md` | Entropy · granary picture |
 | P65 | qwen | done | `cards/p65-entropy-question-walls.md` | Entropy · question walls |
 | P66 | qwen | done | `cards/p66-entropy-chalk-slats.md` | Entropy · chalk slats |
-| P67 | qwen | todo | `cards/p67-entropy-transfer-wheel.md` | Entropy · transfer wheel |
+| P67 | qwen | done | `cards/p67-entropy-transfer-wheel.md` | Entropy · transfer wheel |
 | P68 | qwen | todo | `cards/p68-entropy-finish.md` | Entropy · finish |
