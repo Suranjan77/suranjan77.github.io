@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { CORNER_X, HOLLOW_X, H_MAX, H_MIN, PROFILES, SUMMIT_X, X_MAX, X_MIN, hFromRack, sightGrade, trueGrade } from "./model";
 import { START, checkMet } from "./checks";
 
-// Note: once "derivatives" is added to src/viz/plate-lessons.ts by the coordinator,
-// also assert `expect(isPlateLesson("derivatives")).toBe(true)`.
+import { isPlateLesson } from "@/viz/plate-lessons";
+
 describe("derivatives finish", () => {
+  it("the page renders as a plate lesson", () => {
+    expect(isPlateLesson("derivatives")).toBe(true);
+  });
   it("the folder hangs together: model, checks, and all five steps answer cleanly", () => {
     expect(typeof sightGrade).toBe("function");
     expect(typeof trueGrade).toBe("function");

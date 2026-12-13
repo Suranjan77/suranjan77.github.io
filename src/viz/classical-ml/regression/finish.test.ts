@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isPlateLesson } from "@/viz/plate-lessons";
 import { START, checkMet } from "./checks";
 import { LAYOUT } from "./layout";
 import {
@@ -19,6 +20,10 @@ import {
 } from "./model";
 
 describe("regression finish", () => {
+  it("the page renders as a plate lesson", () => {
+    expect(isPlateLesson("regression")).toBe(true);
+  });
+
   it("the folder hangs together: model, checks, layout and five steps all answer", () => {
     expect(typeof fitLine).toBe("function");
     expect(typeof squaredError).toBe("function");
