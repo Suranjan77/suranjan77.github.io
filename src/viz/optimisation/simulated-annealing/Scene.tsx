@@ -20,7 +20,8 @@ import { buildBillet, type BilletRender } from "./draw-billet";
 import { buildFurnaceAndHammer, type FurnaceDrawResult } from "./draw-furnace";
 import { buildDripWheel, type DripWheelRender } from "./draw-drip";
 import { buildAcceptanceScale, type ScaleDrawResult } from "./draw-scale";
-import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+import { buildQuenchCard } from "./draw-quench";
+import { B, borderInk, engraveText, writeScript, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
  *  figure needs more). */
@@ -64,6 +65,7 @@ export default function SimulatedAnnealingScene() {
     let dripSig = "";
     let scaleRender: ScaleDrawResult | null = null;
     let scaleRefused = 0;
+    let quench: ReturnType<typeof buildQuenchCard> | null = null;
     let redrawSig = "";
     let seen = freshSeen();
     let tStart = START[0].tStart;
@@ -221,6 +223,9 @@ export default function SimulatedAnnealingScene() {
       // its groove equals energy(x) exactly at every drawn point.
       rail = buildRailInk(railX, railY, LAYOUT.rail[3]);
       rail.ink.build();
+      // The quench card is static — cut once with the border and the rail, never per frame.
+      quench = buildQuenchCard(LAYOUT.quench);
+      quench.ink.build();
     };
     cut();
     host.captionBox(LAYOUT.captionBox, "left");
@@ -290,6 +295,8 @@ export default function SimulatedAnnealingScene() {
         dripRender?.ink.draw(ctx, Infinity);
         scaleRender?.wash.draw(ctx, Infinity);
         scaleRender?.ink.draw(ctx, Infinity);
+        quench?.wash.draw(ctx, Infinity);
+        quench?.ink.draw(ctx, Infinity);
         // The scored trail and the billet ride the current strike: both rebuilt whenever tStart
         // or strikes move (both already invalidate), the trail under the billet on the iron.
         const sig = `${tStart}|${strikes}`;
@@ -325,6 +332,9 @@ export default function SimulatedAnnealingScene() {
         // refusal count below.
         engraveText(ctx, "Acceptance scale", LAYOUT.scale[0], 126, { font: FONTS.roman, size: 15 });
         engraveText(ctx, `P = ${(scaleRender?.prob ?? 0).toFixed(2)} · ${scaleRefused} refused`, (LAYOUT.chipsTray[0] + LAYOUT.chipsTray[2]) / 2, 432, { font: FONTS.roman, size: 13 });
+        // The quench card's own caption in the script hand at the card's foot — the slow
+        // cooling's opposite, shown, not argued.
+        writeScript(ctx, "Quench — cooled too fast", (LAYOUT.quench[0] + LAYOUT.quench[2]) / 2, LAYOUT.quench[3] - 8, { size: 17 });
         // Plain words under the rail's two hollows — the groove reads straight off the section.
         engraveText(ctx, "Shallow hollow", railX(-1.65), 802, { font: FONTS.roman, size: 13 });
         engraveText(ctx, "Deep hollow", railX(1.55), 802, { font: FONTS.roman, size: 13 });
