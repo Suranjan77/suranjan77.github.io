@@ -17,6 +17,7 @@ import { SA_COOLING, SA_SEED, SA_STEPS, runAnnealingDetailed, type DetailedAnnea
 import { buildRailInk } from "./draw-rail";
 import { buildTrailInk, type TrailRender } from "./draw-trail";
 import { buildBillet, type BilletRender } from "./draw-billet";
+import { buildFurnaceAndHammer, type FurnaceDrawResult } from "./draw-furnace";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
@@ -55,6 +56,8 @@ export default function SimulatedAnnealingScene() {
     let rail: ReturnType<typeof buildRailInk> | null = null;
     let billet: BilletRender | null = null;
     let trail: TrailRender | null = null;
+    let furnaceRender: FurnaceDrawResult | null = null;
+    let furnaceSig = "";
     let redrawSig = "";
     let seen = freshSeen();
     let tStart = START[0].tStart;
@@ -255,6 +258,17 @@ export default function SimulatedAnnealingScene() {
         }
         ink.draw(ctx, Infinity);
         rail?.ink.draw(ctx, Infinity);
+        // The furnace (its brick body, coal-glow wash, brass T₀ dial and pointer) and the smith's
+        // hammer are rebuilt whenever T₀ moves or the press changes — both already invalidate, and
+        // the hold's own frame keeps the loop awake while its value climbs or springs back.
+        const fsig = `${tStart}|${hammer.value}`;
+        if (fsig !== furnaceSig) {
+          furnaceSig = fsig;
+          furnaceRender = buildFurnaceAndHammer(LAYOUT.furnace, LAYOUT.hammer, tStart, hammer.value);
+          furnaceRender.ink.build();
+        }
+        furnaceRender?.wash.draw(ctx, Infinity);
+        furnaceRender?.ink.draw(ctx, Infinity);
         // The scored trail and the billet ride the current strike: both rebuilt whenever tStart
         // or strikes move (both already invalidate), the trail under the billet on the iron.
         const sig = `${tStart}|${strikes}`;
@@ -268,6 +282,13 @@ export default function SimulatedAnnealingScene() {
         billet?.wash.draw(ctx, Infinity);
         billet?.ink.draw(ctx, Infinity);
         engraveText(ctx, "Slow Cooling", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        // Plain words: the furnace's name above it, the dial's two ends engraved at the arc
+        // points, and the hammer's word below its press area.
+        engraveText(ctx, "Furnace T₀", LAYOUT.furnace[0], 210, { font: FONTS.roman, size: 15 });
+        const fr = LAYOUT.furnace[2] + 18;
+        engraveText(ctx, "0.1", LAYOUT.furnace[0] + fr * Math.cos((-3 * Math.PI) / 4), LAYOUT.furnace[1] + fr * Math.sin((-3 * Math.PI) / 4), { font: FONTS.roman, size: 12 });
+        engraveText(ctx, "1.6", LAYOUT.furnace[0] + fr * Math.cos((3 * Math.PI) / 4), LAYOUT.furnace[1] + fr * Math.sin((3 * Math.PI) / 4), { font: FONTS.roman, size: 12 });
+        engraveText(ctx, "Strike hammer", LAYOUT.hammer[0], 384, { font: FONTS.roman, size: 15 });
         // Plain words under the rail's two hollows — the groove reads straight off the section.
         engraveText(ctx, "Shallow hollow", railX(-1.65), 802, { font: FONTS.roman, size: 13 });
         engraveText(ctx, "Deep hollow", railX(1.55), 802, { font: FONTS.roman, size: 13 });
