@@ -11,7 +11,8 @@ import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateSt
 import { createPoint } from "@/viz/plate/controls/index.js";
 import { BRIM_SLACK, LEVEL_SLACK, MOVED, checkMet, type Seen } from "./checks";
 import { CROPS, FLOOR, entropy, setProbability } from "./model";
-import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+import { BELIEF_SACK, CLOTH, TRUTH_SACK, drawFloor, drawGallery, drawGrain, polyPath, sackBody, sackMouth } from "./draw-granary";
+import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. p64–p67 draw against these. */
 const LAYOUT = {
@@ -40,6 +41,10 @@ const Q_START = [0.5, 0.2, 0.15, 0.1, 0.05] as const;
 const P_INIT: readonly (readonly [number, number])[] = [[300, 746.57], [500, 814.91], [700, 832], [900, 876.42], [1100, 890.09]];
 const Q_INIT: readonly (readonly [number, number])[] = [[300, 234.77], [500, 280], [700, 287.54], [900, 295.08], [1100, 302.61]];
 const BRIM_ROW = [1 - 4 * FLOOR, FLOOR, FLOOR, FLOOR, FLOOR]; // step four's given start
+
+/** Crop names are engraved on the floor in front of the sacks — between the body lines
+ *  (898) and the floor's edge (940). Centred by engraveText's default alignment. */
+const NAME_Y = 928;
 
 const freshSeen = (): Seen => ({ qMoved: false, poured: false, pNudged: false, pLevel: false, pCertain: false });
 
@@ -76,7 +81,34 @@ export default function EntropyScene() {
     let baseP = P_INIT.map((pt) => shareFromY(pt[1], PBAND));
     let baseQ = Q_INIT.map((pt) => shareFromY(pt[1], QBAND));
 
+    // The straw cloth: one tinted region per sack body, added once, painted once — drawn
+    // under the ink with multiply. It never rebuilds; the stipple carries the height.
+    const wash = new Wash({ scale: 1 });
+    for (let i = 0; i < CROPS.length; i++) {
+      const tBody = sackBody(XS[i], TRUTH_SACK);
+      wash.add({ path: polyPath(tBody), polys: [tBody], color: CLOTH, alpha: 0.45 });
+      const bBody = sackBody(XS[i], BELIEF_SACK);
+      wash.add({ path: polyPath(bBody), polys: [bBody], color: CLOTH, alpha: 0.45 });
+    }
+
+    // The grain recut: stipple up to each handle's own y, memoised on the ys at two
+    // decimals — the registration feed and repeated arrivals skip identical rebuilds;
+    // every real move recuts, so the grain follows the spring frame by frame.
+    let gInk: B.Ink | null = null;
+    let grainKey = "";
+    const recutGrain = () => {
+      const ys = [...pHandles, ...qHandles].map((pt) => pt.value[1]);
+      const key = ys.map((y) => y.toFixed(2)).join(",");
+      if (key === grainKey) return;
+      grainKey = key;
+      gInk = new B.Ink();
+      drawGrain(gInk, XS, ys.slice(0, 5), TRUTH_SACK.bottom, TRUTH_SACK.hw);
+      drawGrain(gInk, XS, ys.slice(5), BELIEF_SACK.bottom, BELIEF_SACK.hw);
+      gInk.build();
+    };
+
     const feed = () => {
+      recutGrain(); // the stipple reads the handles' own ys — picture and speech agree
       host.report({
         met: checkMet({ step: host.step, controls: { p: rowsP, q: rowsQ }, seen }),
         notes: [],
@@ -138,6 +170,15 @@ export default function EntropyScene() {
     const cut = () => {
       ink = new B.Ink();
       borderInk(ink, [...LAYOUT.border]);
+      // The granary's static picture — world units, cut once, refit-safe.
+      drawFloor(ink, LAYOUT.floor);
+      drawGallery(ink, LAYOUT.gallery);
+      for (let i = 0; i < CROPS.length; i++) {
+        B.outline(ink, sackBody(XS[i], TRUTH_SACK), { w: 1.7 });
+        B.outline(ink, sackMouth(XS[i], TRUTH_SACK), { w: 1.3, run: 0 });
+        B.outline(ink, sackBody(XS[i], BELIEF_SACK), { w: 1.7 });
+        B.outline(ink, sackMouth(XS[i], BELIEF_SACK), { w: 1.3, run: 0 });
+      }
       ink.instant("main");
       ink.build();
     };
@@ -148,8 +189,13 @@ export default function EntropyScene() {
       build() { cut(); },
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
+        wash.draw(ctx, Infinity); // the cloth tints under the ink — multiply
         ink.draw(ctx, Infinity);
+        gInk?.draw(ctx, Infinity); // recut with every move — drawn whole, never grown
         engraveText(ctx, "Bits", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        for (let i = 0; i < CROPS.length; i++) {
+          engraveText(ctx, CROPS[i], XS[i], NAME_Y, { font: FONTS.roman, size: 17, track: 0.12 });
+        }
         return false;
       },
     };
