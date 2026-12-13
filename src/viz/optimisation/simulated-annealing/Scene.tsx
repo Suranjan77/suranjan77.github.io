@@ -1,30 +1,252 @@
 "use client";
 
+/**
+ * SimulatedAnnealingScene — the frame, not the pictures: a frozen smithy layout over the
+ * 1920 × 1080 sheet, the design's three controls wired into one state (furnace dial = T₀,
+ * drip wheel = the cooling schedule running or stopped, hammer = one hand-proposed strike),
+ * the every-arrival START contract, and the settled poll. The rail, billet, trail, furnace,
+ * drip wheel, scale, chips tray and quench card are drawn by the cards after this one.
+ * Never reads host.pull — the bench's own controls carry the reader's hand.
+ */
 import { useMemo } from "react";
 import { findLesson } from "@/content/curriculum";
-import PlateStage, { type PlateMount } from "@/viz/plate/PlateStage";
+import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
+import { createChoice, createDial, createHold } from "@/viz/plate/controls/index.js";
+import { START, checkMet, type Seen } from "./checks";
+import { SA_COOLING, SA_SEED, SA_STEPS, runAnnealingDetailed, type DetailedAnnealingTrace } from "./model";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+
+/** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
+ *  figure needs more). */
+export const LAYOUT = {
+  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
+  head: [960, 86] as readonly [number, number],
+  rail: [160, 560, 1760, 780] as readonly [number, number, number, number],
+  furnace: [260, 300, 68] as readonly [number, number, number],           // dial centre & radius
+  scale: [1000, 260, 120] as readonly [number, number, number],           // brass scale centre & radius
+  chipsTray: [910, 360, 1090, 412] as readonly [number, number, number, number],
+  drip: [1500, 300, 68] as readonly [number, number, number],             // drip wheel centre & radius
+  hammer: [610, 310, 50] as readonly [number, number, number],            // hammer press area centre & radius
+  quench: [1480, 820, 1790, 972] as readonly [number, number, number, number],
+  captionBox: [160, 990, 880, 32] as readonly [number, number, number, number],
+  legend: [160, 835, 520, 128] as readonly [number, number, number, number],
+} as const;
+
+/** The model space is x ∈ [−3.0, 3.0] mapped onto the rail's span [160, 1760]; energy
+ *  e ∈ [0.1, 2.8] maps onto y [760, 560] (lower energy sits deeper in the groove). */
+export const railX = (x: number): number => 160 + ((x + 3.0) / 6.0) * 1600;
+export const railY = (e: number): number => 760 - ((e - 0.1) / 2.7) * 200;
+
+const freshSeen = (): Seen => ({ hammered: false, heated: false, dripped: false });
+
+/** One strike of the schedule every this many seconds — 120 steps take roughly 7.2 s. */
+const DRIP_PERIOD = 0.06;
 
 export default function SimulatedAnnealingScene() {
   const lesson = useMemo(() => findLesson("simulated-annealing"), []);
   const steps = lesson?.steps ?? [];
-  const mount: PlateMount = (host) => {
+  // Pinned: a re-render must not remount the stage — PlateStage keys its mount effect on
+  // the mount's identity, and a remount would lose the reader's place mid-story.
+  const mount: PlateMount = useMemo(() => (host: PlateHost) => {
     let ink: B.Ink | null = null;
+    let seen = freshSeen();
+    let tStart = START[0].tStart;
+    let strikes = 0;
+    // auto guards the programmatic writes (the registration feed and every arrival) so they
+    // never raise a seen flag — only the reader's hand counts.
+    let auto = true;
+    let settled = true;
+
+    // The whole run at the current heat: only the dial changes it, so it is cached and
+    // recomputed when T₀ moves; strikes merely indexes into its proposals.
+    let trace: DetailedAnnealingTrace = runAnnealingDetailed(SA_STEPS, tStart, SA_COOLING, SA_SEED);
+
+    const furnace = createDial(host.sheet, {
+      centre: [LAYOUT.furnace[0], LAYOUT.furnace[1]],
+      radius: LAYOUT.furnace[2],
+      min: 0.1,
+      max: 1.6,
+      from: (-3 * Math.PI) / 4,
+      to: (3 * Math.PI) / 4,
+      label: "furnace heat dial",
+      valueText: (v: number) => `starting heat ${v.toFixed(2)}`,
+      init: START[0].tStart,
+      draw: false, // the furnace is drawn by the frame cards
+    });
+    const drip = createChoice(host.sheet, {
+      label: "cooling drip wheel",
+      options: [
+        { id: "stopped", label: "drip stopped", at: [1460, 300] },
+        { id: "running", label: "drip running", at: [1540, 300] },
+      ],
+      init: "stopped",
+      grab: 68,
+      draw: false, // the drip wheel is drawn by the frame cards
+    });
+    // rate 5 / decay 8: one press climbs past the strike threshold in about a fifth of a
+    // second and springs back below it in about an eighth, so every new press counts once.
+    const hammer = createHold(host.sheet, {
+      at: [LAYOUT.hammer[0], LAYOUT.hammer[1]],
+      r: LAYOUT.hammer[2],
+      rate: 5,
+      decay: 8,
+      label: "strike hammer",
+      valueText: (v: number) => (v > 0.5 ? "hammer striking" : "hammer ready"),
+      draw: false, // the hammer is drawn by the frame cards
+    });
+
+    const dripRunning = () => drip.value === "running";
+
+    // The time accumulated toward the next strike while the wheel runs.
+    let acc = 0;
+
+    const describeNow = () => {
+      const taken = trace.proposals.slice(0, strikes).filter((p) => p.accepted && p.dE > 0).length;
+      const refused = trace.proposals.slice(0, strikes).filter((p) => !p.accepted).length;
+      const where = trace.xs[strikes] < 0 ? "shallow left hollow" : "deep right hollow";
+      host.describe(`heat ${tStart.toFixed(2)}: ${taken} vaults taken, ${refused} refused; billet in the ${where}`);
+    };
+
+    const feed = () => {
+      host.report({
+        met: checkMet({ step: host.step, controls: { tStart, strikes, dripRunning: dripRunning() }, settled, seen }),
+        notes: [],
+      });
+      describeNow();
+    };
+
+    // The watchers: read the hand's value off the control, write the shared state, and feed.
+    // A new heat restarts the trail — strikes back to zero and the wheel stopped — because
+    // the schedule belongs to one heat. Only the reader's hand raises a seen flag.
+    const watchFurnace = (v: number) => {
+      if (!auto) {
+        tStart = v;
+        seen.heated = true;
+        strikes = 0;
+        acc = 0;
+        trace = runAnnealingDetailed(SA_STEPS, tStart, SA_COOLING, SA_SEED);
+        if (dripRunning()) drip.set("stopped");
+      }
+      feed();
+    };
+    const watchDrip = (id: string) => {
+      acc = 0;
+      if (!auto && id === "running") seen.dripped = true;
+      feed();
+    };
+    // The rising edge of the hold is one strike: the registration feed (0) and the
+    // spring-back after release never cross it, and every new press counts once.
+    let prevHammer = 0;
+    const watchHammer = (v: number) => {
+      const rising = prevHammer < 0.9 && v >= 0.9;
+      prevHammer = v;
+      if (!rising || strikes >= SA_STEPS) return;
+      strikes += 1;
+      seen.hammered = true;
+      describeNow();
+      host.sheet.invalidate();
+      feed();
+    };
+
+    // Tab order is the overlay's DOM order, and the design names it: dial → drip wheel → hammer.
+    host.controls.add(furnace); furnace.onChange(watchFurnace);
+    host.controls.add(drip); drip.onChange(watchDrip);
+    host.controls.add(hammer); hammer.onChange(watchHammer);
+
+    // Every arrival resets the flags before any write, so an arrival never counts as a hand,
+    // and writes START into every view of the state: the dial at its heat, the wheel stopped,
+    // the trail back to the shallow hollow. A deep link to any step lands on the design's numbers.
+    host.onStep((step) => {
+      const start = START[step] ?? START[0];
+      seen = freshSeen();
+      auto = true;
+      tStart = start.tStart;
+      strikes = 0;
+      acc = 0;
+      trace = runAnnealingDetailed(SA_STEPS, tStart, SA_COOLING, SA_SEED);
+      furnace.set(start.tStart, true);
+      drip.set("stopped");
+      auto = false;
+      describeNow();
+      host.sheet.invalidate();
+      feed();
+    });
+
+    // Settled: no hand is on the dial or the hammer and the dial's spring sits on its target.
+    // Springs snap silently below 1e-4 with no emit, so the poll reads value and target
+    // directly each frame; returning false keeps the poll itself from holding the loop awake
+    // — every state change invalidates, which wakes the loop anyway.
+    const atRest = (h: { value: number; target: number; dragging: boolean }) =>
+      !h.dragging && Math.abs(h.value - h.target) < 1e-9;
+    host.sheet.onFrame(() => {
+      const s = atRest(furnace) && !hammer.dragging;
+      if (s !== settled) { settled = s; feed(); }
+      return false;
+    });
+
+    // Focus-leave stops gestures: the hold cancels itself on its own blur; a running schedule
+    // must not keep ticking while the reader is away.
+    host.scope.on(window, "blur", () => {
+      if (dripRunning()) drip.set("stopped");
+    });
+
+    // Cut inside the mount: createSheet runs its build before the mount lands, so a scene
+    // that waits for build() draws nothing until an orientation flip. The border is static
+    // across everything — cut once with it, never per frame.
+    const cut = () => {
+      ink = new B.Ink();
+      borderInk(ink, [...LAYOUT.border]);
+      ink.instant("main");
+      ink.build();
+    };
+    cut();
+    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
     host.ready();
     return {
-      build() {
-        ink = new B.Ink();
-        borderInk(ink, [70, 44, 1850, 1036]);
-        ink.instant("main");
-        ink.build();
-      },
-      draw(ctx: CanvasRenderingContext2D) {
+      build() { cut(); },
+      draw(ctx: CanvasRenderingContext2D, t: number, L: unknown, dt = 0.016) {
         if (!ink) return false;
+        // The cooling schedule ticks while the drip wheel runs: one strike every DRIP_PERIOD
+        // seconds (roughly 7.2 s for the whole 120-step schedule); under reduced motion the
+        // schedule lands at once. When the last strike lands, the wheel stops and the report
+        // settles.
+        if (dripRunning()) {
+          if (host.reduced) {
+            strikes = SA_STEPS;
+            acc = 0;
+            auto = true;
+            drip.set("stopped");
+            auto = false;
+            describeNow();
+            feed();
+            return false;
+          }
+          acc += dt;
+          let advanced = false;
+          while (acc >= DRIP_PERIOD && strikes < SA_STEPS) {
+            acc -= DRIP_PERIOD;
+            strikes += 1;
+            advanced = true;
+          }
+          if (advanced) {
+            host.sheet.invalidate();
+            feed();
+          }
+          if (strikes >= SA_STEPS) {
+            // The schedule ends: the wheel stops and the report settles.
+            auto = true;
+            drip.set("stopped");
+            auto = false;
+            feed();
+            return false;
+          }
+        }
         ink.draw(ctx, Infinity);
-        engraveText(ctx, "Slow Cooling", 960, 96, { font: FONTS.roman, size: 30, track: 0.14 });
-        return false;
+        engraveText(ctx, "Slow Cooling", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        return dripRunning();
       },
     };
-  };
+  }, []);
   return <PlateStage mount={mount} label="Simulated annealing" steps={steps} />;
 }
