@@ -14,7 +14,8 @@ import { createChoice, createDial, createHold, createPoint } from "@/viz/plate/c
 import { MESH_SLACK, MESHES, START, checkMet, type Seen } from "./checks";
 import { gradient, makeData } from "./model";
 import { drawAxis, drawCalledSack, drawMounds, drawWaitingSack } from "./draw-floor";
-import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+import { BELLY, MESH_WASH, drawRack, nearestMeshIndex, sieveSilhouette } from "./draw-rack";
+import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
  *  figure needs more). Deviations from the design are recorded in the card header. */
@@ -145,8 +146,39 @@ export default function MaximumLikelihoodScene() {
       oInk.build();
     };
 
+    // The rack's picture — the carriage rides μ and the lattice follows the hung detent, so the
+    // bucket is keyed on the carriage's pixel place and the nearest mesh: it recuts when either
+    // moves far enough to change the drawing, and a dial drag crosses only the detents. The wash
+    // rebuilds with the bucket so the stain always sits under the bowl's current place; t0 behind
+    // zero means it is fully bloomed on arrival — no flicker while the reader drags.
+    let rInk: B.Ink | null = null;
+    let rWash: Wash | null = null;
+    let rackKey = "";
+    const recutRack = () => {
+      const cx = xForMu(ctrl.mu);
+      const key = `${Math.round(cx)}|${nearestMeshIndex(ctrl.sigma)}`;
+      if (key === rackKey) return;
+      rackKey = key;
+      rInk = new B.Ink();
+      drawRack(rInk, cx, ctrl.sigma);
+      rInk.build();
+      const sil = sieveSilhouette(cx);
+      const path = new Path2D();
+      for (let k = 0; k < sil.length; k++) {
+        if (k) path.lineTo(sil[k][0], sil[k][1]);
+        else path.moveTo(sil[k][0], sil[k][1]);
+      }
+      path.closePath();
+      rWash = new Wash({ scale: 1 });
+      rWash.add({
+        polys: [sil], path, color: MESH_WASH, alpha: 0.45,
+        origin: [cx, BELLY.rimY - 30], t0: -5, dur: 1, seed: 7,
+      });
+    };
+
     const feed = () => {
       recutYard();
+      recutRack();
       host.report({
         met: checkMet({ step: host.step, controls: ctrl, settled, seen }),
         notes: [],
@@ -271,6 +303,8 @@ export default function MaximumLikelihoodScene() {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
         oInk?.draw(ctx, Infinity); // the lever's answer — drawn whole, never grown
+        rWash?.draw(ctx, 0);       // fully bloomed (t0 −5); rebuilt only when the bucket is
+        rInk?.draw(ctx, Infinity); // rack and sieve stand crisp over the wash
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
