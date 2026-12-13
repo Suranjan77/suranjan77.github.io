@@ -15,6 +15,7 @@ import { createChoice, createDial, createHold } from "@/viz/plate/controls/index
 import { START, checkMet, type Seen } from "./checks";
 import { SA_COOLING, SA_SEED, SA_STEPS, runAnnealingDetailed, type DetailedAnnealingTrace } from "./model";
 import { buildRailInk } from "./draw-rail";
+import { buildTrailInk, type TrailRender } from "./draw-trail";
 import { buildBillet, type BilletRender } from "./draw-billet";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
@@ -53,7 +54,8 @@ export default function SimulatedAnnealingScene() {
     let ink: B.Ink | null = null;
     let rail: ReturnType<typeof buildRailInk> | null = null;
     let billet: BilletRender | null = null;
-    let billetSig = "";
+    let trail: TrailRender | null = null;
+    let redrawSig = "";
     let seen = freshSeen();
     let tStart = START[0].tStart;
     let strikes = 0;
@@ -253,13 +255,16 @@ export default function SimulatedAnnealingScene() {
         }
         ink.draw(ctx, Infinity);
         rail?.ink.draw(ctx, Infinity);
-        // The billet rides the groove at the current strike, its heat off the schedule's own
-        // temperature: rebuilt whenever tStart or strikes move (both already invalidate).
+        // The scored trail and the billet ride the current strike: both rebuilt whenever tStart
+        // or strikes move (both already invalidate), the trail under the billet on the iron.
         const sig = `${tStart}|${strikes}`;
-        if (sig !== billetSig) {
-          billetSig = sig;
+        if (sig !== redrawSig) {
+          redrawSig = sig;
+          trail = buildTrailInk(trace.proposals, strikes, railX, railY);
+          trail.ink.build();
           billet = buildBillet(trace.xs[strikes], trace.temps[strikes], railX, railY);
         }
+        trail?.ink.draw(ctx, Infinity);
         billet?.wash.draw(ctx, Infinity);
         billet?.ink.draw(ctx, Infinity);
         engraveText(ctx, "Slow Cooling", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });

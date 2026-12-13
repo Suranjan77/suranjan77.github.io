@@ -19,7 +19,7 @@
 | O48 | qwen | done | `cards/o48-simulated-annealing-scene-frame.md` | SA · scene frame |
 | O49 | qwen | done | `cards/o49-simulated-annealing-rail.md` | SA · cooling rail |
 | O50 | qwen | done | `cards/o50-simulated-annealing-billet.md` | SA · glowing billet |
-| O51 | qwen | todo | `cards/o51-simulated-annealing-trail.md` | SA · scored heat trail |
+| O51 | qwen | done | `cards/o51-simulated-annealing-trail.md` | SA · scored heat trail |
 | O52 | qwen | todo | `cards/o52-simulated-annealing-furnace.md` | SA · furnace dial & hammer |
 | O53 | qwen | todo | `cards/o53-simulated-annealing-drip.md` | SA · water drip wheel |
 | O54 | qwen | todo | `cards/o54-simulated-annealing-scale.md` | SA · acceptance scale & tray |
