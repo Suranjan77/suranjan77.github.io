@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { normalPdf } from "@/viz/kit/math/stats";
-import { averageNll, gradient, logDensity, makeData, mle, nllGrid } from "./model";
+import {
+  TRUE_MU, TRUE_SIGMA, averageNll, gradient, logDensity, logLikelihood, makeData, mle, nllGrid,
+} from "./model";
+
+const xs = makeData(18, 3); // the plate's fixture: 18 honest heaps, no stray sack
 
 describe("maximum likelihood for a Gaussian", () => {
-  const xs = makeData(15, 3);
-
   it("agrees with the normal density", () => {
     expect(Math.exp(logDensity(0.4, 1, 0.8))).toBeCloseTo(normalPdf(0.4, 1, 0.8), 12);
+    // At the mean the quadratic term drops out: the density is 1/(σ√2π).
+    expect(logDensity(TRUE_MU, TRUE_MU, TRUE_SIGMA)).toBeCloseTo(
+      Math.log(1 / Math.sqrt(2 * Math.PI * TRUE_SIGMA ** 2)), 12);
+  });
+
+  it("prices a zero or negative spread as impossible, not as NaN", () => {
+    expect(logDensity(1, 1, 0)).toBe(-Infinity);
+    expect(logDensity(1, 1, -0.5)).toBe(-Infinity);
+    expect(logLikelihood(xs, 1, 0)).toBe(-Infinity);
   });
 
   it("finds the parameters that beat every other point on a grid", () => {
@@ -35,8 +46,8 @@ describe("maximum likelihood for a Gaussian", () => {
   });
 
   it("is pulled by an outlier", () => {
-    const clean = mle(makeData(15, 3));
-    const dirty = mle(makeData(15, 3, true));
+    const clean = mle(makeData(18, 3));
+    const dirty = mle(makeData(18, 3, true));
     expect(dirty.mu).toBeGreaterThan(clean.mu);
     expect(dirty.sigma).toBeGreaterThan(clean.sigma);
   });
@@ -58,5 +69,18 @@ describe("maximum likelihood for a Gaussian", () => {
     const g = nllGrid(xs, [-1, 3], [0.2, 2.5], 40, 30);
     expect(g.min).toBeGreaterThanOrEqual(averageNll(xs, mle(xs).mu, mle(xs).sigma) - 1e-12);
     expect(g.values.length).toBe(1200);
+  });
+});
+
+describe("the fixture is the plate's fixture", () => {
+  it("makeData(18, 3) is 18 honest heaps, and the outlier adds exactly one", () => {
+    expect(xs).toHaveLength(18);
+    const mean = xs.reduce((a, b) => a + b, 0) / 18;
+    expect(mean).toBeGreaterThan(-0.5);
+    expect(mean).toBeLessThan(2.5);
+    const withSack = makeData(18, 3, true);
+    expect(withSack).toHaveLength(19);
+    expect(withSack[18]).toBe(4.6);
+    for (let i = 0; i < 18; i++) expect(withSack[i]).toBe(xs[i]); // seeded, same order
   });
 });

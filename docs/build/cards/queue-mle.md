@@ -2,7 +2,7 @@
 
 | Id | Owner | Status | Card | What |
 | --- | --- | --- | --- | --- |
-| P80 | qwen | todo | `cards/p80-mle-model.md` | MLE · model |
+| P80 | qwen | done | `cards/p80-mle-model.md` | MLE · model |
 | P81 | qwen | todo | `cards/p81-mle-checks.md` | MLE · checks |
 | P82 | qwen | todo | `cards/p82-mle-lesson-text.md` | MLE · lesson text |
 | P83 | qwen | todo | `cards/p83-mle-scene-frame.md` | MLE · scene frame |
