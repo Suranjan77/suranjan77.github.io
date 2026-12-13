@@ -22,6 +22,7 @@ import {
   drawCarvedStar, drawFurrows, drawHandleStar, drawMapFrame, drawTicks,
 } from "./draw-map";
 import { drawBellows } from "./draw-bellows";
+import { drawLever, LEVER, LEVER_LABELS } from "./draw-lever";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
@@ -356,6 +357,21 @@ export default function MaximumLikelihoodScene() {
       feed();
     };
 
+    // The lever's picture — plate, rail, stations and the pick, keyed on the chosen id. A pick
+    // lands instantly (choice.js has no spring), so this rebuilds only when the reader changes the
+    // day — never per frame — and the day-flip itself rides watchLever above, whose feed() recuts
+    // the yard first (P84). onChange fires once at registration with the initial id, so the plate
+    // exists before the first draw. This listener adds no report and no step.
+    let lInk: B.Ink | null = null;
+    let leverKey: string | null = null;
+    const watchLeverInk = (id: string) => {
+      if (id === leverKey) return;
+      leverKey = id;
+      lInk = new B.Ink();
+      drawLever(lInk, id);
+      lInk.build();
+    };
+
     // Tab order is the overlay's DOM order, and the design names it (probability.md 419):
     // carriage, mesh wheel, map point, bellows, lever.
     host.controls.add(carriage); carriage.onChange(watchCarriage);
@@ -364,6 +380,7 @@ export default function MaximumLikelihoodScene() {
     host.controls.add(bellows); bellows.onChange(watchBellows);
     bellows.onChange(watchPump); // the pump's picture rides its own listener — watchBellows untouched
     host.controls.add(lever); lever.onChange(watchLever);
+    lever.onChange(watchLeverInk); // the plate's picture rides its own listener — watchLever untouched
 
     // Every arrival resets the flags before any write, so an arrival never counts as a hand,
     // and writes START into every view of the state (P81's consumer contract): carriage
@@ -423,6 +440,9 @@ export default function MaximumLikelihoodScene() {
         hInk?.draw(ctx, Infinity); // the handle star rides above everything on the map
         engraveText(ctx, MAP_FOOTNOTE, MAP_FOOT_X, MAP_FOOT_Y, { font: FONTS.roman, size: MAP_FOOT_SIZE });
         pInk?.draw(ctx, Infinity); // the pump stands in its clearing — no rod, rack or map reaches it
+        engraveText(ctx, LEVER_LABELS.heaps, LEVER.heaps[0], LEVER.labelY, { font: FONTS.roman, size: LEVER.labelSize });
+        engraveText(ctx, LEVER_LABELS.sack, LEVER.sack[0], LEVER.labelY, { font: FONTS.roman, size: LEVER.labelSize });
+        lInk?.draw(ctx, Infinity); // the plate stands in its empty corner — axis 50 px above, caption 80 px right
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
