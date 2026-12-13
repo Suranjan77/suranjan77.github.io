@@ -15,7 +15,7 @@
 | O40 | qwen | done | `cards/o40-particle-swarm-finish.md` | PSO · finish |
 | O45 | qwen | done | `cards/o45-simulated-annealing-model.md` | SA · model |
 | O46 | qwen | done | `cards/o46-simulated-annealing-checks.md` | SA · checks |
-| O47 | qwen | todo | `cards/o47-simulated-annealing-lesson-text.md` | SA · lesson text |
+| O47 | qwen | done | `cards/o47-simulated-annealing-lesson-text.md` | SA · lesson text |
 | O48 | qwen | todo | `cards/o48-simulated-annealing-scene-frame.md` | SA · scene frame |
 | O49 | qwen | todo | `cards/o49-simulated-annealing-rail.md` | SA · cooling rail |
 | O50 | qwen | todo | `cards/o50-simulated-annealing-billet.md` | SA · glowing billet |

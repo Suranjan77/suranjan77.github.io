@@ -125,7 +125,8 @@ export const optimisationLessons: readonly Lesson[] = [
     question: "Why accept a step that makes things worse?",
     summary:
       "Annealing sometimes accepts uphill moves, with a probability that shrinks as the temperature cools. Early on it explores; later it settles.",
-    interaction: "Cool the thermal bath from T₀ down to 0 and watch the walker vault out of the shallow local trap into the deep global well.",
+    interaction:
+      "Work the smith's cooling bench. Set the furnace dial, strike the iron rail with the small hammer to propose one step at a time, or start the water drip wheel to cool the glowing billet along the double-well groove while the brass acceptance scale weighs every uphill climb.",
     technique: "webgl",
     prerequisites: ["landscapes-and-local-search"],
     status: "live",
@@ -139,8 +140,18 @@ export const optimisationLessons: readonly Lesson[] = [
       { label: "Boltzmann equilibrium", tex: tex`p_T(x) \propto \exp\!\left(-\frac{E(x)}{T}\right)` },
     ],
     steps: [
-      { title: "Frozen in the shallow trap", prompt: "Set Initial T₀ = 0.1 and press Anneal.", observe: "Uphill moves are almost never accepted, so the walker stays stuck in the shallow left well." },
-      { title: "Vaulting the barrier", prompt: "Raise Initial T₀ to 1.6 and press Anneal.", observe: "While hot, uphill Metropolis jumps carry the walker over the ridge; as T cools, the Boltzmann glow settles into the deep right well." },
+      {
+        title: "Frozen in the shallow trap",
+        prompt: "Strike the hammer twenty times at heat 0.1 and watch the acceptance scale.",
+        observe:
+          "With the furnace dial at 0.1, the acceptance scale barely twitches on any uphill climb. Refused climbs pile up as chips in the tray, and the cold billet stays trapped in the shallow left hollow.",
+      },
+      {
+        title: "Vaulting the barrier",
+        prompt: "Raise the furnace dial to 1.6, start the drip wheel, and let the schedule run to the end.",
+        observe:
+          "White-hot, the billet takes uphill climbs the scale allows — vaulting the ridge into the deep right hollow and back again. As the drip wheel dims the heat, allowed climbs narrow until the billet settles for good in the deep right hollow.",
+      },
     ],
     assumptions: ["1D double-well energy potential with exponential cooling T_k = T₀ · r^k."],
     references: [{ label: "Kirkpatrick, Gelatt & Vecchi, Optimization by Simulated Annealing (1983)", href: "https://doi.org/10.1126/science.220.4598.671" }],
