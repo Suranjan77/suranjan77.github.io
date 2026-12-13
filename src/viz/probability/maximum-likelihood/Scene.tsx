@@ -12,10 +12,11 @@ import { findLesson } from "@/content/curriculum";
 import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
 import { createChoice, createDial, createHold, createPoint } from "@/viz/plate/controls/index.js";
 import { MESH_SLACK, MESHES, START, checkMet, type Seen } from "./checks";
-import { gradient, makeData } from "./model";
+import { gradient, logLikelihood, makeData, mle } from "./model";
 import { drawAxis, drawCalledSack, drawMounds, drawWaitingSack } from "./draw-floor";
 import { BELLY, MESH_WASH, drawRack, nearestMeshIndex, sieveSilhouette } from "./draw-rack";
 import { CROWN_Y, SACK_BASE_Y, drawStem, hungSigma, stemLength } from "./draw-stems";
+import { FACE_X, FACE_Y, drawBalance, faceLabel } from "./draw-scale";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
@@ -201,10 +202,32 @@ export default function MaximumLikelihoodScene() {
       sInk.build();
     };
 
+    // The balance — beam tips with the shortfall in nats from the day's best; the face engraves
+    // the exact log-sum. Keyed on the lever's flag and the engraved number: within a mesh detent
+    // nothing moves, so mid-range dial drag never recuts; near the mean the number ticks about
+    // once per pixel of carriage travel — the beam follows the product stem by stem.
+    let bInk: B.Ink | null = null;
+    let scaleLabel = "";
+    let scaleKey = "";
+    const recutScale = () => {
+      const xs = dataFor(ctrl.outlier);
+      const ll = logLikelihood(xs, ctrl.mu, hungSigma(ctrl.sigma));
+      const best = mle(xs);
+      const label = faceLabel(ll);
+      const key = `${ctrl.outlier ? "1" : "0"}|${label}`;
+      if (key === scaleKey) return;
+      scaleKey = key;
+      scaleLabel = label;
+      bInk = new B.Ink();
+      drawBalance(bInk, ll, logLikelihood(xs, best.mu, best.sigma));
+      bInk.build();
+    };
+
     const feed = () => {
       recutYard();
       recutRack();
       recutStems();
+      recutScale();
       host.report({
         met: checkMet({ step: host.step, controls: ctrl, settled, seen }),
         notes: [],
@@ -332,6 +355,8 @@ export default function MaximumLikelihoodScene() {
         rWash?.draw(ctx, 0);       // fully bloomed (t0 −5) — the stain sits under the bowl
         sInk?.draw(ctx, Infinity); // the stems rise from the crowns, behind the sieve's lattice
         rInk?.draw(ctx, Infinity); // rack and sieve stand crisp over wash and rods
+        bInk?.draw(ctx, Infinity); // the balance stands clear of rack, rods and map
+        if (scaleLabel) engraveText(ctx, scaleLabel, FACE_X, FACE_Y, { font: FONTS.roman, size: 12 });
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
