@@ -10,9 +10,10 @@ import { findLesson } from "@/content/curriculum";
 import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
 import { createPoint } from "@/viz/plate/controls/index.js";
 import { BRIM_SLACK, LEVEL_SLACK, MOVED, checkMet, type Seen } from "./checks";
-import { CROPS, FLOOR, entropy, setProbability } from "./model";
+import { CROPS, FLOOR, crossEntropy, entropy, kl, perplexity, setProbability } from "./model";
 import { BELIEF_SACK, CLOTH, TRUTH_SACK, drawFloor, drawGallery, drawGrain, polyPath, sackBody, sackMouth } from "./draw-granary";
 import { drawWalls } from "./draw-walls";
+import { GAP_CLOTH, SLAT_GAP, SLAT_PAID, SLAT_UNAVOIDABLE, drawGallerySlates, drawSlatFrames, formatBits, gapFill, slateBits } from "./draw-slats";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. p64–p67 draw against these. */
@@ -46,6 +47,10 @@ const BRIM_ROW = [1 - 4 * FLOOR, FLOOR, FLOOR, FLOOR, FLOOR]; // step four's giv
 /** Crop names are engraved on the floor in front of the sacks — between the body lines
  *  (898) and the floor's edge (940). Centred by engraveText's default alignment. */
 const NAME_Y = 928;
+
+/** The leaning slates stand a hair below the sacks' body lines (312) — in front of them on
+ *  the plank, their bases level so their lettering stays upright. */
+const SLATE_BASE_Y = 316;
 
 const freshSeen = (): Seen => ({ qMoved: false, poured: false, pNudged: false, pLevel: false, pCertain: false });
 
@@ -128,9 +133,35 @@ export default function EntropyScene() {
       wInk.build();
     };
 
+    // The chalk slats' live numbers and the gap's wash. The fill is its own Wash instance —
+    // items paint once and cache, so a changed height means a new item; memoised on the gap
+    // at two decimals, a held-still plate skips the repaint. A shut gap (a fill under 2 px)
+    // draws no item at all: the slat closes, honestly. The numbers read the handles' own ys,
+    // like every other number on the plate — picture and speech cannot take different logs.
+    let gapWash: Wash | null = null;
+    let gapKey = "";
+    const nums = { hp: 0, hq: 0, gap: 0 };
+    const recutGap = () => {
+      const ps = pHandles.map((pt) => shareFromY(pt.value[1], PBAND));
+      const qs = qHandles.map((pt) => shareFromY(pt.value[1], QBAND));
+      nums.hp = entropy(ps);
+      nums.hq = crossEntropy(ps, qs);
+      nums.gap = kl(ps, qs);
+      const key = nums.gap.toFixed(2);
+      if (key === gapKey) return;
+      gapKey = key;
+      gapWash = null;
+      const poly = gapFill(SLAT_GAP, nums.gap);
+      if (poly) {
+        gapWash = new Wash({ scale: 1 });
+        gapWash.add({ path: polyPath(poly), polys: [poly], color: GAP_CLOTH, alpha: 0.5, spill: 2.5, seed: 3 });
+      }
+    };
+
     const feed = () => {
       recutGrain(); // the stipple reads the handles' own ys — picture and speech agree
       recutWalls(); // the walls read the q handles' ys and the step gate
+      recutGap();   // the slats' numbers and the gap's fill read both rows' ys
       host.report({
         met: checkMet({ step: host.step, controls: { p: rowsP, q: rowsQ }, seen }),
         notes: [],
@@ -202,6 +233,8 @@ export default function EntropyScene() {
         B.outline(ink, sackBody(XS[i], BELIEF_SACK), { w: 1.7 });
         B.outline(ink, sackMouth(XS[i], BELIEF_SACK), { w: 1.3, run: 0 });
       }
+      drawSlatFrames(ink);               // the three plaster boards on the right wall
+      drawGallerySlates(ink, XS, SLATE_BASE_Y); // five leaning slates in the gallery
       ink.instant("main");
       ink.build();
     };
@@ -216,9 +249,28 @@ export default function EntropyScene() {
         ink.draw(ctx, Infinity);
         gInk?.draw(ctx, Infinity); // recut with every move — drawn whole, never grown
         wInk?.draw(ctx, Infinity); // the walls stand over the grain, under the letters
+        gapWash?.draw(ctx, Infinity); // the gap's pigment on the middle slat — multiply, painted whole
         engraveText(ctx, "Bits", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         for (let i = 0; i < CROPS.length; i++) {
           engraveText(ctx, CROPS[i], XS[i], NAME_Y, { font: FONTS.roman, size: 17, track: 0.12 });
+        }
+        // The chalk slats: labels left, live numbers right — both on the board.
+        engraveText(ctx, "unavoidable H(p)", 1406, 234, { font: FONTS.roman, size: 16, track: 0.06 });
+        engraveText(ctx, formatBits(nums.hp), 1814, 237, { font: FONTS.roman, size: 24, align: "right" });
+        engraveText(ctx, "KL gap", 1406, 366, { font: FONTS.roman, size: 16, track: 0.06 });
+        engraveText(ctx, formatBits(nums.gap), 1814, 369, { font: FONTS.roman, size: 24, align: "right" });
+        engraveText(ctx, "paid H(p, q)", 1406, 498, { font: FONTS.roman, size: 16, track: 0.06 });
+        engraveText(ctx, formatBits(nums.hq), 1814, 501, { font: FONTS.roman, size: 24, align: "right" });
+        // Step four's line, live always: perplexity as 2 to the paid power — with wheat-full
+        // truth it is 1/q(wheat), so the collapse reads as arithmetic (probability.md 353–357).
+        engraveText(ctx, `perplexity · 2^${nums.hq.toFixed(2)}`, 1814, 524, { font: FONTS.roman, size: 12, align: "right" });
+        // The slats' foot: the honesty line said on the picture, not hidden (probability.md 359–363).
+        engraveText(ctx, "measured in bits — log base 2; natural logs only rescale by ln 2", 1610, 582, { font: FONTS.roman, size: 12, italic: true, track: 0.03 });
+        engraveText(ctx, "the 0.001 floor keeps every surprise finite", 1610, 600, { font: FONTS.roman, size: 12, italic: true, track: 0.03 });
+        // A slate under each belief sack: its share's surprise, live with the drag.
+        for (let i = 0; i < CROPS.length; i++) {
+          const q = shareFromY(qHandles[i].value[1], QBAND);
+          engraveText(ctx, slateBits(q), XS[i] + 96, 298, { font: FONTS.roman, size: 13, track: 0.02 });
         }
         return false;
       },
