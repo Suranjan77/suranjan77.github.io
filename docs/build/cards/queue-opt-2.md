@@ -8,7 +8,7 @@
 | O33 | qwen | done | `cards/o33-particle-swarm-scene-frame.md` | PSO · scene frame |
 | O34 | qwen | done | `cards/o34-particle-swarm-fields.md` | PSO · hedged fields |
 | O35 | qwen | done | `cards/o35-particle-swarm-birds.md` | PSO · birds & speed rule |
-| O36 | qwen | todo | `cards/o36-particle-swarm-flags.md` | PSO · personal flags |
+| O36 | qwen | done | `cards/o36-particle-swarm-flags.md` | PSO · personal flags |
 | O37 | qwen | todo | `cards/o37-particle-swarm-steeple.md` | PSO · steeple lantern & bell |
 | O38 | qwen | todo | `cards/o38-particle-swarm-controls.md` | PSO · lever, horn & c₁ tablet |
 | O39 | qwen | todo | `cards/o39-particle-swarm-ledger.md` | PSO · sweep ledger |
