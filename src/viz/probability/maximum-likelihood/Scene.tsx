@@ -15,6 +15,7 @@ import { MESH_SLACK, MESHES, START, checkMet, type Seen } from "./checks";
 import { gradient, makeData } from "./model";
 import { drawAxis, drawCalledSack, drawMounds, drawWaitingSack } from "./draw-floor";
 import { BELLY, MESH_WASH, drawRack, nearestMeshIndex, sieveSilhouette } from "./draw-rack";
+import { CROWN_Y, SACK_BASE_Y, drawStem, hungSigma, stemLength } from "./draw-stems";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
@@ -176,9 +177,34 @@ export default function MaximumLikelihoodScene() {
       });
     };
 
+    // The stems — one rod per heap, its length the heap's chance under the hung sieve. Keyed on
+    // the lever's flag, the carriage's pixel place and the hung detent: rods rebuild when any of
+    // the three moves far enough to redraw them, and the detent rule keeps weave and rods in step.
+    let sInk: B.Ink | null = null;
+    let stemKey = "";
+    const recutStems = () => {
+      const cx = xForMu(ctrl.mu);
+      const key = `${ctrl.outlier ? "1" : "0"}|${Math.round(cx)}|${nearestMeshIndex(ctrl.sigma)}`;
+      if (key === stemKey) return;
+      stemKey = key;
+      const sig = hungSigma(ctrl.sigma);
+      sInk = new B.Ink();
+      const xs = dataFor(ctrl.outlier);
+      const n = ctrl.outlier ? 28 : 18; // the day's heaps; the sack day adds ten more (P84)
+      for (let i = 0; i < n; i++) {
+        drawStem(sInk, xForMu(xs[i]), CROWN_Y, stemLength(xs[i], ctrl.mu, sig));
+      }
+      if (ctrl.outlier) {
+        // the called-in sack's rod — from its mouth's top; xs[28] is the outlier at 4.6
+        drawStem(sInk, xForMu(xs[28]), SACK_BASE_Y, stemLength(xs[28], ctrl.mu, sig));
+      }
+      sInk.build();
+    };
+
     const feed = () => {
       recutYard();
       recutRack();
+      recutStems();
       host.report({
         met: checkMet({ step: host.step, controls: ctrl, settled, seen }),
         notes: [],
@@ -303,8 +329,9 @@ export default function MaximumLikelihoodScene() {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
         oInk?.draw(ctx, Infinity); // the lever's answer — drawn whole, never grown
-        rWash?.draw(ctx, 0);       // fully bloomed (t0 −5); rebuilt only when the bucket is
-        rInk?.draw(ctx, Infinity); // rack and sieve stand crisp over the wash
+        rWash?.draw(ctx, 0);       // fully bloomed (t0 −5) — the stain sits under the bowl
+        sInk?.draw(ctx, Infinity); // the stems rise from the crowns, behind the sieve's lattice
+        rInk?.draw(ctx, Infinity); // rack and sieve stand crisp over wash and rods
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
