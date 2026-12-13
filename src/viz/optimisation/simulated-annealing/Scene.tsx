@@ -18,6 +18,7 @@ import { buildRailInk } from "./draw-rail";
 import { buildTrailInk, type TrailRender } from "./draw-trail";
 import { buildBillet, type BilletRender } from "./draw-billet";
 import { buildFurnaceAndHammer, type FurnaceDrawResult } from "./draw-furnace";
+import { buildDripWheel, type DripWheelRender } from "./draw-drip";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
@@ -58,6 +59,8 @@ export default function SimulatedAnnealingScene() {
     let trail: TrailRender | null = null;
     let furnaceRender: FurnaceDrawResult | null = null;
     let furnaceSig = "";
+    let dripRender: DripWheelRender | null = null;
+    let dripSig = "";
     let redrawSig = "";
     let seen = freshSeen();
     let tStart = START[0].tStart;
@@ -269,6 +272,16 @@ export default function SimulatedAnnealingScene() {
         }
         furnaceRender?.wash.draw(ctx, Infinity);
         furnaceRender?.ink.draw(ctx, Infinity);
+        // The drip wheel turns one notch per strike and shows its falling drop only while the
+        // schedule runs — rebuilt when strikes or the wheel's own choice move (both invalidate).
+        const dsig = `${strikes}|${dripRunning()}`;
+        if (dsig !== dripSig) {
+          dripSig = dsig;
+          dripRender = buildDripWheel(LAYOUT.drip, strikes, dripRunning());
+          dripRender.ink.build();
+        }
+        dripRender?.wash.draw(ctx, Infinity);
+        dripRender?.ink.draw(ctx, Infinity);
         // The scored trail and the billet ride the current strike: both rebuilt whenever tStart
         // or strikes move (both already invalidate), the trail under the billet on the iron.
         const sig = `${tStart}|${strikes}`;
@@ -289,6 +302,11 @@ export default function SimulatedAnnealingScene() {
         engraveText(ctx, "0.1", LAYOUT.furnace[0] + fr * Math.cos((-3 * Math.PI) / 4), LAYOUT.furnace[1] + fr * Math.sin((-3 * Math.PI) / 4), { font: FONTS.roman, size: 12 });
         engraveText(ctx, "1.6", LAYOUT.furnace[0] + fr * Math.cos((3 * Math.PI) / 4), LAYOUT.furnace[1] + fr * Math.sin((3 * Math.PI) / 4), { font: FONTS.roman, size: 12 });
         engraveText(ctx, "Strike hammer", LAYOUT.hammer[0], 384, { font: FONTS.roman, size: 15 });
+        // Plain words over and under the drip wheel: its cooling ratio, then the wheel's state
+        // and the schedule's current heat beneath it.
+        engraveText(ctx, `Cooling drip · r = ${SA_COOLING}`, LAYOUT.drip[0], 210, { font: FONTS.roman, size: 15 });
+        engraveText(ctx, dripRunning() ? "Running" : "Stopped", LAYOUT.drip[0], 396, { font: FONTS.roman, size: 15 });
+        engraveText(ctx, `Heat T = ${trace.temps[strikes].toFixed(2)}`, LAYOUT.drip[0], 416, { font: FONTS.roman, size: 13 });
         // Plain words under the rail's two hollows — the groove reads straight off the section.
         engraveText(ctx, "Shallow hollow", railX(-1.65), 802, { font: FONTS.roman, size: 13 });
         engraveText(ctx, "Deep hollow", railX(1.55), 802, { font: FONTS.roman, size: 13 });
