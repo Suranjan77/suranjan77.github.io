@@ -1,32 +1,158 @@
 "use client";
 
-/* Placeholder while the granary floor is redrawn — p63 replaces this file.
-   It must not import ./checks or ./model: those are being rewritten around it. */
+/**
+ * EntropyScene — the frame, not the pictures: a frozen granary layout, ten x-locked sack
+ * handles wired into two share rows and P61's five seen flags, and the every-arrival step
+ * contract. The sacks, walls, slates and wheel are drawn by the cards after this one.
+ */
 import { useMemo } from "react";
 import { findLesson } from "@/content/curriculum";
-import PlateStage, { type PlateMount } from "@/viz/plate/PlateStage";
+import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
+import { createPoint } from "@/viz/plate/controls/index.js";
+import { BRIM_SLACK, LEVEL_SLACK, MOVED, checkMet, type Seen } from "./checks";
+import { CROPS, FLOOR, entropy, setProbability } from "./model";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+
+/** The frozen layout — world 1920 × 1080. p64–p67 draw against these. */
+const LAYOUT = {
+  border: [70, 44, 1850, 1036],       // the plate's outer frame (corners)
+  head: [960, 100],                   // running head "Bits"
+  floor: [160, 460, 1240, 940],       // granary floor corners (p64)
+  gallery: [200, 120, 1240, 330],     // mezzanine plank gallery (p64)
+  chalk: [1380, 160, 1840, 560],      // three chalk slats on the right wall (p66)
+  wheel: [1500, 760, 80],             // transfer dial centre and radius (p67)
+  captionBox: [1380, 1000, 460, 30],  // [x,y,w,h]; the design anchors it at (1380,1010), right
+} as const;
+
+/** Sack columns and handle bands. The band bottom is exactly FLOOR and the top exactly
+ *  1 − 4·FLOOR — brim and floor both sit on a band end. */
+const XS = [300, 500, 700, 900, 1100] as const;
+const PBAND = [560, 900] as const; // truth handles, inside the floor
+const QBAND = [160, 310] as const; // belief handles, inside the gallery
+
+const shareFromY = (y: number, b: readonly [number, number]) =>
+  FLOOR + ((b[1] - y) / (b[1] - b[0])) * (1 - 5 * FLOOR);
+const pct = (s: number) => { const t = (s * 100).toFixed(1); return t.endsWith(".0") ? t.slice(0, -2) : t; };
+
+/** The two start rows and the handles' init places — printer-verified round trips. */
+const P_START = [0.45, 0.25, 0.2, 0.07, 0.03] as const;
+const Q_START = [0.5, 0.2, 0.15, 0.1, 0.05] as const;
+const P_INIT: readonly (readonly [number, number])[] = [[300, 746.57], [500, 814.91], [700, 832], [900, 876.42], [1100, 890.09]];
+const Q_INIT: readonly (readonly [number, number])[] = [[300, 234.77], [500, 280], [700, 287.54], [900, 295.08], [1100, 302.61]];
+const BRIM_ROW = [1 - 4 * FLOOR, FLOOR, FLOOR, FLOOR, FLOOR]; // step four's given start
+
+const freshSeen = (): Seen => ({ qMoved: false, poured: false, pNudged: false, pLevel: false, pCertain: false });
 
 export default function EntropyScene() {
   const lesson = useMemo(() => findLesson("entropy-cross-entropy-kl"), []);
   const steps = lesson?.steps ?? [];
-  const mount: PlateMount = (host) => {
+  // Pinned: a re-render must not remount the stage — PlateStage keys its mount effect on
+  // the mount's identity, and a remount would lose every sack mid-story.
+  const mount: PlateMount = useMemo(() => (host: PlateHost) => {
     let ink: B.Ink | null = null;
+    let seen = freshSeen();
+    let rowsP: number[] = [...P_START];
+    let rowsQ: number[] = [...Q_START];
+    // auto guards the programmatic writes (the registration feed and every arrival) so
+    // they never raise a seen flag — only the reader's hand counts. p67's wheel pour
+    // writes under this same guard.
+    let auto = true;
+
+    const sack = (i: number, row: "truth" | "belief", band: readonly [number, number], init: readonly [number, number]) =>
+      createPoint(host.sheet, {
+        // x locked to ±1 px around the column: vertical drag only. A zero-width band would
+        // report aria-valuenow "NaN"; this stays a valid 50 and drifts at most 1 px.
+        bounds: [XS[i] - 1, band[0], XS[i] + 1, band[1]],
+        label: `${CROPS[i]}, ${row}`,
+        valueText: (w: readonly [number, number]) => `${CROPS[i]}, ${row}: ${pct(shareFromY(w[1], band))} per cent`,
+        init,
+        draw: false, // p64 draws the sacks — they are the handles' pictures
+      });
+
+    const pHandles = CROPS.map((_, i) => sack(i, "truth", PBAND, P_INIT[i]));
+    const qHandles = CROPS.map((_, i) => sack(i, "belief", QBAND, Q_INIT[i]));
+
+    // Baselines for MOVED: where each sack stood when the step began.
+    let baseP = P_INIT.map((pt) => shareFromY(pt[1], PBAND));
+    let baseQ = Q_INIT.map((pt) => shareFromY(pt[1], QBAND));
+
+    const feed = () => {
+      host.report({
+        met: checkMet({ step: host.step, controls: { p: rowsP, q: rowsQ }, seen }),
+        notes: [],
+      });
+    };
+
+    // The watcher C2's pattern made ordinary: read the share off y, let the other four
+    // sacks flow through setProbability, count the hand. The witnesses read H itself, so
+    // a flag and an engraving can never disagree (P61).
+    const watchTruth = (i: number) => (w: readonly [number, number]) => {
+      const s = shareFromY(w[1], PBAND);
+      if (!auto) {
+        rowsP = setProbability(rowsP, i, s);
+        if (Math.abs(s - baseP[i]) >= MOVED) seen.pNudged = true;
+        const h = entropy(rowsP);
+        if (Math.abs(h - Math.log2(5)) <= LEVEL_SLACK) seen.pLevel = true;
+        if (h <= BRIM_SLACK) seen.pCertain = true;
+      }
+      feed();
+    };
+    const watchBelief = (i: number) => (w: readonly [number, number]) => {
+      const s = shareFromY(w[1], QBAND);
+      if (!auto) {
+        rowsQ = setProbability(rowsQ, i, s);
+        if (Math.abs(s - baseQ[i]) >= MOVED) seen.qMoved = true;
+      }
+      feed();
+    };
+
+    // Tab order is the overlay's DOM order, and the design names it: truth row, then belief.
+    pHandles.forEach((pt, i) => { host.controls.add(pt); pt.onChange(watchTruth(i)); });
+    qHandles.forEach((pt, i) => { host.controls.add(pt); pt.onChange(watchBelief(i)); });
+
+    // Every arrival resets the flags before any write, so an arrival never counts as a
+    // hand. Step zero stands both rows on their starts; step four fills the wheat sack to
+    // the brim — the band's top — and floors the rest, while q keeps whatever the reader
+    // left. Steps one and two keep the reader's state; only the flags reset.
+    host.onStep((step) => {
+      seen = freshSeen();
+      auto = true;
+      if (step === 0) {
+        pHandles.forEach((pt, i) => pt.set(P_INIT[i]));
+        qHandles.forEach((pt, i) => pt.set(Q_INIT[i]));
+        rowsP = [...P_START];
+        rowsQ = [...Q_START];
+      } else if (step === 3) {
+        pHandles[0].set([XS[0], PBAND[0]]);
+        pHandles.slice(1).forEach((pt) => pt.set([pt.value[0], PBAND[1]]));
+        rowsP = [...BRIM_ROW];
+      }
+      baseP = pHandles.map((pt) => shareFromY(pt.value[1], PBAND));
+      baseQ = qHandles.map((pt) => shareFromY(pt.value[1], QBAND));
+      auto = false;
+      feed();
+    });
+
+    // Cut inside the mount: createSheet runs its build before the mount lands, so a scene
+    // that waits for build() draws nothing until an orientation flip.
+    const cut = () => {
+      ink = new B.Ink();
+      borderInk(ink, [...LAYOUT.border]);
+      ink.instant("main");
+      ink.build();
+    };
+    cut();
+    host.captionBox(LAYOUT.captionBox, "right");
     host.ready();
     return {
-      build() {
-        ink = new B.Ink();
-        borderInk(ink, [70, 44, 1850, 1036]);
-        ink.instant("main");
-        ink.build();
-      },
+      build() { cut(); },
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
-        engraveText(ctx, "Bits", 960, 100, { font: FONTS.roman, size: 30, track: 0.14 });
+        engraveText(ctx, "Bits", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
       },
     };
-  };
-  return <PlateStage mount={mount} label="Entropy" steps={steps} />;
+  }, []);
+  return <PlateStage mount={mount} label="Entropy, cross-entropy and KL" steps={steps} />;
 }
