@@ -12,6 +12,7 @@ import { createPoint } from "@/viz/plate/controls/index.js";
 import { BRIM_SLACK, LEVEL_SLACK, MOVED, checkMet, type Seen } from "./checks";
 import { CROPS, FLOOR, entropy, setProbability } from "./model";
 import { BELIEF_SACK, CLOTH, TRUTH_SACK, drawFloor, drawGallery, drawGrain, polyPath, sackBody, sackMouth } from "./draw-granary";
+import { drawWalls } from "./draw-walls";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. p64–p67 draw against these. */
@@ -107,8 +108,29 @@ export default function EntropyScene() {
       gInk.build();
     };
 
+    // The lesson's step, kept live for the picture: walls appear from step three on.
+    let stepNow = 0;
+    // The wall recut: four coursed rubble walls between the columns, keyed on the boolean
+    // gate and the q handles' ys — p moves and two→three navigation skip for free; every
+    // real q move re-courses them (probability.md line 350).
+    let wInk: B.Ink | null = null;
+    let wallKey = "";
+    const recutWalls = () => {
+      const shown = stepNow >= 2;
+      const key = `${shown}|${qHandles.map((pt) => pt.value[1].toFixed(2)).join(",")}`;
+      if (key === wallKey) return;
+      wallKey = key;
+      wInk = new B.Ink();
+      if (shown) {
+        const qShares = qHandles.map((pt) => shareFromY(pt.value[1], QBAND));
+        drawWalls(wInk, XS, qShares);
+      }
+      wInk.build();
+    };
+
     const feed = () => {
       recutGrain(); // the stipple reads the handles' own ys — picture and speech agree
+      recutWalls(); // the walls read the q handles' ys and the step gate
       host.report({
         met: checkMet({ step: host.step, controls: { p: rowsP, q: rowsQ }, seen }),
         notes: [],
@@ -149,6 +171,7 @@ export default function EntropyScene() {
     host.onStep((step) => {
       seen = freshSeen();
       auto = true;
+      stepNow = step; // the picture reads it: walls from step three on (index 2)
       if (step === 0) {
         pHandles.forEach((pt, i) => pt.set(P_INIT[i]));
         qHandles.forEach((pt, i) => pt.set(Q_INIT[i]));
@@ -192,6 +215,7 @@ export default function EntropyScene() {
         wash.draw(ctx, Infinity); // the cloth tints under the ink — multiply
         ink.draw(ctx, Infinity);
         gInk?.draw(ctx, Infinity); // recut with every move — drawn whole, never grown
+        wInk?.draw(ctx, Infinity); // the walls stand over the grain, under the letters
         engraveText(ctx, "Bits", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         for (let i = 0; i < CROPS.length; i++) {
           engraveText(ctx, CROPS[i], XS[i], NAME_Y, { font: FONTS.roman, size: 17, track: 0.12 });
