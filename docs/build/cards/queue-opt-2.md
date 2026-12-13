@@ -24,4 +24,4 @@
 | O53 | qwen | done | `cards/o53-simulated-annealing-drip.md` | SA · water drip wheel |
 | O54 | qwen | done | `cards/o54-simulated-annealing-scale.md` | SA · acceptance scale & tray |
 | O55 | qwen | done | `cards/o55-simulated-annealing-quench.md` | SA · pinned quench card |
-| O56 | qwen | todo | `cards/o56-simulated-annealing-finish.md` | SA · finish |
+| O56 | qwen | done | `cards/o56-simulated-annealing-finish.md` | SA · finish |
