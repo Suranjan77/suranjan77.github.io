@@ -15,6 +15,7 @@ import { createChoice, createDial, createHold } from "@/viz/plate/controls/index
 import { START, checkMet, type Seen } from "./checks";
 import { SA_COOLING, SA_SEED, SA_STEPS, runAnnealingDetailed, type DetailedAnnealingTrace } from "./model";
 import { buildRailInk } from "./draw-rail";
+import { buildBillet, type BilletRender } from "./draw-billet";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
@@ -51,6 +52,8 @@ export default function SimulatedAnnealingScene() {
   const mount: PlateMount = useMemo(() => (host: PlateHost) => {
     let ink: B.Ink | null = null;
     let rail: ReturnType<typeof buildRailInk> | null = null;
+    let billet: BilletRender | null = null;
+    let billetSig = "";
     let seen = freshSeen();
     let tStart = START[0].tStart;
     let strikes = 0;
@@ -250,6 +253,15 @@ export default function SimulatedAnnealingScene() {
         }
         ink.draw(ctx, Infinity);
         rail?.ink.draw(ctx, Infinity);
+        // The billet rides the groove at the current strike, its heat off the schedule's own
+        // temperature: rebuilt whenever tStart or strikes move (both already invalidate).
+        const sig = `${tStart}|${strikes}`;
+        if (sig !== billetSig) {
+          billetSig = sig;
+          billet = buildBillet(trace.xs[strikes], trace.temps[strikes], railX, railY);
+        }
+        billet?.wash.draw(ctx, Infinity);
+        billet?.ink.draw(ctx, Infinity);
         engraveText(ctx, "Slow Cooling", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         // Plain words under the rail's two hollows — the groove reads straight off the section.
         engraveText(ctx, "Shallow hollow", railX(-1.65), 802, { font: FONTS.roman, size: 13 });
