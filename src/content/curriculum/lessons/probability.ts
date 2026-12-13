@@ -325,7 +325,8 @@ export const probabilityLessons: readonly Lesson[] = [
     question: "Which parameters make the data least surprising?",
     summary:
       "Maximum likelihood picks the parameters under which the observed data are most probable. Minimising the negative log-likelihood is the same as minimising cross-entropy to the data.",
-    interaction: "Drag μ and σ against the data and watch per-point log-likelihoods and the NLL surface.",
+    interaction:
+      "Step through four steps. The carriage slides along the rack's rail to set where the sieve hangs; the wheel chooses among five meshes of coarsening wire. Every heap on the floor sends one stem up to the sieve, and the balance at the rack's foot weighs their product in nats. Drag the star on the ploughed loss field to set both at once, or pump the bellows to roll the estimate downhill one gradient step at a time. The lever adds the stray sack — the outlier — to the day's heaps.",
     technique: "webgl",
     prerequisites: ["bayes-rule", "entropy-cross-entropy-kl"],
     status: "live",
@@ -341,24 +342,24 @@ export const probabilityLessons: readonly Lesson[] = [
     ],
     steps: [
       {
-        title: "Each point votes",
-        prompt: "Drag μ along the axis.",
-        observe: "Each stem is the model's density at a data point. The likelihood multiplies them all, so a single point in the tails, with a short stem, drags the product down.",
+        title: "Each heap votes",
+        prompt: "Slide the carriage and watch the stems.",
+        observe: "Every heap sends one stem up to the hanging sieve — its length is that heap's chance under the mesh. Slide the carriage and the stems rise and fall together; the balance weighs their product as a sum of logs, in nats. A heap caught in the sieve's tail gets a stub of a stem, and the whole scale tips down: one bad heap can sink the day.",
       },
       {
         title: "Spread is a trade-off",
-        prompt: "Drag σ in and out.",
-        observe: "Too narrow and outer points become very unlikely; too wide and every point gets a thin share. The best σ balances the two, and it is the data's own standard deviation.",
+        prompt: "Change the mesh in and out.",
+        observe: "A mesh too coarse spreads the sieve thin: nearly every stem shrinks, while only the far tails fatten to cover their distance. A mesh too fine starves the outskirts — the outermost heaps' stems shrink to a hair. The mesh that keeps every stem alive is the data's own spread.",
       },
       {
         title: "A landscape of parameters",
-        prompt: "Drag the point on the map, or press Step downhill.",
-        observe: "Every (μ, σ) has a loss. Gradient steps roll down to the star, the maximum-likelihood estimate. More data makes the valley narrower.",
+        prompt: "Drag the star, or pump the bellows downhill.",
+        observe: "The ploughed field at the lower right is the loss: every setting of carriage and mesh has a cost, furrowed every half nat. Drag the star or pump the bellows and the estimate rolls downhill to the carved star — where the arithmetic puts it. The balance weighs the sum of every stem's log, so on a heavier day each wrong setting costs more nats.",
       },
       {
         title: "Outliers pull",
-        prompt: "Add the outlier at 4.6.",
-        observe: "The mean shifts and σ widens to cover it. Maximum likelihood trusts the model completely, so one bad point can move it a long way.",
+        prompt: "Weigh the day's heaps and the stray sack.",
+        observe: "Call in the stray sack at 4.6 and every stem is re-weighed across twenty-nine heaps. The centre slides toward the sack and the hung mesh steps coarser to cover it: the spread jumps from 0.69 to 0.92, a third wider, and the carved star moves to meet them. Maximum likelihood trusts every heap it is given — one bad heap drags the whole estimate toward itself.",
       },
     ],
     assumptions: [
