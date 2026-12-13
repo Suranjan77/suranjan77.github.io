@@ -1,107 +1,209 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useField, useFieldForm } from "@/features/field/FieldProvider";
-import { viewFor, type StageView } from "@/features/field/optics/stage";
-import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
-import { ActionButton, Slider } from "@/viz/kit/controls";
-import { PsoLightForm, type PsoLightState } from "./form";
-import { runPso } from "./model";
+/**
+ * ParticleSwarmScene — the frame, not the pictures: a frozen dusk-fields layout over the
+ * 1920 × 1080 sheet, the design's four controls wired into one state seen three ways
+ * (momentum lever = w on its rail, call horn = c₂ on its dial, flight path = the flock's
+ * sixty flights, bird loupe = which bird to inspect), the every-arrival START contract,
+ * and the settled poll. The fields, birds, flags, lantern, ledger and controls' pictures
+ * are drawn by the cards after this one. Never reads host.pull — its own path handles
+ * carry the reader's hand.
+ */
+import { useMemo } from "react";
+import { findLesson } from "@/content/curriculum";
+import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
+import { createChoice, createDial, createPathHandle } from "@/viz/plate/controls/index.js";
+import { FLAG_RADIUS, START, checkMet, type Seen } from "./checks";
+import { PSO_C1, PSO_COUNT, PSO_FLIGHTS, PSO_SEED, tracePso } from "./model";
+import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+
+/** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
+ *  figure needs more). */
+export const LAYOUT = {
+  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
+  head: [960, 86] as readonly [number, number],
+  fields: [140, 120, 1420, 980] as readonly [number, number, number, number],
+  speedRule: [140, 102, 540, 114] as readonly [number, number, number, number],
+  steeple: [1600, 200] as readonly [number, number],
+  lever: [1510, 420, 1510, 620] as readonly [number, number, number, number], // y 620 = 0.2, y 420 = 1.2
+  horn: [1680, 520, 64] as readonly [number, number, number],                 // dial centre & radius
+  c1Tablet: [1580, 640, 1740, 678] as readonly [number, number, number, number],
+  ledger: [1500, 700, 1820, 960] as readonly [number, number, number, number],
+  flightTrack: [140, 1002, 920, 1002] as readonly [number, number, number, number],
+  captionBox: [960, 992, 500, 32] as readonly [number, number, number, number],
+  legend: [1500, 968, 320, 56] as readonly [number, number, number, number],
+} as const;
+
+/** The model space is x ∈ [−2.5, 2.5], y ∈ [−2.1, 2.1] (y-up); the field band on the sheet
+ *  is [140, 120]–[1420, 980] (y-down), so fieldY flips the sign of the climb. */
+export const fieldX = (x: number): number => 140 + ((x + 2.5) / 5.0) * 1280;
+export const fieldY = (y: number): number => 980 - ((y + 2.1) / 4.2) * 860;
+
+const freshSeen = (): Seen => ({ flown: false, tuned: false });
 
 export default function ParticleSwarmScene() {
-  const [steps, setSteps] = useState(12);
-  const [inertia, setInertia] = useState(0.72);
-  const [social, setSocial] = useState(1.4);
-  const [seed, setSeed] = useState(1);
-  const [playing, setPlaying] = useState(false);
-  const [stageRect, setStageRect] = useState<DOMRect | null>(null);
-  const stageElRef = useRef<HTMLDivElement | null>(null);
+  const lesson = useMemo(() => findLesson("particle-swarm"), []);
+  const steps = lesson?.steps ?? [];
+  // Pinned: a re-render must not remount the stage — PlateStage keys its mount effect on
+  // the mount's identity, and a remount would lose the reader's place mid-story.
+  const mount: PlateMount = useMemo(() => (host: PlateHost) => {
+    let ink: B.Ink | null = null;
+    let seen = freshSeen();
+    let ctrl = { w: START[0].w, c2: START[0].c2 };
+    // auto guards the programmatic writes (the registration feed and every arrival) so they
+    // never raise a seen flag — only the reader's hand counts.
+    let auto = true;
+    let settled = true;
 
-  const view = useMemo<StageView | null>(
-    () => (stageRect ? viewFor(stageRect.left, stageRect.top, stageRect.width, stageRect.height, 3.2, 2.5) : null),
-    [stageRect],
-  );
-  const viewRef = useRef<StageView | null>(null);
-  viewRef.current = view;
+    // The trace of the whole flight: only w and c₂ change it, so it is cached and recomputed
+    // when either moves; flight merely indexes into its frames.
+    let trace = tracePso(PSO_COUNT, PSO_FLIGHTS, ctrl.w, PSO_C1, ctrl.c2, PSO_SEED);
 
-  const stateRef = useRef<PsoLightState>({ steps, inertia, social, seed });
-  stateRef.current = { steps, inertia, social, seed };
+    const lever = createPathHandle(host.sheet, {
+      path: (p: number) => [LAYOUT.lever[0], 620 - p * 200],
+      label: "momentum lever",
+      valueText: (p: number) => `momentum ${(0.2 + p * 1.0).toFixed(2)}`,
+      init: (START[0].w - 0.2) / 1.0,
+      play: false,
+      draw: false, // the lever is drawn by the frame cards
+    });
+    const horn = createDial(host.sheet, {
+      centre: [LAYOUT.horn[0], LAYOUT.horn[1]],
+      radius: LAYOUT.horn[2],
+      min: 0.5,
+      max: 2.8,
+      from: (-3 * Math.PI) / 4,
+      to: (3 * Math.PI) / 4,
+      label: "call horn",
+      valueText: (v: number) => `call horn ${v.toFixed(1)}`,
+      init: START[0].c2,
+      draw: false, // the horn is drawn by the frame cards
+    });
+    const flights = createPathHandle(host.sheet, {
+      path: (p: number) => [140 + p * 780, 1002],
+      label: "flight progress",
+      valueText: (p: number) => `flight ${Math.round(p * PSO_FLIGHTS)} of ${PSO_FLIGHTS}`,
+      init: START[0].flight / PSO_FLIGHTS,
+      play: true,
+      draw: true, // the flight path carries its own surveyor's mark for now
+    });
+    const loupe = createChoice(host.sheet, {
+      label: "inspect bird",
+      options: [
+        { id: "none", label: "all birds", at: [1456, 150] },
+        ...Array.from({ length: PSO_COUNT }, (_, idx) => ({
+          id: `bird-${idx}`,
+          label: `bird ${idx + 1}`,
+          at: [fieldX(0), fieldY(0)] as readonly [number, number],
+        })),
+      ],
+      init: "none",
+      draw: false, // the loupe ring is drawn by the birds card
+    });
 
-  const field = useField();
-  const form = useMemo(
-    () => (field ? new PsoLightForm(field.capacity, () => viewRef.current, stateRef.current) : null),
-    [field],
-  );
-  useLayoutEffect(() => {
-    if (form) form.state = { steps, inertia, social, seed };
-  }, [form, steps, inertia, social, seed]);
-  useFieldForm(form, stageElRef);
+    const flightOf = () => Math.max(0, Math.min(PSO_FLIGHTS, Math.round(flights.value * PSO_FLIGHTS)));
 
-  useEffect(() => {
-    if (!playing) return;
-    const id = window.setInterval(() => {
-      setSteps((s) => {
-        if (s >= 45) { setPlaying(false); return 45; }
-        return s + 1;
-      });
-    }, 100);
-    return () => window.clearInterval(id);
-  }, [playing]);
-
-  const measure = useCallback(() => {
-    const el = stageElRef.current;
-    if (el) setStageRect(el.getBoundingClientRect());
-  }, []);
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro && stageElRef.current) ro.observe(stageElRef.current);
-    return () => {
-      window.removeEventListener("resize", measure);
-      ro?.disconnect();
+    const describeNow = () => {
+      const state = trace.frames[flightOf()];
+      const gathered = state.particles.filter(
+        (p) => Math.hypot(p.px - state.gx, p.py - state.gy) <= FLAG_RADIUS,
+      ).length;
+      host.describe(
+        `flight ${flightOf()}: momentum ${ctrl.w.toFixed(2)}, horn ${ctrl.c2.toFixed(1)} — ` +
+        `lantern at depth ${state.gLoss.toFixed(2)}, ${gathered} birds within a wingspan of it`,
+      );
     };
-  }, [measure]);
 
-  const swarm = useMemo(() => runPso(24, steps, inertia, 1.2, social, seed), [steps, inertia, social, seed]);
+    const feed = () => {
+      host.report({
+        met: checkMet({ step: host.step, controls: { w: ctrl.w, c2: ctrl.c2, flight: flightOf() }, settled, seen }),
+        notes: [],
+      });
+      describeNow();
+    };
 
-  return (
-    <HudSceneLayout
-      stage={
-        <div ref={stageElRef} className="relative h-full w-full select-none">
-          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-hairline/70 bg-paper/55 px-4 py-1.5 backdrop-blur-md">
-            <span className="font-display text-xs italic text-ink/90">
-              {`Step ${steps}  ·  swarm global best loss = ${swarm.gLoss.toFixed(3)}  ·  w = ${inertia.toFixed(2)}, c₂ = ${social.toFixed(1)}`}
-            </span>
-          </div>
-          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-paper/45 px-3 py-1 font-mono text-[10px] tracking-wider uppercase text-ink-soft/75 backdrop-blur-sm">
-            White beacon: g_best · Dashed tethers: personal bests p_best · Arrows: comet velocities
-          </div>
-        </div>
+    // The watchers: read the hand's value off the control, write the shared state, recount the
+    // trace when a pull changes, and feed. Only the reader's hand raises a seen flag.
+    const watchLever = (p: number) => {
+      if (!auto) {
+        ctrl.w = 0.2 + p * 1.0;
+        seen.tuned = true;
+        trace = tracePso(PSO_COUNT, PSO_FLIGHTS, ctrl.w, PSO_C1, ctrl.c2, PSO_SEED);
       }
-      controls={
-        <div className="flex flex-wrap items-center gap-3">
-          <ActionButton
-            variant="primary"
-            onClick={() => {
-              if (steps >= 45) setSteps(0);
-              setPlaying((p) => !p);
-            }}
-          >
-            {playing ? "Pause" : "Fly"}
-          </ActionButton>
-          <div className="w-32">
-            <Slider label="Step" value={steps} min={0} max={45} step={1} onChange={setSteps} format={(v) => String(Math.round(v))} />
-          </div>
-          <div className="w-32">
-            <Slider label="Inertia w" value={inertia} min={0.2} max={0.95} step={0.02} onChange={setInertia} />
-          </div>
-          <div className="w-32">
-            <Slider label="Social c₂" value={social} min={0.2} max={2.8} step={0.1} onChange={setSocial} />
-          </div>
-          <ActionButton onClick={() => setSeed((s) => s + 1)}>New flock</ActionButton>
-        </div>
+      feed();
+    };
+    const watchHorn = (v: number) => {
+      if (!auto) {
+        ctrl.c2 = v;
+        seen.tuned = true;
+        trace = tracePso(PSO_COUNT, PSO_FLIGHTS, ctrl.w, PSO_C1, ctrl.c2, PSO_SEED);
       }
-    />
-  );
+      feed();
+    };
+    const watchFlights = () => {
+      if (!auto) seen.flown = true;
+      feed();
+    };
+    // The loupe carries no state of its own here: choice.select already invalidates on every
+    // pick, and the birds card (O35) reads loupe.value directly when it draws the ring.
+    const watchLoupe = () => { host.sheet.invalidate(); };
+
+    // Tab order is the overlay's DOM order, and the design names it: lever → horn → flights → loupe.
+    host.controls.add(lever); lever.onChange(watchLever);
+    host.controls.add(horn); horn.onChange(watchHorn);
+    host.controls.add(flights); flights.onChange(watchFlights);
+    host.controls.add(loupe); loupe.onChange(watchLoupe);
+
+    // Every arrival resets the flags before any write, so an arrival never counts as a hand,
+    // and writes START into every view of the state: the lever mid-rail, the horn at its
+    // detent, the flight path back to zero. A deep link to any step lands on the design's numbers.
+    host.onStep((step) => {
+      const start = START[step] ?? START[0];
+      seen = freshSeen();
+      auto = true;
+      ctrl = { w: start.w, c2: start.c2 };
+      trace = tracePso(PSO_COUNT, PSO_FLIGHTS, ctrl.w, PSO_C1, ctrl.c2, PSO_SEED);
+      lever.set((start.w - 0.2) / 1.0, true);
+      horn.set(start.c2, true);
+      flights.set(start.flight / PSO_FLIGHTS, true);
+      loupe.set("none");
+      auto = false;
+      feed();
+    });
+
+    // Settled: no hand is on a control and every spring sits on its target. Springs snap
+    // silently below 1e-4 with no emit, so the poll reads value and target directly each
+    // frame; returning false keeps the poll itself from holding the loop awake — every state
+    // change invalidates, which wakes the loop anyway.
+    const atRest = (h: { value: number; target: number; dragging: boolean }) =>
+      !h.dragging && Math.abs(h.value - h.target) < 1e-9;
+    host.sheet.onFrame(() => {
+      const s = atRest(lever) && atRest(horn) && atRest(flights);
+      if (s !== settled) { settled = s; feed(); }
+      return false;
+    });
+
+    // Cut inside the mount: createSheet runs its build before the mount lands, so a scene
+    // that waits for build() draws nothing until an orientation flip.
+    const cut = () => {
+      ink = new B.Ink();
+      borderInk(ink, [...LAYOUT.border]);
+      ink.instant("main");
+      ink.build();
+    };
+    cut();
+    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
+    host.ready();
+    return {
+      build() { cut(); },
+      draw(ctx: CanvasRenderingContext2D) {
+        if (!ink) return false;
+        ink.draw(ctx, Infinity);
+        engraveText(ctx, "The Flock", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        return false;
+      },
+    };
+  }, []);
+  return <PlateStage mount={mount} label="Particle swarm optimisation" steps={steps} />;
 }
