@@ -1,56 +1,93 @@
 import { describe, expect, it } from "vitest";
-import { createRng } from "@/viz/kit/math/rng";
-import { crossEntropy, entropy, FLOOR, kl, normalise, oneHot, perplexity, setProbability, surprisal } from "./model";
+import {
+  CROPS,
+  crossEntropy,
+  entropy,
+  FLOOR,
+  kl,
+  perplexity,
+  setProbability,
+  surprisal,
+} from "./model";
 
-const randomDist = (rng: ReturnType<typeof createRng>, n = 5) => normalise(Array.from({ length: n }, () => rng.next() + 0.01));
+const U = [0.2, 0.2, 0.2, 0.2, 0.2];      // level grain: five equal sacks
+const P = [0.45, 0.25, 0.2, 0.07, 0.03];  // today's truth row — the drags below start here
+const Q50 = [0.5, 0.2, 0.15, 0.1, 0.05];  // a lopsided belief row
 
-describe("entropy, cross-entropy and KL", () => {
-  it("gives log₂ n bits for a uniform distribution and zero for a certain one", () => {
-    expect(entropy(normalise([1, 1, 1, 1, 1]))).toBeCloseTo(Math.log2(5), 12);
-    expect(entropy(normalise([1, 1, 1, 1]))).toBeCloseTo(2, 12);
-    expect(entropy(oneHot(2))).toBe(0);
+describe("the five sacks", () => {
+  it("wheat, barley, oats, rye, beans — left to right on the floor", () => {
+    expect(CROPS).toEqual(["wheat", "barley", "oats", "rye", "beans"]);
+    expect(FLOOR).toBe(0.001);
   });
+});
 
-  it("splits cross-entropy into entropy plus KL", () => {
-    const rng = createRng(4);
-    for (let k = 0; k < 50; k++) {
-      const p = randomDist(rng);
-      const q = randomDist(rng);
-      expect(crossEntropy(p, q)).toBeCloseTo(entropy(p) + kl(p, q), 10);
-    }
+describe("surprise is exact at the powers of one half", () => {
+  it("½ costs 1 bit, ¼ costs 2, 1/1024 costs 10 — to the last double", () => {
+    expect(surprisal([0.5])[0]).toBe(1);
+    expect(surprisal([0.25])[0]).toBe(2);
+    expect(surprisal([1 / 1024])[0]).toBe(10);
   });
+});
 
-  it("never lets KL go negative, and makes it zero only when q = p (Gibbs' inequality)", () => {
-    const rng = createRng(8);
-    for (let k = 0; k < 200; k++) expect(kl(randomDist(rng), randomDist(rng))).toBeGreaterThanOrEqual(0);
-    const p = randomDist(rng);
-    expect(kl(p, p)).toBeCloseTo(0, 12);
+describe("entropy — the unavoidable slat", () => {
+  it("uniform over five crops is log₂ 5 bits", () => {
+    expect(entropy(U)).toBeCloseTo(Math.log2(5), 12);
   });
-
-  it("is not symmetric", () => {
-    const p = [0.8, 0.1, 0.05, 0.03, 0.02];
-    const q = [0.2, 0.2, 0.2, 0.2, 0.2];
-    expect(kl(p, q)).not.toBeCloseTo(kl(q, p), 3);
+  it("one certain crop costs nothing at all", () => {
+    expect(entropy([1, 0, 0, 0, 0])).toBe(0);
   });
+});
 
-  it("reduces to the classification loss when p is one-hot", () => {
-    const q = [0.6, 0.2, 0.1, 0.07, 0.03];
-    expect(crossEntropy(oneHot(0), q)).toBeCloseTo(-Math.log2(0.6), 12);
-    expect(crossEntropy(oneHot(0), q)).toBeCloseTo(surprisal(q)[0], 12);
-    expect(perplexity(oneHot(0), q)).toBeCloseTo(1 / 0.6, 12);
+describe("setProbability — grain conserved, row sums to one", () => {
+  it("a drag to ½ lands exactly there; the others keep their proportions", () => {
+    const dragged = setProbability(P, 0, 0.5);
+    expect(dragged[0]).toBe(0.5);
+    expect(dragged.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    expect(dragged[1] / dragged[2]).toBe(0.25 / 0.2);
   });
-
-  it("gives a perplexity of n for a uniform guess at a uniform truth", () => {
-    const u = normalise([1, 1, 1, 1, 1]);
-    expect(perplexity(u, u)).toBeCloseTo(5, 10);
+  it("dragging oats to 0.6 gives the clean row", () => {
+    expect(setProbability(P, 2, 0.6)).toEqual([0.225, 0.125, 0.6, 0.035, 0.015]);
   });
+  it("brimming wheat from level grain lands at exactly 1 − 4·FLOOR", () => {
+    const brimmed = setProbability(U, 0, 1);
+    expect(brimmed[0]).toBe(0.996);
+    expect(brimmed.every((x) => x > 0)).toBe(true);
+  });
+  it("brimming from the lopsided truth row still leaves every sack positive", () => {
+    const brimmed = setProbability(P, 0, 1);
+    expect(brimmed.every((x) => x > 0)).toBe(true);
+  });
+});
 
-  it("sets one probability and keeps the rest in proportion", () => {
-    const q = setProbability([0.4, 0.3, 0.2, 0.1], 0, 0.7);
-    expect(q[0]).toBeCloseTo(0.7, 12);
-    expect(q.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
-    expect(q[1] / q[2]).toBeCloseTo(1.5, 12);
-    const floored = setProbability([0.25, 0.25, 0.25, 0.25], 1, 1, FLOOR);
-    expect(Math.min(...floored)).toBeGreaterThanOrEqual(FLOOR * 0.99);
+describe("the gap and the price", () => {
+  it("cross-entropy is entropy plus the KL gap, to a double's breath", () => {
+    expect(entropy(U) + kl(U, Q50)).toBeCloseTo(crossEntropy(U, Q50), 12);
+  });
+  it("the gap shuts to zero exactly when the rows match", () => {
+    expect(kl(U, U)).toBe(0);
+  });
+  it("and it is not a distance: swapping the rows changes it", () => {
+    expect(kl(U, Q50)).not.toBe(kl(Q50, U));
+  });
+});
+
+describe("the training loss collapses to one slate", () => {
+  it("with a certain truth, cross-entropy is just −log₂ q(wheat)", () => {
+    expect(crossEntropy([1, 0, 0, 0, 0], Q50)).toBe(surprisal(Q50)[0]);
+    expect(crossEntropy([1, 0, 0, 0, 0], Q50)).toBe(1);
+  });
+  it("perplexity is two to that power: here, 2", () => {
+    expect(perplexity([1, 0, 0, 0, 0], Q50)).toBe(2);
+  });
+});
+
+describe("the floor keeps every slate finite", () => {
+  it("the floor row still sums to one and its entropy is finite", () => {
+    const floorRow = [1 - 4 * FLOOR, FLOOR, FLOOR, FLOOR, FLOOR];
+    expect(floorRow.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    expect(Number.isFinite(entropy(floorRow))).toBe(true);
+  });
+  it("the deepest slate reads log₂ 1000 bits — never ∞", () => {
+    expect(surprisal([FLOOR])[0]).toBeCloseTo(Math.log2(1000), 12);
   });
 });

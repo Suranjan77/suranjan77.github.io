@@ -1,21 +1,17 @@
-/** Outcomes: the next word after “the cat sat on the …”. */
-export const outcomes = ["mat", "sofa", "floor", "roof", "moon"] as const;
+/** The five sacks on the granary floor, left to right (design line 305). */
+export const CROPS = ["wheat", "barley", "oats", "rye", "beans"] as const;
 
-/** The smallest probability the model may give anything (log 0 is infinite). */
+/** The smallest share a drag may leave a sack (log 0 is infinite). */
 export const FLOOR = 0.001;
 
 const log2 = (x: number) => Math.log(x) / Math.LN2;
 
-export function normalise(weights: readonly number[]): number[] {
-  const total = weights.reduce((a, b) => a + b, 0);
-  return total > 0 ? weights.map((w) => w / total) : weights.map(() => 1 / weights.length);
-}
-
 /**
- * Sets outcome i to `value` and rescales the others so everything still sums
- * to one, keeping their proportions.
+ * Sets sack i to `value` and rescales the others so everything still sums
+ * to one, keeping their proportions. With floor = FLOOR a drag can never
+ * produce an exact zero — every slate's reading stays finite.
  */
-export function setProbability(dist: readonly number[], i: number, value: number, floor = 0): number[] {
+export function setProbability(dist: readonly number[], i: number, value: number, floor = FLOOR): number[] {
   const v = Math.max(floor, Math.min(1 - floor * (dist.length - 1), value));
   const rest = dist.reduce((acc, x, j) => (j === i ? acc : acc + x), 0);
   return dist.map((x, j) => {
@@ -25,25 +21,23 @@ export function setProbability(dist: readonly number[], i: number, value: number
   }).map((x, _j, arr) => x / arr.reduce((a, b) => a + b, 0));
 }
 
-/** −log₂ q: how surprised a model with belief q is to see each outcome, in bits. */
+/** −log₂ q: what a wrong guess costs each mezzanine sack, in bits. */
 export const surprisal = (q: readonly number[]) => q.map((x) => -log2(x));
 
-/** H(p) = −Σ p log₂ p, in bits. */
+/** H(p) = −Σ p log₂ p, in bits — the unavoidable slat's number. */
 export function entropy(p: readonly number[]): number {
   return p.reduce((acc, x) => (x > 0 ? acc - x * log2(x) : acc), 0);
 }
 
-/** H(p, q) = −Σ p log₂ q: average surprise when reality is p but you expect q. */
+/** H(p, q) = −Σ p log₂ q: average surprise when reality is p but you expect q — the paid slat. */
 export function crossEntropy(p: readonly number[], q: readonly number[]): number {
   return p.reduce((acc, x, i) => (x > 0 ? acc - x * log2(q[i]) : acc), 0);
 }
 
-/** KL(p ‖ q) = Σ p log₂(p / q) = H(p, q) − H(p) ≥ 0. */
+/** KL(p ‖ q) = Σ p log₂(p / q) = H(p, q) − H(p) ≥ 0 — the gap slat. */
 export function kl(p: readonly number[], q: readonly number[]): number {
   return p.reduce((acc, x, i) => (x > 0 ? acc + x * log2(x / q[i]) : acc), 0);
 }
 
 /** 2^H(p, q): the effective number of equally likely choices the model is torn between. */
 export const perplexity = (p: readonly number[], q: readonly number[]) => Math.pow(2, crossEntropy(p, q));
-
-export const oneHot = (i: number, n = outcomes.length) => Array.from({ length: n }, (_, j) => (j === i ? 1 : 0));
