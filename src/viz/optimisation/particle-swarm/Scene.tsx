@@ -15,6 +15,7 @@ import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateSt
 import { createChoice, createDial, createPathHandle } from "@/viz/plate/controls/index.js";
 import { FLAG_RADIUS, START, checkMet, type Seen } from "./checks";
 import { PSO_C1, PSO_COUNT, PSO_FLIGHTS, PSO_SEED, tracePso } from "./model";
+import { buildFields, type FieldsRender } from "./draw-fields";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
@@ -184,12 +185,16 @@ export default function ParticleSwarmScene() {
     });
 
     // Cut inside the mount: createSheet runs its build before the mount lands, so a scene
-    // that waits for build() draws nothing until an orientation flip.
+    // that waits for build() draws nothing until an orientation flip. The hedged fields are
+    // static across flights and control moves — cut once with the border, never per frame.
+    let fields: FieldsRender | null = null;
     const cut = () => {
       ink = new B.Ink();
       borderInk(ink, [...LAYOUT.border]);
       ink.instant("main");
       ink.build();
+      fields = buildFields({ rect: LAYOUT.fields });
+      fields.ink.build();
     };
     cut();
     host.captionBox(LAYOUT.captionBox, "left");
@@ -200,6 +205,8 @@ export default function ParticleSwarmScene() {
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
+        fields?.wash.draw(ctx, Infinity); // the warm stain sits under the grain hachure
+        fields?.ink.draw(ctx, Infinity);  // hedged fields, dividers and contour hachure
         engraveText(ctx, "The Flock", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
       },
