@@ -271,7 +271,7 @@ export const probabilityLessons: readonly Lesson[] = [
     question: "How many bits does a wrong belief cost you?",
     summary:
       "Entropy measures the surprise of a distribution; cross-entropy measures the surprise when you code with the wrong one; the gap between them is the KL divergence.",
-    interaction: "Drag the bars of p and q and watch H(p), H(p, q) and the KL gap in bits.",
+    interaction: "Drag the grain sacks — truth on the floor, belief on the mezzanine — and watch the chalk slats price a wrong guess in bits.",
     technique: "webgl",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
@@ -288,23 +288,23 @@ export const probabilityLessons: readonly Lesson[] = [
     steps: [
       {
         title: "Surprise is measured in bits",
-        prompt: "Drag the model's bars and read −log₂ q under each word.",
-        observe: "An outcome the model gave probability ½ costs one bit of surprise, ¼ costs two, 1/1024 costs ten. Confident wrong guesses are expensive.",
+        prompt: "Drag the belief sacks on the mezzanine and read what a wrong guess costs under each one.",
+        observe: "A sack you priced at ½ costs one bit of surprise, at ¼ two bits, at 1/1024 ten. Confident wrong guesses are expensive.",
       },
       {
         title: "Entropy is the unavoidable part",
-        prompt: "Drag the truth p towards uniform, then towards one word.",
-        observe: "H(p) is the average surprise of the best possible model. Uniform over five words gives log₂ 5 ≈ 2.32 bits; a certain outcome gives zero.",
+        prompt: "Drag the truth sacks toward level grain, then toward one crop brim-full.",
+        observe: "The unavoidable slat reads log₂ 5 ≈ 2.32 bits for level grain across five crops, and zero for one certain crop — the floor keeps even that reading finite.",
       },
       {
         title: "KL is the price of being wrong",
-        prompt: "Press Copy p into q, then nudge q away.",
-        observe: "Cross-entropy is entropy plus the KL gap, and the gap is zero only when q = p. Swap roles and KL changes: it is not a distance.",
+        prompt: "Turn the transfer wheel to pour the truth into the belief, then nudge one sack away.",
+        observe: "The gap slat shuts to zero only when the two rows match — then it reopens on a nudge. Nudge the truth while the belief follows nothing and the gap changes anyway: it is not a distance.",
       },
       {
         title: "This is the training loss",
-        prompt: "Set p to one-hot on “mat”.",
-        observe: "When the truth is a single observed word, cross-entropy is just −log₂ q(mat): the loss a language model minimises for every token. Perplexity is 2 to that power.",
+        prompt: "Fill the wheat sack to the brim so the truth is one crop.",
+        observe: "With the truth certain, cross-entropy is just the slate under that crop's sack — the loss a language model minimises for every token. Perplexity is 2 to that power.",
       },
     ],
     assumptions: [
