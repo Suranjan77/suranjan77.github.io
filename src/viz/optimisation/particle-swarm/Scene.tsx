@@ -20,6 +20,7 @@ import { buildBirdsInk } from "./draw-birds";
 import { buildFlagsInk } from "./draw-flags";
 import { buildSteeple, type SteepleRender } from "./draw-steeple";
 import { buildControlsInk, type ControlsDrawResult } from "./draw-controls";
+import { buildLedgerInk } from "./draw-ledger";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
@@ -116,6 +117,7 @@ export default function ParticleSwarmScene() {
     let bInk: B.Ink | null = null;
     let sRender: SteepleRender | null = null;
     let cRender: ControlsDrawResult | null = null;
+    let lInk: B.Ink | null = null;
     let controlsKey = "";
     let birdsKey = "";
     const recutFlock = () => {
@@ -131,6 +133,10 @@ export default function ParticleSwarmScene() {
       fInk.build();
       bInk = buildBirdsInk(frame.particles, fieldX, fieldY, LAYOUT.speedRule, active);
       bInk.build();
+      // The sweep ledger's rows darken as the flight advances; rebuilt whenever the frame or
+      // the pulls change (trace.history depends on both).
+      lInk = buildLedgerInk(trace.history, flight, LAYOUT.ledger);
+      lInk.build();
       // The lantern aims at the flock's best find; the bell rings only on record flights.
       sRender = buildSteeple({
         steepleAt: LAYOUT.steeple,
@@ -264,6 +270,15 @@ export default function ParticleSwarmScene() {
         bInk?.draw(ctx, Infinity);        // the twenty-four birds ride over the fields
         sRender?.ink.draw(ctx, Infinity); // …and the steeple stands clear over the flock
         cRender?.ink.draw(ctx, Infinity); // lever slot, horn dial and the fixed c₁ tablet
+        lInk?.draw(ctx, Infinity);        // the sweep ledger rows at the ledger's corner
+        engraveText(ctx, "Sweep ledger", (LAYOUT.ledger[0] + LAYOUT.ledger[2]) / 2, LAYOUT.ledger[1] - 10, { font: FONTS.roman, size: 14 });
+        engraveText(
+          ctx,
+          `Flight ${flightOf()} · best depth ${trace.history[flightOf()].toFixed(3)}`,
+          (LAYOUT.ledger[0] + LAYOUT.ledger[2]) / 2,
+          LAYOUT.ledger[3] + 16,
+          { font: FONTS.roman, size: 11 },
+        );
         engraveText(ctx, "Momentum w", LAYOUT.lever[0], 402, { font: FONTS.roman, size: 12 });
         engraveText(ctx, "1.2", 1546, 424, { font: FONTS.roman, size: 10 });
         engraveText(ctx, "0.2", 1546, 626, { font: FONTS.roman, size: 10 });
