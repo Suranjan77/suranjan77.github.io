@@ -19,6 +19,7 @@ import { buildTrailInk, type TrailRender } from "./draw-trail";
 import { buildBillet, type BilletRender } from "./draw-billet";
 import { buildFurnaceAndHammer, type FurnaceDrawResult } from "./draw-furnace";
 import { buildDripWheel, type DripWheelRender } from "./draw-drip";
+import { buildAcceptanceScale, type ScaleDrawResult } from "./draw-scale";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
@@ -61,6 +62,8 @@ export default function SimulatedAnnealingScene() {
     let furnaceSig = "";
     let dripRender: DripWheelRender | null = null;
     let dripSig = "";
+    let scaleRender: ScaleDrawResult | null = null;
+    let scaleRefused = 0;
     let redrawSig = "";
     let seen = freshSeen();
     let tStart = START[0].tStart;
@@ -109,6 +112,9 @@ export default function SimulatedAnnealingScene() {
     });
 
     const dripRunning = () => drip.value === "running";
+
+    // Refused climbs so far — the tray's chips and the readout under the scale share this count.
+    const refusedCount = () => trace.proposals.slice(0, strikes).filter((p) => !p.accepted).length;
 
     // The time accumulated toward the next strike while the wheel runs.
     let acc = 0;
@@ -282,6 +288,8 @@ export default function SimulatedAnnealingScene() {
         }
         dripRender?.wash.draw(ctx, Infinity);
         dripRender?.ink.draw(ctx, Infinity);
+        scaleRender?.wash.draw(ctx, Infinity);
+        scaleRender?.ink.draw(ctx, Infinity);
         // The scored trail and the billet ride the current strike: both rebuilt whenever tStart
         // or strikes move (both already invalidate), the trail under the billet on the iron.
         const sig = `${tStart}|${strikes}`;
@@ -290,6 +298,12 @@ export default function SimulatedAnnealingScene() {
           trail = buildTrailInk(trace.proposals, strikes, railX, railY);
           trail.ink.build();
           billet = buildBillet(trace.xs[strikes], trace.temps[strikes], railX, railY);
+          // The scale shows the latest proposal's exact Metropolis probability — at strike 0
+          // there is none yet — and the tray collects every refused climb so far.
+          const last = strikes > 0 ? trace.proposals[strikes - 1] : null;
+          scaleRefused = refusedCount();
+          scaleRender = buildAcceptanceScale(LAYOUT.scale, LAYOUT.chipsTray, last?.dE ?? null, trace.temps[strikes], scaleRefused);
+          scaleRender.ink.build();
         }
         trail?.ink.draw(ctx, Infinity);
         billet?.wash.draw(ctx, Infinity);
@@ -307,6 +321,10 @@ export default function SimulatedAnnealingScene() {
         engraveText(ctx, `Cooling drip · r = ${SA_COOLING}`, LAYOUT.drip[0], 210, { font: FONTS.roman, size: 15 });
         engraveText(ctx, dripRunning() ? "Running" : "Stopped", LAYOUT.drip[0], 396, { font: FONTS.roman, size: 15 });
         engraveText(ctx, `Heat T = ${trace.temps[strikes].toFixed(2)}`, LAYOUT.drip[0], 416, { font: FONTS.roman, size: 13 });
+        // Plain words for the scale and its tray: the name above, the latest probability and the
+        // refusal count below.
+        engraveText(ctx, "Acceptance scale", LAYOUT.scale[0], 126, { font: FONTS.roman, size: 15 });
+        engraveText(ctx, `P = ${(scaleRender?.prob ?? 0).toFixed(2)} · ${scaleRefused} refused`, (LAYOUT.chipsTray[0] + LAYOUT.chipsTray[2]) / 2, 432, { font: FONTS.roman, size: 13 });
         // Plain words under the rail's two hollows — the groove reads straight off the section.
         engraveText(ctx, "Shallow hollow", railX(-1.65), 802, { font: FONTS.roman, size: 13 });
         engraveText(ctx, "Deep hollow", railX(1.55), 802, { font: FONTS.roman, size: 13 });
