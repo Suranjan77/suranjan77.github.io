@@ -16,6 +16,7 @@ import { createChoice, createDial, createPathHandle } from "@/viz/plate/controls
 import { FLAG_RADIUS, START, checkMet, type Seen } from "./checks";
 import { PSO_C1, PSO_COUNT, PSO_FLIGHTS, PSO_SEED, tracePso } from "./model";
 import { buildFields, type FieldsRender } from "./draw-fields";
+import { buildBirdsInk } from "./draw-birds";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
@@ -104,6 +105,23 @@ export default function ParticleSwarmScene() {
 
     const flightOf = () => Math.max(0, Math.min(PSO_FLIGHTS, Math.round(flights.value * PSO_FLIGHTS)));
 
+    // The birds' picture — keyed on the flight index and the two pulls (rounded to what the
+    // controls can actually express) and the loupe's pick: a rebuild happens only when the
+    // drawing would change, never per spring frame at rest.
+    let bInk: B.Ink | null = null;
+    let birdsKey = "";
+    const recutBirds = () => {
+      const flight = flightOf();
+      const key = `${flight}|${Math.round(ctrl.w * 100)}|${Math.round(ctrl.c2 * 100)}|${loupe.value}`;
+      if (key === birdsKey) return;
+      birdsKey = key;
+      const active = typeof loupe.value === "string" && loupe.value.startsWith("bird-")
+        ? Number(loupe.value.slice(5))
+        : null;
+      bInk = buildBirdsInk(trace.frames[flight].particles, fieldX, fieldY, LAYOUT.speedRule, active);
+      bInk.build();
+    };
+
     const describeNow = () => {
       const state = trace.frames[flightOf()];
       const gathered = state.particles.filter(
@@ -116,6 +134,7 @@ export default function ParticleSwarmScene() {
     };
 
     const feed = () => {
+      recutBirds();
       host.report({
         met: checkMet({ step: host.step, controls: { w: ctrl.w, c2: ctrl.c2, flight: flightOf() }, settled, seen }),
         notes: [],
@@ -207,6 +226,8 @@ export default function ParticleSwarmScene() {
         ink.draw(ctx, Infinity);
         fields?.wash.draw(ctx, Infinity); // the warm stain sits under the grain hachure
         fields?.ink.draw(ctx, Infinity);  // hedged fields, dividers and contour hachure
+        bInk?.draw(ctx, Infinity);        // the twenty-four birds ride over the fields
+        engraveText(ctx, "Max speed 0.65", LAYOUT.speedRule[0] + 190, 112, { font: FONTS.roman, size: 12 });
         engraveText(ctx, "The Flock", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
       },
