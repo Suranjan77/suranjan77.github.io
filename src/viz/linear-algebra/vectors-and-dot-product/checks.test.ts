@@ -1,68 +1,78 @@
 import { describe, expect, it } from "vitest";
-import { checkMet, noteLeader, restsOn, type CheckInputs } from "./checks";
+import { START, checkMet, noteLeader, type CheckInputs, type Seen } from "./checks";
+import * as checksModule from "./checks";
 
-const COS30 = Math.cos((30 * Math.PI) / 180);
-const at = (step: number, o: Partial<CheckInputs> = {}): CheckInputs => ({
-  step, value: step / 5, dragging: false, cos: COS30, dot: 3.1, len: 1.8, cosI: COS30, leadersSeen: ["cat"], topCos: "cat", topDot: "cat", ...o,
+const empty: Seen = { rodMoved: false, leaders: ["chord"], toggledDirection: false };
+const at = (step: number, over: Partial<CheckInputs> = {}): CheckInputs => ({
+  step,
+  controls: { ...START[Math.max(0, Math.min(step, START.length - 1))] },
+  settled: true,
+  seen: empty,
+  ...over,
 });
 
-describe("restsOn", () => {
-  it("is true only when released within 0.01 of the station", () => {
-    expect(restsOn(2, 0.4, false)).toBe(true);
-    expect(restsOn(2, 0.409, false)).toBe(true);
-    expect(restsOn(2, 0.42, false)).toBe(false);
-    expect(restsOn(2, 0.4, true)).toBe(false);
+describe("START and legacy removal", () => {
+  it("defines six step starts and drops restsOn", () => {
+    expect(START).toHaveLength(6);
+    expect(START[0]).toEqual({ angleDeg: 30, len: 1.8, queryDeg: 120, mode: "reach" });
+    expect(START[2].angleDeg).toBeGreaterThan(90);
+    expect(START[3].len).toBe(1);
+    expect("restsOn" in checksModule).toBe(false);
   });
 });
 
-describe("checkMet", () => {
-  it("I: rest at the first station", () => {
-    expect(checkMet(at(0))).toBe(true);
-    expect(checkMet(at(0, { dragging: true }))).toBe(false);
-    expect(checkMet(at(0, { value: 0.05 }))).toBe(false);
+describe("checkMet — six sundial and ledger gates", () => {
+  it("step 1 (Two arrows): met once rod a has moved and settled", () => {
+    expect(checkMet(at(0))).toBe(false);
+    expect(checkMet(at(0, { seen: { ...empty, rodMoved: true }, settled: false }))).toBe(false);
+    expect(checkMet(at(0, { seen: { ...empty, rodMoved: true } }))).toBe(true);
   });
 
-  it("II: rest with no shadow, anywhere in the step", () => {
-    expect(checkMet(at(1, { cos: 0 }))).toBe(true);
-    expect(checkMet(at(1, { cos: 0.029, value: 0.18 }))).toBe(true);
-    expect(checkMet(at(1, { cos: 0.031 }))).toBe(false);
-    expect(checkMet(at(1, { cos: 0, dragging: true }))).toBe(false);
+  it("step 2 (Edge on): met when a casts no shadow near 90°", () => {
+    expect(checkMet(at(1))).toBe(false);
+    expect(checkMet(at(1, { controls: { ...START[1], angleDeg: 90 } }))).toBe(true);
+    expect(checkMet(at(1, { controls: { ...START[1], angleDeg: 92 } }))).toBe(true);
+    expect(checkMet(at(1, { controls: { ...START[1], angleDeg: 95 } }))).toBe(false);
+    expect(checkMet(at(1, { controls: { ...START[1], angleDeg: 90 }, settled: false }))).toBe(false);
   });
 
-  it("III: rest with the dot product below zero", () => {
-    expect(checkMet(at(2, { dot: -2.1 }))).toBe(true);
-    expect(checkMet(at(2, { dot: 0.01 }))).toBe(false);
-    expect(checkMet(at(2, { dot: -2.1, dragging: true }))).toBe(false);
+  it("step 3 (Behind): met after moving rod a into negative dot product", () => {
+    expect(checkMet(at(2))).toBe(false); // arrival state without hand movement
+    expect(checkMet(at(2, { seen: { ...empty, rodMoved: true } }))).toBe(true);
+    expect(checkMet(at(2, { controls: { ...START[2], angleDeg: 60 }, seen: { ...empty, rodMoved: true } }))).toBe(false);
   });
 
-  it("IV: at the station, a doubled and the angle the same", () => {
-    expect(checkMet(at(3, { len: 3.6 }))).toBe(true);
-    expect(checkMet(at(3, { len: 3.49 }))).toBe(false);
-    expect(checkMet(at(3, { len: 3.6, cos: COS30 + 0.01 }))).toBe(false);
-    expect(checkMet(at(3, { len: 3.6, value: 0.5 }))).toBe(false);
+  it("step 4 (Twice as long): met when doubled near 30° without changing cos", () => {
+    expect(checkMet(at(3))).toBe(false);
+    expect(checkMet(at(3, { controls: { ...START[3], len: 2.0, angleDeg: 30 } }))).toBe(true);
+    expect(checkMet(at(3, { controls: { ...START[3], len: 1.5, angleDeg: 30 } }))).toBe(false);
+    expect(checkMet(at(3, { controls: { ...START[3], len: 2.0, angleDeg: 60 } }))).toBe(false);
   });
 
-  it("V: the ledger's leader has changed at least once", () => {
+  it("step 5 (The words): met when two distinct leaders have been seen", () => {
     expect(checkMet(at(4))).toBe(false);
-    expect(checkMet(at(4, { leadersSeen: ["cat", "dog"] }))).toBe(true);
-    expect(checkMet(at(4, { leadersSeen: ["cat", "dog"], dragging: true }))).toBe(false);
+    expect(checkMet(at(4, { seen: { ...empty, leaders: ["chord", "arch"] } }))).toBe(true);
   });
 
-  it("VI: length changed the order", () => {
-    expect(checkMet(at(5, { topCos: "car", topDot: "truck" }))).toBe(true);
+  it("step 6 (Cosine): met in direction mode where reach and direction leaders disagree", () => {
     expect(checkMet(at(5))).toBe(false);
-    expect(checkMet(at(5, { topCos: "car", topDot: "truck", value: 0.9 }))).toBe(false);
+    // At 120° both agree on chord, so toggling alone does not pass:
+    expect(checkMet(at(5, { controls: { ...START[5], mode: "direction" }, seen: { ...empty, toggledDirection: true } }))).toBe(false);
+    // At 100° reach leads with arch and direction leads with line:
+    expect(checkMet(at(5, { controls: { ...START[5], queryDeg: 100, mode: "direction" }, seen: { ...empty, toggledDirection: true } }))).toBe(true);
+    // Back in reach mode at 100° does not pass:
+    expect(checkMet(at(5, { controls: { ...START[5], queryDeg: 100, mode: "reach" }, seen: { ...empty, toggledDirection: true } }))).toBe(false);
   });
 
-  it("is false for an unknown step", () => {
-    expect(checkMet(at(9))).toBe(false);
+  it("returns false for out-of-range steps", () => {
     expect(checkMet(at(-1))).toBe(false);
+    expect(checkMet(at(6))).toBe(false);
   });
 });
 
 describe("noteLeader", () => {
   it("keeps each leader once", () => {
-    expect(noteLeader(["cat"], "cat")).toEqual(["cat"]);
-    expect(noteLeader(["cat"], "dog")).toEqual(["cat", "dog"]);
+    expect(noteLeader(["chord"], "chord")).toEqual(["chord"]);
+    expect(noteLeader(["chord"], "arch")).toEqual(["chord", "arch"]);
   });
 });

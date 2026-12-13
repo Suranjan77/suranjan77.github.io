@@ -5,6 +5,14 @@
 import { createRng } from "@/viz/kit/math/rng";
 import { ruggedLoss } from "../landscapes-and-local-search/model";
 
+export const POP_SIZE = 32;
+export const SCENE_SEED = 1;
+export const RINGED_COUNT = 4;
+
+export function eliteCount(popSize: number): number {
+  return Math.max(2, Math.floor(popSize * 0.25));
+}
+
 export interface Individual {
   x: number;
   y: number;
@@ -27,12 +35,12 @@ export function evolveGa(popSize: number, generations: number, mutation: number,
 
   for (let g = 0; g < generations; g++) {
     pop.sort((a, b) => a.loss - b.loss);
-    const eliteCount = Math.max(2, Math.floor(popSize * 0.25));
-    const elites = pop.slice(0, eliteCount);
+    const elitesN = eliteCount(popSize);
+    const elites = pop.slice(0, elitesN);
     const next: Individual[] = [elites[0], elites[1]];
     while (next.length < popSize) {
-      const p1 = elites[Math.floor(rng.next() * eliteCount)];
-      const p2 = elites[Math.floor(rng.next() * eliteCount)];
+      const p1 = elites[Math.floor(rng.next() * elitesN)];
+      const p2 = elites[Math.floor(rng.next() * elitesN)];
       // Coordinate crossover + Gaussian mutation
       const x = Math.max(-2.4, Math.min(2.4, (rng.next() < 0.5 ? p1.x : p2.x) + rng.normal(0, mutation)));
       const y = Math.max(-2.0, Math.min(2.0, (rng.next() < 0.5 ? p1.y : p2.y) + rng.normal(0, mutation)));
@@ -46,4 +54,14 @@ export function evolveGa(popSize: number, generations: number, mutation: number,
   const my = pop.reduce((s, p) => s + p.y, 0) / pop.length;
   const diversity = Math.sqrt(pop.reduce((s, p) => s + (p.x - mx) ** 2 + (p.y - my) ** 2, 0) / pop.length);
   return { pop, best: pop[0], diversity };
+}
+
+export function ringedSpread(gen: GaGeneration, count = RINGED_COUNT): number {
+  const top = gen.pop.slice(0, Math.min(count, gen.pop.length));
+  let maxDist = 0;
+  for (const ind of top) {
+    const d = Math.hypot(ind.x - gen.best.x, ind.y - gen.best.y);
+    if (d > maxDist) maxDist = d;
+  }
+  return maxDist;
 }

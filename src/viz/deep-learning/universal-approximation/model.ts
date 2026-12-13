@@ -8,6 +8,7 @@
 
 export const X_RANGE: readonly [number, number] = [-3, 3];
 export const SAMPLES = 121;
+const KINK_MARGIN = 0.05;
 
 export const targetIds = ["wave", "bump", "step"] as const;
 export type TargetId = (typeof targetIds)[number];
@@ -19,7 +20,8 @@ export const targets: Record<TargetId, { label: string; f: (x: number) => number
 };
 
 /** Evenly spaced sample inputs across X_RANGE. */
-export const sampleXs = (n = SAMPLES) => Array.from({ length: n }, (_, i) => X_RANGE[0] + ((X_RANGE[1] - X_RANGE[0]) * i) / (n - 1));
+export const sampleXs = (n = SAMPLES) =>
+  Array.from({ length: n }, (_, i) => X_RANGE[0] + ((X_RANGE[1] - X_RANGE[0]) * i) / (n - 1));
 
 export const relu = (z: number) => (z > 0 ? z : 0);
 
@@ -31,10 +33,29 @@ export interface Network {
   bias: number;
 }
 
+export interface GapSample {
+  x: number;
+  /** Signed residual: gauge(x) − target(x). */
+  gap: number;
+}
+
 export function evaluate(net: Network, x: number): number {
   let y = net.bias + net.slope * x;
   for (let k = 0; k < net.kinks.length; k++) y += net.weights[k] * relu(x - net.kinks[k]);
   return y;
+}
+
+/**
+ * The fitted hinge sum at x for a chosen set of kinks against target f:
+ * solves the output layer by least squares and evaluates f̂(x).
+ */
+export function hingeSum(
+  kinks: readonly number[],
+  x: number,
+  f: (x: number) => number = targets.wave.f,
+  xs = sampleXs(),
+): number {
+  return evaluate(fitOutputLayer(kinks, f, xs), x);
 }
 
 /** Solves A·v = r for a symmetric positive-definite A by Gaussian elimination with partial pivoting. */
@@ -99,6 +120,42 @@ export function maxError(net: Network, f: (x: number) => number, xs = sampleXs()
   return worst;
 }
 
+/** Signed residual gauge(x) − target(x) at each sample point. */
+export function gapsAt(net: Network, f: (x: number) => number, xs = sampleXs()): GapSample[] {
+  return xs.map((x) => ({ x, gap: evaluate(net, x) - f(x) }));
+}
+
+/**
+ * Crank placement: returns the interior sample x where |gap| is largest,
+ * keeping clear of the range endpoints (where a hinge adds no bend) and
+ * preferring a spot distinct from any already-placed kink.
+ */
+export function bestKink(gaps: readonly GapSample[], existing: readonly number[] = []): number {
+  const lo = X_RANGE[0] + KINK_MARGIN;
+  const hi = X_RANGE[1] - KINK_MARGIN;
+  const interior = gaps.filter((g) => g.x >= lo && g.x <= hi);
+  const pool = interior.length > 0 ? interior : gaps;
+  let best = pool[0]?.x ?? 0;
+  let worst = -1;
+  for (const g of pool) {
+    if (existing.some((c) => Math.abs(c - g.x) < 0.06)) continue;
+    const a = Math.abs(g.gap);
+    if (a > worst) {
+      worst = a;
+      best = g.x;
+    }
+  }
+  if (worst >= 0) return best;
+  for (const g of pool) {
+    const a = Math.abs(g.gap);
+    if (a > worst) {
+      worst = a;
+      best = g.x;
+    }
+  }
+  return best;
+}
+
 /** ∂MSE/∂cₖ with the output weights held fixed: (2/n) Σ (ŷ − y)·(−aₖ)·[x > cₖ]. */
 export function kinkGradient(net: Network, f: (x: number) => number, xs = sampleXs()): number[] {
   const g = new Array<number>(net.kinks.length).fill(0);
@@ -111,17 +168,32 @@ export function kinkGradient(net: Network, f: (x: number) => number, xs = sample
 
 /**
  * One training step: move every kink downhill (each move capped at `maxMove`),
- * then refit the output layer exactly. Because the output layer is optimal
- * before the step, the gradient with the weights held fixed is also the
- * gradient of the refitted loss (the envelope theorem).
+ * refitting the output layer exactly. Backtracking guarantees the step never
+ * raises the squared error.
  */
 export function trainStep(kinks: readonly number[], f: (x: number) => number, rate = 2, maxMove = 0.15, xs = sampleXs()): number[] {
+  if (kinks.length === 0) return [];
   const net = fitOutputLayer(kinks, f, xs);
+  const baseErr = mse(net, f, xs);
   const g = kinkGradient(net, f, xs);
-  return kinks.map((c, k) => {
-    const move = Math.max(-maxMove, Math.min(maxMove, -rate * g[k]));
-    return Math.max(X_RANGE[0], Math.min(X_RANGE[1], c + move));
-  });
+  const lo = X_RANGE[0] + KINK_MARGIN;
+  const hi = X_RANGE[1] - KINK_MARGIN;
+  for (let scale = 1; scale >= 1 / 4096; scale *= 0.5) {
+    const next = kinks.map((c, k) => {
+      const move = Math.max(-maxMove, Math.min(maxMove, -rate * scale * g[k]));
+      return Math.max(lo, Math.min(hi, c + move));
+    });
+    const nextErr = mse(fitOutputLayer(next, f, xs), f, xs);
+    if (nextErr <= baseErr + 1e-12) return next;
+  }
+  return [...kinks];
+}
+
+/** Runs `steps` gradient-descent updates on the kink positions (default 200). */
+export function trainSteps(kinks: readonly number[], f: (x: number) => number, steps = 200, xs = sampleXs()): number[] {
+  let cur = [...kinks];
+  for (let i = 0; i < steps; i++) cur = trainStep(cur, f, 2, 0.15, xs);
+  return cur;
 }
 
 /** Where to put a new hinge: the sample with the largest error. */
@@ -158,4 +230,5 @@ export function bestNewKink(kinks: readonly number[], f: (x: number) => number, 
 }
 
 /** n kinks spread evenly across the range (strictly inside it). */
-export const evenKinks = (n: number) => Array.from({ length: n }, (_, i) => X_RANGE[0] + ((X_RANGE[1] - X_RANGE[0]) * (i + 1)) / (n + 1));
+export const evenKinks = (n: number) =>
+  Array.from({ length: n }, (_, i) => X_RANGE[0] + ((X_RANGE[1] - X_RANGE[0]) * (i + 1)) / (n + 1));

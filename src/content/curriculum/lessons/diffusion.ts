@@ -11,7 +11,8 @@ export const diffusionLessons: readonly Lesson[] = [
     question: "What happens to data when you keep adding noise?",
     summary:
       "The forward process mixes data with Gaussian noise according to a schedule. You can jump straight to any noise level in closed form; at the end, nothing of the data is left.",
-    interaction: "Slide t to noise a 2D point cloud and a small image; compare linear and cosine schedules and their signal-to-noise ratio.",
+    interaction:
+      "Turn the century crank to weather the rose window and the sample beds; flip the schedule lever between linear and cosine, and lift the brass tag ring to trace six grains.",
     technique: "webgl",
     prerequisites: ["lln-and-clt"],
     status: "live",
@@ -26,11 +27,36 @@ export const diffusionLessons: readonly Lesson[] = [
       { label: "Cosine schedule", tex: tex`\bar\alpha_t = \cos^2\!\Big(\tfrac{t + s}{1 + s}\cdot\tfrac{\pi}{2}\Big) \big/ \cos^2\!\Big(\tfrac{s}{1+s}\cdot\tfrac{\pi}{2}\Big)` },
     ],
     steps: [
-      { title: 'A pinch of noise', prompt: 'Look at the cloud and the picture at a small t.', observe: 'The three shapes are still crisp, just fuzzier. Each point has moved a little in its own random direction.' },
-      { title: 'Jump straight to any t', prompt: 'Drag t on the schedule chart or the slider.', observe: 'No step-by-step simulation is needed: x_t is a weighted mix of the data and one noise draw, with weights set by ᾱ(t).' },
-      { title: 'Nothing left', prompt: 'Push t to 1.', observe: 'The cloud is a round Gaussian blob and the picture is static. Every trace of the data is gone.' },
-      { title: 'Schedules differ', prompt: 'Switch to the cosine schedule and compare the curves.', observe: 'Cosine keeps more signal through the middle and destroys it more gently, so fewer noise levels are wasted on pure static.' },
-      { title: 'Follow single points', prompt: 'Turn on the six tracked points and sweep t.', observe: 'Each point slides from its data position to its own noise value along a smooth curve; signal equals noise where ᾱ crosses one half.' },
+      {
+        title: "A pinch of noise",
+        prompt: "Turn the crank a little and look along the window's petals and the beds' edges.",
+        observe: "Everything is still crisp, only fuzzier: each grain has moved a little in its own random direction while the three shapes stay readable at a glance.",
+      },
+      {
+        title: "Jump straight to any t",
+        prompt: "Turn the crank to 0.5 in one motion, then back to 0.",
+        observe: "No run through the middle is needed: each grain is a weighted mix of its starting place and one noise draw set by the ledger's ᾱ weights, so returning to 0 restores the exact starting grains.",
+      },
+      {
+        title: "Nothing left",
+        prompt: "Push the crank to 1.",
+        observe: "The sample beds are a round featureless mound and the window pane is static. No trace of ring, cluster, stripe or rose survives.",
+      },
+      {
+        title: "Schedules differ",
+        prompt: "Flip the ledger lever to cosine and compare the two curves at the middle of the dial.",
+        observe: "Cosine keeps more signal through the middle and spends fewer turns on pure static, so the signal-to-noise dial climbs.",
+      },
+      {
+        title: "Follow single points",
+        prompt: "Sweep the crank slowly while watching one tagged grain.",
+        observe: "Each tagged grain slides from its starting bed to its own noise value along a smooth curve; signal equals noise exactly where ᾱ crosses one half.",
+      },
+    ],
+    codex: [
+      "A rose window stands in a glazier's weathering rack above three sample beds of packed sand — a ring, a stripe and a cluster. Turning the century crank applies the exact same forward noising to both the window pane and the sand beds at once.",
+      "Because every grain keeps one fixed Gaussian noise draw, turning the crank jumps straight to any noise level t in closed form without stepping through intermediate times. Sweeping back to 0 returns every grain home; pushing to 1 leaves only a round mound of static.",
+      "The brass ledger on the right plots ᾱ(t) for the linear and cosine schedules alongside a signal-to-noise dial. Flipping the lever switches which schedule the crank follows, and lifting the brass tag ring reveals the smooth paths of six grains as they cross the halfway point where signal variance equals noise variance.",
     ],
     assumptions: [
       "Data are a fixed mixture of 26 small Gaussians in three shapes; each point keeps one noise draw so sweeping t is reversible.",

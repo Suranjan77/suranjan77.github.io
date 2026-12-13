@@ -1,60 +1,82 @@
 import { describe, expect, it } from "vitest";
-import { checkMet, restsOn, type CheckInputs } from "./checks";
+import {
+  MIN_GRAINS,
+  START,
+  checkMet,
+  scoopsAt,
+  snapCrankIndex,
+  type CheckInputs,
+} from "./checks";
 
-const at = (step: number, o: Partial<CheckInputs> = {}): CheckInputs => ({
-  step,
-  value: step / 5,
-  dragging: false,
-  parentsSeen: step === 5 ? 2 : 1,
-  ...o,
+const at = (over: Partial<CheckInputs> = {}): CheckInputs => ({
+  step: 0,
+  controls: { scoops: 1, grain: "skewed" },
+  settled: true,
+  seen: { grainsCount: 1 },
+  ...over,
 });
 
-describe("restsOn", () => {
-  it("is true only when released within 0.01 of the station", () => {
-    expect(restsOn(2, 0.4, false)).toBe(true);
-    expect(restsOn(2, 0.409, false)).toBe(true);
-    expect(restsOn(2, 0.42, false)).toBe(false);
-    expect(restsOn(2, 0.4, true)).toBe(false);
+describe("START and crank snapping", () => {
+  it("pins the six step arrival states", () => {
+    expect(START).toHaveLength(6);
+    expect(START.map((s) => scoopsAt(s.crankIndex))).toEqual([1, 1, 2, 5, 30, 30]);
+    expect(START.map((s) => s.wallOpen)).toEqual([false, true, true, true, true, true]);
+    expect(START.map((s) => s.shelfLive)).toEqual([false, false, false, false, false, true]);
+    for (const s of START) expect(s.grain).toBe("skewed");
+  });
+
+  it("snaps continuous crank values to the four detent indices", () => {
+    expect(snapCrankIndex(-1)).toBe(0);
+    expect(snapCrankIndex(0.4)).toBe(0);
+    expect(snapCrankIndex(0.6)).toBe(1);
+    expect(snapCrankIndex(2.4)).toBe(2);
+    expect(snapCrankIndex(2.6)).toBe(3);
+    expect(snapCrankIndex(9)).toBe(3);
+    expect([0, 1, 2, 3].map(scoopsAt)).toEqual([1, 2, 5, 30]);
   });
 });
 
 describe("checkMet", () => {
-  it("I: rest at the first station", () => {
-    expect(checkMet(at(0))).toBe(true);
-    expect(checkMet(at(0, { dragging: true }))).toBe(false);
-    expect(checkMet(at(0, { value: 0.05 }))).toBe(false);
+  it("step 1 passes when the exponential parent is loaded", () => {
+    expect(checkMet(at({ step: 0 }))).toBe(true);
+    expect(checkMet(at({ step: 0, settled: false }))).toBe(true);
+    expect(checkMet(at({ step: 0, controls: { scoops: 1, grain: "uniform" } }))).toBe(false);
   });
 
-  it("II: rest at the second station", () => {
-    expect(checkMet(at(1))).toBe(true);
-    expect(checkMet(at(1, { value: 0.3 }))).toBe(false);
+  it("steps 2–5 require the crank settled at 1, 2, 5, then 30 scoops", () => {
+    expect(checkMet(at({ step: 1, controls: { scoops: 1, grain: "skewed" } }))).toBe(true);
+    expect(checkMet(at({ step: 1, settled: false, controls: { scoops: 1, grain: "skewed" } }))).toBe(false);
+    expect(checkMet(at({ step: 1, controls: { scoops: 2, grain: "skewed" } }))).toBe(false);
+
+    expect(checkMet(at({ step: 2, controls: { scoops: 2, grain: "skewed" } }))).toBe(true);
+    expect(checkMet(at({ step: 2, controls: { scoops: 5, grain: "skewed" } }))).toBe(false);
+
+    expect(checkMet(at({ step: 3, controls: { scoops: 5, grain: "skewed" } }))).toBe(true);
+    expect(checkMet(at({ step: 3, controls: { scoops: 2, grain: "skewed" } }))).toBe(false);
+
+    expect(checkMet(at({ step: 4, controls: { scoops: 30, grain: "skewed" } }))).toBe(true);
+    expect(checkMet(at({ step: 4, settled: false, controls: { scoops: 30, grain: "skewed" } }))).toBe(false);
+    expect(checkMet(at({ step: 4, controls: { scoops: 5, grain: "skewed" } }))).toBe(false);
   });
 
-  it("III: rest at the third station", () => {
-    expect(checkMet(at(2))).toBe(true);
-    expect(checkMet(at(2, { dragging: true }))).toBe(false);
+  it("step 6 requires n = 30, settled, and at least two grains tried", () => {
+    expect(MIN_GRAINS).toBe(2);
+    expect(
+      checkMet(at({ step: 5, controls: { scoops: 30, grain: "skewed" }, seen: { grainsCount: 1 } })),
+    ).toBe(false);
+    expect(
+      checkMet(at({ step: 5, controls: { scoops: 30, grain: "bimodal" }, seen: { grainsCount: 2 } })),
+    ).toBe(true);
+    expect(
+      checkMet(at({ step: 5, settled: false, controls: { scoops: 30, grain: "bimodal" }, seen: { grainsCount: 2 } })),
+    ).toBe(false);
+    expect(
+      checkMet(at({ step: 5, controls: { scoops: 5, grain: "bimodal" }, seen: { grainsCount: 3 } })),
+    ).toBe(false);
   });
 
-  it("IV: rest at the fourth station", () => {
-    expect(checkMet(at(3))).toBe(true);
-    expect(checkMet(at(3, { value: 0.65 }))).toBe(false);
-  });
-
-  it("V: rest at the fifth station", () => {
-    expect(checkMet(at(4))).toBe(true);
-    expect(checkMet(at(4, { value: 0.75 }))).toBe(false);
-  });
-
-  it("VI: rest at the sixth station having seen two parents", () => {
-    expect(checkMet(at(5))).toBe(true);
-    expect(checkMet(at(5, { parentsSeen: 4 }))).toBe(true);
-    expect(checkMet(at(5, { parentsSeen: 1 }))).toBe(false);
-    expect(checkMet(at(5, { dragging: true }))).toBe(false);
-    expect(checkMet(at(5, { value: 0.95 }))).toBe(false);
-  });
-
-  it("is false for an unknown step", () => {
-    expect(checkMet(at(6))).toBe(false);
-    expect(checkMet(at(-1))).toBe(false);
+  it("rejects out-of-range steps", () => {
+    expect(checkMet(at({ step: -1 }))).toBe(false);
+    expect(checkMet(at({ step: 6, controls: { scoops: 30, grain: "bimodal" }, seen: { grainsCount: 3 } }))).toBe(false);
   });
 });

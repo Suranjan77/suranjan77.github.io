@@ -1,5 +1,28 @@
 import { angleBetween, cosine, dot, norm, project, type Vec2 } from "@/viz/kit/math/vec";
 
+/** The fixed east-west rod b on the sundial. */
+export const ROD: Vec2 = [2, 0];
+export const DEG = Math.PI / 180;
+
+export const ANGLE_START = 30;
+export const ANGLE_RIGHT = 90;
+export const ANGLE_BEHIND = 115;
+
+/** Starting length of rod a (1.8 * 2 * cos 30° ≈ 3.12). */
+export const LEN_START = 1.8;
+export const LEN_UNIT = 1;
+export const LEN_DOUBLE = 2;
+export const LEN_MAX = 2.2;
+
+export const QUERY_LEN = 1.5;
+export const QUERY_START = 120;
+export const QUERY_STEP = 5;
+
+export function polar(angleDeg: number, len: number): Vec2 {
+  const rad = angleDeg * DEG;
+  return [len * Math.cos(rad), len * Math.sin(rad)];
+}
+
 export interface PairAnalysis {
   dot: number;
   normA: number;
@@ -8,7 +31,7 @@ export interface PairAnalysis {
   cosine: number;
   /** Unsigned angle in degrees, 0..180. NaN when either vector is zero. */
   angleDeg: number;
-  /** Signed angle from b to a, radians (for drawing the arc). */
+  /** Signed angle from b to a, radians. */
   signedAngle: number;
   /** Projection of a onto the line through b. */
   projection: Vec2;
@@ -39,26 +62,33 @@ export interface Word {
 }
 
 /**
- * Hand-placed toy embeddings: animals point one way, vehicles another, fruit
- * a third, with near-synonyms close in angle. Real embeddings have hundreds
- * of dimensions and are learned; the geometry of the ranking is the same.
+ * Hand-placed toy mason's words radiating from the brass rose.
+ * Real embeddings have hundreds of dimensions and are learned; the geometry
+ * of dot-product and cosine ranking is the same.
  */
 export const words: readonly Word[] = [
-  { word: "cat", vector: [1.6, 0.55] },
-  { word: "kitten", vector: [1.15, 0.5] },
-  { word: "dog", vector: [1.7, -0.1] },
-  { word: "puppy", vector: [1.2, -0.05] },
-  { word: "car", vector: [-0.55, 1.75] },
-  { word: "truck", vector: [-0.95, 1.65] },
-  { word: "bicycle", vector: [-0.2, 1.3] },
-  { word: "apple", vector: [-0.4, -1.6] },
-  { word: "banana", vector: [-0.95, -1.35] },
-  { word: "cherry", vector: [-0.1, -1.2] },
+  { word: "stone", vector: [1.65, 0.45] },
+  { word: "mortar", vector: [1.05, 0.42] },
+  { word: "course", vector: [1.55, -0.25] },
+  { word: "joint", vector: [1.0, -0.3] },
+  { word: "arch", vector: [-0.45, 1.65] },
+  { word: "chord", vector: [-0.85, 1.5] },
+  { word: "line", vector: [-0.15, 1.15] },
+  { word: "plumb", vector: [-0.4, -1.6] },
+  { word: "level", vector: [-1.05, -1.25] },
+  { word: "square", vector: [-0.12, -1.08] },
 ];
 
 export interface Ranked extends Word {
   cosine: number;
   dot: number;
+}
+
+/** Words ranked by dot product with a query vector, highest first. */
+export function rankByDot(query: Vec2, vocabulary: readonly Word[] = words): Ranked[] {
+  return vocabulary
+    .map((w) => ({ ...w, cosine: cosine(query, w.vector), dot: dot(query, w.vector) }))
+    .sort((x, y) => y.dot - x.dot);
 }
 
 /** Words ranked by cosine similarity to a query vector, most similar first. */
@@ -69,64 +99,14 @@ export function rankBySimilarity(query: Vec2, vocabulary: readonly Word[] = word
     .sort((x, y) => y.cosine - x.cosine);
 }
 
-// ---------- Plate XX: the pull's six states ----------
-
-export const STATIONS = 6;
-/** The rod b in states I-IV: horizontal, two units long. */
-export const ROD: Vec2 = [2, 0];
-export const DEG = Math.PI / 180;
-/** The swing of a: I at 30 degrees, II edge on at 90, III behind at 140, IV back at 30. */
-export const ANGLE_I = 30;
-export const ANGLE_II = 90;
-export const ANGLE_III = 140;
-export const LEN_SHORT = 1.8;
-export const LEN_LONG = 3.6;
-/** Where the swing back from III turns into the growth of a: the first 60 percent is the angle, the rest the length. */
-const TURN_SPLIT = 0.6;
-/** The query of V and VI: fixed length, turned in 15 degree steps. */
-export const QUERY_LEN = 1.5;
-export const QUERY_STEP = 15;
-export const QUERY_START = 135;
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const ease = (t: number) => t * t * (3 - 2 * t);
-const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
-
-export type Mode = "arrow" | "words" | "cosine";
-
-/** The station nearest to the pull's value (0..1). */
-export const stationOf = (p: number) => Math.round(clamp01(p) * (STATIONS - 1));
-
-/** Which figure the pull shows: the arrow and its shadow (I-IV), the words by dot product (V), by cosine (VI). */
-export const modeOf = (p: number): Mode => {
-  const s = stationOf(p);
-  return s <= 3 ? "arrow" : s === 4 ? "words" : "cosine";
-};
-
-/** a's angle (degrees) and length along the pull, in states I-IV. The pull holds at IV until the figure changes. */
-export function arrowAt(p: number): { angle: number; len: number } {
-  const s = clamp01(p) * (STATIONS - 1);
-  if (s <= 1) return { angle: lerp(ANGLE_I, ANGLE_II, ease(s)), len: LEN_SHORT };
-  if (s <= 2) return { angle: lerp(ANGLE_II, ANGLE_III, ease(s - 1)), len: LEN_SHORT };
-  if (s <= 3) {
-    const u = s - 2;
-    return { angle: lerp(ANGLE_III, ANGLE_I, ease(clamp01(u / TURN_SPLIT))), len: lerp(LEN_SHORT, LEN_LONG, ease(clamp01((u - TURN_SPLIT) / (1 - TURN_SPLIT)))) };
-  }
-  return { angle: ANGLE_I, len: LEN_LONG };
+export function leaderByDot(query: Vec2): string {
+  return rankByDot(query)[0]?.word ?? "";
 }
 
-export const polar = (angleDeg: number, len: number): Vec2 => [len * Math.cos(angleDeg * DEG), len * Math.sin(angleDeg * DEG)];
-
-/** The query vector after `turns` steps of 15 degrees from the start. */
-export const queryAt = (turns: number): Vec2 => polar(QUERY_START + turns * QUERY_STEP, QUERY_LEN);
-
-export function rankByDot(query: Vec2, vocabulary: readonly Word[] = words): Ranked[] {
-  return vocabulary
-    .map((w) => ({ ...w, cosine: cosine(query, w.vector), dot: dot(query, w.vector) }))
-    .filter((w) => Number.isFinite(w.cosine))
-    .sort((x, y) => y.dot - x.dot);
+export function leaderByCosine(query: Vec2): string {
+  return rankBySimilarity(query)[0]?.word ?? "";
 }
 
-/** The ledger's leader at V (by dot product) and at VI (by cosine). */
-export const leaderByDot = (query: Vec2): string => rankByDot(query)[0].word;
-export const leaderByCosine = (query: Vec2): string => rankBySimilarity(query)[0].word;
+export function queryAtAngle(angleDeg: number): Vec2 {
+  return polar(angleDeg, QUERY_LEN);
+}

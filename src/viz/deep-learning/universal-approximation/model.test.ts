@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { bestNewKink, evaluate, evenKinks, fitOutputLayer, kinkGradient, maxError, mse, relu, sampleXs, solveLinear, targets, trainStep, worstPoint } from "./model";
+import {
+  bestKink,
+  bestNewKink,
+  evaluate,
+  evenKinks,
+  fitOutputLayer,
+  gapsAt,
+  hingeSum,
+  kinkGradient,
+  maxError,
+  mse,
+  relu,
+  sampleXs,
+  solveLinear,
+  targets,
+  trainStep,
+  trainSteps,
+  worstPoint,
+} from "./model";
 
 describe("a line plus ReLU hinges", () => {
   it("solves a small linear system", () => {
@@ -30,9 +48,20 @@ describe("a line plus ReLU hinges", () => {
     expect(relu(-3)).toBe(0);
   });
 
+  it("hingeSum equals the fitted network at every one of the 121 sample points", () => {
+    const xs = sampleXs();
+    expect(xs).toHaveLength(121);
+    const kinks = [-1.4, 0.1, 1.35];
+    for (const { f } of Object.values(targets)) {
+      const net = fitOutputLayer(kinks, f, xs);
+      for (const x of xs) {
+        expect(hingeSum(kinks, x, f, xs)).toBeCloseTo(evaluate(net, x), 12);
+      }
+    }
+  });
+
   it("gets closer to any target as hinges are added", () => {
     for (const { f } of Object.values(targets)) {
-      // 1, 3, 7, 15, 31 even kinks are nested sets, so the best error can only fall.
       const errors = [1, 3, 7, 15, 31].map((n) => mse(fitOutputLayer(evenKinks(n), f), f));
       for (let i = 1; i < errors.length; i++) expect(errors[i]).toBeLessThan(errors[i - 1] + 1e-12);
       expect(errors.at(-1)!).toBeLessThan(2e-3);
@@ -54,13 +83,43 @@ describe("a line plus ReLU hinges", () => {
     }
   });
 
-  it("lowers the error by training the kinks", () => {
-    const f = targets.bump.f;
-    let kinks = [-2.6, -2.2, 2.2, 2.6];
-    const before = mse(fitOutputLayer(kinks, f), f);
-    for (let i = 0; i < 300; i++) kinks = trainStep(kinks, f);
-    const after = mse(fitOutputLayer(kinks, f), f);
-    expect(after).toBeLessThan(before / 4);
+  it("a gradient step never raises the squared error", () => {
+    for (const { f } of Object.values(targets)) {
+      let kinks = [-2.4, -0.5, 0.4, 2.2];
+      let prev = mse(fitOutputLayer(kinks, f), f);
+      for (let i = 0; i < 60; i++) {
+        kinks = trainStep(kinks, f);
+        const now = mse(fitOutputLayer(kinks, f), f);
+        expect(now).toBeLessThanOrEqual(prev + 1e-12);
+        prev = now;
+      }
+    }
+  });
+
+  it("200-step descent lowers both squared error and max gap", () => {
+    const f = targets.wave.f;
+    const start = [-2.4, -0.4, 0.3, 1.9, 2.5];
+    const beforeNet = fitOutputLayer(start, f);
+    const trained = trainSteps(start, f, 200);
+    const afterNet = fitOutputLayer(trained, f);
+    expect(mse(afterNet, f)).toBeLessThan(mse(beforeNet, f) / 4);
+    expect(maxError(afterNet, f)).toBeLessThan(maxError(beforeNet, f));
+  });
+
+  it("adding a kink at the largest gap via bestKink never raises the best-fit MSE", () => {
+    for (const { f } of Object.values(targets)) {
+      let kinks: number[] = [0.9];
+      let prev = mse(fitOutputLayer(kinks, f), f);
+      for (let k = 0; k < 5; k++) {
+        const net = fitOutputLayer(kinks, f);
+        const c = bestKink(gapsAt(net, f), kinks);
+        expect(Math.abs(c)).toBeLessThan(3);
+        kinks = [...kinks, c];
+        const now = mse(fitOutputLayer(kinks, f), f);
+        expect(now).toBeLessThanOrEqual(prev + 1e-12);
+        prev = now;
+      }
+    }
   });
 
   it("adds each new hinge where it lowers the error most, and it always helps", () => {

@@ -5,6 +5,9 @@
 import { createRng } from "@/viz/kit/math/rng";
 
 export const GLOBAL_MIN: readonly [number, number] = [1.35, -1.05];
+export const SCENE_SEED = 7;
+export const BUDGET = 180;
+export const GLOBAL_RING_RADIUS = 0.45;
 
 /** Lower is better: global pit near (1.35, -1.05) + several local traps. */
 export function ruggedLoss(x: number, y: number): number {
@@ -14,6 +17,10 @@ export function ruggedLoss(x: number, y: number): number {
   const trap3 = -0.95 * Math.exp(-((x - 1.1) ** 2 + (y - 1.2) ** 2) / 0.55);
   const bowl = 0.08 * (x * x + y * y);
   return 2.0 + g + trap1 + trap2 + trap3 + bowl;
+}
+
+export function perExpeditionBudget(restarts: number, budget = BUDGET): number {
+  return Math.max(4, Math.floor(budget / Math.max(1, restarts)));
 }
 
 export interface SearchRun {
@@ -44,7 +51,7 @@ export function runSearch(mode: "random" | "hill", restarts: number, budget: num
     return { paths, bestPoint, bestLoss };
   }
 
-  const perRestart = Math.max(4, Math.floor(budget / Math.max(1, restarts)));
+  const perRestart = perExpeditionBudget(restarts, budget);
   for (let r = 0; r < restarts; r++) {
     let x = rng.uniform(-2.3, 2.3);
     let y = rng.uniform(-1.9, 1.9);
@@ -64,4 +71,58 @@ export function runSearch(mode: "random" | "hill", restarts: number, budget: num
     paths.push(path);
   }
   return { paths, bestPoint, bestLoss };
+}
+
+export interface RingHit {
+  expedition: number;
+  measure: number;
+  point: [number, number];
+  loss: number;
+}
+
+export function firstRingHit(
+  mode: "random" | "hill",
+  restarts: number,
+  budget: number,
+  seed: number,
+  radius = GLOBAL_RING_RADIUS,
+): RingHit | null {
+  const rng = createRng(seed);
+
+  if (mode === "random") {
+    for (let i = 0; i < budget; i++) {
+      const x = rng.uniform(-2.4, 2.4);
+      const y = rng.uniform(-2.0, 2.0);
+      const v = ruggedLoss(x, y);
+      if (Math.hypot(x - GLOBAL_MIN[0], y - GLOBAL_MIN[1]) <= radius) {
+        return { expedition: 1, measure: i + 1, point: [x, y], loss: v };
+      }
+    }
+    return null;
+  }
+
+  const perRestart = perExpeditionBudget(restarts, budget);
+  let measure = 0;
+  for (let r = 0; r < restarts; r++) {
+    let x = rng.uniform(-2.3, 2.3);
+    let y = rng.uniform(-1.9, 1.9);
+    let v = ruggedLoss(x, y);
+    measure += 1;
+    if (Math.hypot(x - GLOBAL_MIN[0], y - GLOBAL_MIN[1]) <= radius) {
+      return { expedition: r + 1, measure, point: [x, y], loss: v };
+    }
+    for (let s = 1; s < perRestart; s++) {
+      const nx = Math.max(-2.4, Math.min(2.4, x + rng.normal(0, 0.35)));
+      const ny = Math.max(-2.0, Math.min(2.0, y + rng.normal(0, 0.35)));
+      const nv = ruggedLoss(nx, ny);
+      measure += 1;
+      if (nv < v) {
+        x = nx; y = ny; v = nv;
+        if (Math.hypot(x - GLOBAL_MIN[0], y - GLOBAL_MIN[1]) <= radius) {
+          return { expedition: r + 1, measure, point: [x, y], loss: v };
+        }
+      }
+    }
+  }
+  return null;
 }

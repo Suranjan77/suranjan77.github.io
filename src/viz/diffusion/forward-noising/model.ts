@@ -1,10 +1,16 @@
 /**
  * The forward process, in closed form: a fixed cloud of data points and a
- * fixed noise draw for each, mixed at any time t.
+ * fixed noise draw for each, mixed at any time t, plus the rose-window pane
+ * that weathers alongside the sample beds.
  */
 import { alphaBar, createDataset, type Schedule } from "@/viz/kit/math/diffusion";
 import { sampleMixture } from "@/viz/kit/math/mixture";
 import { createRng } from "@/viz/kit/math/rng";
+
+export const CLOUD_SEED = 42;
+export const CLOUD_SIZE = 78; // 3 shapes × 26 pinned grains each
+export const ROSE_SEED = 17;
+export const ROSE_SIZE = 24;
 
 export interface Cloud {
   n: number;
@@ -95,4 +101,58 @@ export function coordinateStats(points: Float32Array, axis: 0 | 1): { mean: numb
   let v = 0;
   for (let i = 0; i < n; i++) v += (points[2 * i + axis] - m) ** 2;
   return { mean: m, variance: v / n };
+}
+
+/**
+ * Deterministic [0, 1] greyscale pattern of a cathedral rose window:
+ * central oculus, 8 lancet petals, and concentric lead rings.
+ */
+export function makeRoseWindow(size = ROSE_SIZE): Float32Array {
+  const out = new Float32Array(size * size);
+  const half = (size - 1) / 2;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const dx = (c - half) / half;
+      const dy = (r - half) / half;
+      const rad = Math.hypot(dx, dy);
+      if (rad > 1.02) {
+        out[r * size + c] = 0;
+        continue;
+      }
+      const theta = Math.atan2(dy, dx);
+      const oculus = Math.exp(-((rad / 0.22) ** 2) * 2.5);
+      const ring1 = Math.exp(-(((rad - 0.34) / 0.08) ** 2));
+      const ring2 = Math.exp(-(((rad - 0.88) / 0.09) ** 2));
+      const petalAngle = 0.5 + 0.5 * Math.cos(8 * theta);
+      const petalBand = rad > 0.24 && rad < 0.86 ? petalAngle * Math.sin(((rad - 0.24) / 0.62) * Math.PI) : 0;
+      const value = Math.max(oculus * 0.95, ring1 * 0.85, ring2 * 0.9, petalBand * 0.88);
+      out[r * size + c] = Math.max(0, Math.min(1, value));
+    }
+  }
+  return out;
+}
+
+/**
+ * Six deterministic grain indices spread across the three shapes
+ * (two from the ring, two from the stripe/arc, two from the cluster).
+ */
+export function pickTrackedIndices(cloud: Cloud): readonly number[] {
+  const ring: number[] = [];
+  const stripe: number[] = [];
+  const cluster: number[] = [];
+  for (let i = 0; i < cloud.n; i++) {
+    const x = cloud.x0[2 * i];
+    const y = cloud.x0[2 * i + 1];
+    if (x < 0) ring.push(i);
+    else if (y < 0.25) stripe.push(i);
+    else cluster.push(i);
+  }
+  const take = (arr: number[], a: number, b: number) =>
+    arr.length >= 2 ? [arr[a % arr.length], arr[b % arr.length]] : arr.slice(0, 2);
+  const picks = [...take(ring, 0, 5), ...take(stripe, 0, 5), ...take(cluster, 0, 5)];
+  const unique = Array.from(new Set(picks));
+  for (let i = 0; unique.length < 6 && i < cloud.n; i++) {
+    if (!unique.includes(i)) unique.push(i);
+  }
+  return unique.slice(0, 6);
 }

@@ -31,13 +31,34 @@ function grainTex() {                                   // paper tooth: speckles
   g.putImageData(im, 0, 0); grainC = c; return c;
 }
 
+// a canvas Path2D traced from raw polygons — a wash region may be described by polys alone
+function polyPath(polys) { const p = new Path2D(); for (const poly of polys) { for (let i = 0; i < poly.length; i++) { const [x, y] = poly[i]; i ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); } return p; }
+
 export class Wash {
   // scale: cache resolution (canvas px per world unit)
   constructor({ scale = 1.5 } = {}) { this.items = []; this.k = scale; }
+  /**
+   * @param {object} o
+   * @param {Path2D|null} [o.path] region outline; traced from polys at paint time when omitted.
+   * @param {any} o.polys one or more rings of [x, y] points
+   * @param {string} o.color
+   * @param {number} [o.alpha=0.62]
+   * @param {number[] | null} [o.origin=null] bloom origin; defaults to the region centre.
+   * @param {number} [o.t0=0]
+   * @param {number} [o.dur=1.2]
+   * @param {number} [o.spill=3.5]
+   * @param {number[]} [o.offset=[2, 1.5]]
+   * @param {number} [o.seed=1]
+   * @param {number} [o.pool=0.5]
+   * @param {number} [o.lift=0.6]
+   * @param {number[] | null} [o.backruns=null]
+   */
   add({ path, polys, color, alpha = 0.62, origin = null, t0 = 0, dur = 1.2, spill = 3.5, offset = [2, 1.5], seed = 1, pool = 0.5, lift = 0.6, backruns = null }) {
     const bb = bboxOf(polys), o = origin || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
     const far = Math.max(...[[bb[0], bb[1]], [bb[2], bb[1]], [bb[0], bb[3]], [bb[2], bb[3]]].map(([x, y]) => Math.hypot(x - o[0], y - o[1]))) + spill * 3;
-    const it = { path, polys, color, alpha, o, far, t0, dur, spill, offset, seed, pool, lift, bb, cache: null };
+    const it = { _path: path || null, polys, color, alpha, o, far, t0, dur, spill, offset, seed, pool, lift, bb, cache: null };
+    // path stays lazy: a region described by polys alone gets its canvas outline traced at first use (browser only)
+    Object.defineProperty(it, 'path', { enumerable: true, get() { return this._path || (this._path = polyPath(this.polys)); } });
     it.backruns = backruns ?? ((bb[2] - bb[0]) * (bb[3] - bb[1]) > 12000 ? 2 : 0);
     this.items.push(it); return this;
   }

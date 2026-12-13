@@ -1,62 +1,92 @@
-/**
- * Plate XX's teaching checks, pure. The Scene's draw loop gathers the inputs and
- * calls `checkMet`; nothing here touches the DOM.
- *
- * As on the other plates, arriving is not enough: the mark must come to rest. At
- * I, IV, V and VI that is on the station; at II and III the figure follows the
- * mark, so it is wherever the mark rests within the step.
- */
-import { STATIONS } from "./model";
+import {
+  ANGLE_BEHIND,
+  ANGLE_START,
+  LEN_DOUBLE,
+  LEN_START,
+  LEN_UNIT,
+  QUERY_START,
+  ROD,
+  analysePair,
+  leaderByCosine,
+  leaderByDot,
+  polar,
+  queryAtAngle,
+} from "./model";
 
-export const REST_EPS = 0.01;
-/** II: the shadow has vanished when |cos| is under this. */
-export const EDGE_ON = 0.03;
-/** IV: a has grown to this length, and no further turn has moved the needle. */
-export const DOUBLED = 3.5;
-export const SAME_ANGLE = 1e-6;
-/** The shadow under this is bare paper. */
-export const NO_SHADOW = 0.05;
+export type RankMode = "reach" | "direction";
+
+export interface StepStart {
+  angleDeg: number;
+  len: number;
+  queryDeg: number;
+  mode: RankMode;
+}
+
+/** Starting state for each of the six steps (0-based). */
+export const START: readonly StepStart[] = [
+  { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 1. Two arrows (dot = 3.12)
+  { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 2. Edge on
+  { angleDeg: ANGLE_BEHIND, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 3. Behind (just past 90°)
+  { angleDeg: ANGLE_START, len: LEN_UNIT, queryDeg: QUERY_START, mode: "reach" }, // 4. Twice as long (unit length)
+  { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 5. The words (by reach)
+  { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 6. Cosine (toggle available)
+];
+
+/** |cos θ| below this counts as casting no shadow (≈ 87.7°..92.3°). */
+export const EDGE_COS = 0.04;
+/** Step 4: a must reach at least 1.95 (doubled from 1.0) while keeping |cos − cos 30°| ≤ ANGLE_COS_TOL. */
+export const DOUBLED_MIN = LEN_DOUBLE - 0.05;
+export const ANGLE_COS_TOL = 0.04;
+
+export interface Seen {
+  /** Reader dragged or moved rod a on this step. */
+  rodMoved: boolean;
+  /** Distinct reach leaders observed on this step. */
+  leaders: readonly string[];
+  /** Reader flipped the toggle to "by direction". */
+  toggledDirection: boolean;
+}
 
 export interface CheckInputs {
-  /** The lesson step (= the station the reader should be on). */
   step: number;
-  /** The pull's sprung value, 0..1. */
-  value: number;
-  /** True while the mark is held, playing through, or still settling. */
-  dragging: boolean;
-  /** cos of the angle between a and b (NaN for a zero vector). */
-  cos: number;
-  /** a . b. */
-  dot: number;
-  /** |a|. */
-  len: number;
-  /** cos of the angle at the first station, for comparison at IV. */
-  cosI: number;
-  /** V: the ledger's leaders (by dot product) seen since arriving. */
-  leadersSeen: readonly string[];
-  /** VI: the current query's top word by cosine and by dot product. */
-  topCos: string;
-  topDot: string;
+  controls: { angleDeg: number; len: number; queryDeg: number; mode: RankMode };
+  settled: boolean;
+  seen: Seen;
 }
 
-export const restsOn = (station: number, value: number, dragging: boolean) =>
-  !dragging && Math.abs(value - station / (STATIONS - 1)) < REST_EPS;
-
-export function checkMet(i: CheckInputs): boolean {
-  if (i.step < 0 || i.step >= STATIONS) return false;
-  if (i.dragging) return false;
-  switch (i.step) {
-    case 0: return restsOn(0, i.value, i.dragging);
-    case 1: return Math.abs(i.cos) < EDGE_ON;
-    case 2: return i.dot < 0;
-    case 3: return restsOn(3, i.value, i.dragging) && i.len >= DOUBLED && Math.abs(i.cos - i.cosI) < SAME_ANGLE;
-    case 4: return restsOn(4, i.value, i.dragging) && new Set(i.leadersSeen).size >= 2;
-    case 5: return restsOn(5, i.value, i.dragging) && i.topCos !== i.topDot;
-    default: return false;
-  }
-}
-
-/** Remember a leader in the list of those seen, without repeats. */
+/** Remember a leader without repeats. */
 export function noteLeader(seen: readonly string[], leader: string): readonly string[] {
   return seen.includes(leader) ? seen : [...seen, leader];
+}
+
+export function checkMet(i: CheckInputs): boolean {
+  if (i.step < 0 || i.step >= START.length) return false;
+  if (!i.settled) return false;
+  const pair = analysePair(polar(i.controls.angleDeg, i.controls.len), ROD);
+  switch (i.step) {
+    case 0:
+      // Step 1 (Two arrows): settled after moving rod a to see panel and strip move together.
+      return i.seen.rodMoved;
+    case 1:
+      // Step 2 (Edge on): swing a until it casts no shadow on b (near 90°).
+      return Math.abs(pair.cosine) <= EDGE_COS;
+    case 2:
+      // Step 3 (Behind): rod a moved and rests past 90° where dot < 0.
+      return i.seen.rodMoved && pair.dot < 0;
+    case 3: {
+      // Step 4 (Twice as long): double a from unit length while keeping the angle near 30°.
+      const cos30 = Math.cos((ANGLE_START * Math.PI) / 180);
+      return i.controls.len >= DOUBLED_MIN && Math.abs(pair.cosine - cos30) <= ANGLE_COS_TOL;
+    }
+    case 4:
+      // Step 5 (The words): turn the query until at least two different reach leaders appear.
+      return new Set(i.seen.leaders).size >= 2;
+    case 5: {
+      // Step 6 (Cosine): switched to direction mode at a query where reach and direction leaders differ.
+      const q = queryAtAngle(i.controls.queryDeg);
+      return i.controls.mode === "direction" && i.seen.toggledDirection && leaderByDot(q) !== leaderByCosine(q);
+    }
+    default:
+      return false;
+  }
 }

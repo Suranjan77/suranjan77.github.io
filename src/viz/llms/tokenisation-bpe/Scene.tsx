@@ -1,114 +1,376 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useField, useFieldForm } from "@/features/field/FieldProvider";
-import { viewFor, type StageView } from "@/features/field/optics/stage";
-import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
-import { Segmented, Slider } from "@/viz/kit/controls";
-import { BpeLightForm, type BpeLightState } from "./form";
-import { SAMPLE_TEXTS, trainBpe, type SampleId } from "./model";
+/**
+ * Tokenisation with BPE — the ligature case.
+ *
+ * A typesetter's composing bench: one galley strip carrying the corpus as loose
+ * single sorts, a count bar above it, a casting furnace with a raised ladle that
+ * fuses the most frequent adjacent pair into a wider ligature sort, a pair ledger
+ * counting every adjacent pair with tally strokes, a merge crank (notches 0 to 16)
+ * with a return lever beside it, and three brass sample pegs.
+ */
+import { useMemo } from "react";
+import { findLesson } from "@/content/curriculum";
+import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
+import { createChoice, createPathHandle } from "@/viz/plate/controls/index.js";
+import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
+import { checkMet, START, type CheckInputs } from "./checks";
+import { MAX_MERGES, pairCounts, SAMPLE_TEXTS, trainBpe, type BpeTrace, type SampleId } from "./model";
+import { drawGalley, drawGalleyLetters, layoutGalley, type GalleyRect, type SortBox } from "./draw-galley";
+import { drawCountBar, drawCountBarLabel, type CountBarMetrics, type CountBarRect } from "./draw-count-bar";
+import { drawFurnace, drawFurnaceLabel, type FurnaceSpec } from "./draw-furnace";
+import {
+  drawLedger,
+  drawLedgerText,
+  layoutLedgerRows,
+  statusAnnouncement,
+  type LedgerRect,
+  type LedgerRow,
+} from "./draw-ledger";
+import { crankPoint, drawCrankFrame, drawCrankLive, type CrankSpec } from "./draw-crank";
+import { drawPegLabels, drawPegs, SAMPLE_PEGS } from "./draw-pegs";
+
+/** Frozen 1920 × 1080 world coordinates for every figure on the composing bench. */
+export const LAYOUT = {
+  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
+  head: [960, 96] as readonly [number, number],
+  countBar: { x0: 140, x1: 1780, y: 214, height: 22 } satisfies CountBarRect,
+  galley: { x0: 140, x1: 1780, y: 300, height: 64 } satisfies GalleyRect,
+  ledger: [140, 560, 900, 950] as LedgerRect,
+  crank: {
+    pivot: [1280, 695],
+    radius: 136,
+    startAngle: Math.PI * 0.85,
+    endAngle: Math.PI * 1.48,
+    returnAt: [1030, 720],
+  } satisfies CrankSpec,
+  furnace: { cx: 1555, cy: 690 } satisfies FurnaceSpec,
+  captionBox: [140, 988, 1640, 44] as readonly [number, number, number, number],
+} as const;
+
+const CRANK_LABEL = "merge crank, pull upward from 0 to 16 merges";
+const PEGS_LABEL = "sample pegs, choose which line of text sits on the galley";
+const RETURN_LABEL = "return lever, reset the galley to loose letters";
+
+function toMerges(p: number): number {
+  return Math.max(0, Math.min(MAX_MERGES, Math.round(p * MAX_MERGES)));
+}
 
 export default function TokenisationBpeScene() {
-  const [sampleId, setSampleId] = useState<SampleId>("observatory");
-  const [merges, setMerges] = useState(5);
-  const [stageRect, setStageRect] = useState<DOMRect | null>(null);
-  const stageElRef = useRef<HTMLDivElement | null>(null);
+  const lesson = useMemo(() => findLesson("tokenisation-bpe"), []);
+  const steps = lesson?.steps ?? [];
 
-  const text = SAMPLE_TEXTS[sampleId];
-  const trace = useMemo(() => trainBpe(text, 14), [text]);
-  const tokens = useMemo(() => trace.tokensAt(merges), [trace, merges]);
-  const lastMerge = merges > 0 ? trace.merges[Math.min(merges, trace.merges.length) - 1] : null;
+  const mount: PlateMount = useMemo(
+    () => (host: PlateHost) => {
+      // Precompute exact BPE traces once for all three sample lines.
+      const traces: Record<SampleId, BpeTrace> = {
+        observatory: trainBpe(SAMPLE_TEXTS.observatory, MAX_MERGES),
+        neural: trainBpe(SAMPLE_TEXTS.neural, MAX_MERGES),
+        numbers: trainBpe(SAMPLE_TEXTS.numbers, MAX_MERGES),
+      };
 
-  const view = useMemo<StageView | null>(
-    () => (stageRect ? viewFor(stageRect.left, stageRect.top, stageRect.width, stageRect.height, 3.6, 2.2) : null),
-    [stageRect],
+      const seen: CheckInputs["seen"] = { touched: false, maxMerges: 0 };
+      let currentSample: SampleId = "observatory";
+      let currentMerges = 0;
+      let returnPressed = false;
+      let suppressedInteraction = false;
+
+      // 1. Merge crank: notched quadrant path handle (0..16), Space pulls one merge.
+      const crank = createPathHandle(host.sheet, {
+        path: (p: number) => crankPoint(p, LAYOUT.crank),
+        label: CRANK_LABEL,
+        snaps: MAX_MERGES + 1,
+        init: 0,
+        grab: 64,
+        play: false,
+        draw: false,
+        valueText: (p: number) => {
+          const m = toMerges(p);
+          const trace = traces[currentSample];
+          const eff = Math.min(m, trace.merges.length);
+          const toks = trace.tokensAt(eff);
+          return `${eff} ${eff === 1 ? "merge" : "merges"} cast, ${toks.length} sorts`;
+        },
+      });
+
+      const onCrankSpace = (event: Event) => {
+        const e = event as KeyboardEvent;
+        if (e.key !== " " && e.key !== "Enter") return;
+        e.preventDefault();
+        const next = Math.min(MAX_MERGES, toMerges(crank.target) + 1);
+        seen.touched = true;
+        crank.set(next / MAX_MERGES, false);
+      };
+      crank.proxy.addEventListener("keydown", onCrankSpace);
+
+      // 2. Sample pegs: three brass pegs hanging the sample lines.
+      const pegs = createChoice(host.sheet, {
+        options: SAMPLE_PEGS.map((p) => ({ id: p.id, label: p.label, at: [p.at[0], p.at[1]] })),
+        label: PEGS_LABEL,
+        init: "observatory",
+        grab: 58,
+        draw: false,
+      });
+
+      // 3. Return lever: resets the galley to loose letters (0 merges).
+      const returnProxy = document.createElement("div");
+      returnProxy.className = "plate-control";
+      returnProxy.setAttribute("role", "button");
+      returnProxy.setAttribute("tabindex", "0");
+      returnProxy.setAttribute("aria-label", RETURN_LABEL);
+      returnProxy.style.position = "absolute";
+      returnProxy.style.width = "44px";
+      returnProxy.style.height = "44px";
+      returnProxy.style.margin = "-22px 0 0 -22px";
+      returnProxy.style.pointerEvents = "none";
+
+      const placeReturn = () => {
+        const { ox, oy, scale } = host.sheet.layout;
+        const [rx, ry] = LAYOUT.crank.returnAt;
+        returnProxy.style.left = `${ox + rx * scale}px`;
+        returnProxy.style.top = `${oy + ry * scale}px`;
+      };
+      placeReturn();
+
+      const triggerReturn = () => {
+        seen.touched = true;
+        returnPressed = true;
+        crank.set(0, false);
+        host.sheet.invalidate();
+      };
+
+      const onReturnKey = (event: Event) => {
+        const e = event as KeyboardEvent;
+        if (e.key !== " " && e.key !== "Enter") return;
+        e.preventDefault();
+        triggerReturn();
+        returnPressed = false;
+        feed();
+      };
+      returnProxy.addEventListener("keydown", onReturnKey);
+
+      const returnControl = {
+        proxy: returnProxy,
+        place: placeReturn,
+        grab: 48,
+        get value() {
+          return 0;
+        },
+        get target() {
+          return 0;
+        },
+        get dragging() {
+          return returnPressed;
+        },
+        hit(wx: number, wy: number) {
+          const [rx, ry] = LAYOUT.crank.returnAt;
+          return Math.hypot(wx - rx, wy - ry);
+        },
+        press() {
+          triggerReturn();
+        },
+        move() {
+          /* latch button does not drag */
+        },
+        release() {
+          returnPressed = false;
+          feed();
+          host.sheet.invalidate();
+        },
+        set() {
+          /* stateless latch */
+        },
+        onChange() {
+          return () => {};
+        },
+        draw() {
+          /* drawn by drawCrankLive */
+        },
+        dispose() {
+          returnProxy.removeEventListener("keydown", onReturnKey);
+        },
+      };
+
+      // Tab order matches the spec: crank → sample pegs → return lever.
+      host.controls.add(crank);
+      host.controls.add(pegs);
+      host.controls.add(returnControl);
+
+      // Static ink: border, casting furnace + ladle, crank quadrant, return bracket.
+      let staticInk: B.Ink | null = null;
+      const buildStatic = () => {
+        staticInk = new B.Ink();
+        borderInk(staticInk, [LAYOUT.border[0], LAYOUT.border[1], LAYOUT.border[2], LAYOUT.border[3]]);
+        drawFurnace(staticInk, LAYOUT.furnace);
+        drawCrankFrame(staticInk, LAYOUT.crank);
+        staticInk.build();
+      };
+      buildStatic();
+
+      // Dynamic ink + wash: rebuilt only when (sample, merges) changes.
+      let dynamicInk: B.Ink | null = null;
+      let dynamicWash: Wash | null = null;
+      let cachedBoxes: SortBox[] = [];
+      let cachedBar: CountBarMetrics = { fillX: LAYOUT.countBar.x1, ratio: 1, label: "42 sorts" };
+      let cachedRows: LedgerRow[] = [];
+      let cutKey = "";
+
+      const rebuildDynamic = () => {
+        const trace = traces[currentSample];
+        const eff = Math.min(currentMerges, trace.merges.length);
+        const key = `${currentSample}|${eff}`;
+        if (key === cutKey && dynamicInk) return;
+        cutKey = key;
+
+        const rawLen = SAMPLE_TEXTS[currentSample].length;
+        const tokens = trace.tokensAt(eff);
+        const pairs = pairCounts(tokens);
+
+        cachedBoxes = layoutGalley(tokens, rawLen, LAYOUT.galley);
+        cachedRows = layoutLedgerRows(pairs, LAYOUT.ledger);
+
+        const ink = new B.Ink();
+        const wash = new Wash();
+        drawGalley(ink, wash, cachedBoxes, LAYOUT.galley);
+        cachedBar = drawCountBar(ink, wash, tokens.length, rawLen, LAYOUT.countBar);
+        drawLedger(ink, wash, cachedRows, LAYOUT.ledger);
+        drawPegs(ink, wash, currentSample, SAMPLE_PEGS);
+        ink.build();
+
+        dynamicInk = ink;
+        dynamicWash = wash;
+        host.sheet.invalidate();
+      };
+
+      // Screen-reader live region mirroring the bench state.
+      const live = document.createElement("div");
+      live.className = "sr-only plate-status";
+      live.setAttribute("aria-live", "polite");
+      host.overlay.appendChild(live);
+      let lastSpoken = "";
+
+      const announce = () => {
+        const trace = traces[currentSample];
+        const eff = Math.min(currentMerges, trace.merges.length);
+        const tokens = trace.tokensAt(eff);
+        const top = pairCounts(tokens)[0] ?? null;
+        const text = statusAnnouncement(eff, tokens.length, top);
+        if (text === lastSpoken) return;
+        lastSpoken = text;
+        live.textContent = text;
+        host.describe(text);
+      };
+
+      const feed = () => {
+        const m = toMerges(crank.value);
+        currentMerges = m;
+        if (m > seen.maxMerges) seen.maxMerges = m;
+        rebuildDynamic();
+        const settled = !crank.dragging && !returnPressed && crank.value === crank.target;
+        host.report({
+          met: checkMet({
+            step: host.step,
+            controls: { merges: m, sample: currentSample },
+            settled,
+            seen,
+          }),
+          notes: [],
+        });
+        announce();
+      };
+
+      host.onStep((step) => {
+        const start = START[step] ?? START[0];
+        suppressedInteraction = true;
+        seen.touched = false;
+        seen.maxMerges = 0;
+        currentSample = start.sample;
+        currentMerges = start.merges;
+        pegs.set(start.sample);
+        crank.set(start.merges / MAX_MERGES, true);
+        suppressedInteraction = false;
+        cutKey = "";
+        rebuildDynamic();
+        feed();
+      });
+
+      crank.onChange(() => {
+        if (!suppressedInteraction) {
+          const m = toMerges(crank.value);
+          if (m !== currentMerges || crank.dragging) seen.touched = true;
+        }
+        feed();
+      });
+
+      pegs.onChange((id: string) => {
+        const next = id as SampleId;
+        if (!suppressedInteraction && next !== currentSample) {
+          seen.touched = true;
+          currentSample = next;
+          // Re-laying a new sample text starts cleanly from loose letters.
+          crank.set(0, true);
+          cutKey = "";
+          feed();
+        }
+      });
+
+      let wasRest = true;
+      const offFrame = host.sheet.onFrame(() => {
+        const atRest = !crank.dragging && !returnPressed && crank.value === crank.target;
+        if (atRest !== wasRest) {
+          wasRest = atRest;
+          feed();
+        }
+        return false;
+      });
+
+      host.captionBox(LAYOUT.captionBox, "left");
+      host.ready();
+
+      return {
+        build() {
+          buildStatic();
+          cutKey = "";
+          rebuildDynamic();
+        },
+        draw(ctx: CanvasRenderingContext2D) {
+          if (!staticInk || !dynamicInk) return false;
+
+          // Hand-coloured washes go beneath the ink.
+          dynamicWash?.draw(ctx, Infinity);
+          staticInk.draw(ctx, Infinity);
+          dynamicInk.draw(ctx, Infinity);
+
+          // Engraved lettering on canvas.
+          engraveText(ctx, "Tokenisation with BPE", LAYOUT.head[0], LAYOUT.head[1], {
+            font: FONTS.roman,
+            size: 30,
+            track: 0.14,
+            align: "center",
+          });
+
+          const rawLen = SAMPLE_TEXTS[currentSample].length;
+          const trace = traces[currentSample];
+          const eff = Math.min(currentMerges, trace.merges.length);
+          const lastMerge = eff > 0 ? trace.merges[eff - 1] : null;
+
+          drawCountBarLabel(ctx, cachedBar, rawLen, LAYOUT.countBar);
+          drawGalleyLetters(ctx, cachedBoxes);
+          drawLedgerText(ctx, cachedRows, LAYOUT.ledger);
+          drawFurnaceLabel(ctx, LAYOUT.furnace, lastMerge, eff);
+          drawPegLabels(ctx, currentSample, SAMPLE_PEGS);
+          drawCrankLive(ctx, crank.value, currentMerges, returnPressed, LAYOUT.crank);
+
+          return false;
+        },
+        dispose() {
+          offFrame();
+          crank.proxy.removeEventListener("keydown", onCrankSpace);
+        },
+      };
+    },
+    [],
   );
-  const viewRef = useRef<StageView | null>(null);
-  viewRef.current = view;
 
-  const stateRef = useRef<BpeLightState>({ tokens, rawLength: text.length });
-  stateRef.current = { tokens, rawLength: text.length };
-
-  const field = useField();
-  const form = useMemo(
-    () => (field ? new BpeLightForm(field.capacity, () => viewRef.current, stateRef.current) : null),
-    [field],
-  );
-  useLayoutEffect(() => {
-    if (form) form.state = { tokens, rawLength: text.length };
-  }, [form, tokens, text.length]);
-  useFieldForm(form, stageElRef);
-
-  const measure = useCallback(() => {
-    const el = stageElRef.current;
-    if (el) setStageRect(el.getBoundingClientRect());
-  }, []);
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro && stageElRef.current) ro.observe(stageElRef.current);
-    return () => {
-      window.removeEventListener("resize", measure);
-      ro?.disconnect();
-    };
-  }, [measure]);
-
-  return (
-    <HudSceneLayout
-      stage={
-        <div ref={stageElRef} className="relative h-full w-full select-none">
-          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-hairline/70 bg-paper/55 px-4 py-1.5 backdrop-blur-md">
-            <span className="font-display text-xs italic text-ink/90">
-              {`${text.length} chars → ${tokens.length} tokens (${Math.round((tokens.length / text.length) * 100)}%)`}
-              {lastMerge ? `  ·  merged "${lastMerge.pair[0]}" + "${lastMerge.pair[1]}" → "${lastMerge.merged}"` : ""}
-            </span>
-          </div>
-
-          <div className="pointer-events-none absolute inset-x-8 top-1/2 flex -translate-y-1/2 flex-wrap justify-center gap-1.5">
-            {tokens.map((tok, i) => (
-              <span
-                key={`${i}-${tok}`}
-                className={`rounded-md border px-2 py-1 font-mono text-xs ${
-                  tok.length > 1
-                    ? "border-accent/70 bg-accent/15 text-ink"
-                    : "border-hairline/60 bg-paper/50 text-ink-soft"
-                }`}
-              >
-                {tok === " " ? "·" : tok}
-              </span>
-            ))}
-          </div>
-        </div>
-      }
-      controls={
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented
-            label="Text"
-            value={sampleId}
-            onChange={(id) => {
-              setSampleId(id);
-              setMerges(4);
-            }}
-            options={[
-              { value: "observatory", label: "Suffixes" },
-              { value: "neural", label: "AI words" },
-              { value: "numbers", label: "Numbers" },
-            ]}
-          />
-          <div className="w-44">
-            <Slider
-              label="BPE merges"
-              value={Math.min(merges, trace.merges.length)}
-              min={0}
-              max={Math.max(1, trace.merges.length)}
-              step={1}
-              onChange={setMerges}
-              format={(v) => String(Math.round(v))}
-            />
-          </div>
-        </div>
-      }
-    />
-  );
+  return <PlateStage mount={mount} label="Tokenisation with BPE" steps={steps} />;
 }

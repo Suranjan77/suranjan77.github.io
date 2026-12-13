@@ -11,7 +11,8 @@ export const optimisationLessons: readonly Lesson[] = [
     question: "How do you search when you cannot see the slope?",
     summary:
       "Random search samples blindly; hill climbing keeps any step that improves. On a bumpy landscape hill climbers get stuck in local optima, and restarts are the simplest cure.",
-    interaction: "Compare blind random search against multi-restart hill climbing on a rugged multi-well landscape.",
+    interaction:
+      "Send one to eight lantern expeditions across a fogbound relief survey under a shared 180-measure oil ledger, comparing the blind walk against the feeling walk.",
     technique: "webgl",
     prerequisites: ["gradients"],
     status: "live",
@@ -24,8 +25,18 @@ export const optimisationLessons: readonly Lesson[] = [
       { label: "Greedy acceptance", tex: tex`x_{k+1} = \begin{cases} x' & \text{if } f(x') < f(x_k) \\ x_k & \text{otherwise} \end{cases}` },
     ],
     steps: [
-      { title: "One climber gets trapped", prompt: "Set Restarts to 1.", observe: "A single greedy climber descends into the nearest local basin and cannot climb out." },
-      { title: "Restarts find the global pit", prompt: "Raise Restarts to 8.", observe: "Multiple lantern expeditions cover separate basins until one lands inside the dashed global minimum." },
+      {
+        title: "One climber gets trapped",
+        prompt: "Send the single climber and follow its chalk.",
+        observe:
+          "Every accepted step lands lower, so the chalk track only deepens until the nearest shallow basin holds it; every way out is a refused uphill step, and the ledger spends the rest of the 180 oil measures circling its floor.",
+      },
+      {
+        title: "Restarts find the global pit",
+        prompt: "Raise the expeditions lever to 8 and send them.",
+        observe:
+          "The 180 oil measures divide eight ways — shorter tracks from separate bivouacs — until one lantern crosses into the dashed ring at the deepest basin and the ledger records that expedition and measure.",
+      },
     ],
     assumptions: ["Fixed budget of 180 function evaluations split evenly across restarts."],
     references: [{ label: "Russell & Norvig, Artificial Intelligence: A Modern Approach, ch. 4", href: "https://aima.cs.berkeley.edu/" }],
@@ -38,7 +49,8 @@ export const optimisationLessons: readonly Lesson[] = [
     question: "Can selection and mutation find good solutions?",
     summary:
       "A population of candidates competes; the fitter ones are selected, crossed over and mutated. Too little mutation and the population stalls; too much and it forgets what it found.",
-    interaction: "Evolve a 32-star constellation across generations and dial mutation to balance convergence and diversity.",
+    interaction:
+      "Crank seasons on a breeding chart of thirty-two stars, weaving the four best lines on the pedigree loom and turning the scatter wheel while watching the diversity glass settle.",
     technique: "webgl",
     prerequisites: ["landscapes-and-local-search"],
     status: "live",
@@ -51,8 +63,18 @@ export const optimisationLessons: readonly Lesson[] = [
       { label: "Offspring update", tex: tex`x_{\text{child}} = \operatorname{crossover}(x_{p_1}, x_{p_2}) + \mathcal{N}(0, \sigma^2 I)` },
     ],
     steps: [
-      { title: "Selection pulls toward deep basins", prompt: "Press Evolve with σ = 0.25.", observe: "Elite amber stars splice coordinates and pull the constellation into the deepest valley." },
-      { title: "Too little vs too much mutation", prompt: "Try σ = 0.02 then σ = 0.85.", observe: "Tiny σ collapses diversity early; huge σ scatters the population across the whole plane." },
+      {
+        title: "Selection pulls toward deep basins",
+        prompt: "Crank twelve seasons and follow the ringed four.",
+        observe:
+          "Each season only the top lines breed on the pedigree loom — one parent's easting woven with the other's northing — pulling the brightest stars into the deepest hollow while struck poor lines gather as ghosts in the margin.",
+      },
+      {
+        title: "Too little vs too much mutation",
+        prompt: "Turn σ to 0.02 and run eight seasons; then turn σ to 0.85 and run eight.",
+        observe:
+          "At 0.02 hatchlings hang within a hair of their parents and the diversity glass runs nearly empty; at 0.85 the shake overwhelms the weave and scatters the flock across the whole chart, while 0.25 holds between the two.",
+      },
     ],
     assumptions: ["Top 25% elitist selection with coordinate crossover and isotropic Gaussian mutation."],
     references: [{ label: "Holland, Adaptation in Natural and Artificial Systems (1975)", href: "https://mitpress.mit.edu/9780262581110/" }],
@@ -65,7 +87,8 @@ export const optimisationLessons: readonly Lesson[] = [
     question: "How does a flock find the lowest valley?",
     summary:
       "Each particle remembers its own best position and hears the swarm's best. Inertia keeps it moving; the two pulls bend its path. The balance decides whether the swarm explores or collapses too early.",
-    interaction: "Launch a 24-comet flock and tune inertia w and social pull c₂ as particles orbit personal and global bests.",
+    interaction:
+      "Guide twenty-four birds across dusk fields of grain. Each bird plants a personal flag at its own richest find while the steeple lantern lights the whole flock's best find. Slide the momentum lever, wind the call horn, advance sixty flights, and watch the sweep ledger settle.",
     technique: "webgl",
     prerequisites: ["landscapes-and-local-search"],
     status: "live",
@@ -78,8 +101,18 @@ export const optimisationLessons: readonly Lesson[] = [
       { label: "PSO velocity", tex: tex`v_i \leftarrow w v_i + c_1 r_1 (p_i - x_i) + c_2 r_2 (g - x_i)` },
     ],
     steps: [
-      { title: "Flock convergence", prompt: "Press Fly with w = 0.72, c₂ = 1.4.", observe: "Comets sweep across basins and funnel into the white global beacon." },
-      { title: "Premature collapse", prompt: "Lower inertia w to 0.2 and raise c₂ to 2.8.", observe: "The flock snaps instantly onto the first local basin it sees without exploring further." },
+      {
+        title: "Flock convergence",
+        prompt: "Fly sixty flights and follow the lantern and the tails.",
+        observe:
+          "With momentum at 0.72 and the call horn at 1.4, the birds sweep wide across the hedged fields at first. As the flock's best deepens, the horn funnels the sweep into the deepest hollow, the tails shorten, and every bird's flag gathers around the steeple lantern.",
+      },
+      {
+        title: "Premature collapse",
+        prompt: "Drop the momentum lever to 0.2, wind the call horn to 2.8, and fly again.",
+        observe:
+          "With little momentum and a loud horn, each flight snaps toward whichever hollow the first sweep lit. The flags cluster on that shallow field, the sweep ledger flattens early, and the deepest hollow stays unfound.",
+      },
     ],
     assumptions: ["24 particles with clamped velocity magnitude 0.65 and fixed cognitive pull c₁ = 1.2."],
     references: [{ label: "Kennedy & Eberhart, Particle Swarm Optimization (1995)", href: "https://doi.org/10.1109/ICNN.1995.488968" }],

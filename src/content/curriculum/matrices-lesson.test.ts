@@ -3,10 +3,24 @@ import { getLesson } from "./index";
 
 const lesson = getLesson("matrices-as-transformations")!;
 const everyString = JSON.stringify([lesson.summary, lesson.interaction, lesson.tags, lesson.maths, lesson.steps, lesson.assumptions, lesson.codex]);
+const rewrittenText = JSON.stringify([
+  lesson.interaction,
+  lesson.steps!.map((s) => [s.prompt, s.observe]),
+  lesson.codex,
+]);
 
-describe("matrices lesson — A4: describes the cube the plate draws", () => {
-  it("has no vocabulary from the old optical bench or the readout neuron", () => {
+describe("matrices lesson — describes the cutter's bench", () => {
+  it("has no vocabulary from the old optical bench, readout neuron, or old Fig. 2/3 layout", () => {
     expect(everyString).not.toMatch(/star|lens|caustic|cyan|coral|brightness|neuron|optic/i);
+    expect(rewrittenText).not.toMatch(/Fig\. 2|Fig\. 3|fifth state|roundel|ruler|engraving|\bplate\b|\bink\b|\bwash\b|burnish/i);
+  });
+
+  it("names the cutter's bench, chisel strokes, cradles and footprint plan", () => {
+    expect(lesson.interaction).toMatch(/bench rail/i);
+    expect(lesson.steps![0].prompt).toBe("Turn the bench a little way, then bring it back.");
+    expect(lesson.steps![3].prompt).toBe("Turn the slab and look for the lost depth.");
+    expect(lesson.steps![4].observe).toMatch(/cradles/i);
+    expect(lesson.steps![5].observe).toMatch(/footprint/i);
   });
 
   it("has six steps, each with a prompt, an observation and a claim", () => {
@@ -18,7 +32,7 @@ describe("matrices lesson — A4: describes the cube the plate draws", () => {
     }
   });
 
-  it("retitles states 1 and 5 to what the plate draws (A4-d)", () => {
+  it("preserves the step titles", () => {
     expect(lesson.steps![1].title).toBe("A shear keeps the volume");
     expect(lesson.steps![5].title).toBe("Below zero, the solid turns inside out");
     expect(lesson.steps![2].title).toBe("Volume is the determinant");
@@ -31,7 +45,7 @@ describe("matrices lesson — A4: describes the cube the plate draws", () => {
     expect(tex).toMatch(/a_\{33\}|\hat k/);
   });
 
-  it("carries the plate's explanation as the one codex text", () => {
+  it("carries the bench explanation as the one codex text", () => {
     expect(lesson.codex?.length).toBeGreaterThanOrEqual(3);
     expect(lesson.codex!.join(" ")).toContain("the number of lines never changes");
   });

@@ -1,60 +1,74 @@
 import { describe, expect, it } from "vitest";
-import { checkMet, restsOn, type CheckInputs } from "./checks";
+import { checkMet, START, type CheckInputs } from "./checks";
 
-const at = (step: number, o: Partial<CheckInputs> = {}): CheckInputs => ({
-  step,
-  value: step / 5,
-  dragging: false,
-  prior: step === 4 ? 0.2 : 0.01,
-  ...o,
+const at = (over: Partial<CheckInputs> = {}): CheckInputs => ({
+  step: 0,
+  controls: { wheel: 0.01 },
+  settled: true,
+  seen: { cartIll: 0, cartWell: 0, secondIll: 0, secondWell: 0 },
+  ...over,
 });
 
-describe("restsOn", () => {
-  it("is true only when released within 0.01 of the station", () => {
-    expect(restsOn(2, 0.4, false)).toBe(true);
-    expect(restsOn(2, 0.409, false)).toBe(true);
-    expect(restsOn(2, 0.42, false)).toBe(false);
-    expect(restsOn(2, 0.4, true)).toBe(false);
+describe("START", () => {
+  it("pins the six arrival states", () => {
+    expect(START).toHaveLength(6);
+    expect(START.map((s) => s.town)).toEqual(["fresh", "fresh", "ill-done", "sifted", "fresh", "cart"]);
+    for (const s of START) expect(s.wheel).toBe(0.01);
   });
 });
 
 describe("checkMet", () => {
-  it("I: rest at the first station", () => {
-    expect(checkMet(at(0))).toBe(true);
-    expect(checkMet(at(0, { dragging: true }))).toBe(false);
-    expect(checkMet(at(0, { value: 0.05 }))).toBe(false);
+  it("step 1 wants the wheel at the bottom of its travel", () => {
+    expect(checkMet(at({ controls: { wheel: 0.01 } }))).toBe(true);
+    expect(checkMet(at({ controls: { wheel: 0.0125 } }))).toBe(true);
+    expect(checkMet(at({ controls: { wheel: 0.0075 } }))).toBe(true);
+    expect(checkMet(at({ controls: { wheel: 0.015 } }))).toBe(false);
+    expect(checkMet(at({ controls: { wheel: 0.005 } }))).toBe(false);
   });
 
-  it("II: rest at the second station", () => {
-    expect(checkMet(at(1))).toBe(true);
-    expect(checkMet(at(1, { value: 0.3 }))).toBe(false);
+  it("step 1 does not care whether anything is moving", () => {
+    expect(checkMet(at({ settled: false }))).toBe(true);
   });
 
-  it("III: rest at the third station", () => {
-    expect(checkMet(at(2))).toBe(true);
-    expect(checkMet(at(2, { dragging: true }))).toBe(false);
+  it("step 2 wants the nine ill in the cart and nobody else", () => {
+    const nine = { cartIll: 9, cartWell: 0, secondIll: 0, secondWell: 0 };
+    expect(checkMet(at({ step: 1, seen: nine }))).toBe(true);
+    expect(checkMet(at({ step: 1, settled: false, seen: nine }))).toBe(false);
+    expect(checkMet(at({ step: 1, seen: { ...nine, cartWell: 1 } }))).toBe(false);
+    expect(checkMet(at({ step: 1, seen: { ...nine, cartIll: 8 } }))).toBe(false);
   });
 
-  it("IV: rest at the fourth station", () => {
-    expect(checkMet(at(3))).toBe(true);
-    expect(checkMet(at(3, { value: 0.65 }))).toBe(false);
+  it("step 3 wants the healthy to outnumber the ill more than five to one", () => {
+    const sifted = { cartIll: 9, cartWell: 50, secondIll: 0, secondWell: 0 };
+    expect(checkMet(at({ step: 2, seen: sifted }))).toBe(true);
+    expect(checkMet(at({ step: 2, seen: { ...sifted, cartWell: 45 } }))).toBe(false);
+    expect(checkMet(at({ step: 2, settled: false, seen: sifted }))).toBe(false);
   });
 
-  it("V: rest at the fifth station with the prior at 10% or more", () => {
-    expect(checkMet(at(4))).toBe(true);
-    expect(checkMet(at(4, { prior: 0.1 }))).toBe(true);
-    expect(checkMet(at(4, { prior: 0.099 }))).toBe(false);
-    expect(checkMet(at(4, { dragging: true }))).toBe(false);
-    expect(checkMet(at(4, { value: 0.75 }))).toBe(false);
+  it("step 4 wants the full cart of 59 with all nine ill", () => {
+    const full = { cartIll: 9, cartWell: 50, secondIll: 0, secondWell: 0 };
+    expect(checkMet(at({ step: 3, seen: full }))).toBe(true);
+    expect(checkMet(at({ step: 3, seen: { ...full, cartWell: 49 } }))).toBe(false);
+    expect(checkMet(at({ step: 3, seen: { ...full, cartIll: 8, cartWell: 51 } }))).toBe(false);
   });
 
-  it("VI: rest at the sixth station", () => {
-    expect(checkMet(at(5))).toBe(true);
-    expect(checkMet(at(5, { value: 0.95 }))).toBe(false);
+  it("step 5 wants the wheel at 1 in 5 or higher", () => {
+    expect(checkMet(at({ step: 4, controls: { wheel: 0.2 } }))).toBe(true);
+    expect(checkMet(at({ step: 4, controls: { wheel: 0.4 } }))).toBe(true);
+    expect(checkMet(at({ step: 4, controls: { wheel: 0.195 } }))).toBe(false);
+    expect(checkMet(at({ step: 4, settled: false, controls: { wheel: 0.4 } }))).toBe(false);
   });
 
-  it("is false for an unknown step", () => {
-    expect(checkMet(at(6))).toBe(false);
-    expect(checkMet(at(-1))).toBe(false);
+  it("step 6 wants 8 of the 11 second-round positives to be ill", () => {
+    const eight = { cartIll: 0, cartWell: 0, secondIll: 8, secondWell: 3 };
+    expect(checkMet(at({ step: 5, seen: eight }))).toBe(true);
+    expect(checkMet(at({ step: 5, seen: { ...eight, secondWell: 4 } }))).toBe(false);
+    expect(checkMet(at({ step: 5, seen: { ...eight, secondIll: 7, secondWell: 4 } }))).toBe(false);
+    expect(checkMet(at({ step: 5, settled: false, seen: eight }))).toBe(false);
+  });
+
+  it("says no to a step it does not know", () => {
+    expect(checkMet(at({ step: 6 }))).toBe(false);
+    expect(checkMet(at({ step: -1 }))).toBe(false);
   });
 });

@@ -11,7 +11,8 @@ export const llmLessons: readonly Lesson[] = [
     question: "What does a language model actually read?",
     summary:
       "Byte-pair encoding starts from characters and repeatedly merges the most frequent adjacent pair. The merges become a vocabulary of word pieces, which is why models can stumble on spelling, numbers and less common languages.",
-    interaction: "Replay BPE merges from characters to subword crystal tokens and watch context length shrink.",
+    interaction:
+      "Pull the merge crank beside the casting furnace to fuse the ledger's most frequent adjacent pair into wider ligature sorts on the galley, or flip a sample peg to try another line.",
     technique: "webgl",
     prerequisites: [],
     status: "live",
@@ -24,8 +25,18 @@ export const llmLessons: readonly Lesson[] = [
       { label: "Greedy merge rule", tex: tex`(a^*, b^*) = \arg\max_{(a,b)} \operatorname{count}(a, b)` },
     ],
     steps: [
-      { title: "Start from characters", prompt: "Set BPE merges to 0.", observe: "Every single character is its own cyan token." },
-      { title: "Fuse frequent pairs", prompt: "Slide BPE merges upward.", observe: "Frequent pairs fuse into wider amber subword crystals, shrinking the token count bar above." },
+      {
+        title: "Start from characters",
+        prompt: "Press the return lever or flip a sample peg with merges at 0 to inspect the galley letter by letter.",
+        observe:
+          "Every character stands on its own foot as a single loose sort — 42 sorts for the whole line — and the count bar spans its full length.",
+      },
+      {
+        title: "Fuse frequent pairs",
+        prompt: "Pull the merge crank upward through the merges and watch the galley and the ledger.",
+        observe:
+          "Each pull casts the ledger's stained top pair in the furnace into one wider ligature sort with a joined waist, shortening the count bar above the galley.",
+      },
     ],
     assumptions: ["Whitespace acts as a word boundary so merges stay within words."],
     references: [{ label: "Sennrich et al., Neural Machine Translation of Rare Words with Subword Units (2016)", href: "https://arxiv.org/abs/1508.07909" }],

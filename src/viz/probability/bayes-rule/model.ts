@@ -1,129 +1,85 @@
-export interface TestSetup {
-  /** P(condition): the base rate. */
+/* Pure maths for Bayes' rule — a town of households, a sieve, and the exact posterior.
+   No imports at all: carries its own mulberry32 PRNG and seeded Fisher–Yates shuffle so
+   every run is deterministic for its seed and unit tests never touch the canvas engine. */
+
+export interface Town {
   prevalence: number;
-  /** P(positive | condition). */
-  sensitivity: number;
-  /** P(negative | no condition). */
-  specificity: number;
+  n: number;
+  /** length n, in a fixed order; true = an ill household (a shuttered lot on the town plan). */
+  lots: readonly boolean[];
+  /** Math.round(n * prevalence); well = n - ill. */
+  ill: number;
+  well: number;
 }
 
-/** P(condition | positive), by Bayes' rule. */
-export function posteriorPositive({ prevalence, sensitivity, specificity }: TestSetup): number {
-  const truePos = sensitivity * prevalence;
-  const falsePos = (1 - specificity) * (1 - prevalence);
-  return truePos + falsePos === 0 ? 0 : truePos / (truePos + falsePos);
+export interface Sift {
+  /** Same length and order as `households`; true = tumbled through the mesh into the cart. */
+  inCart: readonly boolean[];
+  /** Ill through the mesh (true positives); ill who stayed home (missed, false negatives). */
+  ill: number;
+  missed: number;
+  /** Well through the mesh (false alarms); well who stayed home (quiet). */
+  well: number;
+  quiet: number;
 }
 
-/** P(condition | negative). */
-export function posteriorNegative({ prevalence, sensitivity, specificity }: TestSetup): number {
-  const falseNeg = (1 - sensitivity) * prevalence;
-  const trueNeg = specificity * (1 - prevalence);
-  return falseNeg + trueNeg === 0 ? 0 : falseNeg / (falseNeg + trueNeg);
-}
-
-export interface Counts {
-  truePositive: number;
-  falseNegative: number;
-  falsePositive: number;
-  trueNegative: number;
-}
-
-/**
- * Expected head-counts in a population of n, rounded to whole people so the
- * four groups still add up to n (largest-remainder rounding).
- */
-export function expectedCounts(setup: TestSetup, n = 1000): Counts {
-  const { prevalence: p, sensitivity: se, specificity: sp } = setup;
-  const exact = [n * p * se, n * p * (1 - se), n * (1 - p) * (1 - sp), n * (1 - p) * sp];
-  const floors = exact.map(Math.floor);
-  let missing = n - floors.reduce((a, b) => a + b, 0);
-  const order = exact.map((v, i) => ({ i, r: v - Math.floor(v) })).sort((a, b) => b.r - a.r);
-  for (const { i } of order) {
-    if (missing <= 0) break;
-    floors[i]++;
-    missing--;
-  }
-  const [truePositive, falseNegative, falsePositive, trueNegative] = floors;
-  return { truePositive, falseNegative, falsePositive, trueNegative };
-}
-
-/* ------------------------------------------------------------------ */
-/* Plate II: a thousand people in a grid.                              */
-/* ------------------------------------------------------------------ */
-
-/** The ruler's six stations. */
-export const STATIONS = 6;
-export const GRID_COLS = 40;
-export const GRID_ROWS = 25;
-export const POPULATION = GRID_COLS * GRID_ROWS;
-
-/** The plate's test: 1% prevalence, 90% sensitivity, 95% specificity. */
-export const BASE: TestSetup = { prevalence: 0.01, sensitivity: 0.9, specificity: 0.95 };
-/** V: the commoner illness. */
-export const HIGH_PREVALENCE = 0.2;
-
-/** What a square is: ill or well, washed (positive) or not. */
-export const Role = { TruePositive: 0, FalseNegative: 1, FalsePositive: 2, TrueNegative: 3 } as const;
-export type Role = (typeof Role)[keyof typeof Role];
-
-const stationOf = (p: number) => Math.max(0, Math.min(STATIONS - 1, Math.round(p * (STATIONS - 1))));
-
-/**
- * The prevalence the plate shows at pull value p: 1% everywhere except between
- * IV and V, where pulling raises it continuously to 20%, and at V itself.
- */
-export function prevalenceAt(p: number): number {
-  const s4 = 3 / (STATIONS - 1), s5 = 4 / (STATIONS - 1);
-  if (p <= s4) return BASE.prevalence;
-  if (p <= s5) return BASE.prevalence + ((p - s4) / (s5 - s4)) * (HIGH_PREVALENCE - BASE.prevalence);
-  return stationOf(p) === 4 ? HIGH_PREVALENCE : BASE.prevalence;
-}
-
-/** A seeded permutation of 0..n-1 (mulberry32 + Fisher–Yates). */
-export function permutation(n: number, seed: number): number[] {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
-  const rand = () => {
+  return () => {
     a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const out = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i--) {
+}
+
+function shuffle<T>(arr: T[], rand: () => number): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
   }
-  return out;
+  return arr;
 }
 
-/**
- * Which square is which. The ill are the first `ill` squares of one seeded order,
- * so raising the prevalence only adds ill squares and never moves the old ones;
- * among the ill (and among the well) the positives are the first of a second order.
- */
-export function assignRoles(c: Counts, n = POPULATION, seed = 11): Uint8Array {
-  const roles = new Uint8Array(n).fill(Role.TrueNegative);
-  const illOrder = permutation(n, seed);
-  const testRank = new Int32Array(n);
-  permutation(n, seed * 7 + 3).forEach((cell, rank) => (testRank[cell] = rank));
-  const nIll = c.truePositive + c.falseNegative;
-  const ill = illOrder.slice(0, nIll).sort((a, b) => testRank[a] - testRank[b]);
-  const well = illOrder.slice(nIll).sort((a, b) => testRank[a] - testRank[b]);
-  ill.forEach((cell, i) => (roles[cell] = i < c.truePositive ? Role.TruePositive : Role.FalseNegative));
-  well.forEach((cell, i) => (roles[cell] = i < c.falsePositive ? Role.FalsePositive : Role.TrueNegative));
-  return roles;
+/** Lay n households; a seeded shuffle picks which `ill` of them carry the sickness. */
+export function town(prevalence: number, n = 1000, seed = 7): Town {
+  const ill = Math.round(n * prevalence);
+  const well = n - ill;
+  const lots: boolean[] = new Array<boolean>(n).fill(false);
+  for (let i = 0; i < ill; i++) lots[i] = true;
+  shuffle(lots, mulberry32(seed));
+  return { prevalence, n, lots, ill, well };
 }
 
-/** The posterior as a count: ill and positive over all positive. */
-export const countedPosterior = (c: Counts) => (c.truePositive + c.falsePositive === 0 ? 0 : c.truePositive / (c.truePositive + c.falsePositive));
+/** Run a town (or a cart's households) through the sieve once. */
+export function sift(households: readonly boolean[], sensitivity = 0.9, specificity = 0.95, seed = 1): Sift {
+  const illIdx: number[] = [];
+  const wellIdx: number[] = [];
+  for (let i = 0; i < households.length; i++) {
+    if (households[i]) illIdx.push(i);
+    else wellIdx.push(i);
+  }
+  const rand = mulberry32(seed);
+  shuffle(illIdx, rand);
+  shuffle(wellIdx, rand);
 
-/**
- * VI: the positives tested again, with errors independent of the first test.
- * The first posterior is the second test's prior; the counts are whole people
- * out of the positives, rounded so they still add up.
- */
-export function secondTest(first: Counts, setup: TestSetup = BASE): Counts {
-  const positives = first.truePositive + first.falsePositive;
-  return expectedCounts({ ...setup, prevalence: countedPosterior(first) }, positives);
+  const ill = Math.round(illIdx.length * sensitivity);
+  const missed = illIdx.length - ill;
+  const well = Math.round(wellIdx.length * (1 - specificity));
+  const quiet = wellIdx.length - well;
+
+  const inCart: boolean[] = new Array<boolean>(households.length).fill(false);
+  for (let i = 0; i < ill; i++) inCart[illIdx[i]] = true;
+  for (let i = 0; i < well; i++) inCart[wellIdx[i]] = true;
+
+  return { inCart, ill, missed, well, quiet };
+}
+
+/** P(ill | positive), exact: s·p / (s·p + (1−q)(1−p)), 0 when the denominator is 0. */
+export function posterior(prevalence: number, sensitivity: number, specificity: number): number {
+  const num = sensitivity * prevalence;
+  const den = num + (1 - specificity) * (1 - prevalence);
+  return den === 0 ? 0 : num / den;
 }

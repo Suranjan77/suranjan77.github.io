@@ -1,101 +1,153 @@
 /**
- * Derivatives as limits of secant slopes, on a few functions that matter in
- * machine learning. Every function carries its exact derivative so the
- * secant can be compared with the truth.
+ * Derivatives — "The road over the pass".
+ *
+ * Two road profiles over chainage 150..1650 (math x in [-2.5, 2.5], centred at chainage 900):
+ *  - "pass":   a smooth cubic pass with a summit at -2/√3 and a hollow at +2/√3.
+ *  - "broken": a kinked road meeting at a sharp corner at chainage 900 (x = 0):
+ *              flat grade 0 on the left, rising grade 1 on the right.
+ *
+ * Honesty: the sight line uses the forward difference (f(x + h) - f(x)) / h with h > 0.
+ * The run h moves on a log scale from 2 down to 0.001 and stops there so round-off never
+ * corrupts the error. The dashed true grade is the exact analytical derivative, never
+ * computed by shrinking h.
  */
-export type CurveId = "cubic" | "wave" | "sigmoid" | "relu";
 
-export interface Curve {
-  id: CurveId;
-  label: string;
+export type ProfileId = "pass" | "broken";
+
+export interface RoadProfile {
+  readonly id: ProfileId;
+  readonly label: string;
   f(x: number): number;
+  /** Exact analytical derivative away from any corner. */
   df(x: number): number;
-  /** Visible window. */
-  x: [number, number];
-  y: [number, number];
-  /** Where df is undefined (a kink), if anywhere. */
-  kink?: number;
+  /** Math x coordinate of a corner where df is undefined, if any. */
+  readonly corner?: number;
 }
 
-const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+export const X_MIN = -2.5;
+export const X_MAX = 2.5;
+export const H_MAX = 2;
+export const H_MIN = 0.001;
 
-export const curves: Record<CurveId, Curve> = {
-  cubic: {
-    id: "cubic",
-    label: "Cubic",
-    f: (x) => 0.25 * x ** 3 - x,
+export const CHAINAGE_ORIGIN = 900;
+export const CHAINAGE_SCALE = 300;
+
+export const SUMMIT_X = -2 / Math.sqrt(3);
+export const HOLLOW_X = 2 / Math.sqrt(3);
+export const CORNER_X = 0;
+
+export const PROFILES: Record<ProfileId, RoadProfile> = {
+  pass: {
+    id: "pass",
+    label: "the pass",
+    f: (x) => 0.25 * x * x * x - x,
     df: (x) => 0.75 * x * x - 1,
-    x: [-3, 3],
-    y: [-3, 3],
   },
-  wave: {
-    id: "wave",
-    label: "Wave",
-    f: (x) => Math.sin(1.3 * x) + 0.2 * x,
-    df: (x) => 1.3 * Math.cos(1.3 * x) + 0.2,
-    x: [-3, 3],
-    y: [-2, 2],
-  },
-  sigmoid: {
-    id: "sigmoid",
-    label: "Sigmoid",
-    f: (x) => sigmoid(1.5 * x),
-    df: (x) => 1.5 * sigmoid(1.5 * x) * (1 - sigmoid(1.5 * x)),
-    x: [-4, 4],
-    y: [-0.25, 1.25],
-  },
-  relu: {
-    id: "relu",
-    label: "ReLU",
+  broken: {
+    id: "broken",
+    label: "the broken road",
     f: (x) => Math.max(0, x),
     df: (x) => (x > 0 ? 1 : 0),
-    x: [-3, 3],
-    y: [-1, 3],
-    kink: 0,
+    corner: CORNER_X,
   },
 };
 
-export const curveIds = Object.keys(curves) as CurveId[];
+export const PROFILE_IDS: readonly ProfileId[] = ["pass", "broken"];
 
-/** Forward-difference slope (f(x + h) − f(x)) / h. */
-export function secantSlope(c: Curve, x: number, h: number): number {
-  return (c.f(x + h) - c.f(x)) / h;
+/** Convert math x to surveyor's chainage (chainage 900 at x = 0). */
+export function chainageOf(x: number): number {
+  return CHAINAGE_ORIGIN + x * CHAINAGE_SCALE;
 }
 
-/** Central-difference slope, the better finite-difference estimate. */
-export function centralSlope(c: Curve, x: number, h: number): number {
-  return (c.f(x + h) - c.f(x - h)) / (2 * h);
+/** Convert surveyor's chainage to math x. */
+export function xOfChainage(chainage: number): number {
+  return (chainage - CHAINAGE_ORIGIN) / CHAINAGE_SCALE;
 }
 
-/** How far the secant slope is from the true derivative. */
-export function secantError(c: Curve, x: number, h: number): number {
-  return Math.abs(secantSlope(c, x, h) - c.df(x));
+/** Forward-difference sight grade: (f(x + h) - f(x)) / h, with h > 0. */
+export function sightGrade(profile: RoadProfile, x: number, h: number): number {
+  return (profile.f(x + h) - profile.f(x)) / h;
 }
 
-/** Left and right limits of the secant slope; they differ at a kink. */
-export function oneSidedSlopes(c: Curve, x: number, h = 1e-6): { left: number; right: number } {
-  return { left: (c.f(x) - c.f(x - h)) / h, right: (c.f(x + h) - c.f(x)) / h };
+/** Central-difference slope (used only as an independent numerical check in tests). */
+export function centralGrade(profile: RoadProfile, x: number, h: number): number {
+  return (profile.f(x + h) - profile.f(x - h)) / (2 * h);
 }
 
-/** Points (x, f′(x)) traced across the window. */
-export function derivativeCurve(c: Curve, samples = 241): [number, number][] {
+/** Whether x stands on a corner where the road has no single grade. */
+export function isAtCorner(profile: RoadProfile, x: number, tol = 0.02): boolean {
+  return profile.corner !== undefined && Math.abs(x - profile.corner) < tol;
+}
+
+/** Exact analytical grade at x, or null if x is on a corner. */
+export function trueGrade(profile: RoadProfile, x: number, cornerTol = 0.02): number | null {
+  if (isAtCorner(profile, x, cornerTol)) return null;
+  return profile.df(x);
+}
+
+/** Absolute error between the forward sight grade and the exact grade (null at a corner). */
+export function gradeError(profile: RoadProfile, x: number, h: number, cornerTol = 0.02): number | null {
+  const g = trueGrade(profile, x, cornerTol);
+  if (g === null) return null;
+  return Math.abs(sightGrade(profile, x, h) - g);
+}
+
+/** Left and right one-sided grades around x. */
+export function oneSidedGrades(profile: RoadProfile, x: number, h = 1e-6): { left: number; right: number } {
+  return {
+    left: (profile.f(x) - profile.f(x - h)) / h,
+    right: (profile.f(x + h) - profile.f(x)) / h,
+  };
+}
+
+/** Maps rack position u in [0, 1] logarithmically to run h from H_MAX (2) down to H_MIN (0.001). */
+export function hFromRack(u: number): number {
+  const clamped = Math.max(0, Math.min(1, u));
+  return H_MAX * Math.pow(H_MIN / H_MAX, clamped);
+}
+
+/** Inverse of hFromRack: maps h in [H_MIN, H_MAX] to rack position u in [0, 1]. */
+export function rackFromH(h: number): number {
+  const clamped = Math.max(H_MIN, Math.min(H_MAX, h));
+  return Math.log(clamped / H_MAX) / Math.log(H_MIN / H_MAX);
+}
+
+/** Sampled grade profile (x, df(x)) across [x0, x1]. */
+export function gradeProfile(profile: RoadProfile, samples = 241, x0 = X_MIN, x1 = X_MAX): [number, number][] {
   return Array.from({ length: samples }, (_, i) => {
-    const x = c.x[0] + ((c.x[1] - c.x[0]) * i) / (samples - 1);
-    return [x, c.df(x)];
+    const x = x0 + ((x1 - x0) * i) / (samples - 1);
+    return [x, profile.df(x)];
   });
 }
 
-/** The tangent line at x as two endpoints spanning the window. */
-export function tangentLine(c: Curve, x: number): [[number, number], [number, number]] {
-  const m = c.df(x);
-  const y0 = c.f(x);
+/** Exact tangent line through (x, f(x)) spanning [x0, x1], or null at a corner. */
+export function trueGradeLine(
+  profile: RoadProfile,
+  x: number,
+  x0 = X_MIN,
+  x1 = X_MAX,
+): [[number, number], [number, number]] | null {
+  const m = trueGrade(profile, x);
+  if (m === null) return null;
+  const y = profile.f(x);
   return [
-    [c.x[0], y0 + m * (c.x[0] - x)],
-    [c.x[1], y0 + m * (c.x[1] - x)],
+    [x0, y + m * (x0 - x)],
+    [x1, y + m * (x1 - x)],
   ];
 }
 
-/** Maps a slider value in [0, 1] to h on a log scale from 2 down to 0.001. */
-export function hFromSlider(t: number): number {
-  return 2 * Math.pow(0.0005, t);
+/** Sight line through (x, f(x)) and (x + h, f(x + h)) spanning [x0, x1]. */
+export function sightLine(
+  profile: RoadProfile,
+  x: number,
+  h: number,
+  x0 = X_MIN,
+  x1 = X_MAX,
+): [[number, number], [number, number]] {
+  const m = sightGrade(profile, x, h);
+  const y = profile.f(x);
+  return [
+    [x0, y + m * (x0 - x)],
+    [x1, y + m * (x1 - x)],
+  ];
 }

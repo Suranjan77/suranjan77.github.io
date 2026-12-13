@@ -69,7 +69,8 @@ export const calculusLessons: readonly Lesson[] = [
     question: "Which way is steepest uphill on a surface?",
     summary:
       "A partial derivative is the slope along one axis with the others held still. Stack them into a vector and you get the gradient: it points uphill, its length is the steepness and it is perpendicular to the contour lines.",
-    interaction: "Drag a point on a contour map and watch the gradient arrow and the slices along each axis.",
+    interaction:
+      "Walk the brass pin across the hachured survey map and swing its sighting arm. Watch the compass needle point uphill, the two axis strips cut through the pin below, the climb ledger on the right, and the magnified inset squaring the right angle.",
     technique: "webgl",
     prerequisites: ["derivatives", "vectors-and-dot-product"],
     status: "live",
@@ -86,34 +87,34 @@ export const calculusLessons: readonly Lesson[] = [
     steps: [
       {
         title: "Slices give partial derivatives",
-        prompt: "Drag the white point and watch the two strips under the map.",
-        observe: "Each strip is the surface cut along one axis through the point. The slope of each cut is a partial derivative.",
+        prompt: "Walk the pin east, then north, and watch each strip under the map.",
+        observe: "Each strip is the ground cut along one axis through the pin, with a sliding notch at the pin's place. The slope printed at its right end is that axis's partial derivative.",
       },
       {
         title: "Stack them into the gradient",
-        prompt: "Look at the amber arrow ∇f as you move the point.",
-        observe: "Its components are the two partials. It points towards brighter (higher) ground and grows where the contours bunch together.",
+        prompt: "Move the pin until the compass needle points toward the summit.",
+        observe: "The needle's components are the two partials. It points uphill against the hachures, grows where strokes bunch heavy on steep ground, and shrinks on gentle slopes.",
       },
       {
         title: "Perpendicular to the contours",
-        prompt: "Compare the gradient with the white line along the contour.",
-        observe: "They always meet at a right angle: along a contour the height does not change, so all the change is across it.",
+        prompt: "Walk the pin along a contour, then step across it.",
+        observe: "Along a contour the height holds still; step across it and the magnified inset squares the corner, showing the needle and contour meeting at 90°.",
       },
       {
         title: "Slope in any direction",
-        prompt: "Turn the blue direction handle around the point.",
-        observe: "The slope along u is ∇f · u. It peaks at |∇f| when u lines up with the gradient, is zero along the contour and most negative straight against it.",
+        prompt: "Swing the sighting arm until the climb is as large as it can be, then as negative as it can be.",
+        observe: "The climb ∇f · u peaks at |∇f| when the arm lines up with the needle, reads 0 along the contour, and is most negative straight down the fall line — read directly off the ledger's signed staff.",
       },
       {
         title: "Follow it",
-        prompt: "Move the point and look at the dashed paths.",
-        observe: "Following −∇f leads downhill into a pit, following ∇f climbs to a peak. Both paths cross every contour at right angles.",
+        prompt: "Walk the pin by following the needle to the summit, then reverse it toward the pit.",
+        observe: "Following ∇f climbs straight to the summit at height 4, while reversing along −∇f sinks into the pit at −4. Every contour crossed along the way meets the needle at a right angle.",
       },
     ],
     assumptions: [
-      "The surfaces are smooth closed-form functions with exact gradients; the contour lines are drawn by marching squares on a 121 × 121 grid.",
-      "The gradient arrow is drawn at a fixed scale and capped in length so it stays on screen.",
-      "Steepest paths use short fixed-length steps along the normalised gradient and stop before overshooting a peak or pit.",
+      "The hill country is a smooth closed-form surface with exact gradients; the contour lines are cut by marching squares on a 200 × 132 grid.",
+      "The compass needle is drawn at a fixed scale and capped in length so it stays inside its rose; the face and ledger always show the true steepness.",
+      "Hachure strokes align with −∇f and grow heavier with |∇f|; ground gentler than 0.5 steepness is left open so the summit, pit, and saddles stand clear.",
     ],
     references: [
       { label: "Strang, Calculus, ch. 13: partial derivatives", href: "https://ocw.mit.edu/courses/res-18-001-calculus-fall-2023/" },

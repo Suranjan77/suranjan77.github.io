@@ -1,61 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { checkMet, restsOn, type CheckInputs } from "./checks";
+import { PILE_N } from "./model";
+import { MIN_FALLEN, START, STEP_COUNT, checkMet, type CheckInputs } from "./checks";
 
-const at = (step: number, o: Partial<CheckInputs> = {}): CheckInputs => ({
-  step,
-  value: step / 5,
-  dragging: false,
-  fallen: 2000,
-  ...o,
+const at = (over: Partial<CheckInputs> = {}): CheckInputs => ({
+  step: 0,
+  controls: { n: 0 },
+  settled: true,
+  seen: { poured: false },
+  ...over,
 });
 
-describe("restsOn", () => {
-  it("is true only when released within 0.01 of the station", () => {
-    expect(restsOn(2, 0.4, false)).toBe(true);
-    expect(restsOn(2, 0.409, false)).toBe(true);
-    expect(restsOn(2, 0.42, false)).toBe(false);
-    expect(restsOn(2, 0.4, true)).toBe(false);
+describe("START", () => {
+  it("defines six step starts matching the design's boards and overlays", () => {
+    expect(STEP_COUNT).toBe(6);
+    expect(START).toHaveLength(6);
+    expect(START[0]).toEqual({ hold: 0, board: "normal", showDensity: false, showInset: false });
+    expect(START[1]).toEqual({ hold: 0, board: "normal", showDensity: false, showInset: false });
+    expect(START[2]).toEqual({ hold: 1, board: "normal", showDensity: true, showInset: false });
+    expect(START[3]).toEqual({ hold: 1, board: "exponential", showDensity: true, showInset: false });
+    expect(START[4]).toEqual({ hold: 1, board: "bimodal", showDensity: true, showInset: false });
+    expect(START[5]).toEqual({ hold: 1, board: "bimodal", showDensity: true, showInset: true });
   });
 });
 
 describe("checkMet", () => {
-  it("I: rest at the first station", () => {
-    expect(checkMet(at(0))).toBe(true);
-    expect(checkMet(at(0, { dragging: true }))).toBe(false);
-    expect(checkMet(at(0, { value: 0.05 }))).toBe(false);
+  it("step 1 (The rule): passes when settled with an empty floor", () => {
+    expect(checkMet(at({ step: 0, controls: { n: 0 }, settled: true }))).toBe(true);
+    expect(checkMet(at({ step: 0, controls: { n: 1 }, settled: true }))).toBe(false);
+    expect(checkMet(at({ step: 0, controls: { n: 0 }, settled: false }))).toBe(false);
   });
 
-  it("II: rest at the second station with at least 1,000 grains fallen", () => {
-    expect(checkMet(at(1))).toBe(true);
-    expect(checkMet(at(1, { fallen: 1000 }))).toBe(true);
-    expect(checkMet(at(1, { fallen: 999 }))).toBe(false);
-    expect(checkMet(at(1, { fallen: 1000, dragging: true }))).toBe(false);
-    expect(checkMet(at(1, { value: 0.3 }))).toBe(false);
+  it("step 2 (Falling): requires at least MIN_FALLEN = 1,000 grains fallen", () => {
+    expect(MIN_FALLEN).toBe(1000);
+    expect(checkMet(at({ step: 1, controls: { n: 0 } }))).toBe(false);
+    expect(checkMet(at({ step: 1, controls: { n: 999 } }))).toBe(false);
+    expect(checkMet(at({ step: 1, controls: { n: 1000 }, settled: false }))).toBe(true);
+    expect(checkMet(at({ step: 1, controls: { n: 1000 }, settled: true }))).toBe(true);
+    expect(checkMet(at({ step: 1, controls: { n: PILE_N }, settled: true }))).toBe(true);
   });
 
-  it("III: rest at the third station", () => {
-    expect(checkMet(at(2))).toBe(true);
-    expect(checkMet(at(2, { value: 0.45 }))).toBe(false);
-    expect(checkMet(at(2, { dragging: true }))).toBe(false);
+  it("steps 3–6: pass when settled at a full pile of 2,000 grains", () => {
+    for (const step of [2, 3, 4, 5]) {
+      expect(checkMet(at({ step, controls: { n: PILE_N }, settled: true }))).toBe(true);
+      expect(checkMet(at({ step, controls: { n: PILE_N - 1 }, settled: true }))).toBe(false);
+      expect(checkMet(at({ step, controls: { n: PILE_N }, settled: false }))).toBe(false);
+    }
   });
 
-  it("IV: rest at the fourth station", () => {
-    expect(checkMet(at(3))).toBe(true);
-    expect(checkMet(at(3, { value: 0.55 }))).toBe(false);
-  });
-
-  it("V: rest at the fifth station", () => {
-    expect(checkMet(at(4))).toBe(true);
-    expect(checkMet(at(4, { value: 0.85 }))).toBe(false);
-  });
-
-  it("VI: rest at the sixth station", () => {
-    expect(checkMet(at(5))).toBe(true);
-    expect(checkMet(at(5, { value: 0.95 }))).toBe(false);
-  });
-
-  it("is false for an unknown step", () => {
-    expect(checkMet(at(6))).toBe(false);
-    expect(checkMet(at(-1))).toBe(false);
+  it("returns false for out-of-range steps", () => {
+    expect(checkMet(at({ step: -1, controls: { n: PILE_N } }))).toBe(false);
+    expect(checkMet(at({ step: 6, controls: { n: PILE_N } }))).toBe(false);
   });
 });

@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { ANGLE_I, ANGLE_II, ANGLE_III, LEN_LONG, LEN_SHORT, ROD, analysePair, arrowAt, leaderByCosine, leaderByDot, modeOf, polar, queryAt, rankByDot, rankBySimilarity, stationOf, words } from "./model";
+import {
+  ANGLE_BEHIND,
+  ANGLE_RIGHT,
+  ANGLE_START,
+  LEN_DOUBLE,
+  LEN_START,
+  LEN_UNIT,
+  QUERY_START,
+  ROD,
+  analysePair,
+  leaderByCosine,
+  leaderByDot,
+  polar,
+  queryAtAngle,
+  rankByDot,
+  rankBySimilarity,
+  words,
+} from "./model";
 
-describe("vectors and dot product", () => {
+describe("vectors and dot product — sundial arithmetic", () => {
   it("agrees between the component and geometric definitions", () => {
     const a = [1.3, -0.4] as const;
     const b = [0.2, 2.1] as const;
@@ -10,109 +27,69 @@ describe("vectors and dot product", () => {
     expect(r.dot).toBeCloseTo(r.normA * r.normB * r.cosine, 12);
   });
 
-  it("is zero, with a vanished shadow, at a right angle", () => {
-    const r = analysePair([0, 2], [3, 0]);
-    expect(r.dot).toBe(0);
-    expect(r.angleDeg).toBeCloseTo(90, 10);
-    expect(r.shadow).toBeCloseTo(0, 12);
-  });
-
-  it("makes the shadow times |b| equal to the dot product", () => {
-    const r = analysePair([2, 1], [1, 1]);
+  it("reads 3.12 at the starting 30° rod against b = (2, 0)", () => {
+    const r = analysePair(polar(ANGLE_START, LEN_START), ROD);
+    expect(r.dot).toBeCloseTo(3.12, 2);
     expect(r.shadow * r.normB).toBeCloseTo(r.dot, 12);
-    expect(Math.hypot(...r.projection)).toBeCloseTo(Math.abs(r.shadow), 12);
+    expect(r.cosine).toBeCloseTo(Math.cos((30 * Math.PI) / 180), 12);
   });
 
-  it("doubles the dot product but not the cosine when a doubles", () => {
-    const one = analysePair([0.7, 0.9], [1.5, -0.3]);
-    const two = analysePair([1.4, 1.8], [1.5, -0.3]);
+  it("casts no shadow at 90° and a negative one behind the pivot", () => {
+    const edge = analysePair(polar(ANGLE_RIGHT, LEN_START), ROD);
+    expect(edge.dot).toBeCloseTo(0, 12);
+    expect(edge.shadow).toBeCloseTo(0, 12);
+    expect(edge.angleDeg).toBeCloseTo(90, 10);
+
+    const behind = analysePair(polar(ANGLE_BEHIND, LEN_START), ROD);
+    expect(behind.dot).toBeLessThan(0);
+    expect(behind.shadow).toBeLessThan(0);
+  });
+
+  it("doubles the dot product without moving the cosine when a doubles", () => {
+    const one = analysePair(polar(ANGLE_START, LEN_UNIT), ROD);
+    const two = analysePair(polar(ANGLE_START, LEN_DOUBLE), ROD);
     expect(two.dot).toBeCloseTo(2 * one.dot, 12);
     expect(two.cosine).toBeCloseTo(one.cosine, 12);
   });
 
   it("returns NaN cosine for the zero vector instead of dividing by zero", () => {
-    const r = analysePair([0, 0], [1, 0]);
+    const r = analysePair([0, 0], ROD);
     expect(Number.isNaN(r.cosine)).toBe(true);
     expect(r.dot).toBe(0);
+    expect(r.shadow).toBe(0);
+  });
+});
+
+describe("the ten mason words and query ranking", () => {
+  it("lists the ten design words", () => {
+    expect(words.map((w) => w.word)).toEqual([
+      "stone", "mortar", "course", "joint", "arch", "chord", "line", "plumb", "level", "square",
+    ]);
   });
 
-  it("ranks a word's near-synonym above words from other groups", () => {
-    const cat = words.find((w) => w.word === "cat")!;
-    const ranking = rankBySimilarity(cat.vector).map((w) => w.word);
-    expect(ranking[0]).toBe("cat");
-    expect(ranking.slice(1, 4)).toEqual(expect.arrayContaining(["kitten"]));
-    expect(ranking.indexOf("kitten")).toBeLessThan(ranking.indexOf("car"));
-    expect(ranking.indexOf("kitten")).toBeLessThan(ranking.indexOf("banana"));
+  it("starts at 120° where reach and direction agree on chord", () => {
+    const q0 = queryAtAngle(QUERY_START);
+    expect(leaderByDot(q0)).toBe("chord");
+    expect(leaderByCosine(q0)).toBe("chord");
   });
 
-  it("ignores length when ranking", () => {
-    const short = rankBySimilarity([0.1, 0.02]).map((w) => w.word);
-    const long = rankBySimilarity([10, 2]).map((w) => w.word);
+  it("changes the reach leader within two 5° turns and disagrees with direction at 100°", () => {
+    expect(leaderByDot(queryAtAngle(110))).toBe("arch");
+    expect(leaderByDot(queryAtAngle(100))).toBe("arch");
+    expect(leaderByCosine(queryAtAngle(100))).toBe("line");
+  });
+
+  it("cycles through at least five distinct leaders around the rose", () => {
+    const seen = new Set<string>();
+    for (let deg = 0; deg < 360; deg += 5) seen.add(leaderByDot(queryAtAngle(deg)));
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it("ignores query length when ranking by direction (cosine)", () => {
+    const short = rankBySimilarity(polar(100, 0.2)).map((w) => w.word);
+    const long = rankBySimilarity(polar(100, 5.0)).map((w) => w.word);
     expect(short).toEqual(long);
-  });
-});
-
-describe("plate XX: the pull", () => {
-  const turns = Array.from({ length: 24 }, (_, k) => k);
-
-  it("swings a from 30 to 90 to 140 degrees, back to 30, and doubles it", () => {
-    expect(arrowAt(0)).toEqual({ angle: ANGLE_I, len: LEN_SHORT });
-    expect(arrowAt(0.2).angle).toBeCloseTo(ANGLE_II, 10);
-    expect(arrowAt(0.4).angle).toBeCloseTo(ANGLE_III, 10);
-    expect(arrowAt(0.6)).toEqual({ angle: ANGLE_I, len: LEN_LONG });
-    expect(arrowAt(1)).toEqual({ angle: ANGLE_I, len: LEN_LONG });
-    // the length grows only after the angle is home
-    expect(arrowAt(0.5).len).toBeCloseTo(LEN_SHORT, 10);
-  });
-
-  it("casts no shadow at 90 degrees and a negative one at 140", () => {
-    const edge = polar(arrowAt(0.2).angle, arrowAt(0.2).len);
-    expect(analysePair(edge, ROD).shadow).toBeCloseTo(0, 10);
-    const behind = polar(arrowAt(0.4).angle, arrowAt(0.4).len);
-    expect(analysePair(behind, ROD).dot).toBeLessThan(0);
-  });
-
-  it("doubles the ink and keeps the angle between III and IV", () => {
-    const one = analysePair(polar(ANGLE_I, LEN_SHORT), ROD);
-    const two = analysePair(polar(ANGLE_I, LEN_LONG), ROD);
-    expect(two.dot).toBeCloseTo(2 * one.dot, 10);
-    expect(two.cosine).toBeCloseTo(one.cosine, 12);
-  });
-
-  it("names the station and the figure the mark is nearest to", () => {
-    expect([0, 0.19, 0.4, 0.6, 0.8, 1].map(stationOf)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect([0, 0.6, 0.71, 0.8, 1].map(modeOf)).toEqual(["arrow", "arrow", "words", "words", "cosine"]);
-  });
-
-  it("changes the leader of the ledger within the 24 turns of the query", () => {
-    expect(new Set(turns.map((k) => leaderByDot(queryAt(k)))).size).toBeGreaterThan(2);
-    // from the starting query a different word leads after a few turns
-    const first = leaderByDot(queryAt(0));
-    expect(turns.some((k) => leaderByDot(queryAt(k)) !== first)).toBe(true);
-  });
-
-  it("has a query where length changes the leader: the top word by dot is not the top by cosine", () => {
-    const apart = turns.filter((k) => leaderByDot(queryAt(k)) !== leaderByCosine(queryAt(k)));
-    expect(apart.length).toBeGreaterThan(0);
-  });
-
-  it("ranks by dot product, longest-winning, and by cosine, direction-only", () => {
-    const q = queryAt(5);
-    const dots = rankByDot(q).map((w) => w.dot);
+    const dots = rankByDot(queryAtAngle(100)).map((w) => w.dot);
     expect([...dots].sort((a, b) => b - a)).toEqual(dots);
-    expect(rankBySimilarity(q).map((w) => w.cosine)).toEqual([...rankBySimilarity(q).map((w) => w.cosine)].sort((a, b) => b - a));
-  });
-});
-
-describe("plate XX: the query at arrival", () => {
-  it("starts where both rankings agree, so VI is not met on arrival", () => {
-    expect(leaderByDot(queryAt(0))).toBe(leaderByCosine(queryAt(0)));
-  });
-  it("needs only a few turns to a different leader at V and to a disagreement at VI", () => {
-    const turn = (list: number[]) => list.find((k) => k > 0);
-    const leaderChange = Array.from({ length: 12 }, (_, k) => k).filter((k) => leaderByDot(queryAt(k)) !== leaderByDot(queryAt(0)));
-    const apart = Array.from({ length: 12 }, (_, k) => k).filter((k) => leaderByDot(queryAt(k)) !== leaderByCosine(queryAt(k)));
-    expect(turn(leaderChange)).toBeLessThanOrEqual(4);
-    expect(turn(apart)).toBeLessThanOrEqual(3);
   });
 });

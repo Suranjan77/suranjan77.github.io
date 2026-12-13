@@ -11,7 +11,8 @@ export const classicalMlLessons: readonly Lesson[] = [
     question: "What does it mean for a line to fit data?",
     summary:
       "Linear regression minimises the total area of the squared residuals; the closed-form solution and gradient descent agree. Logistic regression squeezes the line through a sigmoid to output a probability and is scored by cross-entropy.",
-    interaction: "Drag points and watch residuals drawn as real squares; switch to logistic, turn the weight vector and see the probability field.",
+    interaction:
+      "Tilt the brass straightedge across the tree rounds, pile their squared misses in the weighing pan, and drag the far round away; below, turn and lengthen the brass arrow on the nest shelf.",
     technique: "webgl",
     prerequisites: ["norms-and-projections", "gradients"],
     status: "live",
@@ -28,29 +29,29 @@ export const classicalMlLessons: readonly Lesson[] = [
     ],
     steps: [
       {
-        title: "Residuals are squares",
-        prompt: "Drag the two white handles to move the line through the points.",
-        observe: "Each point's miss is drawn as a real square. Tilting the line shrinks some squares and grows others; the total area is the number least squares cares about.",
+        title: "Misses are squares",
+        prompt: "Drag the two knobs and tilt the edge across the rounds.",
+        observe: "Each round's miss stands as a real wooden square between its centre and the straightedge. Tilting the edge shrinks some squares and grows others; the weighing pan totals their area.",
       },
       {
-        title: "Least squares is the smallest total area",
+        title: "The smallest pile",
         prompt: "Press Step downhill a few times, then Least squares.",
-        observe: "Gradient descent on the squared error walks to the same line as the closed-form formula: it passes through the mean point and no other line has less total area.",
+        observe: "The chalk walk and the closed-form stroke arrive at the same straightedge: it passes through the rounds' mean point, and no other line makes the pile in the pan smaller.",
       },
       {
-        title: "Squares punish outliers",
-        prompt: "Drag the highlighted outlier further from the line.",
-        observe: "Its square grows with the distance squared, so one far point can drag the whole least-squares line towards it. That is the price of squaring.",
+        title: "The far round",
+        prompt: "Drag the highlighted round away from the line, further and further.",
+        observe: "Its square grows with the distance squared, as the inset shows in arithmetic, so one far round leans the whole bench towards it. That is the price of squaring.",
       },
       {
-        title: "Logistic regression outputs a probability",
-        prompt: "Drag the arrow tip to turn the boundary, then lengthen it.",
-        observe: "The line is now where the probability is one half. The arrow is the weight vector: its direction turns the boundary and its length sets how sharply the probability goes from 0 to 1.",
+        title: "Half and back to none",
+        prompt: "Drag the arrow's tip to turn the boundary, then lengthen it.",
+        observe: "On the nest shelf, the heavier line is where the hatch chance is one half. Turning the brass arrow rotates the boundary about the centre, and lengthening it sharpens the climb from bare to hatched.",
       },
       {
-        title: "Cross-entropy scores the probabilities",
+        title: "Surprise rings",
         prompt: "Press Step downhill, then Best fit, and watch the rings.",
-        observe: "Rings grow with each point's surprise, −ln p(its class). A confident mistake costs far more than a hesitant one, and the best fit balances them rather than only counting errors.",
+        observe: "Rings grow with each basket's surprise, −ln p of its true class. A confident mistake wears far more ring than a hesitant one, and the best fit balances them rather than only counting wrongs.",
       },
     ],
     assumptions: [

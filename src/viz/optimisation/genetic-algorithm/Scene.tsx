@@ -1,103 +1,267 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useField, useFieldForm } from "@/features/field/FieldProvider";
-import { viewFor, type StageView } from "@/features/field/optics/stage";
-import { HudSceneLayout } from "@/viz/kit/HudSceneLayout";
-import { ActionButton, Slider } from "@/viz/kit/controls";
-import { GaLightForm, type GaLightState } from "./form";
-import { evolveGa } from "./model";
+import { useMemo } from "react";
+import { findLesson } from "@/content/curriculum";
+import PlateStage, { type PlateMount } from "@/viz/plate/PlateStage";
+import { createDial, createPathHandle } from "@/viz/plate/controls/index.js";
+import { B, FONTS, PAL, Wash, borderInk, engraveText } from "@/viz/plate/engine/index.js";
+import {
+  POP_SIZE,
+  SCENE_SEED,
+  evolveGa,
+  type GaGeneration,
+  type Individual,
+} from "./model";
+import {
+  HIGH_SIGMA_THR,
+  LOW_SIGMA_THR,
+  SIGMA_MAX,
+  SIGMA_MIN,
+  START,
+  checkMet,
+  type Seen,
+} from "./checks";
+import { CHART_BOX, drawNightChart, toChartX, toChartY } from "./draw-chart";
+import { LOOM_BOX, drawLoom, drawLoomText } from "./draw-loom";
+import { WHEEL, drawScatterWheel, drawScatterWheelText } from "./draw-wheel";
+import { CRANK, drawSeasonCrank, drawSeasonCrankText } from "./draw-crank";
+import { GLASS, drawDiversityGlass, drawDiversityGlassText } from "./draw-glass";
+import {
+  STRUCK_BOX,
+  collectStruckGhosts,
+  drawStruckLedger,
+  drawStruckLedgerText,
+} from "./draw-struck";
+
+export { toChartX, toChartY };
+
+export const LAYOUT = {
+  border: [70, 44, 1850, 1036] as const,
+  head: [960, 88] as const,
+  chart: CHART_BOX,
+  loom: LOOM_BOX,
+  wheel: [WHEEL.cx, WHEEL.cy, WHEEL.r] as const,
+  crankRail: [CRANK.x0, CRANK.y, CRANK.x1, CRANK.y] as const,
+  struck: STRUCK_BOX,
+  glass: [GLASS.cx, GLASS.cy, GLASS.halfW, GLASS.halfH] as const,
+  captionBox: [800, 978, 1000, 44] as const,
+  legend: [1460, 730, 360, 130] as const,
+} as const;
 
 export default function GeneticAlgorithmScene() {
-  const [generation, setGeneration] = useState(8);
-  const [mutation, setMutation] = useState(0.25);
-  const [seed, setSeed] = useState(1);
-  const [playing, setPlaying] = useState(false);
-  const [stageRect, setStageRect] = useState<DOMRect | null>(null);
-  const stageElRef = useRef<HTMLDivElement | null>(null);
+  const lesson = useMemo(() => findLesson("genetic-algorithm"), []);
+  const steps = lesson?.steps ?? [];
 
-  const view = useMemo<StageView | null>(
-    () => (stageRect ? viewFor(stageRect.left, stageRect.top, stageRect.width, stageRect.height, 3.2, 2.5) : null),
-    [stageRect],
-  );
-  const viewRef = useRef<StageView | null>(null);
-  viewRef.current = view;
+  const mount: PlateMount = useMemo(
+    () => (host) => {
+      host.captionBox(LAYOUT.captionBox, "left");
+      host.legend(LAYOUT.legend);
 
-  const stateRef = useRef<GaLightState>({ generation, mutation, seed });
-  stateRef.current = { generation, mutation, seed };
+      let auto = false;
+      let ctrl: { season: number; sigma: number } = { ...START[0] };
+      let seen: Seen = { lowSeen: false, highSeen: false };
+      let lastSettled = true;
 
-  const field = useField();
-  const form = useMemo(
-    () => (field ? new GaLightForm(field.capacity, () => viewRef.current, stateRef.current) : null),
-    [field],
-  );
-  useLayoutEffect(() => {
-    if (form) form.state = { generation, mutation, seed };
-  }, [form, generation, mutation, seed]);
-  useFieldForm(form, stageElRef);
+      let frameInk: B.Ink | null = null;
+      let chartInk: B.Ink | null = null;
+      let chartWash: Wash | null = null;
+      let loomInk: B.Ink | null = null;
+      let loomWash: Wash | null = null;
+      let wheelInk: B.Ink | null = null;
+      let crankInk: B.Ink | null = null;
+      let glassInk: B.Ink | null = null;
+      let glassWash: Wash | null = null;
+      let struckInk: B.Ink | null = null;
 
-  useEffect(() => {
-    if (!playing) return;
-    const id = window.setInterval(() => {
-      setGeneration((g) => {
-        if (g >= 30) { setPlaying(false); return 30; }
-        return g + 1;
+      let currentGen: GaGeneration = evolveGa(POP_SIZE, ctrl.season, ctrl.sigma, SCENE_SEED);
+      let currentGhosts: Individual[] = collectStruckGhosts(ctrl.season, ctrl.sigma, SCENE_SEED);
+
+      const wheel = createDial(host.sheet, {
+        centre: [WHEEL.cx, WHEEL.cy],
+        radius: WHEEL.r,
+        min: SIGMA_MIN,
+        max: SIGMA_MAX,
+        from: WHEEL.from,
+        to: WHEEL.to,
+        init: START[0].sigma,
+        label: "scatter wheel",
+        draw: false,
+        valueText: (v: number) => `scatter ${v.toFixed(2)}`,
       });
-    }, 180);
-    return () => window.clearInterval(id);
-  }, [playing]);
 
-  const measure = useCallback(() => {
-    const el = stageElRef.current;
-    if (el) setStageRect(el.getBoundingClientRect());
-  }, []);
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro && stageElRef.current) ro.observe(stageElRef.current);
-    return () => {
-      window.removeEventListener("resize", measure);
-      ro?.disconnect();
-    };
-  }, [measure]);
+      const crank = createPathHandle(host.sheet, {
+        path: (p: number) => [CRANK.x0 + p * (CRANK.x1 - CRANK.x0), CRANK.y],
+        snaps: 21,
+        play: true,
+        init: START[0].season / CRANK.maxSeason,
+        label: "season crank",
+        draw: false,
+        valueText: (p: number) => `season ${Math.round(p * CRANK.maxSeason)}`,
+      });
 
-  const gen = useMemo(() => evolveGa(32, generation, mutation, seed), [generation, mutation, seed]);
+      host.controls.add(wheel);
+      host.controls.add(crank);
 
-  return (
-    <HudSceneLayout
-      stage={
-        <div ref={stageElRef} className="relative h-full w-full select-none">
-          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-hairline/70 bg-paper/55 px-4 py-1.5 backdrop-blur-md">
-            <span className="font-display text-xs italic text-ink/90">
-              {`Generation ${generation}  ·  best loss = ${gen.best.loss.toFixed(3)}  ·  diversity = ${gen.diversity.toFixed(2)}`}
-            </span>
-          </div>
-          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-paper/45 px-3 py-1 font-mono text-[10px] tracking-wider uppercase text-ink-soft/75 backdrop-blur-sm">
-            Amber elite stars splice coordinates · raise Mutation to keep diversity alive
-          </div>
-        </div>
-      }
-      controls={
-        <div className="flex flex-wrap items-center gap-3">
-          <ActionButton
-            variant="primary"
-            onClick={() => {
-              if (generation >= 30) setGeneration(0);
-              setPlaying((p) => !p);
-            }}
-          >
-            {playing ? "Pause" : "Evolve"}
-          </ActionButton>
-          <div className="w-36">
-            <Slider label="Generation" value={generation} min={0} max={30} step={1} onChange={setGeneration} format={(v) => String(Math.round(v))} />
-          </div>
-          <div className="w-36">
-            <Slider label="Mutation σ" value={mutation} min={0.02} max={0.9} step={0.02} onChange={setMutation} />
-          </div>
-          <ActionButton onClick={() => setSeed((s) => s + 1)}>New seed</ActionButton>
-        </div>
-      }
-    />
+      const isSettled = () =>
+        !wheel.dragging &&
+        !crank.dragging &&
+        Math.abs(wheel.value - wheel.target) < 1e-3 &&
+        Math.abs(crank.value - crank.target) < 1e-3;
+
+      const recordSeen = () => {
+        if (auto || ctrl.season < 8) return;
+        if (ctrl.sigma <= LOW_SIGMA_THR && !seen.lowSeen) {
+          seen = { ...seen, lowSeen: true };
+        }
+        if (ctrl.sigma >= HIGH_SIGMA_THR && !seen.highSeen) {
+          seen = { ...seen, highSeen: true };
+        }
+      };
+
+      const feed = () => {
+        const settled = isSettled();
+        lastSettled = settled;
+        host.describe(
+          `season ${ctrl.season}: σ ${ctrl.sigma.toFixed(2)}, four elite lines, spread ${currentGen.diversity.toFixed(2)}`,
+        );
+        host.report({
+          met: checkMet({ step: host.step, controls: ctrl, settled, seen }),
+          notes: [],
+        });
+      };
+
+      const rebuildFigures = () => {
+        currentGen = evolveGa(POP_SIZE, ctrl.season, ctrl.sigma, SCENE_SEED);
+        currentGhosts = collectStruckGhosts(ctrl.season, ctrl.sigma, SCENE_SEED);
+
+        chartInk = new B.Ink();
+        chartWash = new Wash();
+        drawNightChart(chartInk, chartWash, currentGen);
+        chartInk.instant("main");
+        chartInk.build();
+
+        loomInk = new B.Ink();
+        loomWash = new Wash();
+        drawLoom(loomInk, loomWash, currentGen);
+        loomInk.instant("main");
+        loomInk.build();
+
+        wheelInk = new B.Ink();
+        drawScatterWheel(wheelInk, ctrl.sigma);
+        wheelInk.instant("main");
+        wheelInk.build();
+
+        crankInk = new B.Ink();
+        drawSeasonCrank(crankInk, ctrl.season);
+        crankInk.instant("main");
+        crankInk.build();
+
+        glassInk = new B.Ink();
+        glassWash = new Wash();
+        drawDiversityGlass(glassInk, glassWash, currentGen.diversity);
+        glassInk.instant("main");
+        glassInk.build();
+
+        struckInk = new B.Ink();
+        drawStruckLedger(struckInk, currentGhosts);
+        struckInk.instant("main");
+        struckInk.build();
+      };
+
+      const unsubWheel = wheel.onChange((v: number) => {
+        if (auto) return;
+        ctrl = { ...ctrl, sigma: v };
+        recordSeen();
+        rebuildFigures();
+        feed();
+        host.sheet.invalidate();
+      });
+
+      const unsubCrank = crank.onChange((p: number) => {
+        if (auto) return;
+        const season = Math.round(p * CRANK.maxSeason);
+        ctrl = { ...ctrl, season };
+        recordSeen();
+        rebuildFigures();
+        feed();
+        host.sheet.invalidate();
+      });
+
+      host.onStep((stepIdx) => {
+        seen = { lowSeen: false, highSeen: false };
+        auto = true;
+        const s = START[stepIdx] ?? START[0];
+        ctrl = { ...s };
+        wheel.set(s.sigma, true);
+        crank.set(s.season / CRANK.maxSeason, true);
+        auto = false;
+        rebuildFigures();
+        feed();
+        host.sheet.invalidate();
+      });
+
+      host.ready();
+
+      return {
+        build() {
+          frameInk = new B.Ink();
+          borderInk(frameInk, [...LAYOUT.border]);
+          frameInk.instant("main");
+          frameInk.build();
+          rebuildFigures();
+        },
+        draw(ctx: CanvasRenderingContext2D) {
+          const settled = isSettled();
+          if (settled !== lastSettled) feed();
+
+          frameInk?.draw(ctx, Infinity);
+          engraveText(ctx, "Pedigree Chart", LAYOUT.head[0], LAYOUT.head[1], {
+            font: FONTS.roman,
+            size: 30,
+            track: 0.14,
+          });
+
+          // Night chart
+          chartWash?.draw(ctx, Infinity);
+          chartInk?.draw(ctx, Infinity);
+
+          // Pedigree loom (clean paper backdrop so chart hachures stay behind bench)
+          const [lx0, ly0, lx1, ly1] = LOOM_BOX;
+          ctx.save();
+          ctx.fillStyle = PAL.paper;
+          ctx.fillRect(lx0, ly0, lx1 - lx0, ly1 - ly0);
+          ctx.restore();
+          loomWash?.draw(ctx, Infinity);
+          loomInk?.draw(ctx, Infinity);
+          drawLoomText(ctx, currentGen);
+
+          // Scatter wheel
+          wheelInk?.draw(ctx, Infinity);
+          drawScatterWheelText(ctx, ctrl.sigma);
+
+          // Season crank
+          crankInk?.draw(ctx, Infinity);
+          drawSeasonCrankText(ctx, ctrl.season);
+
+          // Diversity glass
+          glassWash?.draw(ctx, Infinity);
+          glassInk?.draw(ctx, Infinity);
+          drawDiversityGlassText(ctx, currentGen.diversity);
+
+          // Struck ledger
+          struckInk?.draw(ctx, Infinity);
+          drawStruckLedgerText(ctx, currentGhosts.length);
+
+          return !settled;
+        },
+        dispose() {
+          unsubWheel();
+          unsubCrank();
+        },
+      };
+    },
+    [],
   );
+
+  return <PlateStage mount={mount} label="Genetic algorithms" steps={steps} />;
 }

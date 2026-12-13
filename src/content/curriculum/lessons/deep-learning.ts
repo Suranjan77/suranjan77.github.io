@@ -11,7 +11,8 @@ export const deepLearningLessons: readonly Lesson[] = [
     question: "How can stacking simple pieces draw any curve?",
     summary:
       "A ReLU unit is a hinge. A layer of hinges, weighted and summed, is a piecewise-linear curve that can follow any continuous target as closely as you like, given enough hinges.",
-    interaction: "Add ReLU hinges one at a time and drag their kinks to fit a curve by hand, then let gradient descent move them.",
+    interaction:
+      "Fit a slatted profile gauge against a stamped curve: drag its hinges along the rail, crank in new slats where the gap is widest, and pull the 200-step lever to let gradient descent settle them.",
     technique: "webgl",
     prerequisites: ["regression"],
     status: "live",
@@ -28,28 +29,28 @@ export const deepLearningLessons: readonly Lesson[] = [
     steps: [
       {
         title: "One unit is a hinge",
-        prompt: "Drag the single kink along the bottom.",
-        observe: "A ReLU unit is flat, then a straight ramp. Added to a line, it makes one bend: the network can change slope exactly once, wherever the kink sits.",
+        prompt: "Drag the single kink along the rail until the bent line follows the curve's main turn.",
+        observe: "A ReLU unit is flat, then a straight ramp. Added to a line, it makes one bend: the slope changes exactly once, wherever the kink sits, and the gap column shows what is left over.",
       },
       {
         title: "A layer is a sum of hinges",
-        prompt: "Press Add a hinge a few times.",
-        observe: "Each new hinge goes wherever it lowers the error most and adds one more bend. The dashed curves are the individual hinges; the accent curve is their sum.",
+        prompt: "Press the add-a-hinge crank a few times.",
+        observe: "Each new slat hangs where the gap is widest and adds one more bend. The faint curves are the individual hinges; the heavy gauge line is their sum.",
       },
       {
         title: "Bends belong where the curve bends",
-        prompt: "Drag the kinks yourself and watch the error.",
-        observe: "Kinks bunched in a straight stretch are wasted; kinks under the peaks and troughs pay off. Placing them is the hard part, and the part a network learns.",
+        prompt: "Drag the kinks yourself and watch the gap column.",
+        observe: "Kinks bunched in a straight stretch pay nothing; kinks placed under the peaks and troughs drop the largest gap. Placing them is the hard part, and the part a network learns.",
       },
       {
         title: "Gradient descent places the kinks",
-        prompt: "Press 200 steps.",
-        observe: "Each kink slides in the direction that lowers the squared error. Training a network is this, in many dimensions at once.",
+        prompt: "Pull the 200-steps lever.",
+        observe: "Each kink slides in the direction that lowers the squared error while the ledger updates every bend. Training a network is this, in many dimensions at once.",
       },
       {
         title: "Enough hinges approximate anything",
-        prompt: "On the step, keep adding hinges and training.",
-        observe: "A sharp rise needs several bends packed close together, but the gap keeps shrinking. That is the universal approximation theorem: width buys accuracy, though it says nothing about how many hinges you will need.",
+        prompt: "On the steepest rise, keep cranking hinges and pulling the lever.",
+        observe: "Several bends pack close together across the step and the largest gap shrinks to a hair — yet never reaches zero. Width buys accuracy, though the theorem says nothing about how many hinges you will need.",
       },
     ],
     assumptions: [
