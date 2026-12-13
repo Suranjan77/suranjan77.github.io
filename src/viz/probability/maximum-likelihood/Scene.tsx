@@ -17,6 +17,10 @@ import { drawAxis, drawCalledSack, drawMounds, drawWaitingSack } from "./draw-fl
 import { BELLY, MESH_WASH, drawRack, nearestMeshIndex, sieveSilhouette } from "./draw-rack";
 import { CROWN_Y, SACK_BASE_Y, drawStem, hungSigma, stemLength } from "./draw-stems";
 import { FACE_X, FACE_Y, drawBalance, faceLabel } from "./draw-scale";
+import {
+  MAP_FOOTNOTE, MAP_FOOT_X, MAP_FOOT_SIZE, MAP_FOOT_Y, MAP_INSET,
+  drawCarvedStar, drawFurrows, drawHandleStar, drawMapFrame, drawTicks,
+} from "./draw-map";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
@@ -31,7 +35,8 @@ const LAYOUT = {
   board: [1380, 160, 1660, 290],       // the rack's side board with five spare meshes (P85)
   wheel: [1560, 225, 60],              // mesh dial centre and radius
   balance: [1690, 380, 1840, 570],     // the balance (P87) — right edge inside the border
-  map: [1540, 590, 1870, 870],         // furrow-map inset frame (P88)
+  map: MAP_INSET,                      // furrow-map inset (P88) — right edge trimmed 1870 → 1840,
+                                      // one px inside borderInk's hairline at x 1841; draw-map owns it
   bellows: [1230, 640, 55],            // press-and-hold centre and radius (P89)
   lever: [240, 980, 620, 1040],        // the lever plate (P90)
   captionBox: [700, 1000, 460, 30],    // the design anchors it at (700, 1010), left
@@ -223,11 +228,48 @@ export default function MaximumLikelihoodScene() {
       bInk.build();
     };
 
+    // The furrow field — ploughed once per day: contours every half nat around the day's own best,
+    // mesh detents ticked in the margin strips, and the day's maximum-likelihood point carved into
+    // the field. Keyed on the day alone: nothing inside a day moves, so dial and carriage drag never
+    // recut it; the lever flip re-ploughs at the new day's own half-nat rungs from its own best.
+    let mInk: B.Ink | null = null;
+    let mapKey = "";
+    const recutMap = () => {
+      const xs = dataFor(ctrl.outlier);
+      const key = ctrl.outlier ? "1" : "0";
+      if (key === mapKey) return;
+      mapKey = key;
+      mInk = new B.Ink();
+      drawFurrows(mInk, xs);
+      drawTicks(mInk);
+      const best = mle(xs);
+      drawCarvedStar(mInk, starX(best.mu), starY(best.sigma));
+      mInk.build();
+    };
+
+    // The handle star — rides the control over both axes at once. Keyed on the rounded position:
+    // one rebuild per pixel of travel, drawn at the exact floats beneath so the centre dot marks
+    // the control to the sub-pixel. Day one it stands ≈ 1.9 px from the clean carve (printer).
+    let hInk: B.Ink | null = null;
+    let handleKey = "";
+    const recutHandle = () => {
+      const hx = starX(ctrl.mu);
+      const hy = starY(ctrl.sigma);
+      const key = `${Math.round(hx)}|${Math.round(hy)}`;
+      if (key === handleKey) return;
+      handleKey = key;
+      hInk = new B.Ink();
+      drawHandleStar(hInk, hx, hy);
+      hInk.build();
+    };
+
     const feed = () => {
       recutYard();
       recutRack();
       recutStems();
       recutScale();
+      recutMap();
+      recutHandle();
       host.report({
         met: checkMet({ step: host.step, controls: ctrl, settled, seen }),
         notes: [],
@@ -337,6 +379,7 @@ export default function MaximumLikelihoodScene() {
     const cut = () => {
       ink = new B.Ink();
       borderInk(ink, [...LAYOUT.border]);
+      drawMapFrame(ink); // the map's frame is static geometry — cut once, like the border
       // The yard's static floor — world units, cut once, refit-safe.
       drawAxis(ink, LAYOUT.axis);          // the ruled band [200, 900]–[1700, 930], its ticks
       drawMounds(ink, dataFor(false));     // the day's eighteen heaps at their values
@@ -357,6 +400,9 @@ export default function MaximumLikelihoodScene() {
         rInk?.draw(ctx, Infinity); // rack and sieve stand crisp over wash and rods
         bInk?.draw(ctx, Infinity); // the balance stands clear of rack, rods and map
         if (scaleLabel) engraveText(ctx, scaleLabel, FACE_X, FACE_Y, { font: FONTS.roman, size: 12 });
+        mInk?.draw(ctx, Infinity); // the ploughed field stands over wash and rods
+        hInk?.draw(ctx, Infinity); // the handle star rides above everything on the map
+        engraveText(ctx, MAP_FOOTNOTE, MAP_FOOT_X, MAP_FOOT_Y, { font: FONTS.roman, size: MAP_FOOT_SIZE });
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
