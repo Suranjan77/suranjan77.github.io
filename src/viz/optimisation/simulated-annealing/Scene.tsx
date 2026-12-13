@@ -14,6 +14,7 @@ import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateSt
 import { createChoice, createDial, createHold } from "@/viz/plate/controls/index.js";
 import { START, checkMet, type Seen } from "./checks";
 import { SA_COOLING, SA_SEED, SA_STEPS, runAnnealingDetailed, type DetailedAnnealingTrace } from "./model";
+import { buildRailInk } from "./draw-rail";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
@@ -49,6 +50,7 @@ export default function SimulatedAnnealingScene() {
   // the mount's identity, and a remount would lose the reader's place mid-story.
   const mount: PlateMount = useMemo(() => (host: PlateHost) => {
     let ink: B.Ink | null = null;
+    let rail: ReturnType<typeof buildRailInk> | null = null;
     let seen = freshSeen();
     let tStart = START[0].tStart;
     let strikes = 0;
@@ -198,6 +200,10 @@ export default function SimulatedAnnealingScene() {
       borderInk(ink, [...LAYOUT.border]);
       ink.instant("main");
       ink.build();
+      // The static cooling rail rides in its own ink (built once per layout, like the border);
+      // its groove equals energy(x) exactly at every drawn point.
+      rail = buildRailInk(railX, railY, LAYOUT.rail[3]);
+      rail.ink.build();
     };
     cut();
     host.captionBox(LAYOUT.captionBox, "left");
@@ -243,7 +249,11 @@ export default function SimulatedAnnealingScene() {
           }
         }
         ink.draw(ctx, Infinity);
+        rail?.ink.draw(ctx, Infinity);
         engraveText(ctx, "Slow Cooling", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        // Plain words under the rail's two hollows — the groove reads straight off the section.
+        engraveText(ctx, "Shallow hollow", railX(-1.65), 802, { font: FONTS.roman, size: 13 });
+        engraveText(ctx, "Deep hollow", railX(1.55), 802, { font: FONTS.roman, size: 13 });
         return dripRunning();
       },
     };
