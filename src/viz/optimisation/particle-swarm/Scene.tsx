@@ -18,6 +18,7 @@ import { PSO_C1, PSO_COUNT, PSO_FLIGHTS, PSO_SEED, tracePso } from "./model";
 import { buildFields, type FieldsRender } from "./draw-fields";
 import { buildBirdsInk } from "./draw-birds";
 import { buildFlagsInk } from "./draw-flags";
+import { buildSteeple, type SteepleRender } from "./draw-steeple";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
@@ -112,6 +113,7 @@ export default function ParticleSwarmScene() {
     // birds, with the selected bird's last two flights as its loupe trail.
     let fInk: B.Ink | null = null;
     let bInk: B.Ink | null = null;
+    let sRender: SteepleRender | null = null;
     let birdsKey = "";
     const recutFlock = () => {
       const flight = flightOf();
@@ -126,6 +128,14 @@ export default function ParticleSwarmScene() {
       fInk.build();
       bInk = buildBirdsInk(frame.particles, fieldX, fieldY, LAYOUT.speedRule, active);
       bInk.build();
+      // The lantern aims at the flock's best find; the bell rings only on record flights.
+      sRender = buildSteeple({
+        steepleAt: LAYOUT.steeple,
+        targetX: fieldX(frame.gx),
+        targetY: fieldY(frame.gy),
+        bellRung: trace.improvements.includes(flight),
+      });
+      sRender.ink.build();
     };
 
     const describeNow = () => {
@@ -232,8 +242,10 @@ export default function ParticleSwarmScene() {
         ink.draw(ctx, Infinity);
         fields?.wash.draw(ctx, Infinity); // the warm stain sits under the grain hachure
         fields?.ink.draw(ctx, Infinity);  // hedged fields, dividers and contour hachure
+        sRender?.wash.draw(ctx, Infinity); // the lantern beam falls over the fields…
         fInk?.draw(ctx, Infinity);        // personal flags and tethers ride under the birds
         bInk?.draw(ctx, Infinity);        // the twenty-four birds ride over the fields
+        sRender?.ink.draw(ctx, Infinity); // …and the steeple stands clear over the flock
         engraveText(ctx, "Max speed 0.65", LAYOUT.speedRule[0] + 190, 112, { font: FONTS.roman, size: 12 });
         engraveText(ctx, "The Flock", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
