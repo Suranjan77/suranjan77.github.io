@@ -19,6 +19,7 @@ import { buildFields, type FieldsRender } from "./draw-fields";
 import { buildBirdsInk } from "./draw-birds";
 import { buildFlagsInk } from "./draw-flags";
 import { buildSteeple, type SteepleRender } from "./draw-steeple";
+import { buildControlsInk, type ControlsDrawResult } from "./draw-controls";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
@@ -114,6 +115,8 @@ export default function ParticleSwarmScene() {
     let fInk: B.Ink | null = null;
     let bInk: B.Ink | null = null;
     let sRender: SteepleRender | null = null;
+    let cRender: ControlsDrawResult | null = null;
+    let controlsKey = "";
     let birdsKey = "";
     const recutFlock = () => {
       const flight = flightOf();
@@ -136,6 +139,20 @@ export default function ParticleSwarmScene() {
         bellRung: trace.improvements.includes(flight),
       });
       sRender.ink.build();
+      // The controls' pictures — keyed on the two pulls only: the lever slot and horn dial
+      // move with w and c₂, never with flight or the loupe.
+      const ck = `${Math.round(ctrl.w * 100)}|${Math.round(ctrl.c2 * 100)}`;
+      if (ck !== controlsKey) {
+        controlsKey = ck;
+        cRender = buildControlsInk({
+          leverRect: LAYOUT.lever,
+          hornDial: LAYOUT.horn,
+          c1Rect: LAYOUT.c1Tablet,
+          w: ctrl.w,
+          c2: ctrl.c2,
+        });
+        cRender.ink.build();
+      }
     };
 
     const describeNow = () => {
@@ -246,6 +263,14 @@ export default function ParticleSwarmScene() {
         fInk?.draw(ctx, Infinity);        // personal flags and tethers ride under the birds
         bInk?.draw(ctx, Infinity);        // the twenty-four birds ride over the fields
         sRender?.ink.draw(ctx, Infinity); // …and the steeple stands clear over the flock
+        cRender?.ink.draw(ctx, Infinity); // lever slot, horn dial and the fixed c₁ tablet
+        engraveText(ctx, "Momentum w", LAYOUT.lever[0], 402, { font: FONTS.roman, size: 12 });
+        engraveText(ctx, "1.2", 1546, 424, { font: FONTS.roman, size: 10 });
+        engraveText(ctx, "0.2", 1546, 626, { font: FONTS.roman, size: 10 });
+        engraveText(ctx, "Call horn c₂", LAYOUT.horn[0], 610, { font: FONTS.roman, size: 12 });
+        engraveText(ctx, "0.5", 1608, 462, { font: FONTS.roman, size: 10 });
+        engraveText(ctx, "2.8", 1608, 588, { font: FONTS.roman, size: 10 });
+        engraveText(ctx, "Personal pull c₁ = 1.2", (LAYOUT.c1Tablet[0] + LAYOUT.c1Tablet[2]) / 2, 664, { font: FONTS.roman, size: 12 });
         engraveText(ctx, "Max speed 0.65", LAYOUT.speedRule[0] + 190, 112, { font: FONTS.roman, size: 12 });
         engraveText(ctx, "The Flock", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
