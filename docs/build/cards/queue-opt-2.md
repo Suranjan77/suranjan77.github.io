@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | O30 | qwen | done | `cards/o30-particle-swarm-model.md` | PSO · model |
 | O31 | qwen | done | `cards/o31-particle-swarm-checks.md` | PSO · checks |
-| O32 | qwen | todo | `cards/o32-particle-swarm-lesson-text.md` | PSO · lesson text |
+| O32 | qwen | done | `cards/o32-particle-swarm-lesson-text.md` | PSO · lesson text |
 | O33 | qwen | todo | `cards/o33-particle-swarm-scene-frame.md` | PSO · scene frame |
 | O34 | qwen | todo | `cards/o34-particle-swarm-fields.md` | PSO · hedged fields |
 | O35 | qwen | todo | `cards/o35-particle-swarm-birds.md` | PSO · birds & speed rule |
