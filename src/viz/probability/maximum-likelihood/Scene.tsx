@@ -13,6 +13,7 @@ import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateSt
 import { createChoice, createDial, createHold, createPoint } from "@/viz/plate/controls/index.js";
 import { MESH_SLACK, MESHES, START, checkMet, type Seen } from "./checks";
 import { gradient, makeData } from "./model";
+import { drawAxis, drawCalledSack, drawMounds, drawWaitingSack } from "./draw-floor";
 import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
@@ -52,6 +53,11 @@ const dataFor = (outlier: boolean): readonly number[] =>
   outlier ? makeData(28, 3, true) : makeData(18, 3);
 
 const freshSeen = (): Seen => ({ coarseSeen: false, fineSeen: false, starDragged: false, bellowsPressed: false });
+
+/** The axis's engraved labels, on every second tick (−4 … 6), centred by engraveText's
+ *  default alignment; baseline 926 sits inside the band [900, 930]. */
+const AXIS_LABELS: readonly (readonly [number, string])[] =
+  [[200, "−4"], [500, "−2"], [800, "0"], [1100, "2"], [1400, "4"], [1700, "6"]];
 
 export default function MaximumLikelihoodScene() {
   const lesson = useMemo(() => findLesson("maximum-likelihood"), []);
@@ -119,7 +125,28 @@ export default function MaximumLikelihoodScene() {
       draw: false, // P90 draws the lever plate and the pick
     });
 
+    // The yard's dynamic picture — only the lever changes what stands on the floor: the clean
+    // day's eighteen mounds are static (cut below); on the sack day ten more heaps rise and
+    // the stray sack is called in to stand at 4.6, while the clean day leaves it waiting off-
+    // axis. Keyed on ctrl.outlier, so it rebuilds once per flip and never shimmers.
+    let oInk: B.Ink | null = null;
+    let yardKey = "";
+    const recutYard = () => {
+      const key = ctrl.outlier ? "1" : "0";
+      if (key === yardKey) return;
+      yardKey = key;
+      oInk = new B.Ink();
+      if (ctrl.outlier) {
+        drawMounds(oInk, dataFor(true).slice(18, 28)); // the ten honest heaps the lever adds
+        drawCalledSack(oInk);                          // stood at xForMu(4.6) = 1490
+      } else {
+        drawWaitingSack(oInk);                         // waits off-axis until called in
+      }
+      oInk.build();
+    };
+
     const feed = () => {
+      recutYard();
       host.report({
         met: checkMet({ step: host.step, controls: ctrl, settled, seen }),
         notes: [],
@@ -229,6 +256,9 @@ export default function MaximumLikelihoodScene() {
     const cut = () => {
       ink = new B.Ink();
       borderInk(ink, [...LAYOUT.border]);
+      // The yard's static floor — world units, cut once, refit-safe.
+      drawAxis(ink, LAYOUT.axis);          // the ruled band [200, 900]–[1700, 930], its ticks
+      drawMounds(ink, dataFor(false));     // the day's eighteen heaps at their values
       ink.instant("main");
       ink.build();
     };
@@ -240,6 +270,10 @@ export default function MaximumLikelihoodScene() {
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
         ink.draw(ctx, Infinity);
+        oInk?.draw(ctx, Infinity); // the lever's answer — drawn whole, never grown
+        for (const [x, label] of AXIS_LABELS) {
+          engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
+        }
         engraveText(ctx, "Likelihood", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
         return false;
       },
