@@ -11,6 +11,6 @@
 | P86 | qwen | done | `cards/p86-mle-stems.md` | MLE · stems |
 | P87 | qwen | done | `cards/p87-mle-scale.md` | MLE · scale |
 | P88 | qwen | done | `cards/p88-mle-furrow-map.md` | MLE · furrow map |
-| P89 | qwen | todo | `cards/p89-mle-bellows.md` | MLE · bellows |
+| P89 | qwen | done | `cards/p89-mle-bellows.md` | MLE · bellows |
 | P90 | qwen | todo | `cards/p90-mle-lever.md` | MLE · lever |
 | P91 | qwen | todo | `cards/p91-mle-finish.md` | MLE · finish |

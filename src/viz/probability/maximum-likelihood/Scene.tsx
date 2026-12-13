@@ -21,6 +21,7 @@ import {
   MAP_FOOTNOTE, MAP_FOOT_X, MAP_FOOT_SIZE, MAP_FOOT_Y, MAP_INSET,
   drawCarvedStar, drawFurrows, drawHandleStar, drawMapFrame, drawTicks,
 } from "./draw-map";
+import { drawBellows } from "./draw-bellows";
 import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
@@ -333,6 +334,23 @@ export default function MaximumLikelihoodScene() {
       auto = false;
       feed();
     };
+    // The pump's picture — squeeze geometry keyed on the whole per cent. The hold emits only on
+    // frames where its value moves, so this rebuilds at most once per frame during press or
+    // spring-back (60 and 15 rebuilds per squeeze/release; six entries each) and never at rest.
+    // onChange fires once at registration with value 0, so the resting pump exists before the
+    // first draw. This listener adds no report and no step: the full press still feeds through
+    // watchBellows above, which moves the star and recuts every other picture in the same frame.
+    let pInk: B.Ink | null = null;
+    let pumpKey = -1;
+    const watchPump = (v: number) => {
+      const k = Math.round(v * 100);
+      if (k === pumpKey) return;
+      pumpKey = k;
+      pInk = new B.Ink();
+      drawBellows(pInk, k / 100);
+      pInk.build();
+    };
+
     const watchLever = (id: string) => {
       if (!auto) ctrl.outlier = id === "sack";
       feed();
@@ -344,6 +362,7 @@ export default function MaximumLikelihoodScene() {
     host.controls.add(wheel); wheel.onChange(watchWheel);
     host.controls.add(star); star.onChange(watchStar);
     host.controls.add(bellows); bellows.onChange(watchBellows);
+    bellows.onChange(watchPump); // the pump's picture rides its own listener — watchBellows untouched
     host.controls.add(lever); lever.onChange(watchLever);
 
     // Every arrival resets the flags before any write, so an arrival never counts as a hand,
@@ -403,6 +422,7 @@ export default function MaximumLikelihoodScene() {
         mInk?.draw(ctx, Infinity); // the ploughed field stands over wash and rods
         hInk?.draw(ctx, Infinity); // the handle star rides above everything on the map
         engraveText(ctx, MAP_FOOTNOTE, MAP_FOOT_X, MAP_FOOT_Y, { font: FONTS.roman, size: MAP_FOOT_SIZE });
+        pInk?.draw(ctx, Infinity); // the pump stands in its clearing — no rod, rack or map reaches it
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
