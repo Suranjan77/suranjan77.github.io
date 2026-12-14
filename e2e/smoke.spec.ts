@@ -85,8 +85,13 @@ test("the chart traces a plate's prerequisites on focus", async ({ page }) => {
 
 test("the command palette finds a lesson", async ({ page }) => {
   await page.goto("/");
-  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", {name:"Search lessons, topics and pages"});
+  await expect(async () => {
+    if (!(await search.isVisible())) await page.keyboard.press("Control+k");
+    await expect(search).toBeFocused({timeout: 600});
+  }).toPass({timeout: 5000});
   await page.keyboard.type("dot product");
+  await expect(page.getByRole("option", {name:/Vectors and dot-product/i})).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/vectors-and-dot-product/);
 });

@@ -129,6 +129,12 @@
   text-decoration: none;
   transition: outline-width 160ms;
 }
+.bk-btn:not(.is-small) {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .bk-btn:hover {
   outline-width: 2.2px;
 }
