@@ -1,6 +1,6 @@
 # Development plan
 
-**All 46 briefs have had a preventive design review. Bayes’ rule now shows the denominator change. Gradients needs a mathematical correction and layout revision.** The vector prototype has had an initial owner review. The remaining proposals are sequenced below.
+**All five pilots are implemented. The other 41 topics have revised design briefs.** Independent learner evidence is pending.
 
 [Jump to the topic index](#lesson-inventory) · [Review protocol](#review-protocol) · [Pilot sequence](#five-reference-experiences)
 
@@ -61,8 +61,8 @@ Use each test to reject a weak sketch early. If an unchanged picture plus a chan
 | Phase | Deliverable | Condition for moving on |
 | --- | --- | --- |
 | 0 · Direction | Vision, specification, pilot selection, review protocol and inventory | Documentation agreed. Implementation remains paused until requested. |
-| 1 · Discovery | Use the existing briefs. Sketch two different interactions for each remaining pilot, including direct entry and a narrow-screen version. | Compare what each gesture can teach. Select the simplest mathematically faithful option and write its transfer task before coding. |
-| 2 · Prototypes | Keep vectors as a reference and prototype the other four independently in the order below. Validate the core interaction in a rough prototype before illustration. | Each has a tested model, discoverable action, visible consequence, symbol mapping and a new case. Review each before starting the next. Log failures and revise. |
+| 1 · Discovery | Use the existing briefs. Sketch two different interactions for each new topic, including direct entry and a narrow-screen version. | Compare what each gesture can teach. Select the simplest mathematically faithful option and write its transfer task before coding. |
+| 2 · Prototypes | Use the five working pilots as independent references. Validate the core interaction in a rough prototype before illustration. | Each has a tested model, discoverable action, visible consequence, symbol mapping and a new case. Review each before starting the next. Log failures and revise. |
 | 3 · Learning review | Test the five end to end with unfamiliar learners. Compare desktop, touch and keyboard use. | All five pass the review protocol. Rework a weak mechanism before adding a shared abstraction or expanding production. |
 | 4 · Shared experience | Extract demonstrated common needs. Prototype finding a named technique, opening a direct link, using an embed and comparing related methods. | A visitor can find and manipulate a technique unaided, inspect a formula, reset and share a useful view. Verify the five still feel distinct. |
 | 5 · Remaining 41 | Choose small batches by likely study needs, conceptual risk and connections between techniques. Reuse or revise existing work where it succeeds. | Apply the same evidence standard per visualization. Record the next batch only after reviewing the previous one. |
@@ -78,9 +78,23 @@ The order below is for design review. Each experiment tests a different need.
 4. [SVD](lessons/linear-algebra.md#svd-low-rank) — connect reconstruction quality with a storage constraint.
 5. [Self-attention](lessons/language-models.md#self-attention) — trace an abstract operation from toy arrays to a weighted output.
 
-**Current work.** Keep both SVG pilots at Prototype. Prioritise [Gradients](lessons/calculus.md#pilot-gradients) because its words can contradict its numerical slope. Restore the rotation handle at boundary pins and make the projection explain the maximum. Retain the new denominator switch in [Bayes’ rule](lessons/probability.md#pilot-bayes). Improve the small-count labels, active question and pinned phone comparison. Recheck the two designs with the owner before starting SVD. Independent learner evidence remains pending.
+**Current work.** The five independent prototypes are available for owner and learner review. Stay in phase 3 until the [learning review](#learning-review) has evidence. All 41 additional briefs have a topic-specific design decision drawn from a pilot. Those proposals have not been validated with learners. Keep production paused until requested.
 
-**Engineering review, 14 December 2026.** The build, JavaScript budgets, unit suite and six focused browser tests passed. Lint reported one existing warning in the plate engine. The broader browser gate remains open. The standalone Gradients route still gets the old keyboard step assertion. The collection run was stopped after repeated 30-second navigation timeouts waiting for network idle on home, atlas and other routes. Reproduce those separately from the pilot interactions. Require a clean rerun before release.
+### What the pilots changed
+
+| Pilot | What survived inspection | What to challenge in another topic |
+| --- | --- | --- |
+| [Vectors](lessons/linear-algebra.md#pilot-vectors) | The pinned calculation exposes a changed multiplier even when the two shadows coincide. | Can two different states produce the same mark? Retain the distinguishing inputs beside it. |
+| [Bayes](lessons/probability.md#pilot-bayes) | A reference switch keeps the numerator fixed. A labelled locator identifies a nonzero piece too small to see. | Which items enter or leave the denominator? Distinguish empty, tiny and excluded groups without inflating their area. |
+| [Gradients](lessons/calculus.md#pilot-gradients) | A fixed radius supplies a visible upper bound. Near level, rounding the direction before evaluation had changed the claim. | Test either side of every threshold, inspect units after zoom and try the controls at the corners. |
+| [SVD](lessons/linear-algebra.md#pilot-svd) | A selected pixel joins the two factor strips, while storage and total squared error describe the full image. | Can a local change go against the global trend? Keep the selected contribution separate from the total and the remaining error. |
+| [Self-attention](lessons/language-models.md#pilot-attention) | Independent edits expose what changes a weight and what changes the content being mixed. Masked values remain inspectable. | Can the reader perturb one input without silently refitting, resampling or changing membership? |
+
+For each new topic, open its **Design decision** alongside the worked example. Sketch the failure case first. Select an interaction that makes that case legible on a phone. Preserve the mathematics if a different composition works better. Never add pilot controls simply to make different subjects look alike.
+
+**Engineering evidence, 14 December 2026.** The five pilots have standalone SVG views, keyboard alternatives, shareable URLs, embed controls and reset. The verifier checked 25 legacy entry links at each of 390 × 844, 1366 × 768 and 1920 × 1080. Screenshots are local under `_temp/five-<width>x<height>/`. Selected entry and comparison states were also inspected visually. Dragging the first attention value one unit to the right at equal weights moved the output from (1,1) to (1.5,1) at both phone and laptop widths. The gradient ring remained draggable from (2.2,2.2) facing north. The static build, SVG budgets, 2,416 unit tests and 217 browser tests passed. Lint reported one existing warning in the copper engine. The automated checks detect missing elements and overflow. They cannot establish that someone understood the construction.
+
+**Remaining risks.** Try the smallest nonzero count, a cut near level, a pixel hidden by the reveal, coincident values and a vector of length zero with unfamiliar readers. Check whether each reader can recover without being prompted to reset. Include assistive technology and actual touch devices in the review. Browser emulation alone cannot settle either question.
 
 ## Review protocol
 
@@ -105,7 +119,7 @@ Compare the result with the simplest accurate alternative. Record one inference 
 - Test closed forms, invariants, invalid inputs, limits, approximation error, deterministic starts and interaction checks. Compare the displayed result with an independent worked example.
 - Exercise each step from a direct URL and through optional navigation. Include unexpected inputs, returning to a baseline, Back, reset, resize, touch, keyboard, reduced motion, drawer, equation reading and embed. Verify a focused control responds to its advertised keys.
 - Confirm the core operation is usable without starting a guide or opening an explanation. Inspect actual screenshots at laptop, wide desktop and narrow phone sizes, plus browser zoom. Check the first action, intermediate interaction, extreme values and transfer state. Record viewport and input method. A clean automated result cannot certify legibility or discovery.
-- For existing plates, run the repository verifier against a running local server. Omit `--steps` to visit all steps. Save screenshots separately between sizes because filenames repeat. The verifier has separate checks for the framed host and the standalone vector, Bayes and gradient pilots. Document any mismatch with a proposed layout and preserve equivalent coverage when changing a contract.
+- For existing plates, run the repository verifier against a running local server. Omit `--steps` to visit all steps. Save screenshots separately between sizes because filenames repeat. The verifier has separate checks for the framed host and all five standalone pilots. Document any mismatch with a proposed layout and preserve equivalent coverage when changing a contract.
 
 ```powershell
 node tools/verify-plate.mjs linear-algebra/vectors-and-dot-product --base=http://127.0.0.1:3000 --size=1366x768
@@ -138,7 +152,7 @@ Update the inventory row and link the supporting note in the relevant track sect
 
 ## Lesson inventory
 
-Select any topic to open its design. Renderer and step counts describe existing routes. Brief means a proposed redesign is documented. The standalone vectors experiment keeps its plate registration for atlas navigation and bypasses the earlier framed host. **Plate** means listed in `src/viz/plate-lessons.ts`. **Field** means outside that set in the earlier pipeline. P1–P5 name the five pilots. All other lessons await prioritisation. A review state is independent of whether a route is live.
+Select any topic to open its design. Renderer and step counts describe existing routes. Brief means a proposed redesign is documented. The five standalone experiments retain atlas registration and bypass the earlier framed host. **Plate** means listed in `src/viz/plate-lessons.ts`. **Field** means outside that set in the earlier pipeline. P1–P5 name the five pilots. All other lessons await prioritisation. A review state is independent of whether a route is live.
 
 | # | Track | Lesson | Renderer | Current steps | Priority | Review |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -151,7 +165,7 @@ Select any topic to open its design. Renderer and step counts describe existing 
 | 7 | linear-algebra | [`norms-and-projections`](lessons/linear-algebra.md#norms-and-projections) | Plate | 6 | Later | Brief |
 | 8 | linear-algebra | [`matrices-as-transformations`](lessons/linear-algebra.md#matrices-as-transformations) | Plate | 6 | Later | Brief |
 | 9 | linear-algebra | [`eigenvectors`](lessons/linear-algebra.md#eigenvectors) | Plate | 6 | Later | Brief |
-| 10 | linear-algebra | [`svd-low-rank`](lessons/linear-algebra.md#svd-low-rank) | Plate | 6 | P4 | Brief |
+| 10 | linear-algebra | [`svd-low-rank`](lessons/linear-algebra.md#svd-low-rank) | Standalone SVG | 6 legacy entry links | P4 | [Prototype](lessons/linear-algebra.md#pilot-svd) |
 | 11 | calculus | [`derivatives`](lessons/calculus.md#derivatives) | Plate | 5 | Later | Brief |
 | 12 | calculus | [`gradients`](lessons/calculus.md#gradients) | Standalone SVG | 5 legacy entry links | P3 | [Prototype](lessons/calculus.md#pilot-gradients) |
 | 13 | calculus | [`chain-rule-computational-graphs`](lessons/calculus.md#chain-rule-computational-graphs) | Field | 5 | Later | Brief |
@@ -178,7 +192,7 @@ Select any topic to open its design. Renderer and step counts describe existing 
 | 34 | diffusion | [`training-objective`](lessons/diffusion.md#training-objective) | Field | 2 | Later | Brief |
 | 35 | llms | [`tokenisation-bpe`](lessons/language-models.md#tokenisation-bpe) | Plate | 4 | Later | Brief |
 | 36 | llms | [`embeddings`](lessons/language-models.md#embeddings) | Field | 2 | Later | Brief |
-| 37 | llms | [`self-attention`](lessons/language-models.md#self-attention) | Field | 2 | P5 | Brief |
+| 37 | llms | [`self-attention`](lessons/language-models.md#self-attention) | Standalone SVG | 2 legacy entry links | P5 | [Prototype](lessons/language-models.md#pilot-attention) |
 | 38 | llms | [`multi-head-positional`](lessons/language-models.md#multi-head-positional) | Field | 2 | Later | Brief |
 | 39 | llms | [`transformer-block`](lessons/language-models.md#transformer-block) | Field | 2 | Later | Brief |
 | 40 | llms | [`next-token-training`](lessons/language-models.md#next-token-training) | Field | 2 | Later | Brief |

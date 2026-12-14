@@ -28,6 +28,8 @@ Use this checklist to refine the existing track section before implementation. K
 
 ### Run the topic’s visual test
 
+Read the [five pilot findings](PLAN.md#what-the-pilots-changed) and the target brief’s design decision. Name the input a reader can vary, the information that survives the edit and the state most likely to make the proposed drawing misleading. Check a shared URL at that state. Keep the exact mathematical state independent of label precision, pixel quantisation and animation frames. If a view has a slider and a drag handle for the same operation, exercise both at the boundary.
+
 Use the **Visual test** in the target section as a sketch review. It can use a separate diagnostic fixture. Keep that case out of the primary interface if it adds clutter. Draw the initial state and the changed state side by side at laptop and narrow widths. Mark the input, intermediate operation and visible consequence. Identify one competing explanation and the unchanged quantity that rules it out. Record which marks a reader must compare simultaneously.
 
 Repeat with the final reading covered, motion disabled and colour removed. For a phone, preserve that comparison before fitting the rest of the scene. A compact trace, labelled overlap or local detail can replace a distant second panel. Check that the same relationship is available in reading order through controls and text. Record the weakest state, viewport and revision in the topic brief. Keep engineering results, visual critique and independent learner observations separate.
