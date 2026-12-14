@@ -18,6 +18,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **First build.** Use a small fixed set of labelled points with at least one overlap. Compute the linear optimum analytically for varying x. Use an explicitly bounded iterative fit for logistic mode, exposing convergence status. Keep input editing separate from refitting.
 
+**Design decision from Self-attention.** Choose a row and draw its raw score on a continuous ruler through the sigmoid. A separate decision gate crosses the probability tick. Moving that gate changes the prediction stamp without moving the loss mark. Editing a coefficient moves every affected score. Make refitting explicit so the gate experiment cannot accidentally train a new model.
+
 **Small screens and input.** Place “Tilt the predictor” by the active control. Pin one labelled row with its score, assigned probability and cost during the edit. Offer slope and intercept inputs, a row picker and a fit button. Keep the active observation beside its numerical loss.
 
 **Verification and fresh case.** At z = 0 the predicted probability is ½ and loss is ln 2. Moving only the threshold leaves log loss unchanged. For a negative row at z = 3, ask whether raising the threshold to 0.99 removes the penalty. The decision changes from positive to negative, but the loss stays near 3.05.
