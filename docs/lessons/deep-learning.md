@@ -78,6 +78,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Begin with eight time positions and one channel. Cache prefix states and recompute the suffix from the first edit. Offer a counterfactual in which only the output gate closes. Keep the original input sequence fixed.
 
+**Design decision from Self-attention.** Move the output shutter while leaving the memory track exposed. Carry the same stored value into the next cell before reopening it. Compare with closing the forget gate at the same time. For supplied gates keep future values fixed. If gates depend on the previous hidden output, disclose that the intervention can also change future writes.
+
 **Small screens and input.** Place “Close this gate once” by the active control. Keep the intervention and next state visible together across both traces. Scrub a time index with previous/next buttons. Stack the two state strips with common time alignment. Expose gate values as a compact table.
 
 **Verification and fresh case.** With c₀ = 1, no writes and f = 0.5, c₃ = 0.125. Ask what happens if only the second forget factor changes to 1. The third state doubles to 0.25 because a single halving was skipped.
