@@ -38,6 +38,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **First build.** Generate repeated training sets on [−1,1] with fixed sample count, grouped seed and independent evaluation noise. Solve polynomial least squares using QR or an equivalent stable method. Show the mean fit before offering individual draws.
 
+**Design decision from Vectors.** Retain matched fits by replicate ID between degrees. Select one prediction in the fan to connect its two positions on the same ruler. Keep the ensemble mean and target fixed in meaning even when a fit leaves the plot. Use an edge indicator with its true value and include that replicate in the error calculation.
+
 **Small screens and input.** Place “Change the degree” by the active control. Keep the mean, true value and spread on one ruler with the selected degree. Swap the stack for a prediction strip on phones. Offer a sample selector, degree input and resample action. Keep the target tick visible and its full curve optional.
 
 **Verification and fresh case.** For equally weighted predictions 1 and 3 against target 2, bias is zero and population variance one. Ask what more repeats change. They improve the estimate of variability without reducing the variability of a single fit.
