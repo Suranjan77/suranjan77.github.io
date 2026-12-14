@@ -18,6 +18,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **First build.** Use a 48×48 drawing and a floating-point buffer per noise field. Normalise clean pixel intensities to [−1,1]. Precompute schedule products and a deterministic pixel array. Show the selected clean, noise and noisy values before converting them to display intensities.
 
+**Design decision from Vectors.** Pin one pixel and keep the noise sample ID beside it. A time edit rescales the same two terms. A resample changes the noise term at fixed coefficients. Transfer the unchanged clean coefficient to the pinned comparison. Distinguish a clipped white pixel from a true zero with a signed reading before display conversion.
+
 **Small screens and input.** Place “Scrub the noise level” by the active control. Keep the two signed terms and their sum beneath the same pixel. Use a before/after toggle, time input and pixel coordinates. Keep the value breakdown beneath the selected patch.
 
 **Verification and fresh case.** A = 1 gives the original. At A = 0.25, x₀ = 1 and ε = 0 give 0.5. Ask why reversing a fixed-noise scrub can restore the drawing. The interface retains the original and noise.
