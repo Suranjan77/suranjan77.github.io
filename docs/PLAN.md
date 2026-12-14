@@ -1,6 +1,6 @@
 # Development plan
 
-**All 46 briefs have had a preventive design review. The Bayes’ rule prototype needs a design revision.** The vector prototype has had an initial owner review. The remaining proposals are sequenced below.
+**All 46 briefs have had a preventive design review. Bayes’ rule now shows the denominator change. Gradients needs a mathematical correction and layout revision.** The vector prototype has had an initial owner review. The remaining proposals are sequenced below.
 
 [Jump to the topic index](#lesson-inventory) · [Review protocol](#review-protocol) · [Pilot sequence](#five-reference-experiences)
 
@@ -78,7 +78,9 @@ The order below is for design review. Each experiment tests a different need.
 4. [SVD](lessons/linear-algebra.md#svd-low-rank) — connect reconstruction quality with a storage constraint.
 5. [Self-attention](lessons/language-models.md#self-attention) — trace an abstract operation from toy arrays to a weighted output.
 
-**Current work.** Revise [Bayes’ rule](lessons/probability.md#pilot-bayes) and review it again before starting gradients. Its arithmetic passed review. The next sketch must show how the same true positives give two different fractions. The vector pilot informs the design vocabulary without fixing the layout of other topics.
+**Current work.** Keep both SVG pilots at Prototype. Prioritise [Gradients](lessons/calculus.md#pilot-gradients) because its words can contradict its numerical slope. Restore the rotation handle at boundary pins and make the projection explain the maximum. Retain the new denominator switch in [Bayes’ rule](lessons/probability.md#pilot-bayes). Improve the small-count labels, active question and pinned phone comparison. Recheck the two designs with the owner before starting SVD. Independent learner evidence remains pending.
+
+**Engineering review, 14 December 2026.** The build, JavaScript budgets, unit suite and six focused browser tests passed. Lint reported one existing warning in the plate engine. The broader browser gate remains open. The standalone Gradients route still gets the old keyboard step assertion. The collection run was stopped after repeated 30-second navigation timeouts waiting for network idle on home, atlas and other routes. Reproduce those separately from the pilot interactions. Require a clean rerun before release.
 
 ## Review protocol
 
@@ -92,12 +94,18 @@ Before polishing a prototype, compare still frames from the actual laptop and ph
 
 Compare the result with the simplest accurate alternative. Record one inference the proposed interaction makes easier, where the alternative works better and what happens to the largest area of the scene after the action. For [Bayes’ rule](lessons/probability.md#pilot-bayes), compare switching the denominator in a drawing with highlighting a row or column in a table. Capture a failed comparison in the brief and revise it before advancing. Keep this review separate from learner evidence.
 
+### Check the states between presets
+
+- **Mathematical consistency.** Move one small increment to either side of a special value. Compare the drawing, text, calculation, spoken alternative and reloaded URL. A rounded value alone cannot justify an exact equality, cancellation, extremum or empty group. Check which assumptions in the opening question still apply after editing.
+- **Reachability.** Move the focal object to every permitted corner and turn handles outward. Test dragging back, keyboard recovery and touch at actual size. A visible numeric input does not prove that a clipped gesture works.
+- **Comparison in context.** Capture the viewport after operating a control with the browser’s actual scroll position. Also inspect the full page for overflow. Verify the cause and effect remain readable together. Try a contribution smaller than a pixel, a sign change and a pinned comparison wherever applicable.
+
 ### Engineering and visual review
 
 - Test closed forms, invariants, invalid inputs, limits, approximation error, deterministic starts and interaction checks. Compare the displayed result with an independent worked example.
 - Exercise each step from a direct URL and through optional navigation. Include unexpected inputs, returning to a baseline, Back, reset, resize, touch, keyboard, reduced motion, drawer, equation reading and embed. Verify a focused control responds to its advertised keys.
 - Confirm the core operation is usable without starting a guide or opening an explanation. Inspect actual screenshots at laptop, wide desktop and narrow phone sizes, plus browser zoom. Check the first action, intermediate interaction, extreme values and transfer state. Record viewport and input method. A clean automated result cannot certify legibility or discovery.
-- For existing plates, run the repository verifier against a running local server. Omit `--steps` to visit all steps. Save screenshots separately between sizes because filenames repeat. The verifier has separate checks for the framed host and standalone vectors. Document any mismatch with a proposed layout and preserve equivalent coverage when changing a contract.
+- For existing plates, run the repository verifier against a running local server. Omit `--steps` to visit all steps. Save screenshots separately between sizes because filenames repeat. The verifier has separate checks for the framed host and the standalone vector, Bayes and gradient pilots. Document any mismatch with a proposed layout and preserve equivalent coverage when changing a contract.
 
 ```powershell
 node tools/verify-plate.mjs linear-algebra/vectors-and-dot-product --base=http://127.0.0.1:3000 --size=1366x768
@@ -135,7 +143,7 @@ Select any topic to open its design. Renderer and step counts describe existing 
 | # | Track | Lesson | Renderer | Current steps | Priority | Review |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | probability | [`distributions-and-sampling`](lessons/probability.md#distributions-and-sampling) | Plate | 6 | Later | Brief |
-| 2 | probability | [`bayes-rule`](lessons/probability.md#bayes-rule) | Standalone Canvas | 6 legacy entry links | P2 | [Prototype](lessons/probability.md#pilot-bayes) |
+| 2 | probability | [`bayes-rule`](lessons/probability.md#bayes-rule) | Standalone SVG | 6 legacy entry links | P2 | [Prototype](lessons/probability.md#pilot-bayes) |
 | 3 | probability | [`lln-and-clt`](lessons/probability.md#lln-and-clt) | Plate | 6 | Later | Brief |
 | 4 | probability | [`entropy-cross-entropy-kl`](lessons/probability.md#entropy-cross-entropy-kl) | Plate | 4 | Later | Brief |
 | 5 | probability | [`maximum-likelihood`](lessons/probability.md#maximum-likelihood) | Plate | 4 | Later | Brief |
@@ -145,7 +153,7 @@ Select any topic to open its design. Renderer and step counts describe existing 
 | 9 | linear-algebra | [`eigenvectors`](lessons/linear-algebra.md#eigenvectors) | Plate | 6 | Later | Brief |
 | 10 | linear-algebra | [`svd-low-rank`](lessons/linear-algebra.md#svd-low-rank) | Plate | 6 | P4 | Brief |
 | 11 | calculus | [`derivatives`](lessons/calculus.md#derivatives) | Plate | 5 | Later | Brief |
-| 12 | calculus | [`gradients`](lessons/calculus.md#gradients) | Plate | 5 | P3 | Brief |
+| 12 | calculus | [`gradients`](lessons/calculus.md#gradients) | Standalone SVG | 5 legacy entry links | P3 | [Prototype](lessons/calculus.md#pilot-gradients) |
 | 13 | calculus | [`chain-rule-computational-graphs`](lessons/calculus.md#chain-rule-computational-graphs) | Field | 5 | Later | Brief |
 | 14 | calculus | [`jacobians`](lessons/calculus.md#jacobians) | Field | 5 | Later | Brief |
 | 15 | calculus | [`taylor-and-curvature`](lessons/calculus.md#taylor-and-curvature) | Field | 5 | Later | Brief |

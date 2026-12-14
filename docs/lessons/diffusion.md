@@ -38,7 +38,7 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **Small screens and input.** Place “Move the noisy point” by the active control. Keep both supports, the balance point and observation on the same axis. Provide y and σ inputs, two accessible posterior percentages and a signed score readout. Toggle density and log density without moving y.
 
-**Verification and fresh case.** For equally weighted clean points ±1 at y = 0 the score and mean are zero. Ask whether zero score proves a high-density peak. With narrow noise the midpoint is a local minimum.
+**Verification and fresh case.** For equally weighted clean points ±1 at y = 0 the score and mean are zero. Keep y at zero and change σ from 0.6 to 2. Ask whether the score or the type of stationary point changes. Symmetry keeps the score zero while the midpoint changes from a minimum to a maximum.
 
 ## `reverse-sampling`
 
@@ -92,4 +92,4 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **Small screens and input.** Place “Adjust the predictor” by the active control. Keep the selected target, signed residual and its area together. Use fields for w and time. Keep ‘New draw’ distinct from ‘Update w’. Put the batch table below the chosen example.
 
-**Verification and fresh case.** For xₜ = 2, ε = 1, w = 0 the loss is 1 and derivative −4. Ask what predicts best for two equally likely targets ±1 at the same input. Zero minimises mean squared error even though neither target is zero.
+**Verification and fresh case.** For xₜ = 2, ε = 1, w = 0 the loss is 1 and derivative −4. At xₜ = 1 give +1 three times the weight of −1. Ask which prediction minimises squared loss. The weighted mean is ½ even though the most frequent target is +1.

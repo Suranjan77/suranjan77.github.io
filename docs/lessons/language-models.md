@@ -38,7 +38,7 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **Small screens and input.** Place “Switch the viewing plane” by the active control. Pin both original rows and their score beneath the coincident marks. Use selectable coordinate planes and a table of vector values, with orbit an enhancement. Offer a neighbour picker for coincident points.
 
-**Verification and fresh case.** Vectors (1,0,1) and (1,0,−1) coincide in the xy view yet have cosine zero. Ask what changes when the viewing plane rotates. The projected separation changes while the full-space score remains fixed.
+**Verification and fresh case.** Vectors (1,0,1) and (1,0,−1) coincide in the xy view yet have cosine zero. Double the second vector and ask which comparisons change. The xy projections separate while cosine stays zero and the dot product stays zero.
 
 ## `self-attention`
 
@@ -76,7 +76,7 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **Small screens and input.** Place “Shift every position” by the active control. Keep the two relative angles visible even when editing one head. Use shared position steppers, a head selector and a pinned comparison row. Offer exact coordinate tables for both rotations.
 
-**Verification and fresh case.** For identical unit vectors with frequency π/2, one-position separation gives dot zero. A common shift preserves it. Ask why doubling the frequency can change that score to −1 while shifting both positions cannot.
+**Verification and fresh case.** For identical unit vectors with frequency π/2, one-position separation gives dot zero. A common shift preserves it. At the original frequency ask which separation restores the original aligned dot product of 1. Four positions give a full turn. Use the isolated pair for this comparison.
 
 ## `transformer-block`
 
@@ -94,7 +94,7 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **Small screens and input.** Place “Change the last token” by the active control. Show the selected earlier row before and after each branch beside the mask switch. Stack input, change and result for one row. A token list reports which rows changed. Branch toggles preserve identical inputs.
 
-**Verification and fresh case.** Zero both branch outputs and expect Y = X. Test a constant row with positive ε. Ask if a pointwise MLP alone can move information from a later token into an earlier one. Only a token-mixing path can do so.
+**Verification and fresh case.** Zero both branch outputs and expect Y = X. Test a constant row with positive ε. With the causal mask on, change the first token instead. Ask which rows can change. Every row can attend to the first, though particular weights can cancel its effect.
 
 ## `next-token-training`
 
@@ -112,7 +112,7 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **Small screens and input.** Place “Change the chance of C” by the active control. Keep the matched column and divisor marks in view. Show one selected prefix, its target and contribution with previous/next buttons. The budget comparison uses a separate constant-compute control.
 
-**Verification and fresh case.** For target probabilities ½ and ¼, mean loss is 1.5 ln 2 and perplexity √8. Ask what doubling N does at constant C under the stated approximation. It halves D without by itself predicting quality.
+**Verification and fresh case.** For target probabilities ½ and ¼, mean loss is 1.5 ln 2 and perplexity √8. For [A,B,PAD] with an explicit end token as the final target, ask which prediction B supplies. It scores EOS and the mean has two terms. Separately ask what doubling N does at constant C under the stated approximation. It halves D without by itself predicting quality.
 
 ## `sampling-and-decoding`
 

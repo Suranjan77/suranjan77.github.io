@@ -69,8 +69,9 @@ for (const target of targets) {
   await page.waitForTimeout(450);
 
   const bayes = slug === "bayes-rule";
-  const standalone = bayes || slug === "vectors-and-dot-product";
-  const totalSteps = standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
+  const gradients = slug === "gradients";
+  const standalone = bayes || gradients || slug === "vectors-and-dot-product";
+  const totalSteps = gradients ? 5 : standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
   const stepList = opts.steps
     ? String(opts.steps).split(",").map(Number).filter((n) => n >= 1 && n <= totalSteps)
     : Array.from({ length: totalSteps }, (_, i) => i + 1);
@@ -84,7 +85,7 @@ for (const target of targets) {
     const pngPath = path.join(outDir, `${slug}-s${s}.png`);
     await page.screenshot({ path: pngPath, fullPage: standalone });
 
-    const audit = await page.evaluate((bayes) => {
+    const audit = await page.evaluate(({ bayes, gradients }) => {
       const box = (sel) => {
         const el = document.querySelector(sel);
         if (!el || el.hasAttribute("hidden")) return null;
@@ -95,11 +96,11 @@ for (const target of targets) {
       const figCap = document.querySelector("figure figcaption")?.textContent ?? "";
       const visibleText = [capEl?.textContent ?? "", figCap, document.querySelector(".plate-steps")?.textContent ?? ""].join(" | ");
       return {
-        diagram: box(bayes ? ".bayes-population" : ".vector-diagram"),
-        controls: box(bayes ? ".bayes-rate" : ".vector-control"),
-        formula: box(bayes ? ".bayes-reading" : ".vector-formula, .vector-ranks"),
-        references: box(bayes ? ".bayes-reference summary" : ".vector-reference summary"),
-        filter: box(".bayes-primary"),
+        diagram: box(bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
+        controls: box(bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
+        formula: box(bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
+        references: box(bayes ? ".bayes-reference summary" : gradients ? ".grad-reference summary" : ".vector-reference summary"),
+        filter: box(".bayes-frame-switch button"),
         scrollOverflowY: document.documentElement.scrollHeight - window.innerHeight,
         scrollOverflowX: document.documentElement.scrollWidth - window.innerWidth,
         back: box(".plate-back"),
@@ -109,7 +110,7 @@ for (const target of targets) {
         legend: box(".plate-legend"),
         visibleText,
       };
-    }, bayes);
+    }, { bayes, gradients });
 
     const issues = [];
     if (!standalone && audit.scrollOverflowY > 2) issues.push(`vertical overflow ${audit.scrollOverflowY}px`);

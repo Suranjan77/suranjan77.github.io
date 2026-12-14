@@ -20,7 +20,7 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **Small screens and input.** Place “Tilt the predictor” by the active control. Pin one labelled row with its score, assigned probability and cost during the edit. Offer slope and intercept inputs, a row picker and a fit button. Keep the active observation beside its numerical loss.
 
-**Verification and fresh case.** At z = 0 the predicted probability is ½ and loss is ln 2. Moving only the threshold leaves log loss unchanged. Ask why one high-confidence error dominates. The assigned probability of its true class approaches zero.
+**Verification and fresh case.** At z = 0 the predicted probability is ½ and loss is ln 2. Moving only the threshold leaves log loss unchanged. For a negative row at z = 3, ask whether raising the threshold to 0.99 removes the penalty. The decision changes from positive to negative, but the loss stays near 3.05.
 
 ## `bias-variance-overfitting`
 
@@ -110,4 +110,4 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **Small screens and input.** Place “Copy this tree” by the active control. Keep one repeated error column beside the count. Offer an independent tree next. Show a tally, an indexable slip and a row inclusion list. Offer deterministic add-one and add-ten controls, plus a seed reset.
 
-**Verification and fresh case.** For draw [1,1,3,4] from four IDs only 2 is out of bag. Ask why replicating the same erroneous tree a hundred times fails. Its identical votes leave the prediction unchanged.
+**Verification and fresh case.** For draw [1,1,3,4] from four IDs only 2 is out of bag. Three trees vote A, B, B. Only the first omitted the selected training row. Ask for the out-of-bag prediction. It is A despite the full vote for B.

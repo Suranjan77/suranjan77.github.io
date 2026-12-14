@@ -32,14 +32,14 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 #### Review of the first prototype · 13 December 2026
 
-**Revise before moving on.** Keep the worked example, patterned marks, exact table, adjustable prevalence, pin, reset and shareable states. The model computes the right result. The composition gives the largest space to the population after it has stopped explaining the result.
+**Original decision.** Keep the worked example, patterned marks, exact table, adjustable prevalence, pin, reset and shareable states. The model computes the right result. The composition gives the largest space to the population after it has stopped explaining the result.
 
 - At entry the fraction reads 9/58.5. The missing 49.5 appears after filtering or in the working. The earlier brief already required both contributions on entry. This is an implementation miss.
 - At 1366 × 768, “Keep positives” leaves 941.5 of 1,000 slots faint. A separate strip shows the mix. The percentage stays fixed, the invitation still asks for the filter and the reader must match the two views by pattern. The old plan prescribed fixed slots without testing whether they help explain the sum.
 - At 390 × 844 with the 1% mix pinned and prevalence at 10%, both strips fit, but the population starts below the viewport. The old mobile ordering separated the source counts from their effect. A repeat compounds the problem by fitting just 58.5 tested observations into 1,000 slots.
 - The old review prompt supplied the false positives and total. That could reward someone who could repeat the arithmetic without knowing which group to count.
 
-#### Next prototype · change the frame around the same nine
+#### Revised prototype · change the frame around the same nine
 
 **First build.** Draw two horizontal paper strips with a shared origin and one common count scale. Each has a labelled positive portion at the left and a pale negative remainder. Bring the positive portions together end to end immediately below, using fine construction lines from their cut edges. A bracket spans all positives. Use matching hatch and text at both ends of each connection. The nine affected positives are the hinge of the drawing. Keep them fixed when switching reference groups.
 
@@ -74,7 +74,21 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **Engineering evidence, 13 December 2026.** Standalone Canvas prototype in the working tree. The model and browser checks reproduce 9/58.5 at entry, 90/135 in the fresh case, 100% with perfect specificity when the positive group is nonempty, and an undefined result when it is empty. The independent repeat gives 8.1/10.575. The static route passes its JavaScript budget. The Bayes browser tests cover keyboard, emulated touch at 320 CSS px, a real iframe, reduced motion, reset, pin and reload, and all six legacy entry links. The verifier captured all six links at 1366 × 768, 1920 × 1080 and 390 × 844 in `_temp/verify/bayes-<size>/`. A separate reflow check at 683 CSS px and 2× pixel density exposed the table and formula without page-wide overflow. Visual inspection led to moving the gathered strip beside the fraction and leaving untested repeat slots blank.
 
-**Learning evidence pending.** No independent learner sessions have taken place. The table and strip were compared during developer review. Discoverability, transfer reasoning and assistive-technology use still need direct observation. The collection-wide browser run stopped after repeated timeouts on the home and atlas routes while waiting for static-export prefetch requests.
+**Engineering evidence, 14 December 2026.** Revised standalone SVG strip-and-bracket prototype (`FrameDiagram.tsx`, `Explorer.tsx`, `experiment.ts`). Shows both source multiplications (`10 × 90% = 9` and `990 × 5% = 49.5`), fine construction lines, magnified joined detail strip on a shared `detailScale = max(positive, affected)`, denominator bracket, and `9 / (9 + 49.5) = 9 / 58.5 ≈ 15.38%` together on entry. Switching to “Among affected” keeps the `9` hinge fixed in position and pixel width while swapping `49.5` false positives for `1` missed affected case (`9 / 10 = 90%`). Verified in Vitest (`experiment.test.ts`, 13 tests covering limits, `s = f`, `f = 0`, `p = 0`, empty groups, repeat, small nonzero formatting, equal-contribution wording, and 2% fresh case `18/67`), Playwright (`e2e/bayes.spec.ts`: keyboard, narrow 320px touch embed, iframe, pin/reload, reset, repeat), static export + bundle budget (`195.6 KiB / 235 KiB`), and visual inspection of `1366 × 768` and `390 × 844` screenshots where the switch, exchanged piece, bracket, fraction, and prevalence slider all fit above the fold.
+
+#### Design review of the SVG revision · 14 December 2026
+
+**Keep the mechanism.** At 1366 × 768 and 390 × 844, both source products are present before any action. Switching reference groups preserves the nine and replaces 49.5 with one. With the percentage covered the denominator can be recovered from the two pieces and their labels. The 10% comparison gives 90/(90+45), the repeat explicitly names independence within each class, and a missing conditioning group is reported as undefined. The old grid problem is resolved.
+
+**Remaining work before acceptance**
+
+- **Follow the missing case.** The single missed case occupies a narrow sliver on the affected view. Its value is in the legend, separated from the cut. Label it externally with a short leader to the cut edge. Retain the shared scale. At 0.1% prevalence with both test rates 0.1%, the expected 0.001 true positives occupy less than a pixel. Identify nonzero mass with a labelled locator, distinguish it from an empty group and leave the count scale intact.
+- **Make the comparison readable at phone size.** At 390 × 844, scale annotations shrink to roughly 10–11 CSS pixels in height and the pinned 1% summary falls below the initial viewport after changing prevalence to 10%. Use a compact pair of aligned current and pinned fractions beside the control. Keep absolute counts distinct from equal-width proportions. Move the secondary scale text into reflowing labels. Check both reference groups after pinning, including a changed rate and a repeat.
+- **Keep the question true to the active state.** The opening question about a low probability persists at 66.67% and after two positives at 76.6%. Use a neutral live question about the selected group when leaving the introductory case. Replace “hinge” in the legend with the observed role, such as “affected and positive”. In the repeat, name both the first-positive cohort and the second outcome. Confirm a reader can tell which test and which group the fraction describes without opening the working.
+
+**Recheck.** Capture the visible viewport after the switch, after increasing prevalence with a pin, and after a repeat. Check the diagram against the exact table, including the zero case and a subpixel contribution. Keep the 2% case for independent review.
+
+**Learning evidence pending.** No independent learner sessions have taken place. Discoverability, transfer reasoning and assistive-technology use still need direct observation.
 
 ## `lln-and-clt`
 
@@ -92,7 +106,7 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **Small screens and input.** Place “Add draws to each row” by the active control. Keep one row linked to one mean and label both sample size and row count. Pin the selected row and replace tiny observations with a numeric list. For Cauchy draws remove the theoretical mean, SD and standardisation controls. Use a separate ‘Add rows’ button.
 
-**Verification and fresh case.** At n = 16 the theoretical standard deviation is 0.25. Check seeded summaries against direct sums. Ask what doubling only the number of rows changes. The empirical histogram stabilises while the theoretical width stays fixed.
+**Verification and fresh case.** At n = 16 the theoretical standard deviation is 0.25. Check seeded summaries against direct sums. Ask what happens if the same 1,024 draws are regrouped as 16 rows of 64. The grand mean is unchanged, theoretical row-mean SD halves and the histogram has fewer observations.
 
 ## `entropy-cross-entropy-kl`
 

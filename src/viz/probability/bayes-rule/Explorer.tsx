@@ -3,88 +3,205 @@
 import { useEffect, useState } from "react";
 import CopyButton from "@/components/cosmos/CopyButton";
 import { Tex } from "@/viz/kit/Tex";
-import { counts, defaultInputs, readInputs, writeInputs, type BayesInputs } from "./experiment";
-import Population from "./Population";
+import {
+  counts,
+  defaultInputs,
+  describeComparison,
+  formatCount,
+  formatPercent,
+  readFrame,
+  readInputs,
+  writeInputs,
+  type BayesCounts,
+  type BayesInputs,
+  type ReferenceFrame,
+} from "./experiment";
+import FrameDiagram from "./FrameDiagram";
 import "./explorer.css";
 
-const number = new Intl.NumberFormat("en", { maximumFractionDigits: 12 });
-const percentage = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 2 });
-type Tally = ReturnType<typeof counts>;
+type ViewState = {
+  inputs: BayesInputs;
+  frame: ReferenceFrame;
+  pinned: BayesInputs | null;
+};
 
-function readView() {
+function readView(): ViewState {
   const params = new URLSearchParams(window.location.search);
   const comparison = params.get("compare");
-  const inputs = readInputs(params.toString());
   return {
-    inputs,
-    filtered: params.has("positives")
-      ? params.get("positives") === "1"
-      : inputs.round === 2 || ["3", "4", "5"].includes(params.get("step") ?? ""),
+    inputs: readInputs(params.toString()),
+    frame: readFrame(params.toString()),
     pinned: comparison ? readInputs(comparison) : null,
   };
 }
 
-function writeView(params: URLSearchParams, view: ReturnType<typeof readView>) {
+function writeView(params: URLSearchParams, view: ViewState) {
   writeInputs(params, view.inputs);
-  if (view.filtered) params.set("positives", "1");
-  else if (view.inputs.round === 2) params.set("positives", "0");
-  else params.delete("positives");
+  if (view.frame === "affected") params.set("frame", "affected");
+  else params.delete("frame");
   if (view.pinned) {
     const comparison = new URLSearchParams();
     writeInputs(comparison, view.pinned);
     params.set("compare", comparison.toString());
-  } else params.delete("compare");
+  } else {
+    params.delete("compare");
+  }
 }
 
-function Rate({ label, value, onChange }: { label: string; value: number; onChange: (rate: number) => void }) {
-  const reading = `${number.format(value)}%`;
-  return <label className="bayes-rate">
-    <span>{label}</span>
-    <span aria-hidden="true">{reading}</span>
-    <input type="range" min={0} max={100} step={0.1} value={value} aria-valuetext={reading}
-      onChange={event => onChange(event.currentTarget.valueAsNumber)} />
-  </label>;
-}
-
-function PositiveStrip({ tally, label }: { tally: Tally; label: string }) {
-  return <div className="bayes-strip">
-    <div className="bayes-strip-label"><strong>{label}</strong>
-      <span>{number.format(tally.positive)} positives{tally.posterior === null ? "" : ` · ${percentage.format(tally.posterior)} affected`}</span>
-    </div>
-    {tally.posterior === null ? <div className="bayes-strip-empty">No positives</div> : (
-      <div className="bayes-strip-bar" aria-hidden="true">
-        <span className="bayes-affected-pattern" style={{ flexBasis: `${tally.posterior * 100}%` }} />
-        <span className="bayes-unaffected-pattern" style={{ flexBasis: `${(1 - tally.posterior) * 100}%` }} />
+function Rate({
+  label,
+  value,
+  onChange,
+  showNumeric = false,
+}: {
+  label: string;
+  value: number;
+  onChange: (rate: number) => void;
+  showNumeric?: boolean;
+}) {
+  const reading = `${formatCount(value)}%`;
+  return (
+    <div className="bayes-rate">
+      <div className="bayes-rate-head">
+        <label htmlFor={`rate-${label}`}>{label}</label>
+        {showNumeric ? (
+          <span className="bayes-rate-num">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.1}
+              value={value}
+              aria-label={`${label} percentage`}
+              onChange={(event) => {
+                const next = event.currentTarget.valueAsNumber;
+                if (Number.isFinite(next)) onChange(Math.min(100, Math.max(0, next)));
+              }}
+            />
+            <span aria-hidden="true">%</span>
+          </span>
+        ) : (
+          <span aria-hidden="true" className="bayes-rate-val">{reading}</span>
+        )}
       </div>
-    )}
-    <div className="bayes-strip-key">
-      <span><i className="bayes-affected-pattern" aria-hidden="true" />{number.format(tally.truePositive)} affected</span>
-      <span><i className="bayes-unaffected-pattern" aria-hidden="true" />{number.format(tally.falsePositive)} unaffected</span>
+      <input
+        id={`rate-${label}`}
+        type="range"
+        min={0}
+        max={100}
+        step={0.1}
+        value={value}
+        aria-valuetext={reading}
+        onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+      />
     </div>
-  </div>;
+  );
 }
 
-function CountTable({ tally }: { tally: Tally }) {
+function PinnedCard({
+  pinned,
+  current,
+  frame,
+}: {
+  pinned: BayesInputs;
+  current: BayesInputs;
+  frame: ReferenceFrame;
+}) {
+  const tally = counts(pinned);
+  const second = frame === "positives" ? tally.falsePositive : tally.falseNegative;
+  const denom = frame === "positives" ? tally.positive : tally.affected;
+  const ratio = frame === "positives" ? tally.posterior : tally.affectedRatio;
+  const ratesDiffer =
+    pinned.sensitivity !== current.sensitivity ||
+    pinned.falsePositiveRate !== current.falsePositiveRate;
+
+  return (
+    <div className="bayes-pinned">
+      <div className="bayes-pinned-head">
+        <strong>
+          Pinned · {formatCount(pinned.prevalence)}% prevalence · test {pinned.round}
+        </strong>
+        <span>
+          {formatCount(tally.truePositive)} / ({formatCount(tally.truePositive)} + {formatCount(second)}) ={" "}
+          <b>{formatPercent(ratio)}</b>
+        </span>
+      </div>
+      {ratio === null ? (
+        <div className="bayes-prop-empty">
+          {frame === "positives" ? "No positives" : "No affected observations"}
+        </div>
+      ) : (
+        <div className="bayes-prop-wrap">
+          <span className="bayes-prop-caption">Proportion</span>
+          <div className="bayes-prop-bar" aria-hidden="true">
+            <span className="bayes-affected-pattern" style={{ flexBasis: `${ratio * 100}%` }} />
+            <span
+              className={frame === "positives" ? "bayes-unaffected-pattern" : "bayes-missed-pattern"}
+              style={{ flexBasis: `${(1 - ratio) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+      <div className="bayes-pinned-counts">
+        <span>
+          {formatCount(tally.truePositive)} affected + · {formatCount(second)}{" "}
+          {frame === "positives" ? "unaffected +" : "missed"} · total {formatCount(denom)}
+        </span>
+      </div>
+      {ratesDiffer && (
+        <p className="bayes-note">
+          Pinned test rates differ · {formatCount(pinned.sensitivity)}% sensitivity ·{" "}
+          {formatCount(pinned.falsePositiveRate)}% false-positive rate
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CountTable({ tally, frame }: { tally: BayesCounts; frame: ReferenceFrame }) {
   const rows = [
     ["Affected", tally.truePositive, tally.falseNegative, tally.affected],
     ["Unaffected", tally.falsePositive, tally.trueNegative, tally.unaffected],
     ["Total", tally.positive, tally.total - tally.positive, tally.total],
   ] as const;
-  return <table className="bayes-table">
-    <caption>Expected counts in the tested group</caption>
-    <thead><tr><th scope="col">True class</th><th scope="col">Positive</th><th scope="col">Negative</th><th scope="col">Total</th></tr></thead>
-    <tbody>{rows.map(([label, positive, negative, total]) => <tr key={label}>
-      <th scope="row">{label}</th>
-      <td>{number.format(positive)}</td><td>{number.format(negative)}</td><td>{number.format(total)}</td>
-    </tr>)}</tbody>
-  </table>;
+  return (
+    <table className={`bayes-table is-${frame}`}>
+      <caption>
+        Expected counts in the tested group ({frame === "positives" ? "Positive column highlighted" : "Affected row highlighted"})
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">True class</th>
+          <th scope="col">Positive</th>
+          <th scope="col">Negative</th>
+          <th scope="col">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, positive, negative, total]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            <td>{formatCount(positive)}</td>
+            <td>{formatCount(negative)}</td>
+            <td>{formatCount(total)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 export default function Explorer() {
   const [view, setView] = useState(readView);
-  const { inputs, filtered, pinned } = view;
+  const { inputs, frame, pinned } = view;
   const tally = counts(inputs);
-  const result = tally.posterior === null ? "Undefined" : percentage.format(tally.posterior);
+  const second = frame === "positives" ? tally.falsePositive : tally.falseNegative;
+  const denom = frame === "positives" ? tally.positive : tally.affected;
+  const activeRatio = frame === "positives" ? tally.posterior : tally.affectedRatio;
+  const resultText = formatPercent(activeRatio);
+  const readingSentence = describeComparison(inputs, tally, frame);
+  const repeatDisabled = inputs.round === 1 && tally.positive === 0;
+
   const embed = new URL(window.location.href);
   embed.search = "?embed=1";
   embed.hash = "";
@@ -96,7 +213,7 @@ export default function Explorer() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
-  function change(patch: Partial<ReturnType<typeof readView>>) {
+  function change(patch: Partial<ViewState>) {
     const next = { ...view, ...patch };
     const url = new URL(window.location.href);
     writeView(url.searchParams, next);
@@ -104,98 +221,205 @@ export default function Explorer() {
     setView(next);
   }
 
-  return <div data-scene-ready="true">
-    <p className="bayes-question">Why can a positive test still leave a low chance of the condition?</p>
-    <div className="bayes-spread">
-      <section className="bayes-working" aria-label="Test and result">
-        <p>Filter the results to see how many positives come from each group.</p>
-        <div className="bayes-actions">
-          <button type="button" className="bayes-primary" aria-pressed={filtered}
-            onClick={() => change({ filtered: !filtered })}>Keep positives</button>
-          <button type="button" onClick={() => change({ inputs: defaultInputs, filtered: false, pinned: null })}>Reset</button>
-        </div>
-        <div className="bayes-reading" role="status">
-          <p>Chance of the condition given a positive</p>
-          <div className="bayes-fraction">
-            <div>
-              <span><b>{number.format(tally.truePositive)}</b> affected positives</span>
-              <span><b>{number.format(tally.positive)}</b> all positives</span>
-            </div>
-            <strong>{tally.posterior === null ? result : <>≈ {result}</>}</strong>
-          </div>
-          {tally.posterior === null && <p>No positive results are expected, so there is no positive group to condition on.</p>}
-        </div>
-        <Rate label={inputs.round === 2 ? "Original prevalence" : "Prevalence"} value={inputs.prevalence}
-          onChange={prevalence => change({ inputs: { ...inputs, prevalence } })} />
-        <p className="bayes-rates-note">Same test as prevalence changes · {inputs.sensitivity}% sensitivity · {inputs.falsePositiveRate}% false-positive rate</p>
-        {filtered && <PositiveStrip tally={tally} label="Positive group · enlarged" />}
-        <div className="bayes-actions">
-          <button type="button" aria-pressed={pinned !== null} onClick={() => change({ pinned: pinned ? null : inputs, filtered: pinned ? filtered : true })}>
-            {pinned ? "Remove pinned mix" : "Pin positive mix"}
+  const questionHeading =
+    frame === "positives"
+      ? inputs.round === 2
+        ? "P(affected | +, +)"
+        : "Chance of the condition given a positive"
+      : "Chance of a positive given the condition (sensitivity)";
+
+  return (
+    <div data-scene-ready="true">
+      <p className="bayes-question">
+        Why can a test that detects {formatCount(inputs.sensitivity)}% of affected cases still leave a low chance of the condition after a positive?
+      </p>
+
+      <div className="bayes-switch-bar">
+        <span className="bayes-switch-label">
+          Compare the same <b>{formatCount(tally.truePositive)}</b> cases
+        </span>
+        <div className="bayes-frame-switch" role="group" aria-label="Reference group">
+          <button
+            type="button"
+            className="bayes-primary"
+            aria-pressed={frame === "positives"}
+            onClick={() => change({ frame: "positives" })}
+          >
+            Among positives
+          </button>
+          <button
+            type="button"
+            className="bayes-primary"
+            aria-pressed={frame === "affected"}
+            onClick={() => change({ frame: "affected" })}
+          >
+            Among affected
           </button>
         </div>
-        {pinned && <>
-          <PositiveStrip tally={counts(pinned)} label={`Pinned · ${pinned.prevalence}% prevalence · test ${pinned.round}`} />
-          {(pinned.sensitivity !== inputs.sensitivity || pinned.falsePositiveRate !== inputs.falsePositiveRate) &&
-            <p className="bayes-note">Pinned test rates · {pinned.sensitivity}% sensitivity · {pinned.falsePositiveRate}% false-positive rate</p>}
-        </>}
-      </section>
-      <figure className="bayes-figure">
-        <h2>{inputs.round === 1 ? "1,000 observations" : "Retest the first positives"}</h2>
-        <figcaption>{inputs.round === 1
-          ? `${number.format(tally.affected)} affected · ${number.format(tally.unaffected)} unaffected`
-          : `${number.format(tally.total)} of the original 1,000 are tested again, on the same grid scale.`}</figcaption>
-        <Population tally={tally} filtered={filtered} />
-        <div className="bayes-strip-key bayes-population-key">
-          <span><i className="bayes-affected-pattern" aria-hidden="true" />Affected</span>
-          <span><i className="bayes-unaffected-pattern" aria-hidden="true" />Unaffected</span>
-          {filtered && <span><i className="bayes-faint" aria-hidden="true" />Tested negative</span>}
-        </div>
-        <p className="bayes-note">The grid uses one slot per expected observation. Part of a slot represents a fractional expectation.</p>
-      </figure>
-    </div>
+      </div>
 
-    <details className="bayes-reference">
-      <summary>Expected counts and Bayes’ rule</summary>
-      <div className="bayes-detail-grid">
-        <CountTable tally={tally} />
-        <div>
-          <p>Multiply each class size by its positive rate. Add the two results to get the denominator.</p>
-          <p>{number.format(tally.affected)} × {inputs.sensitivity}% = {number.format(tally.truePositive)} affected positives<br />
-            {number.format(tally.unaffected)} × {inputs.falsePositiveRate}% = {number.format(tally.falsePositive)} unaffected positives</p>
-          <div className="bayes-equation" tabIndex={0} aria-label="Bayes’ rule formula">
-            <Tex tex={String.raw`P(H\mid+) = \frac{ps}{ps+(1-p)f}`} display />
+      {inputs.round === 2 && (
+        <div className="bayes-repeat-banner">
+          <p>
+            <strong>Repeat test</strong> (independent outcomes given true class, unchanged rates):
+            1,000 → {formatCount(tally.firstPositive)} first positives →{" "}
+            {formatCount(tally.truePositive)} + {formatCount(tally.falsePositive)} ={" "}
+            {formatCount(tally.positive)} double positives.
+          </p>
+          <button
+            type="button"
+            onClick={() => change({ inputs: { ...inputs, round: 1 } })}
+          >
+            Return to one test
+          </button>
+        </div>
+      )}
+
+      <div className="bayes-spread">
+        <figure className="bayes-figure">
+          <FrameDiagram inputs={inputs} tally={tally} frame={frame} />
+          <div className="bayes-reading" role="status">
+            <p className="bayes-reading-title">{questionHeading}</p>
+            <div className="bayes-fraction">
+              <div className="bayes-frac-expr">
+                <span className="bayes-frac-num">
+                  <b>{formatCount(tally.truePositive)}</b> affected positive
+                </span>
+                <span className="bayes-frac-den">
+                  <b>{formatCount(tally.truePositive)}</b> + <b>{formatCount(second)}</b> ={" "}
+                  <b>{formatCount(denom)}</b> {frame === "positives" ? "all positives" : "all affected"}
+                </span>
+              </div>
+              <strong className="bayes-frac-result">
+                {activeRatio === null
+                  ? resultText
+                  : frame === "affected"
+                    ? `= ${resultText}`
+                    : `≈ ${resultText}`}
+              </strong>
+            </div>
+            <p className="bayes-summary-sentence">{readingSentence}</p>
           </div>
-          <p><i>H</i> means affected and + means a positive result. <i>p</i> is the affected share of the tested group. <i>s</i> is sensitivity and <i>f</i> is the false-positive rate. {inputs.round === 2 && "The affected share among first positives becomes the prior for the repeat."}</p>
-        </div>
+        </figure>
+
+        <section className="bayes-working" aria-label="Controls and comparison">
+          <Rate
+            label={inputs.round === 2 ? "Original prevalence" : "Prevalence"}
+            value={inputs.prevalence}
+            showNumeric
+            onChange={(prevalence) => change({ inputs: { ...inputs, prevalence } })}
+          />
+          <p className="bayes-rates-note">
+            Same test as prevalence changes · {formatCount(inputs.sensitivity)}% sensitivity ·{" "}
+            {formatCount(inputs.falsePositiveRate)}% false-positive rate
+          </p>
+
+          <div className="bayes-actions">
+            <button
+              type="button"
+              aria-pressed={pinned !== null}
+              onClick={() => change({ pinned: pinned ? null : inputs })}
+            >
+              {pinned ? "Unpin comparison" : "Pin comparison"}
+            </button>
+            <button
+              type="button"
+              onClick={() => change({ inputs: defaultInputs, frame: "positives", pinned: null })}
+            >
+              Reset
+            </button>
+          </div>
+
+          {pinned && <PinnedCard pinned={pinned} current={inputs} frame={frame} />}
+
+          <p className="bayes-note">
+            Expected counts for {inputs.round === 1 ? "1,000 synthetic observations" : `${formatCount(tally.total)} first positives`}.
+            Fractional counts are averages over repetitions. Switching the reference group changes the question, never the test.
+          </p>
+        </section>
       </div>
-    </details>
-    <details className="bayes-reference">
-      <summary>Change the test or try a repeat</summary>
-      <div className="bayes-detail-grid">
-        <div>
-          <Rate label="Sensitivity" value={inputs.sensitivity}
-            onChange={sensitivity => change({ inputs: { ...inputs, sensitivity } })} />
-          <Rate label="False-positive rate" value={inputs.falsePositiveRate}
-            onChange={falsePositiveRate => change({ inputs: { ...inputs, falsePositiveRate } })} />
+
+      <details className="bayes-reference">
+        <summary>Expected counts and Bayes’ rule</summary>
+        <div className="bayes-detail-grid">
+          <CountTable tally={tally} frame={frame} />
+          <div>
+            <p>Multiply each class size by its positive rate. Add the two results to form the positive denominator.</p>
+            <p>
+              {formatCount(tally.affected)} × {formatCount(inputs.sensitivity)}% ={" "}
+              {formatCount(tally.truePositive)} affected positives
+              <br />
+              {formatCount(tally.unaffected)} × {formatCount(inputs.falsePositiveRate)}% ={" "}
+              {formatCount(tally.falsePositive)} unaffected positives
+            </p>
+            <div className="bayes-equation" tabIndex={0} aria-label="Bayes’ rule formula">
+              <Tex tex={String.raw`P(H\mid+) = \frac{ps}{ps+(1-p)f}`} display />
+            </div>
+            <p>
+              <i>H</i> means affected and + means a positive result. <i>p</i> is the affected share
+              of the tested group, <i>s</i> is sensitivity, and <i>f</i> is the false-positive rate.{" "}
+              {inputs.round === 2 &&
+                "The affected share among first positives becomes the prior for the repeat."}
+            </p>
+          </div>
         </div>
-        <div className="bayes-actions">
-          <button type="button" aria-pressed={inputs.round === 2} onClick={() => {
-            const round = inputs.round === 1 ? 2 : 1;
-            change({ inputs: { ...inputs, round }, filtered: true });
-          }}>Retest first positives</button>
-          <p>Repeating uses the same rates and assumes the two results are independent within each true class.</p>
+      </details>
+
+      <details className="bayes-reference">
+        <summary>Change the test or try a repeat</summary>
+        <div className="bayes-detail-grid">
+          <div>
+            <Rate
+              label="Sensitivity"
+              value={inputs.sensitivity}
+              onChange={(sensitivity) => change({ inputs: { ...inputs, sensitivity } })}
+            />
+            <Rate
+              label="False-positive rate"
+              value={inputs.falsePositiveRate}
+              onChange={(falsePositiveRate) =>
+                change({ inputs: { ...inputs, falsePositiveRate } })
+              }
+            />
+          </div>
+          <div className="bayes-actions">
+            <button
+              type="button"
+              disabled={repeatDisabled}
+              aria-pressed={inputs.round === 2}
+              onClick={() => {
+                const round = inputs.round === 1 ? 2 : 1;
+                change({ inputs: { ...inputs, round }, frame: "positives" });
+              }}
+            >
+              {inputs.round === 2 ? "Return to one test" : "Retest first positives"}
+            </button>
+            <p>
+              {repeatDisabled
+                ? "Cannot retest when no first positives are expected."
+                : "Repeating uses the same rates and assumes the two results are independent within each true class."}
+            </p>
+          </div>
         </div>
-      </div>
-    </details>
-    <details className="bayes-reference">
-      <summary>How AI uses the positive fraction</summary>
-      <p>Precision is the share of predicted positives that really belong to the target class. A classifier can keep the same sensitivity and false-positive rate but have lower precision where the target class is rarer.</p>
-      <p>This example uses synthetic expected counts and fixed rates.</p>
-    </details>
-    <details className="bayes-reference site-chrome">
-      <summary>Embed this view</summary>
-      <CopyButton label="Copy embed code" text={`<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Bayes' rule" width="100%" height="820" style="border:0" loading="lazy"></iframe>`} />
-    </details>
-  </div>;
+      </details>
+
+      <details className="bayes-reference">
+        <summary>How AI uses the positive fraction</summary>
+        <p>
+          Precision is the share of predicted positives that truly belong to the target class. A
+          classifier can keep the exact same sensitivity (recall) and false-positive rate yet drop
+          sharply in precision wherever the target class is rarer.
+        </p>
+        <p>This example uses synthetic expected counts and fixed rates.</p>
+      </details>
+
+      <details className="bayes-reference site-chrome">
+        <summary>Embed this view</summary>
+        <CopyButton
+          label="Copy embed code"
+          text={`<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Bayes' rule" width="100%" height="780" style="border:0" loading="lazy"></iframe>`}
+        />
+      </details>
+    </div>
+  );
 }

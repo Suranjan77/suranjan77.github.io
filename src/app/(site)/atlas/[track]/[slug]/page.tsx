@@ -67,7 +67,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
     educationalLevel: "Higher education",
     timeRequired: `PT${lesson.minutes}M`,
     isPartOf: {
-      "@type": lesson.slug === "vectors-and-dot-product" || lesson.slug === "bayes-rule" ? "CollectionPage" : "Course",
+      "@type": lesson.slug === "vectors-and-dot-product" || lesson.slug === "bayes-rule" || lesson.slug === "gradients" ? "CollectionPage" : "Course",
       name: track.title,
       url: getAbsoluteUrl(trackPath(lesson.track)),
     },
@@ -133,6 +133,22 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
           <h1>{lesson.title}</h1>
           <LessonScene slug={lesson.slug} />
           <details className="bayes-reference">
+            <summary>Further reading</summary>
+            <ul>
+              {prerequisites.map(item => <li key={item.slug}><a href={lessonPath(item)}>{item.title}</a></li>)}
+              {lesson.references?.map(item => <li key={item.href}><a href={item.href}>{item.label}</a></li>)}
+            </ul>
+          </details>
+        </section>
+      ) : lesson.slug === "gradients" ? (
+        <section className="grad-page">
+          <nav className="grad-nav site-chrome" aria-label="Visualization">
+            <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <CopyButton label="Copy view" />
+          </nav>
+          <h1>{lesson.title}</h1>
+          <LessonScene slug={lesson.slug} />
+          <details className="grad-reference">
             <summary>Further reading</summary>
             <ul>
               {prerequisites.map(item => <li key={item.slug}><a href={lessonPath(item)}>{item.title}</a></li>)}

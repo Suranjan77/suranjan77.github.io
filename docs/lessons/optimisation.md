@@ -20,7 +20,7 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **Small screens and input.** Place “Probe a neighbour” by the active control. Keep the incumbent, unmeasured choices and evaluation count together. Use an accessible grid with directional buttons and a list of measured values. Keep budget and incumbent visible while revealing the terrain.
 
-**Verification and fresh case.** On a one-row case [0,4,2,3], starting at cost 2 stops after checking both neighbours without moving. Ask whether allowing a two-cell move changes the result. The 0 becomes reachable. Compare strategies under equal evaluation budgets.
+**Verification and fresh case.** On a one-row case [0,4,2,3], starting at cost 2 stops after checking both neighbours without moving. For [0,5,4,2,3] ask whether moves of up to two cells suffice from cost 2. Every reachable alternative is worse. Compare strategies under equal evaluation budgets.
 
 ## `genetic-algorithm`
 
@@ -56,7 +56,7 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **Small screens and input.** Place “Mute inertia” by the active control. Keep both proposed tips beside the fixed target. Show one particle’s vector table with contribution toggles and next-generation button. Keep the rest as a faint position summary with a selectable list.
 
-**Verification and fresh case.** With both bests equal to x, only ωv remains. Verify that global best cost never increases. Ask why the particle can overshoot despite both attractions pointing toward the target. Velocity has magnitude and memory.
+**Verification and fresh case.** With both bests equal to x, only ωv remains. Verify that global best cost never increases. With inertia zero and two attraction terms of 0.8 toward a target one unit away, ask whether overshoot remains possible. The step still goes 0.6 past the target.
 
 ## `simulated-annealing`
 
@@ -74,4 +74,4 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **Small screens and input.** Place “Warm this proposal” by the active control. Keep the draw on the moving acceptance interval. Put temperature, proposed cost change and draw on one line of controls. Provide ‘Repeat proposal’ and ‘Next proposal’ with a text decision log.
 
-**Verification and fresh case.** At ΔE = 2 and T = 2 the probability is about 0.368. A draw of 0.4 rejects the move. Ask what doubling T changes. The probability rises to about 0.607 and the same draw accepts.
+**Verification and fresh case.** At ΔE = 2 and T = 2 the probability is about 0.368. A draw of 0.4 rejects the move. At the same temperature ask what changing the rise to 1 does. The probability rises to about 0.607 and the same draw accepts.

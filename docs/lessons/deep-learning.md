@@ -20,7 +20,7 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Small screens and input.** Place “Bend this hinge” by the active control. Keep the hinge and the downstream gap in the same crop. Keep the sum large. Select a hinge by number and edit position and slope with steppers. Show the local interval and sampled error.
 
-**Verification and fresh case.** Set b = 0, m = −1 and one coefficient 2 at zero to reproduce |x|. Ask why adding purely linear layers cannot recreate the corner. Their composition stays affine.
+**Verification and fresh case.** Set b = 0, m = −1 and one coefficient 2 at zero to reproduce |x|. Ask what two coincident hinges with coefficients +2 and −2 add. Their slope jumps cancel everywhere despite the extra units.
 
 ## `backpropagation`
 
@@ -56,7 +56,7 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Small screens and input.** Place “Slide the stencil” by the active control. Place the signed sum against the selected patch before the full output grid. Use a focusable cell grid with arrow movement and a tap-to-select output. Put the product table beneath the image and speak row, column and sum.
 
-**Verification and fresh case.** A vertical-edge kernel with columns −1,0,1 repeated on three rows returns 3 on three identical rows [0,0,1]. Ask what reversing the edge does before and after ReLU. The response flips sign and is then clipped.
+**Verification and fresh case.** A vertical-edge kernel with columns −1,0,1 repeated on three rows returns 3 on three identical rows [0,0,1]. Ask what happens when only the centre column turns to ones. The response stays 3 because those weights are zero.
 
 ## `rnn-lstm`
 
@@ -74,7 +74,7 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Small screens and input.** Place “Close this gate once” by the active control. Keep the intervention and next state visible together across both traces. Scrub a time index with previous/next buttons. Stack the two state strips with common time alignment. Expose gate values as a compact table.
 
-**Verification and fresh case.** With c₀ = 1, no writes and f = 0.5, c₃ = 0.125. Ask whether closing only the output gate erases stored content. It suppresses the visible output while the cell state can persist.
+**Verification and fresh case.** With c₀ = 1, no writes and f = 0.5, c₃ = 0.125. Ask what happens if only the second forget factor changes to 1. The third state doubles to 0.25 because a single halving was skipped.
 
 ## `residuals-and-normalisation`
 
@@ -128,4 +128,4 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Small screens and input.** Place “Update the discriminator” by the active control. Pin the empty region against the score curve and name the frozen player. Use a player selector and update button. Offer numeric cluster centres and a count table for each region. Replay identical batches on reset.
 
-**Verification and fresh case.** Where the two densities agree and are positive, optimal D is ½. Ask whether a constant ½ from an untrained discriminator proves agreement. Compare a deliberately collapsed distribution to expose the false inference.
+**Verification and fresh case.** Where the two densities agree and are positive, optimal D is ½. Ask what an optimal discriminator would report where the generated density is triple the positive data density. Its real-class probability is ¼, even if generated points there look plausible.

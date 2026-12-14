@@ -40,7 +40,20 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **Small screens and input.** Place “Turn the cut” by the active control. Keep the pin, signed components and local tangent aligned. Collapse the terrain first. Place a focusable direction dial beside numeric pin coordinates. Keep a fixed camera reset and provide the full map and profile without WebGL.
 
-**Verification and fresh case.** At (1,1) the gradient is (2,4), maximum slope √20. Direction (2,−1)/√5 gives zero. Ask what reversing a nonzero-slope cut does. It changes the sign while the terrain stays fixed.
+**Verification and fresh case.** At (1,1) the gradient is (2,4), maximum slope √20. Direction (2,−1)/√5 gives zero. At (2,0), ask which unit direction gives the steepest rise and what a northward step does. East gives slope 4. North has zero initial slope but raises the height by twice the squared step.
+
+**Engineering evidence, 14 December 2026.** Standalone 2D SVG pilot (`Explorer.tsx`, `ContourMap.tsx`, `ProfileAndJoin.tsx`, `experiment.ts`) with isotropic 1:1 contour map, draggable pin and cut handle, linked height profile `f(p + t·u)` with tangent slope triangle, and detachable signed component join (`∂f/∂x · u_x + ∂f/∂y · u_y`) on a fixed symmetric scale per pin. Includes reversible `∇f` overlay, East/North/Steepest/Level/Reverse controls, numeric pin coordinates, and Bowl (`x² + 2y²`) vs Saddle (`x² − y²`) comparison at `(0, 0)`. Verified in Vitest (`experiment.test.ts`, 8 tests covering `(1, 1)`, `(2, −1)/√5` cancellation, reversal, fresh case `(2, 0)`, and saddle vs minimum at `(0, 0)`), Playwright (`e2e/gradients.spec.ts`: controls, reload persistence, saddle, 320px narrow touch embed, legacy `?step=1..5`, real iframe), static export + bundle budget (`195.6 KiB / 380 KiB`), and visual inspection at `1366 × 768` and `390 × 844`. Independent learner evidence is pending.
+
+#### Design review · 14 December 2026
+
+**Revise before acceptance.** Keep the linked contour, profile and signed contributions. East, North and Reverse make a useful comparison at one pin. The missing link is why a direction between the axes beats both axis measurements. The current Steepest button supplies the direction, and the separate bars show a sum without showing why it is maximal.
+
+1. **Correct the mathematical readings first.** At (1,1) on the bowl, enter 333.6°. The readout gives +0.01 while the prose says the terms cancel to zero. At 333.43° the equation shows 2 × 0.89 = 1.79. Compute with the unrounded unit vector, use ≈ where displayed terms are rounded and distinguish a small signed slope from exact cancellation. The Level preset should use the exact normalised perpendicular (4,−2)/√20. Preserve that choice on reload. For a manually entered angle either side of level, retain the sign in the drawing, text and accessible reading. Apply the same distinction to near-maximum claims. Check 333.4°, exact Level and 333.6° in that order.
+2. **Let the reader find the maximum.** Compare the current bars with a small signed ruler along the cut. Project the fixed gradient tip onto it, retaining the end of the full gradient length as a reference. Turning the cut changes the projected length. At alignment it fills the available length, at right angles it vanishes and in reverse it changes sign. Couple that endpoint to the tangent rise per unit run. Preserve the two contributions as the explanation of the same projection. At (1,1), check 2 east, 4 north and √20 along (2,4)/√20. Hide the result and preset labels during review. Can someone align the cut and justify why turning farther cannot increase the rise? A capped overlay arrow can indicate direction only. Never measure magnitude from its clipped length.
+3. **Keep the gesture usable.** At (2.2,2.2) facing north, the draggable ring lies beyond the map clip. Reserve space around the admissible pin region or provide a separate direction dial that stays reachable. Test outward cuts at all four corners by touch, pointer and keyboard. Preserve equal map units. Where the profile extends beyond the map, indicate the continuation.
+4. **Bring the evidence into one view.** At 1366 × 768 the bottom of the component diagram is cut off on entry. At 390 × 844 the direction slider and presets sit below the map, profile and explanation. After selecting Level the map can be entirely offscreen. Put the turn control against the map, keep the local tangent and signed endpoint in the same viewport, and move secondary controls and longer prose below. Use readable HTML labels in place of shrinking the two charts together. Check the actual viewport before and after a tap, including at 320 CSS px.
+
+**Release check.** The legacy entries still open examples. The shared smoke test currently expects a body-level arrow key to advance Gradients to a second course step. Verify focused keyboard rotation and URL restoration in the standalone suite and register this route with the other standalone exceptions. Keep direct legacy-link coverage. Do not introduce public step navigation to satisfy the obsolete assertion.
 
 ## `chain-rule-computational-graphs`
 
@@ -58,7 +71,7 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **Small screens and input.** Place “Nudge x” by the active control. Join both path amounts at the same x marker and keep the finite remainder beside them. Lay out one branch per row, keeping x and y visible. Provide a button for each path and a numeric Δx. No timed traversal is required.
 
-**Verification and fresh case.** At x = −1.5 the path derivatives −3 and 3 cancel. Ask whether y stays fixed for a step of 0.1. It rises by 0.01. Test both modes against the analytic result.
+**Verification and fresh case.** At x = −1.5 the path derivatives −3 and 3 cancel. Ask what a step of −0.2 does there. The first-order terms cancel again, yet y rises by 0.04. Test both modes against the analytic result.
 
 ## `jacobians`
 

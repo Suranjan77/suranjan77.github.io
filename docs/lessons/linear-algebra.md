@@ -50,7 +50,7 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 
 **Small screens and input.** Place “Grow to first contact” by the active control. Keep both ends of a flat contact visible. Keep the contact label next to the line. Offer point coordinates, direction angle and a ‘First contact’ button. Read out the interval when solutions tie.
 
-**Verification and fresh case.** Initially ℓ₂ picks (2,0) and ℓ∞ accepts every (t,0) with 1 ≤ t ≤ 3. Test translation of the line. Ask whether perpendicular projection always gives the only solution. The square demonstrates a full edge of ties.
+**Verification and fresh case.** Initially ℓ₂ picks (2,0) and ℓ∞ accepts every (t,0) with 1 ≤ t ≤ 3. Test translation of the line. For target (2,2) on the same problem ask how the tied interval changes. It expands to [0,4] on the x axis while the Euclidean contact stays at (2,0).
 
 ## `matrices-as-transformations`
 
