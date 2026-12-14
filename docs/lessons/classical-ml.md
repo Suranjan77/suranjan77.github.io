@@ -78,6 +78,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **First build.** Start with two small separable point sets and explicit supporting lines. Implement a checked two-dimensional linear solver before any kernel extension. A manual separator should carry a ‘candidate’ label until the optimum is independently verified.
 
+**Design decision from Gradients.** Use a one-dimensional projection beside the candidate normal. The gap is between the nearest opposing projections. Rotate through the first overlap and show the signed gap passing zero. Only draw a feasible hard separator when that direction permits one. Keep the solver’s independently optimised direction available so one failed orientation cannot imply global infeasibility.
+
 **Small screens and input.** Place “Pull this point inward” by the active control. Keep the old and new contact ticks on a common normal. Provide angle and offset inputs plus a point selector. Display one constraint numerically. Keep solver comparison available without dragging.
 
 **Verification and fresh case.** For two classes on x = ±2, the centred hard-margin gap is 4. Test coincident opposite labels in soft mode. Ask whether margin 0.6 means an error. The class is correct but incurs slack 0.4.
