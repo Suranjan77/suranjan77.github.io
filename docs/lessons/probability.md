@@ -18,6 +18,8 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **First build.** Start with SVG curves derived from closed-form CDFs. For the gap example use equal mixtures on [0,1] and [2,3]. Use the same uniform stream for the selected point and bins. Add Canvas marks for large batches only if needed.
 
+**Design decision from Bayes.** Treat a gap as a break in the mapping. In the two-interval mixture, park the thread at 0.5 and step just above. Its foot jumps from 1 across the gap to just above 2. Split the density shading at the gap. A continuous sweep of the foot through the gap would invent impossible samples. Leave the old foot as a hollow tick until the next edit.
+
 **Small screens and input.** Place “Slide this probability band” by the active control. Keep the mapped interval under the band with shared x ticks. Stack the two aligned x axes. A percentile input moves the thread. Announce u, x and interval mass.
 
 **Verification and fresh case.** Check mass sums to one and a CDF plateau skips its gap. With F(x) = x², ask where the upper half of draws go. They land above √0.5, despite that interval occupying less than half the width.
