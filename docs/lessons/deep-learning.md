@@ -18,6 +18,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Sample a known target at fixed knots, starting with three pieces. Use SVG polylines for the exact piecewise-linear fit. Compare target and model on a denser independent grid. Label any displayed maximum as a sampled estimate unless proved analytically.
 
+**Design decision from SVD.** Use a removable tracing of one rectifier over the full fit. Drag its coefficient through zero. Every affected height changes by a signed multiple of the same ramp. Keep the ramp and the remaining target error separately selectable. The ramp can improve the total fit while worsening one location, so hold the probe steady when changing width.
+
 **Small screens and input.** Place “Bend this hinge” by the active control. Keep the hinge and the downstream gap in the same crop. Keep the sum large. Select a hinge by number and edit position and slope with steppers. Show the local interval and sampled error.
 
 **Verification and fresh case.** Set b = 0, m = −1 and one coefficient 2 at zero to reproduce |x|. Ask what two coincident hinges with coefficients +2 and −2 add. Their slope jumps cancel everywhere despite the extra units.
