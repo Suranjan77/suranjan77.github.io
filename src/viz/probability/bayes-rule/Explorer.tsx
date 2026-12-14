@@ -107,6 +107,8 @@ function PinnedCard({
   current: BayesInputs;
   frame: ReferenceFrame;
 }) {
+  const live = counts(current);
+  const positive = frame === "positives";
   const tally = counts(pinned);
   const second = frame === "positives" ? tally.falsePositive : tally.falseNegative;
   const denom = frame === "positives" ? tally.positive : tally.affected;
@@ -118,11 +120,15 @@ function PinnedCard({
   return (
     <div className="bayes-pinned">
       <div className="bayes-pinned-head">
+        <strong>Now · {formatCount(current.prevalence)}% prevalence · test {current.round}</strong>
+        <span>{formatCount(live.truePositive)} / ({formatCount(live.truePositive)} + {formatCount(positive ? live.falsePositive : live.falseNegative)}) · <b>{formatPercent(positive ? live.posterior : live.affectedRatio)}</b></span>
+      </div>
+      <div className="bayes-pinned-head">
         <strong>
           Pinned · {formatCount(pinned.prevalence)}% prevalence · test {pinned.round}
         </strong>
         <span>
-          {formatCount(tally.truePositive)} / ({formatCount(tally.truePositive)} + {formatCount(second)}) ={" "}
+          {formatCount(tally.truePositive)} / ({formatCount(tally.truePositive)} + {formatCount(second)}) ·{" "}
           <b>{formatPercent(ratio)}</b>
         </span>
       </div>
@@ -231,7 +237,12 @@ export default function Explorer() {
   return (
     <div data-scene-ready="true">
       <p className="bayes-question">
-        Why can a test that detects {formatCount(inputs.sensitivity)}% of affected cases still leave a low chance of the condition after a positive?
+        {inputs.round === 2
+          ? frame === "positives" ? "Among those who test positive twice, how many are affected?" : "Among affected first positives, how many test positive again?"
+          : frame === "affected" ? "Among those affected, how many does the test detect?"
+          : inputs.prevalence === 1 && inputs.sensitivity === 90 && inputs.falsePositiveRate === 5
+            ? "Why can a test that detects 90% of affected cases still leave a low chance of the condition after a positive?"
+            : "Among positive results, what fraction come from the affected group?"}
       </p>
 
       <div className="bayes-switch-bar">
@@ -309,6 +320,7 @@ export default function Explorer() {
             showNumeric
             onChange={(prevalence) => change({ inputs: { ...inputs, prevalence } })}
           />
+          {pinned && <PinnedCard pinned={pinned} current={inputs} frame={frame} />}
           <p className="bayes-rates-note">
             Same test as prevalence changes · {formatCount(inputs.sensitivity)}% sensitivity ·{" "}
             {formatCount(inputs.falsePositiveRate)}% false-positive rate
@@ -330,7 +342,7 @@ export default function Explorer() {
             </button>
           </div>
 
-          {pinned && <PinnedCard pinned={pinned} current={inputs} frame={frame} />}
+
 
           <p className="bayes-note">
             Expected counts for {inputs.round === 1 ? "1,000 synthetic observations" : `${formatCount(tally.total)} first positives`}.

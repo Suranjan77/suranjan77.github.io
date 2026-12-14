@@ -244,3 +244,13 @@ html:has(.bayes-page) .site-footer { display: none; }
   .bayes-source-legend { font-size: 14px; }
   .bayes-piece-key { font-size: 14px; }
 }
+
+.bayes-scales { margin:6px 0 0; font-size:14px; color:#584839 }
+.bayes-locator { font:700 20px var(--face-book); fill:#873c28; stroke:#fffaf0; stroke-width:5; paint-order:stroke }
+.bayes-pinned-head { align-items:baseline; margin-bottom:5px }
+@media(max-width:600px){
+ .bayes-svg-count,.bayes-svg-bracket {font-size:19px}
+ .bayes-svg-meta,.bayes-svg-small {display:none}
+ .bayes-pinned {margin:4px 0;padding:6px 8px}
+ .bayes-pinned-head {font-size:14px;gap:2px 8px}
+}

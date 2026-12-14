@@ -41,8 +41,8 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
   const scaleLabel = formatCount(detailScale);
 
   // Place piece count labels inside if wide enough, otherwise externally with a fine leader.
-  const tpInside = tpDetW >= 42;
-  const secondInside = secondDetW >= 54;
+  const tpInside = tpDetW >= Math.max(60, tpLabel.length * 14);
+  const secondInside = secondDetW >= Math.max(60, secondLabel.length * 14);
   const bracketMid = X0 + Math.max(activeDetW / 2, 18);
 
   return (
@@ -68,6 +68,7 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
         </div>
       </div>
 
+      <div className="bayes-scales">Upper strips · {formatCount(sourceScale)} &nbsp; / &nbsp; Joined strip · {scaleLabel} observations</div>
       <svg
         className="bayes-svg"
         viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -146,16 +147,6 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
           </g>
         )}
 
-        {/* Detail scale header */}
-        <text x={X0} y={detailY - 9} className="bayes-svg-meta">
-          {detailScale > 0 ? `Detail scale: 0 to ${scaleLabel} (fixed while switching)` : "Detail scale: 0"}
-        </text>
-        {detailScale > 0 && (
-          <text x={X0 + W} y={detailY - 9} textAnchor="end" className="bayes-svg-meta">
-            {scaleLabel}
-          </text>
-        )}
-
         {/* Detail scale background track */}
         <rect
           x={X0}
@@ -226,6 +217,17 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
           </g>
         )}
 
+        {[[tpDetW, tpInside, tpLabel, X0 + tpDetW / 2],
+          [secondDetW, secondInside, secondLabel, X0 + tpDetW + secondDetW / 2]
+        ].map(([size, inside, label, x], i) => {
+          if (!size || inside) return null;
+          const anchor = i ? Math.min(W - 48, Number(x) + 132) : 58;
+          return <g key={i}>
+            <path d={`M${x},126 L${anchor},110`} fill="none" stroke="#873c28" strokeWidth="2"/>
+            <circle cx={Number(x)} cy={126} r="3" fill="#873c28"/>
+            <text x={anchor} y={106} textAnchor="middle" className="bayes-locator">{label}</text>
+          </g>;
+        })}
         {/* Denominator bracket spanning the active joined pieces */}
         {activeDetW > 0 && (
           <g stroke="#382e27" strokeWidth="1.6" fill="none">
@@ -252,7 +254,7 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
       <div className="bayes-piece-key">
         <span>
           <i className="bayes-affected-pattern" aria-hidden="true" />
-          <b>{tpLabel}</b> affected positive (hinge)
+          <b>{tpLabel}</b> affected and positive
         </span>
         {frame === "positives" ? (
           <span>

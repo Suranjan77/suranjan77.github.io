@@ -27,6 +27,7 @@ test("shows both contributions at entry, switches reference group around the sam
   await expect(prevalence).toHaveValue("1.1");
   await expect(page.getByText("Pinned · 1% prevalence · test 1")).toBeVisible();
 
+  await expect(page.locator(".bayes-pinned")).toContainText("Now · 1.1%");
   await page.reload();
   await expect(prevalence).toHaveValue("1.1");
   await expect(page.getByText("Pinned · 1% prevalence · test 1")).toBeVisible();
