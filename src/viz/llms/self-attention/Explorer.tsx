@@ -6,7 +6,7 @@ import { attention, decode, keys, queries, values, words, type Pair } from "./ex
 import "./attention.css";
 
 const colors = ["#a34326","#206458","#685484","#836006"];
-const fmt = (n:number) => Number(n.toFixed(3)).toString().replace("-","−");
+const fmt = (n:number) => (Math.abs(n)<1e-12 ? "0" : Math.abs(n)<0.001 ? n.toPrecision(2) : Number(n.toFixed(3)).toString()).replace("-","−");
 const pair = (v:Pair) => "(" + v.map(fmt).join(", ") + ")";
 const x = (num:number)=>210+42*num;
 const y = (num:number)=>210-42*num;
@@ -54,8 +54,8 @@ export default function Explorer(){
     </div>
     <div className="lab-grid">
       <figure>
-        <div className="att-strip" aria-label="Weight shares" role="img">
-          {weights.map((w,j)=><span key={j} style={{width:w*100+"%",background:colors[j]}}>{w>.14 ? words[j] : ""}</span>)}
+        <div className="att-strip" aria-label={weights.map((w,i)=>words[i]+" "+fmt(w)).join(", ")} role="img">
+          {weights.map((w,j)=><span key={j} style={{width:w*100+"%",background:colors[j]}}>{w>.22 ? words[j]+" "+fmt(100*w)+"%" : w>.12 ? j+1 : ""}</span>)}
         </div>
         <svg viewBox="0 0 420 420" className="lab-diagram" role="img" aria-label={`Drag a value. Output ${pair(output)}`}
           onPointerMove={move} onPointerUp={()=>drag.current=null} onPointerCancel={()=>drag.current=null}>
@@ -65,7 +65,7 @@ export default function Explorer(){
           </g>)}
           {v.map(([a,b],j)=><line key={j} x1={x(a)} y1={y(b)} x2={x(output[0])} y2={y(output[1])} stroke={colors[j]} strokeDasharray="5 4" opacity={weights[j]?1:0}/>)}
           {weights.map((w,j)=><g key={j}>
-            <line x1={x(path[j][0])} y1={y(path[j][1])} x2={x(path[j+1][0])} y2={y(path[j+1][1])} stroke={colors[j]} strokeWidth="5"/>
+            <line strokeLinecap="round" x1={x(path[j][0])} y1={y(path[j][1])} x2={x(path[j+1][0])} y2={y(path[j+1][1])} stroke={colors[j]} strokeWidth={j===token ? 7 : 4}/>
             {w>0 && <circle cx={x(path[j][0])} cy={y(path[j][1])} r="3" fill="#382e27"/>}
           </g>)}
           {pinned && <circle cx={x(saved[0])} cy={y(saved[1])} r="13" fill="none" stroke="#382e27" strokeDasharray="3 3" strokeWidth="2"/>}
@@ -93,6 +93,7 @@ export default function Explorer(){
         </div>
         <div className="att-value">
           <h2>Move this value</h2>
+          <small>Moving {words[token]} by 1 moves ◆ by {fmt(weights[token])} on the same axis.</small>
           {editor("v",0)}{editor("v",1)}
         </div>
         <h2>Change its weight</h2>
@@ -104,6 +105,7 @@ export default function Explorer(){
         </div>
       </section>
     </div>
+    <p className="att-note">The 3 : 1 preset starts from equal shares and raises Rain’s score by ln 3. Its weight becomes ¾ while the values stay at their starting positions.</p>
     <details className="grad-reference"><summary>Trace the weighted sum</summary>
       <p>For each allowed key, z = q · k / √2. Divide exp(z) by the sum of all allowed exponentials. These weights sum to one. The output is Σ αⱼvⱼ. Values and keys are edited independently in this toy example. Changing an embedding in a model can affect all three arrays.</p>
       <div className="lab-scroll"><table><thead><tr>{["Token","Query","Key","Score","Weight","Value","Weighted step"].map(s=><th key={s}>{s}</th>)}</tr></thead>
@@ -111,8 +113,8 @@ export default function Explorer(){
     </details>
     <details className="grad-reference"><summary>All queries and their weights</summary>
       <p>Each row is normalised separately. A causal mask excludes future tokens. These synthetic weights illustrate routing within one head.</p>
-      <table><thead><tr><th>Query</th>{words.map(w=><th key={w}>{w}</th>)}</tr></thead>
-      <tbody>{words.map((word,i)=><tr key={word}><th>{word}</th>{attention(i,causal,k,v).weights.map((a,j)=><td key={j}>{fmt(a)}</td>)}</tr>)}</tbody></table>
+      <div className="lab-scroll"><table><thead><tr><th>Query</th>{words.map(w=><th key={w}>{w}</th>)}</tr></thead>
+      <tbody>{words.map((word,i)=><tr key={word}><th>{word}</th>{attention(i,causal,k,v).weights.map((a,j)=><td key={j}>{fmt(a)}</td>)}</tr>)}</tbody></table></div>
     </details>
     <Embed title="Self-attention"/>
   </div>;

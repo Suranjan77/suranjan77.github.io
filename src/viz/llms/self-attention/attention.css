@@ -8,3 +8,6 @@
 .att .lab-row {margin-top:12px}
 .att .lab-controls button {padding-inline:8px}
 @media(max-width:810px){.att .lab-diagram {max-width:300px}.att .lab-grid {gap:6px}.att .lab-controls button {padding-inline:5px}}
+
+.att-note {font-size:15px;max-width:78ch;margin:12px 0}
+.att-strip span {font-size:14px;overflow:hidden;white-space:nowrap}
