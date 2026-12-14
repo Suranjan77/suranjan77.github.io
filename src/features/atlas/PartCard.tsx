@@ -9,7 +9,7 @@ export default function PartCard({ track }: { track: Track }) {
     <Link href={trackPath(track.id)} data-track={track.id} className="bk-card is-part">
       <span className="bk-card-top">
       </span>
-      <Emblem kind={track.glyph} track={track.id} label={`Illustration for ${track.title}`} />
+      <Emblem track={track.id} label={`Illustration for ${track.title}`} />
       <span className="bk-h3">{track.title}</span>
       <span className="tag">{track.tagline}</span>
       <span className="bk-card-foot">

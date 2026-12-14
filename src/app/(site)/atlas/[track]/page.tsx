@@ -48,7 +48,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
       <header className="bk-part-title" style={{ paddingTop: "1.5rem" }}>
         <div className="bk-numeral">
           <span className="wash" aria-hidden="true" />
-          <Emblem kind={track.glyph} track={id} label={`Illustration for ${track.title}`} className="bk-emblem" />
+          <Emblem track={id} label={`Illustration for ${track.title}`} />
         </div>
         <div>
           <span className="bk-label">

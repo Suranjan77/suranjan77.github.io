@@ -464,7 +464,6 @@
 .bk-card.is-part .bk-card-foot {
   justify-content: center;
 }
-.bk-card.is-part canvas,
 .bk-card.is-part .bk-emblem {
   margin: 0.9rem auto 0.6rem;
 }
@@ -718,7 +717,7 @@ a.t:hover {
 .bk-frontis {
   position: relative;
 }
-.bk-frontis canvas {
+.bk-frontis img {
   display: block;
   width: 100%;
   height: auto;

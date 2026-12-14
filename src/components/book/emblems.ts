@@ -11,7 +11,18 @@ import * as Burin from "@/viz/plate/engine/burin.js";
 // The engine is untyped JavaScript whose inferred types are narrower than its use (as in the plate Scenes).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const B: any = Burin;
-import type { GlyphKind } from "@/content/curriculum";
+import type { GlyphKind, TrackId } from "@/content/curriculum";
+
+export const PIGMENT: Record<TrackId, string> = {
+  probability: "#c8912e",
+  "linear-algebra": "#b4505a",
+  calculus: "#6f8a3a",
+  "classical-ml": "#c4512f",
+  "deep-learning": "#3f4f7a",
+  diffusion: "#4f8f80",
+  llms: "#3f5fa8",
+  optimisation: "#a35a2e",
+};
 
 type Part = string | { polys: number[][][]; path: Path2D };
 interface Emblem {

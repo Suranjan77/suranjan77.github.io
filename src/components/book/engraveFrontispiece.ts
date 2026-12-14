@@ -10,7 +10,6 @@ import * as Burin from "@/viz/plate/engine/burin.js";
 // The engine is untyped JavaScript whose inferred types are narrower than its use (as in the plate Scenes).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const B: any = Burin;
-import type { Cut } from "./useCut";
 
 export const W = 1200;
 const BASE = 322;
@@ -25,7 +24,7 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const curveY = (x: number) => BASE - PEAK * Math.exp(-((x - MU) ** 2) / (2 * SIGMA ** 2));
 
-export function engraveFrontispiece(): Cut {
+export function engraveFrontispiece() {
   const ink = new B.Ink();
   const LIGHT: [number, number] = [-0.55, -0.6];
 
@@ -85,7 +84,7 @@ export function engraveFrontispiece(): Cut {
   const washFor = 0.9;
   return {
     duration: washAt + washFor,
-    draw(ctx, t) {
+    draw(ctx: CanvasRenderingContext2D, t: number) {
       ctx.clearRect(0, 0, W, 380);
       const bloom = Math.max(0, Math.min(1, (t - washAt) / washFor));
       if (bloom > 0) {

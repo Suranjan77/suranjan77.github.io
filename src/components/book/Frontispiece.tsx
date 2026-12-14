@@ -1,19 +1,19 @@
-"use client";
+import Image from "next/image";
 
-import { useRef } from "react";
-import { useCut } from "./useCut";
-
-/** The home page's figure, engraved on arrival (see engraveFrontispiece.ts). */
 export default function Frontispiece() {
-  const canvas = useRef<HTMLCanvasElement | null>(null);
-  useCut(canvas, () => import("./engraveFrontispiece").then(({ engraveFrontispiece }) => engraveFrontispiece()), 1200);
   return (
     <figure className="bk-frontis m-0">
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-label="Fig. 1: points scattered at random on the left gather, moving right, under a bell-shaped curve, which is shaded in ochre on the right."
-      />
+      <picture>
+        <source srcSet="/book/frontispiece-small.webp 1080w, /book/frontispiece.webp 2160w" sizes="(max-width: 1120px) 100vw, 1072px" />
+        <Image
+          src="/book/frontispiece.webp"
+          width={2160}
+          height={684}
+          loading="eager"
+          fetchPriority="high"
+          alt="Fig. 1: points scattered at random on the left gather, moving right, under a bell-shaped curve, which is shaded in ochre on the right."
+        />
+      </picture>
       <figcaption className="bk-figs">
         <span className="bk-label">Noise</span>
         <span className="bk-label">Meaning</span>
