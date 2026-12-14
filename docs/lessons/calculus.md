@@ -93,6 +93,8 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **First build.** Start with a square of half-width 0.5 centred at (1,1). Sample the true boundary densely enough to see curved edges. Evaluate the four linearised corners exactly and compare corresponding points, never nearest pixels.
 
+**Design decision from SVD.** Treat the discrepancy as a signed field sampled at matching source locations. Tap a corner to expose its exact image, predicted image and coordinate difference. The residual view should preserve the selected point and units when the stamp shrinks. Reserve a wrapping row outside the stamp for radius and map choices so the narrowest frame still permits selection.
+
 **Small screens and input.** Place “Halve the stamp” by the active control. Keep the matched notches and unscaled error ruler even when switching views. Use an input/output toggle with a common centre and extent. Radius buttons halve or double the stamp. Report corner coordinates and maximum discrepancy.
 
 **Verification and fresh case.** For horizontal offset h the first map’s vertical error is h². Halving h quarters it. Ask whether determinant one means distance is preserved. A horizontal edge at x = 1 stretches locally by √5.
