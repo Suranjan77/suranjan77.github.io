@@ -78,6 +78,8 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **First build.** Use a short discrete cost profile with a visible uphill barrier. Save the schedule, proposal offsets, uniforms and acceptance log. Distinguish replaying a single decision from rerunning the full path after a schedule change.
 
+**Design decision from Self-attention.** Separate replaying a decision from replaying a path. Place one fixed draw against a movable acceptance boundary. After schedules first diverge, mark the fork and pair later steps by proposal offset and draw index. The same offset can lead to different costs at different locations. Keep the best-so-far trace visible when the current state climbs.
+
 **Small screens and input.** Place “Warm this proposal” by the active control. Keep the draw on the moving acceptance interval. Put temperature, proposed cost change and draw on one line of controls. Provide ‘Repeat proposal’ and ‘Next proposal’ with a text decision log.
 
 **Verification and fresh case.** At ΔE = 2 and T = 2 the probability is about 0.368. A draw of 0.4 rejects the move. At the same temperature ask what changing the rise to 1 does. The probability rises to about 0.607 and the same draw accepts.
