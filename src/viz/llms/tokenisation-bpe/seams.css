@@ -1,0 +1,9 @@
+.bpe-strip { display: flex; flex-wrap: wrap; margin-right: 14px; padding-left: 2px; }
+.bpe-strip > span { text-align: center; font: 24px/36px var(--face-roman); width: 34px; position: relative; margin-block: 22px 42px; background: #ead8b4; }
+.bpe-strip > span[data-end=true] { box-shadow: inset -2px 0 #776656; }
+.bpe-strip b { position: absolute; right: -14px; width: 28px; line-height: 1; font: 24px/1 Georgia, serif; }
+.bpe-strip small { position: absolute; left: 0; right: 0; top: 59px; font: 14px/1 var(--face-book); }
+.bpe-count { top: -21px; color: var(--nb-coral); }
+.bpe-join { bottom: -24px; color: var(--nb-green); }
+.bpe-piece { background: #d6e1d5; padding: 3px 6px; max-width: 100%; }
+.bpe-options { max-height: 210px; overflow-y: auto; padding: 6px; }

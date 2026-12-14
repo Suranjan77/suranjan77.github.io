@@ -1,6 +1,5 @@
 import { getLesson, lessonPath, orderedTracks, trackPath } from "@/content/curriculum";
 import { edges, starChart, trackAngle } from "@/content/curriculum/graph";
-import { isPlateLesson } from "@/viz/plate-lessons";
 import StarChartHighlighter from "./StarChartHighlighter";
 
 const SIZE = 1000;
@@ -11,9 +10,8 @@ const PAD_X = 270;
 
 /**
  * Every plate on one engraved chart, rendered on the server. Each Part owns a
- * sector; distance from the centre is how much a plate rests on. Engraved
- * plates are inked dots under their Part's wash; plates still in the earlier
- * edition are open rings. Hovering or focusing a plate cuts its chain of
+ * sector; distance from the centre is how much a plate rests on. Live
+ * topics are filled dots and planned topics are open rings. Hovering or focusing a plate cuts its chain of
  * prerequisites heavier (client island). Class names keep "star" for the tests.
  */
 export default function StarChart() {
@@ -68,7 +66,6 @@ export default function StarChart() {
         {stars.map((star) => {
           const lesson = getLesson(star.slug);
           const live = lesson.status === "live";
-          const engraved = isPlateLesson(lesson.slug);
           const { x, y } = position.get(star.slug)!;
           return (
             <a
@@ -77,11 +74,11 @@ export default function StarChart() {
               data-star={star.slug}
               data-track={lesson.track}
               className="chart-star"
-              aria-label={`${lesson.title}${engraved ? "" : live ? " (older version)" : " (coming soon)"}`}
+              aria-label={`${lesson.title}${live ? "" : " (coming soon)"}`}
             >
               <circle cx={x} cy={y} r="18" fill="transparent" />
               <g className="mark">
-                {engraved ? (
+                {live ? (
                   <>
                     <circle className="wash" cx={x + 1.2} cy={y + 1} r="12" fill="var(--pigment)" opacity="0.42" style={{ mixBlendMode: "multiply" }} />
                     <circle cx={x} cy={y} r="5.2" fill="var(--color-ink)" />
@@ -89,8 +86,7 @@ export default function StarChart() {
                 ) : (
                   <>
                     <circle className="wash" cx={x + 1.2} cy={y + 1} r="10" fill="var(--pigment)" opacity="0" style={{ mixBlendMode: "multiply" }} />
-                    <circle cx={x} cy={y} r="5" fill="var(--color-ground)" stroke="var(--color-ink)" strokeWidth="1.2" strokeDasharray={live ? undefined : "2 2"} />
-                    {live ? <circle cx={x} cy={y} r="1.4" fill="var(--color-ink)" /> : null}
+                    <circle cx={x} cy={y} r="5" fill="var(--color-ground)" stroke="var(--color-ink)" strokeWidth="1.2" strokeDasharray="2 2" />
                   </>
                 )}
               </g>

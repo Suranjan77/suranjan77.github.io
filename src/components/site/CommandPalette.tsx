@@ -6,11 +6,11 @@
  * isas1, MIT licence: https://github.com/isas1/forever-ai-components
  *
  * Changes: a native <dialog> (focus trap, Escape and backdrop for free), real
- * navigation instead of an idle demo, results from the curriculum, listbox
- * semantics for screen readers.
+ * navigation instead of an idle demo, results from the curriculum loaded on
+ * demand so static pages stay lean, listbox semantics for screen readers.
  */
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 export interface PaletteEntry {
   title: string;
@@ -39,32 +39,50 @@ function score(entry: PaletteEntry, query: string): number {
   return total - (entry.planned ? 0.5 : 0);
 }
 
-export default function CommandPalette({ entries }: { entries: readonly PaletteEntry[] }) {
+export default function CommandPalette({ entries: initialEntries }: { entries?: readonly PaletteEntry[] }) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
   const router = useRouter();
+  const [entries, setEntries] = useState<readonly PaletteEntry[] | null>(initialEntries ?? null);
+  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const listId = useId();
 
+  const warmIndex = useCallback(() => {
+    if (entries) return;
+    void import("./paletteEntries").then(({ getPaletteEntries }) => {
+      setEntries((prev) => prev ?? getPaletteEntries());
+    });
+  }, [entries]);
+
   const results = useMemo(
     () =>
-      entries
-        .map((entry) => ({ entry, score: score(entry, query.trim()) }))
-        .filter((r) => r.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 12)
-        .map((r) => r.entry),
+      !entries
+        ? []
+        : entries
+            .map((entry) => ({ entry, score: score(entry, query.trim()) }))
+            .filter((r) => r.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 12)
+            .map((r) => r.entry),
     [entries, query],
   );
 
-  const open = () => {
+  const open = useCallback(() => {
+    warmIndex();
     setQuery("");
     setSelected(0);
+    setIsOpen(true);
     dialog.current?.showModal();
     requestAnimationFrame(() => input.current?.focus());
-  };
-  const close = () => dialog.current?.close();
+  }, [warmIndex]);
+
+  const close = useCallback(() => {
+    dialog.current?.close();
+    setIsOpen(false);
+  }, []);
+
   const go = (entry: PaletteEntry | undefined) => {
     if (!entry) return;
     close();
@@ -82,11 +100,18 @@ export default function CommandPalette({ entries }: { entries: readonly PaletteE
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [close, open]);
 
   return (
     <>
-      <button type="button" onClick={open} className="bk-btn is-small" aria-haspopup="dialog">
+      <button
+        type="button"
+        onClick={open}
+        onPointerEnter={warmIndex}
+        onFocus={warmIndex}
+        className="bk-btn is-small"
+        aria-haspopup="dialog"
+      >
         Search
         <kbd aria-hidden="true">⌘K</kbd>
       </button>
@@ -94,6 +119,7 @@ export default function CommandPalette({ entries }: { entries: readonly PaletteE
         ref={dialog}
         aria-label="Search the atlas"
         className="bk-search"
+        onClose={() => setIsOpen(false)}
         onClick={(event) => {
           if (event.target === dialog.current) close();
         }}
@@ -130,31 +156,33 @@ export default function CommandPalette({ entries }: { entries: readonly PaletteE
           />
           <kbd className="bk-label bk-quiet">esc</kbd>
         </div>
-        <ul id={listId} role="listbox" aria-label="Results" className="bk-search-list">
-          {results.length === 0 ? (
-            <li className="bk-quiet" style={{ padding: "1.5rem 0", textAlign: "center", fontStyle: "italic" }}>
-              No plate by that name.
-            </li>
-          ) : (
-            results.map((entry, i) => (
-              <li
-                key={entry.href + entry.title}
-                id={`${listId}-${i}`}
-                role="option"
-                aria-selected={i === selected}
-                data-track={entry.track}
-                onPointerMove={() => setSelected(i)}
-                onClick={() => go(entry)}
-              >
-                <span className="bk-label">{entry.mark}</span>
-                <span className="t" style={entry.planned ? { fontStyle: "italic" } : undefined}>
-                  {entry.title}
-                </span>
-                <span className="bk-label bk-quiet">{entry.planned ? "In preparation" : entry.hint}</span>
+        {isOpen && (
+          <ul id={listId} role="listbox" aria-label="Results" className="bk-search-list">
+            {!entries ? null : results.length === 0 ? (
+              <li className="bk-quiet" style={{ padding: "1.5rem 0", textAlign: "center", fontStyle: "italic" }}>
+                No lesson by that name.
               </li>
-            ))
-          )}
-        </ul>
+            ) : (
+              results.map((entry, i) => (
+                <li
+                  key={entry.href + entry.title}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === selected}
+                  data-track={entry.track}
+                  onPointerMove={() => setSelected(i)}
+                  onClick={() => go(entry)}
+                >
+                  <span className="bk-label">{entry.mark}</span>
+                  <span className="t" style={entry.planned ? { fontStyle: "italic" } : undefined}>
+                    {entry.title}
+                  </span>
+                  <span className="bk-label bk-quiet">{entry.planned ? "In preparation" : entry.hint}</span>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
       </dialog>
     </>
   );

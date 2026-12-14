@@ -1,42 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { getLesson } from "./index";
 
-const lesson = getLesson("landscapes-and-local-search")!;
-const rewritten = [
-  lesson.interaction,
-  ...lesson.steps!.flatMap((s) => [s.title, s.prompt, s.observe]),
-];
-const everyString = JSON.stringify(rewritten);
-
-describe("landscapes-and-local-search lesson text", () => {
-  it("uses plain reader-facing words with no forbidden vocabulary", () => {
-    expect(everyString).not.toMatch(
-      /plate|engrav|ink|wash|roundel|station|ruler|mark|burnish|observation|webgl|slider/i,
-    );
-  });
-
-  it("names the survey, lantern, chalk, oil ledger and dashed ring", () => {
-    const lower = everyString.toLowerCase();
-    for (const word of ["lantern", "chalk", "ledger", "oil", "basin", "ring", "expedition"]) {
-      expect(lower).toContain(word);
-    }
-  });
-
-  it("pins the four challenges and preserves the opening step titles", () => {
-    expect(lesson.steps!.map((s) => s.title)).toEqual([
-      "One climber gets trapped",
-      "Restarts find the global pit",
-      "Blind search vs feeling walk",
-      "Budget trade-off",
-    ]);
-    expect(lesson.steps![0].prompt).toBe("Send the single climber and follow its chalk.");
-    expect(lesson.steps![1].prompt).toBe("Raise the expeditions lever to 8 and send them.");
-  });
-
-  it("preserves the opening question and mathematical assumption", () => {
-    expect(lesson.question).toBe("How do you search when you cannot see the slope?");
-    expect(lesson.assumptions).toEqual([
-      "Fixed budget of 180 function evaluations split evenly across restarts.",
-    ]);
-  });
+it("explains local improvement using a charged, cached evaluation budget", () => {
+  const lesson = getLesson("landscapes-and-local-search")!;
+  expect(lesson.technique).toBe("svg");
+  expect(lesson.steps!.map(step => step.title)).toEqual(["Probe a neighbour", "At a local stop", "Restart in another basin", "A wider neighbourhood"]);
+  expect(lesson.assumptions!.join(" ")).toContain("12 distinct objective evaluations");
+  expect(lesson.steps![1].observe).toContain("paid count stay fixed");
 });

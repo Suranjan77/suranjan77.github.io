@@ -1,0 +1,83 @@
+html:has(.nb-page) :is(.site-header, .site-footer) { display: none; }
+.nb-page {
+  --nb-ink: #382e27;
+  --nb-muted: #624f3f;
+  --nb-rule: #a8998a;
+  --nb-coral: #913e28;
+  --nb-green: #28584e;
+  --nb-paper: #fff9ed;
+  max-width: 1216px;
+  margin-inline: auto;
+  padding: 10px clamp(14px, 3.5vw, 48px) 52px;
+  color: var(--nb-ink);
+  font: 17px/1.43 var(--face-book);
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+.nb-page :where(h1,h2,h3,summary) { font-family: var(--face-roman); font-weight: 550; }
+.nb-page h1 { font-size: clamp(28px, 4.1vw, 44px); line-height: 1.1; margin-block: 6px; text-wrap: balance; }
+.nb-page :where(a) { text-decoration: underline; text-underline-offset: 4px; }
+.nb-nav, .nb-question { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+.nb-nav { min-height: 44px; font-size: 16px; }
+.nb-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.nb-page :focus-visible { outline: 3px solid var(--nb-green); outline-offset: 3px; }
+.nb-page :where(button, input:not([type=range]), select) {
+  border: 1px solid #776656;
+  border-radius: 2px;
+  padding: 6px 12px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  background: #fff9ed66;
+  color: inherit;
+  font: 16px/1.25 var(--face-book);
+}
+.nb-page button { cursor: pointer; }
+.nb-page button:hover:not(:disabled) { background-color: #f1dfbe; }
+.nb-page button[aria-pressed=true] {
+  box-shadow: inset 0 -3px var(--nb-coral);
+  color: #79321f;
+  border-color: var(--nb-coral);
+  background-color: #f5ddb3;
+  font-weight: 650;
+}
+.nb-page button:disabled { opacity: .5; cursor: not-allowed; }
+.nb-question { padding-bottom: 10px; font-size: clamp(17px, 1.72vw, 21px); }
+.nb-question button { flex: none; }
+.nb-spread { display: grid; grid-template-columns: minmax(0, 3fr) minmax(305px, 2fr); gap: clamp(18px, 3vw, 40px); align-items: start; border-top: 3px double var(--nb-rule); padding-block: 18px; }
+.nb-spread > *, .nb-stack > *, .nb-page fieldset, .nb-controls > * { min-width: 0; }
+.nb-visual :where(svg) { display: block; width: 100%; height: auto; }
+.nb-controls, .nb-stack, .nb-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nb-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nb-range { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: baseline; }
+.nb-range strong { color: var(--nb-coral); }
+.nb-range input { grid-column: 1/-1; width: 100%; min-width: 0; height: 44px; cursor: pointer; accent-color: var(--nb-coral); }
+.nb-options legend { margin-bottom: 5px; }
+.nb-reading { border-left: 3px solid var(--nb-green); background: #fff9ed88; padding: 10px 14px; }
+.nb-page :where(p + p) { margin-top: 8px; }
+.nb-page :where(table) { width: 100%; border-collapse: collapse; font-size: 16px; }
+.nb-page :where(th, td) { text-align: right; padding: 5px 4px; border-bottom: 1px solid #c9b9a9; }
+.nb-page :where(th, td):first-child { text-align: left; }
+.nb-page details { border-top: 1px solid var(--nb-rule); }
+.nb-page summary { cursor: pointer; padding: 13px 0; font-size: 18px; }
+.nb-page details[open] { padding-bottom: 18px; }
+.nb-page .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px; margin: 0; }
+.nb-page .katex-display > .katex { text-align: left; }
+.nb-reference { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 24px; }
+.nb-page .nb-reference li { margin-bottom: 8px; }
+.nb-page .nb-reference dt { font-weight: 650; }
+.nb-page .nb-reference dd { margin-bottom: 10px; }
+@media (max-width: 800px) {
+  .nb-spread, .nb-reference { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .nb-spread { padding-block: 12px; }
+  .nb-page { max-width: 700px; }
+  .nb-page :where(th, td) { padding-inline: 2px; }
+  .nb-page :where(table) { font-size: 15px; }
+}
+.nb-examples li { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); align-items: baseline; gap: 4px 20px; }
+.nb-examples a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
+.nb-page > .site-chrome:last-child { margin-top: 12px; }
+.nb-page :where(small) { font-size: 14px; }
+@media (max-width: 620px) {
+  .nb-examples li { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; }
+}

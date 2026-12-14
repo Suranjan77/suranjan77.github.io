@@ -4,6 +4,10 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
+**Prototype evidence, 14 December 2026.** The seven experiments preserve 32 legacy example indices. The focused deep-learning and diffusion model tests and two curriculum contracts passed together (159 tests). In Chromium at 390 × 844, worked cases checked hinge growth (¼ to ½), the 0.05025 measured backpropagation nudge, a repeated stencil response of 3, a negative response before clipping, two different gate interventions, pre/post-norm output, unchanged VAE KL after resampling and fixed GAN coverage during a discriminator update. Pointer drags on the hinge and noise point also passed at 390 × 844 and 1366 × 768, with a tap check on the noise point at 390 × 844. Independent learner observations, physical-device touch and screen-reader review are pending.
+
+The Chromium layout audit opened every legacy example directly at 390 × 844 and 1366 × 768 with reduced motion. It checked distinct example states, key-driven control changes, URL reload, reset, working disclosure, embed entry and horizontal fit at 200% zoom. Entry, comparison and greyscale failure-case captures are in `_temp/network-notebooks/`. The greyscale captures cover the final reading so the input, operation and consequence can be inspected from the marks.
+
 ## `universal-approximation`
 
 **MLPs and universal approximation** · Related maths · [Linear and logistic regression](classical-ml.md#regression)
@@ -23,6 +27,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 **Small screens and input.** Place “Bend this hinge” by the active control. Keep the hinge and the downstream gap in the same crop. Keep the sum large. Select a hinge by number and edit position and slope with steppers. Show the local interval and sampled error.
 
 **Verification and fresh case.** Set b = 0, m = −1 and one coefficient 2 at zero to reproduce |x|. Ask what two coincident hinges with coefficients +2 and −2 add. Their slope jumps cancel everywhere despite the extra units.
+
+**Prototype design review.** An array of hidden-unit tiles could show every coefficient, but a plot preserves the invariant along the entire left half-line. In the laptop and phone constructions, the target, the unedited fit, the edited fit and the probe stay on one set of axes. With the result covered, move the probe from the left of the first knot to ¼ and ½ past it and increase the jump by 1. The first gap stays flat and the following gaps grow. At a zero contribution the marks coincide, so the reading supplies the signed gap and distinguishes error from the removed unit. The fitting target is the quadratic x²/4 − ¾.
 
 ## `backpropagation`
 
@@ -44,6 +50,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Verification and fresh case.** At x = w = 1 with targets (0,0), loss is 2.5 and dL/dw = 5. Compare with central differences away from zero. Ask why increasing w locally has no effect for negative preactivation. The hidden output stays zero.
 
+**Prototype design review.** A complete network with animated backpropagation would split attention between forward signals and reverse derivatives. The compact graph keeps just the shared unit and two return paths. With the answer covered, align the lengths for 1 and 4 with the sum; even without colour the shared zero and labels show the doubling on the second path. The tangent and measured loss bars nearly coincide in the default case, especially on a phone. Their difference has its own labelled magnified scale and the active/inactive gate labels survive a kink-crossing edit.
+
 ## `convolutions`
 
 **Convolutional networks** · Related maths · [Backpropagation](deep-learning.md#backpropagation)
@@ -63,6 +71,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 **Small screens and input.** Place “Slide the stencil” by the active control. Place the signed sum against the selected patch before the full output grid. Use a focusable cell grid with arrow movement and a tap-to-select output. Put the product table beneath the image and speak row, column and sum.
 
 **Verification and fresh case.** A vertical-edge kernel with columns −1,0,1 repeated on three rows returns 3 on three identical rows [0,0,1]. Ask what happens when only the centre column turns to ones. The response stays 3 because those weights are zero.
+
+**Prototype design review.** A painted output heat map communicates spatial structure, while a linked stencil and product table also supports a claim about repeated responses. The two identical edge patches start at source corners (0, 1) and (4, 3). With the result covered, the three contributing ones still line up in the right column. At stride two the outlined probe can be skipped. The border changes from solid to dashed and the output position is unselected, regardless of colour. On phones, nine individually labelled products and the signed sum follow the same small source and output grids. The brush retains multiple edited cells.
 
 ## `rnn-lstm`
 
@@ -84,6 +94,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Verification and fresh case.** With c₀ = 1, no writes and f = 0.5, c₃ = 0.125. Ask what happens if only the second forget factor changes to 1. The third state doubles to 0.25 because a single halving was skipped.
 
+**Prototype design review.** A time scrub of one animated cell hides the next output, so use three aligned strips. With values covered, closing output only leaves the memory dots in place, while clearing memory drops both traces. The intervention and next time remain inside the same shaded crop on a phone. Small nonzero bars can look blank at late times or when the forget factor is near zero. Their adjacent two-time table reads the values independently of display resolution. Keep memory once sets f to 1 at exactly the edited time, making the 0.125-to-0.25 comparison reproducible.
+
 ## `residuals-and-normalisation`
 
 **Residual connections and normalisation** · Related maths · [Backpropagation](deep-learning.md#backpropagation), [Jacobians](calculus.md#jacobians)
@@ -103,6 +115,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 **Small screens and input.** Place “Move normalisation across the join” by the active control. Keep the bypass value and selected output on the same row. Use one row per feature and an editable branch multiplier. Put mean and variance beneath the operation that computed them.
 
 **Verification and fresh case.** For x = (1,2,3), mean is 2 and variance 2/3. With F = 0, pre-norm preserves x while post-norm gives LN(x). Ask about a constant input. With ε > 0 the normalised output reduces to β.
+
+**Prototype design review.** A single selected feature cannot explain the centring group. Show the fork and movable LN block above the three-feature table with both outputs. With the answer covered, the highlighted middle feature is still exactly the group mean for a zero branch. Abbreviated headers keep the feature, bypass, branch, join and both outputs on one phone row. The caption identifies each operation. The constant row drives every centred value to zero and the ε term remains in the denominator.
 
 ## `autoencoders-vae`
 
@@ -124,6 +138,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **Verification and fresh case.** At μ = 0 and σ = 1 the KL is zero. Ask whether this guarantees perfect reconstruction. Matching the prior imposes no such guarantee. Test that fixed ε reproduces the same output.
 
+**Prototype design review.** A gallery can show plausible decoded shapes without explaining how the same noise moved under two scales. Keep an independent noise sketch beside a native latent plot and use original/current/pinned thumbnails at the same scale. With numeric results covered, the noise arrow remains fixed when scaling one coordinate and the latent arrow stretches vertically or horizontally. When the draw, mean, pin or prior coincide, the outlined ring, square and cross have distinct sizes. The eight exemplar codes, drawn as dots, show where source examples are sparse. Shapes and weights are procedural and the KL uses the exact diagonal Gaussian expression. Matching the standard normal at zero noise gave KL 0 and pixel MSE 0.13 at both browser widths. The mean square, prior cross, pinned ring and current dot stay distinguishable when they coincide.
+
 ## `gans`
 
 **Generative adversarial networks** · Related maths · [Autoencoders and VAEs](deep-learning.md#autoencoders-vae)
@@ -143,3 +159,5 @@ Expose intermediate values in intentionally small networks. State which weights 
 **Small screens and input.** Place “Update the discriminator” by the active control. Pin the empty region against the score curve and name the frozen player. Use a player selector and update button. Offer numeric cluster centres and a count table for each region. Replay identical batches on reset.
 
 **Verification and fresh case.** Where the two densities agree and are positive, optimal D is ½. Ask what an optimal discriminator would report where the generated density is triple the positive data density. Its real-class probability is ¼, even if generated points there look plausible.
+
+**Prototype design review.** An evolving point cloud can hide either a frozen discriminator or the missing cluster. Put real and generated strips under one score curve and repeat the counts below. With the numerical result covered, the right real band and empty generated band show collapse even when the score is flat. The discriminator preview holds points fixed. The generator preview shows a move along one fixed curve. The optional dotted optimum uses the real and generated continuous uniform-jitter densities. Its gaps are distinct from the learned score trace.

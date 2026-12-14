@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import {
   formatNum,
   formatSigned,
@@ -30,10 +31,6 @@ const JOIN_W = 196;
 const JOIN_H = 166;
 
 export default function ProfileAndJoin({ inputs, ev }: Props) {
-  const pts = sampleProfile(inputs, 73, SLICE_HALF_SPAN);
-
-  // Profile vertical scale: centered on ev.height so the pin stays vertically anchored.
-  // One scale for every cut through this pin. Bound the linear and quadratic terms.
   const zHalf = Math.ceil(ev.gradNorm * SLICE_HALF_SPAN + 2 * SLICE_HALF_SPAN ** 2);
   const zMin = ev.height - zHalf;
   const zMax = ev.height + zHalf;
@@ -41,9 +38,12 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
   const tToX = (t: number) => PROF_X + ((t + SLICE_HALF_SPAN) / (2 * SLICE_HALF_SPAN)) * PROF_W;
   const zToY = (z: number) => PROF_Y + ((zMax - z) / (zMax - zMin)) * PROF_H;
 
-  const curvePath = pts
-    .map((pt, i) => `${i === 0 ? "M" : "L"}${tToX(pt.t).toFixed(1)},${zToY(pt.z).toFixed(1)}`)
-    .join(" ");
+  const curvePath = useMemo(() => {
+    const pts = sampleProfile({ surface: inputs.surface, x: inputs.x, y: inputs.y, angle: inputs.angle, showGradient: false }, 73, SLICE_HALF_SPAN);
+    return pts
+      .map((pt, i) => `${i === 0 ? "M" : "L"}${tToX(pt.t).toFixed(1)},${(PROF_Y + ((zMax - pt.z) / (zMax - zMin)) * PROF_H).toFixed(1)}`)
+      .join(" ");
+  }, [inputs.surface, inputs.x, inputs.y, inputs.angle, zMin, zMax]);
 
   // Tangent line clipped to the profile box
   const tanT0 = -SLICE_HALF_SPAN;

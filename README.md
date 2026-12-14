@@ -51,8 +51,9 @@ with a system Chromium instead of Playwright's own.
 - `src/viz/kit/`: shared scene code: seeded maths (`math/`), canvas and
   animation hooks, SVG handles, controls, URL state, and server-side KaTeX.
 - `src/viz/<track>/<lesson>/`: one folder per live lesson, holding
-  `model.ts` (pure maths), `model.test.ts` and `Scene.tsx`.
-- `src/viz/registry.tsx`: lesson slug → lazily loaded scene.
+  `Explorer.tsx` (standalone interactive SVG explorer), pure maths/experiment
+  modules and unit tests (plus historical `Scene.tsx` / `model.ts`).
+- `src/viz/registry.tsx`: lesson slug → per-route explorer resolved at build time.
 - `src/components/cosmos/`: decorative pieces (hero, loader, cards and so on),
   several adapted from Forever AI Components (MIT, credited in each file and on
   `/about`).

@@ -177,3 +177,35 @@ export function argmin(values: readonly number[]): number {
   for (let i = 1; i < values.length; i++) if (values[i] < values[best]) best = i;
   return best;
 }
+
+/** Householder QR in a Legendre basis, with distinct x and degree < sample size. */
+export function fitByQr(sample: Sample, degree: number): Fit {
+  const a = sample.x.map(x => legendre(x, degree));
+  const b = sample.y.slice();
+  for (let k = 0; k <= degree; k++) {
+    const v = a.slice(k).map(row => row[k]);
+    v[0] += (v[0] < 0 ? -1 : 1) * Math.hypot(...v);
+    const norm = Math.hypot(...v);
+    if (norm < 1e-12) throw new Error("Polynomial design is numerically rank-deficient");
+    const unit = v.map(value => value / norm);
+    for (let j = k; j <= degree; j++) {
+      const projection = unit.reduce((sum, value, i) => sum + value * a[k + i][j], 0);
+      unit.forEach((value, i) => { a[k + i][j] -= 2 * value * projection; });
+    }
+    const projection = unit.reduce((sum, value, i) => sum + value * b[k + i], 0);
+    unit.forEach((value, i) => { b[k + i] -= 2 * value * projection; });
+  }
+  const w = b.slice(0, degree + 1);
+  for (let k = degree; k >= 0; k--) {
+    for (let j = k + 1; j <= degree; j++) w[k] -= a[k][j] * w[j];
+    w[k] /= a[k][k];
+  }
+  return { degree, w };
+}
+
+export function predictionError(values: readonly number[], target: number, noiseVariance = NOISE ** 2) {
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const biasSquared = (mean - target) ** 2;
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+  return { mean, biasSquared, variance, noiseVariance, expectedError: biasSquared + variance + noiseVariance };
+}

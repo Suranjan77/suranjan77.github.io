@@ -47,20 +47,41 @@ for (const path of lessons) {
       const errors = watchErrors(page);
       await page.goto(path);
       await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
+      await expect(page.locator(".field-canvas")).toHaveCount(0);
       expect(errors).toEqual([]);
       await context.close();
     }
   });
 
-  // Standalone experiments exercise their legacy entry URLs and keyboard controls in focused specs.
-  const standalone = ["/atlas/linear-algebra/vectors-and-dot-product", "/atlas/probability/bayes-rule", "/atlas/calculus/gradients", "/atlas/linear-algebra/svd-low-rank", "/atlas/llms/self-attention"];
-  if (!standalone.includes(path)) test(`${path} moves between steps from the keyboard and keeps the step in the URL`, async ({ page }) => {
+  // The five original experiments have their own state and keyboard specs.
+  const pilots = ["/atlas/linear-algebra/vectors-and-dot-product", "/atlas/probability/bayes-rule", "/atlas/calculus/gradients", "/atlas/linear-algebra/svd-low-rank", "/atlas/llms/self-attention"];
+  if (!pilots.includes(path)) test(`${path} opens an example by keyboard, reloads and resets`, async ({ page }) => {
+    const errors = watchErrors(page);
     await page.goto(path);
-    await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
-    await page.locator("body").press("ArrowRight");
+    const bench = page.locator(".nb-workbench");
+    await expect(bench).toBeVisible({ timeout: 15_000 });
+    const fingerprint = () => bench.evaluate(el => [
+      el.textContent,
+      ...Array.from(el.querySelectorAll("input,select"), input => (input as HTMLInputElement).value),
+      ...Array.from(el.querySelectorAll("[aria-pressed]"), button => button.getAttribute("aria-pressed")),
+    ]);
+    const original = await fingerprint();
+    await page.locator(".nb-examples summary").press("Enter");
+    await page.locator(".nb-examples a").nth(1).press("Enter");
     await expect(page).toHaveURL(/[?&]step=2/);
+    await expect(bench).toBeVisible({ timeout: 15_000 });
+    const example = await fingerprint();
     await page.reload();
-    await expect(page.getByText(/^Step 2 of/)).toBeVisible();
+    await expect(bench).toBeVisible({ timeout: 15_000 });
+    expect(await fingerprint()).toEqual(example);
+    await page.locator(".nb-question button").press("Enter");
+    await expect(page).not.toHaveURL(/[?&]step=/);
+    expect(await fingerprint()).toEqual(original);
+    await page.locator(".nb-working summary").press("Enter");
+    await expect(page.locator(".nb-working > div")).toBeVisible();
+    await page.getByText("Equations & assumptions", { exact: true }).press("Enter");
+    await expect(page.locator(".nb-reference .katex").first()).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test(`${path}?embed=1 hides the site chrome`, async ({ page }) => {

@@ -132,3 +132,21 @@ export const presets = {
 
 export type PresetId = keyof typeof presets;
 export const presetIds = Object.keys(presets) as PresetId[];
+export const experimentMatrices: readonly Mat2[] = [
+  [2, 0, 0, -1], [2, 0, 0, 0], SHEAR, [0, -1, 1, 0], [3, 0, 0, 3],
+];
+
+export function probeDirection(degrees: number): Vec2 {
+  if (degrees === 0) return [1, 0];
+  if (degrees === 90) return [0, 1];
+  if (degrees === 180) return [-1, 0];
+  return direction(degrees * DEG);
+}
+
+export function probeImage(matrix: Mat2, v: Vec2) {
+  const image = apply(matrix, v);
+  const along = v[0] * image[0] + v[1] * image[1];
+  const across = v[0] * image[1] - v[1] * image[0];
+  const parallel: Vec2 = [along * v[0], along * v[1]];
+  return { image, along, across, parallel };
+}

@@ -4,6 +4,8 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
+**Engineering review.** The four notebook experiments below were checked in Chromium at 390 × 844 and 1366 × 768. The 20 example links opened at distinct states, including direct embeds. Browser checks exercised keyboard ranges, reset and extreme states including the CDF jump, Cauchy overflow, zero model mass and near-invisible density threads. Entry screenshots and selected comparison and extreme states are stored locally in `_temp/geometry-browser/`. Physical touch devices, assistive technology and independent learner sessions remain pending.
+
 ## `distributions-and-sampling`
 
 **Distributions and sampling**
@@ -23,6 +25,10 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 **Small screens and input.** Place “Slide this probability band” by the active control. Keep the mapped interval under the band with shared x ticks. Stack the two aligned x axes. A percentile input moves the thread. Announce u, x and interval mass.
 
 **Verification and fresh case.** Check mass sums to one and a CDF plateau skips its gap. With F(x) = x², ask where the upper half of draws go. They land above √0.5, despite that interval occupying less than half the width.
+
+**Implementation sketch.** Compared a histogram-only sample view with a CDF thread and density stacked on the same x ticks. Keep the gap blank in both density and batch bins. The connecting horizontal plateau is useful, but a foot animated through the gap would imply forbidden draws. Keep a hollow previous foot through the next comparison.
+
+**Model and implementation review.** The generalised inverse maps u = 0.5 to x = 1 and u = 0.501 to x = 2.002 on the two-interval law. A fresh band [0.4,0.65] maps to [0.8,2.3] and still has mass 0.25. Seeded bins include no samples from the gap. The underlying laws have zero density beyond their support. Independent learner evidence is pending.
 
 ## `bayes-rule`
 
@@ -112,6 +118,10 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **Verification and fresh case.** At n = 16 the theoretical standard deviation is 0.25. Check seeded summaries against direct sums. Ask what happens if the same 1,024 draws are regrouped as 16 rows of 64. The grand mean is unchanged, theoretical row-mean SD halves and the histogram has fewer observations.
 
+**Implementation sketch.** Compared a running-average plot with linked rows and a histogram on a separate axis. The histogram is about repetitions. Keep the selected sequence and its one mean visible at both widths. Preserve fixed bin units and a theoretical spread ruler when comparing row counts.
+
+**Model and implementation review.** A direct prefix sum recovers the seeded row mean. Regrouping the same 1,024 draws as 64×16 and 16×64 preserves the grand mean. The theoretical one-SD bracket halves as n increases from 16 to 64. Overflow counts remain in the denominator. The standardised plot can be compared with the normal limit, and the Cauchy comparison removes population spread and standardisation. Independent learner evidence is pending.
+
 ## `entropy-cross-entropy-kl`
 
 **Entropy, cross-entropy and KL** · Related maths · [Distributions and sampling](probability.md#distributions-and-sampling)
@@ -132,6 +142,10 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **Verification and fresh case.** With p = (½,½), q = (¾,¼), expect 1 bit entropy and about 1.208 bits cross-entropy. Reverse the arguments and ask why the cost changes. The weighting distribution changes too.
 
+**Implementation sketch.** Compared two probability bars with probability-weighted cost areas. The area preserves the frequency of payment. Thin changes can disappear at phone scale, so keep a named per-symbol term and distinguish saved from gained areas by opposing hatch directions.
+
+**Model and implementation review.** The two-class cost is 1.208 bits after rounding and the saving and gain sum to KL. Moving the left divider from 100/300 to 125/300 in the three-class comparison reduces A’s cost, increases B’s, and leaves C’s unchanged. The optional area overlay reshapes the signed totals to a common height. Positive data mass at zero model probability is shown as an open continuation and reported as infinite. Independent learner evidence is pending.
+
 ## `maximum-likelihood`
 
 **Maximum likelihood** · Related maths · [Bayes' rule](probability.md#bayes-rule), [Entropy, cross-entropy and KL](probability.md#entropy-cross-entropy-kl)
@@ -151,3 +165,7 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 **Small screens and input.** Place “Widen the curve” by the active control. Keep the selected observation’s signed change beside the total change. Use two labelled sliders above the contribution list. Replace the optional parameter surface with a slice through the current μ or σ.
 
 **Verification and fresh case.** Expect μ = 0 and σ² = 2/3 initially. Check that moving either parameter away reduces the optimum value. Ask what happens after duplicating every observation. The optimum is unchanged and the log likelihood doubles.
+
+**Implementation sketch.** Compared the density curve alone with paired log-density contributions. Keep the observation identities visible on both. A distant observation can have an invisible density thread at either width, so the same observation keeps a full signed log-change slot below. Evaluate both pinned and live curves on the same observation list after adding or deleting a point.
+
+**Model and implementation review.** With the same three observations a width of two loses likelihood to the unit-width reference. Adding the same distant observation to both models reverses the comparison. Duplicating every point doubles log likelihood and leaves the optimum unchanged. A numeric table preserves each aligned contribution, including density threads too small to see. Independent learner evidence is pending.

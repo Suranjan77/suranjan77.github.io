@@ -1,46 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { getLesson } from "./index";
+import { train } from "@/viz/llms/tokenisation-bpe/experiment";
 
-const lesson = getLesson("tokenisation-bpe")!;
-const rewritten = [
-  lesson.interaction,
-  ...lesson.steps!.flatMap((s) => [s.title, s.prompt, s.observe]),
-];
-const everyString = JSON.stringify(rewritten);
+const lesson = getLesson("tokenisation-bpe");
 
-describe("tokenisation-bpe lesson text", () => {
-  it("uses plain reader-facing words with no forbidden vocabulary", () => {
-    expect(everyString).not.toMatch(
-      /plate|engrav|ink|wash|roundel|station|ruler|mark|burnish|observation|webgl|slider|crystal|cyan|amber/i,
-    );
-  });
-
-  it("names the galley, furnace, ligature, ledger, crank, pegs and count bar", () => {
-    const lower = everyString.toLowerCase();
-    for (const word of ["galley", "furnace", "ligature", "ledger", "crank", "peg", "count bar", "sort"]) {
-      expect(lower).toContain(word);
+describe("tokenisation-bpe curriculum", () => {
+  it("retains four entry links and gives each an action and a checkable claim", () => {
+    expect(lesson.steps?.map(s=>s.title)).toEqual(["Start from characters","Merge a repeated pair","Reuse the rules","Inspect digits"]);
+    for (const step of lesson.steps ?? []) {
+      expect(step.prompt.length).toBeGreaterThan(10);
+      expect(step.observe.length).toBeGreaterThan(10);
+      expect(step.claim?.length).toBeGreaterThan(10);
     }
   });
-
-  it("preserves the opening step titles and pins four steps", () => {
-    expect(lesson.steps!.map((s) => s.title)).toEqual([
-      "Start from characters",
-      "Fuse frequent pairs",
-      "Subwords generalise",
-      "Why numbers fracture",
-    ]);
-    expect(lesson.steps![0].prompt).toBe(
-      "Press the return lever or flip a sample peg with merges at 0 to inspect the galley letter by letter.",
-    );
-    expect(lesson.steps![1].prompt).toBe(
-      "Pull the merge crank upward through the merges and watch the galley and the ledger.",
-    );
-  });
-
-  it("preserves the opening question and mathematical assumption", () => {
+  it("distinguishes fitting from applying ranked rules", () => {
     expect(lesson.question).toBe("What does a language model actually read?");
-    expect(lesson.assumptions).toEqual([
-      "Whitespace acts as a word boundary so merges stay within words.",
-    ]);
+    expect(lesson.interaction).toMatch(/merge the most frequent.*learned rules/);
+    expect(lesson.assumptions?.join(" ")).toMatch(/Unicode code point.*Spaces participate.*left to right/);
+    expect(lesson.steps?.[2].claim).toMatch(/do not retrain/);
+  });
+  it("matches the worked opening and overlapping example", () => {
+    expect(train("low low lower",1).rules[0].seams).toHaveLength(3);
+    expect(train("aaaa",1).rules[0].consumed).toEqual([1,3]);
+    expect(lesson.steps?.[1].observe).toMatch(/first and third/);
   });
 });

@@ -126,3 +126,55 @@ export function firstRingHit(
   }
   return null;
 }
+
+export type GridObjective = { width: number; costs: readonly number[]; start: number };
+export const probeCases: readonly GridObjective[] = [
+  { width: 4, costs: [0, 4, 2, 3], start: 2 },
+  { width: 5, costs: [0, 5, 4, 2, 3], start: 3 },
+  { width: 4, costs: [1, 4, 3, 4, 2, 5, 2, 3, 0, 4, 3, 5], start: 6 },
+];
+export type ProbeAction = { type: "probe" | "restart"; cell: number } | { type: "move" };
+export const probeBudget = 12;
+
+/** Legal offsets follow stable row-major order, with no wrap across grid edges. */
+export function legalProbes(grid: GridObjective, cell: number, reach: number) {
+  const row = Math.floor(cell / grid.width);
+  const col = cell % grid.width;
+  return grid.costs.flatMap((_, target) => {
+    const dr = Math.abs(row - Math.floor(target / grid.width));
+    const dc = Math.abs(col - target % grid.width);
+    return (dr === 0 || dc === 0) && dr + dc > 0 && dr + dc <= reach ? [target] : [];
+  });
+}
+
+export function replayProbes(grid: GridObjective, actions: readonly ProbeAction[], reach: number) {
+  let current = grid.start;
+  const evaluated = new Set([current]);
+  const moves = [{ cell: current, restarted: false }];
+  const measured = (cell: number) => evaluated.has(cell);
+  function inspect() {
+    const legal = legalProbes(grid, current, reach);
+    const unexplored = legal.filter(cell => !measured(cell));
+    const best = legal.filter(cell => measured(cell) && grid.costs[cell] < grid.costs[current])
+      .reduce<number | null>((winner, cell) => winner === null || grid.costs[cell] < grid.costs[winner] ? cell : winner, null);
+    return { legal, unexplored, best, stopped: unexplored.length === 0 && best === null };
+  }
+  for (const action of actions) {
+    const local = inspect();
+    if (action.type === "move") {
+      if (local.unexplored.length === 0 && local.best !== null) {
+        current = local.best;
+        moves.push({ cell: current, restarted: false });
+      }
+    } else if (grid.costs[action.cell] !== undefined && (action.type === "restart" || local.legal.includes(action.cell))) {
+      if (!measured(action.cell) && evaluated.size >= probeBudget) continue;
+      evaluated.add(action.cell);
+      if (action.type === "restart" && current !== action.cell) {
+        current = action.cell;
+        moves.push({ cell: current, restarted: true });
+      }
+    }
+  }
+  const bestMeasured = [...evaluated].reduce((a, b) => grid.costs[a] <= grid.costs[b] ? a : b);
+  return { ...inspect(), current, evaluated: [...evaluated], moves, bestMeasured };
+}

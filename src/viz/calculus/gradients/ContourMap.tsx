@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import {
   buildContours,
   clampPin,
@@ -47,7 +47,18 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragMode = useRef<"pin" | "cut" | null>(null);
 
-  const { background, active } = buildContours(inputs.surface, ev.height);
+  const backgroundPaths = useMemo(
+    () =>
+      buildContours(inputs.surface, 0).background.map((curve) => ({
+        level: curve.level,
+        d: polylinePath(curve.points),
+      })),
+    [inputs.surface],
+  );
+  const activePaths = useMemo(
+    () => buildContours(inputs.surface, ev.height).active.map((curve) => polylinePath(curve.points)),
+    [inputs.surface, ev.height],
+  );
 
   const px = toSvgX(inputs.x);
   const py = toSvgY(inputs.y);
@@ -163,10 +174,10 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
         {/* Clipped contours and geometric constructions */}
         <g clipPath="url(#grad-map-clip)">
           {/* Background contours */}
-          {background.map((curve, idx) => (
+          {backgroundPaths.map((curve, idx) => (
             <path
               key={`bg-${idx}`}
-              d={polylinePath(curve.points)}
+              d={curve.d}
               fill="none"
               stroke={curve.level === 0 ? "#9c8d7d" : "#cbbca9"}
               strokeWidth={curve.level === 0 ? 1.25 : 1}
@@ -175,10 +186,10 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
           ))}
 
           {/* Active contour through the pin */}
-          {active.map((curve, idx) => (
+          {activePaths.map((d, idx) => (
             <path
               key={`act-${idx}`}
-              d={polylinePath(curve.points)}
+              d={d}
               fill="none"
               stroke="#6a5b4d"
               strokeWidth="1.6"

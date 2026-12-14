@@ -93,7 +93,7 @@ export function drawBurin(ctx, tip, dir, { s = 1, lift = 0, skew = 0.22 } = {}) 
   const knob = new Path2D(); knob.moveTo(-150 * s, -26 * s); knob.bezierCurveTo(-110 * s, -30 * s, -80 * s, -118 * s, 10 * s, -120 * s); knob.bezierCurveTo(110 * s, -120 * s, 150 * s, -60 * s, 150 * s, 0); knob.bezierCurveTo(150 * s, 60 * s, 110 * s, 120 * s, 10 * s, 120 * s); knob.bezierCurveTo(-80 * s, 118 * s, -110 * s, 30 * s, -150 * s, 26 * s); knob.closePath();
   ctx.fillStyle = hg; ctx.fill(knob);
   ctx.save(); ctx.clip(knob); ctx.strokeStyle = 'rgba(40,18,6,0.35)'; ctx.lineWidth = 1.4 * s;                               // wood grain
-  for (let k = -9; k <= 9; k++) { ctx.beginPath(); for (let i = 0; i <= 40; i++) { const x = -190 * s + i * 9.5 * s, y = k * 17 * s + Math.sin(i * 0.3 + k) * 5 * s + (noise1(i * 0.2 + k * 3, 4) - 0.5) * 8 * s; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+  for (let k = -9; k <= 9; k++) { ctx.beginPath(); for (let i = 0; i <= 40; i++) { const x = -190 * s + i * 9.5 * s, y = k * 17 * s + Math.sin(i * 0.3 + k) * 5 * s + (noise1(i * 0.2 + k * 3, 4) - 0.5) * 8 * s; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
   ctx.fillStyle = 'rgba(40,18,6,0.4)'; ctx.fillRect(-175 * s, 80 * s, 350 * s, 80 * s);                                   // the flat cut
   ctx.restore();
   ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(255,220,180,0.35)'; ctx.filter = `blur(${10 * s}px)`; ctx.beginPath(); ctx.ellipse(-60 * s, -65 * s, 70 * s, 32 * s, -0.4, 0, Math.PI * 2); ctx.fill();   // varnish highlight

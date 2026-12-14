@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CopyButton from "@/components/cosmos/CopyButton";
+import { cancelPendingUrl, replaceUrl, useHydrated } from "@/viz/kit/urlStore";
 import { Diagram, fmt } from "./Diagram";
 import { examples, projection, readExperiment, writeExperiment, type Experiment } from "./experiment";
 import { polar, queryAtAngle, rankByDot, rankBySimilarity } from "./model";
@@ -75,36 +76,59 @@ function Comparison({state,change}: {state:Experiment;change:Change}) {
 }
 
 export default function Explorer() {
-  const [state,setState] = useState(()=>readExperiment(window.location.search));
-  const [pinned,setPinned] = useState<Experiment|null>(() => {
-    const saved = new URLSearchParams(window.location.search).get("compare");
-    return saved ? readExperiment(saved) : null;
-  });
-  const other = useRef(examples[state.mode === "search" ? 0 : 5]);
+  const hydrated = useHydrated();
+  const [local, setLocal] = useState<{ state: Experiment; pinned: Experiment | null } | null>(null);
+  const initial = useMemo(() => {
+    const searchStr = hydrated ? window.location.search : "";
+    const saved = new URLSearchParams(searchStr).get("compare");
+    return {
+      state: readExperiment(searchStr),
+      pinned: saved ? readExperiment(saved) : null,
+    };
+  }, [hydrated]);
+  const { state, pinned } = local ?? initial;
+  const latest = useRef<{ state: Experiment; pinned: Experiment | null } | null>(null);
+  const other = useRef<Experiment | null>(null);
+
+  useEffect(() => {
+    const restore = () => {
+      cancelPendingUrl();
+      const saved = new URLSearchParams(window.location.search).get("compare");
+      const next = {
+        state: readExperiment(window.location.search),
+        pinned: saved ? readExperiment(saved) : null,
+      };
+      latest.current = next;
+      setLocal(next);
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+
   const search = state.mode==="search";
   const pair = projection(state);
-  const embed = new URL(window.location.href);
-  embed.search = writeExperiment(state, "?embed=1");
-  if (pinned) embed.searchParams.set("compare", writeExperiment(pinned,""));
-  embed.hash = "";
-  function change(patch: Partial<Experiment>, reference = pinned) {
-    const next = {...state,...patch};
-    if (reference === pinned && next.mode === state.mode && next.angle === state.angle && next.length === state.length && next.base === state.base) return;
-    setState(next);
-    setPinned(reference);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("step");
-    url.search = writeExperiment(next,url.search);
-    if (reference) url.searchParams.set("compare",writeExperiment(reference,""));
-    else url.searchParams.delete("compare");
-    window.history.replaceState(window.history.state,"",url);
+  function change(patch: Partial<Experiment>, reference?: Experiment | null) {
+    const current = latest.current ?? { state, pinned };
+    const ref = reference === undefined ? current.pinned : reference;
+    const cur = current.state;
+    const next = {...cur,...patch};
+    if (ref === current.pinned && next.mode === cur.mode && next.angle === cur.angle && next.length === cur.length && next.base === cur.base) return;
+    latest.current = { state: next, pinned: ref };
+    setLocal(latest.current);
+    replaceUrl((url) => {
+      url.searchParams.delete("step");
+      url.search = writeExperiment(next, url.search);
+      if (ref) url.searchParams.set("compare", writeExperiment(ref, ""));
+      else url.searchParams.delete("compare");
+    });
   }
   function switchView() {
-    const next = other.current;
-    other.current = state;
+    const cur = (latest.current ?? { state, pinned }).state;
+    const next = other.current ?? examples[cur.mode === "search" ? 0 : 5];
+    other.current = cur;
     change(next);
   }
-  return <div data-scene-ready="true">
+  return <div data-scene-ready={hydrated ? "true" : undefined}>
     <div className="vector-toolbar">
       <div role="group" aria-label="View">
         <button aria-pressed={!search} onClick={()=>{if(search) switchView();}}>Projection</button>
@@ -160,7 +184,16 @@ export default function Explorer() {
       <summary>Embed this view</summary>
       <div className="vector-columns">
         <p>Include the current settings and any pinned comparison in a page of your own.</p>
-        <CopyButton label="Copy embed code" text={`<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Vectors and the dot product" width="100%" height="780" style="border:0" loading="lazy"></iframe>`} />
+        <CopyButton
+          label="Copy embed code"
+          getText={() => {
+            const embed = new URL(window.location.href);
+            embed.search = writeExperiment(state, "?embed=1");
+            if (pinned) embed.searchParams.set("compare", writeExperiment(pinned, ""));
+            embed.hash = "";
+            return `<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Vectors and the dot product" width="100%" height="780" style="border:0" loading="lazy"></iframe>`;
+          }}
+        />
       </div>
     </details>
   </div>;

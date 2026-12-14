@@ -8,7 +8,6 @@ import Itinerary from "@/features/atlas/Itinerary";
 import PartCard from "@/features/atlas/PartCard";
 import PlateCard from "@/features/atlas/PlateCard";
 import { siteConfig } from "@/lib/site";
-import { isPlateLesson } from "@/viz/plate-lessons";
 
 export const metadata: Metadata = {
   title: { absolute: siteConfig.title },
@@ -18,10 +17,9 @@ export const metadata: Metadata = {
 export default function HomePage() {
   const live = liveLessons();
   const firstPlate = [...live].sort((a, b) => plateNumber(a.slug) - plateNumber(b.slug))[0];
-  // Lessons in the new style first.
   const featured = [...featuredLessons()]
     .filter((l) => l.status === "live")
-    .sort((a, b) => Number(isPlateLesson(b.slug)) - Number(isPlateLesson(a.slug)) || plateNumber(a.slug) - plateNumber(b.slug))
+    .sort((a, b) => plateNumber(a.slug) - plateNumber(b.slug))
     .slice(0, 6);
 
   return (
@@ -40,8 +38,7 @@ export default function HomePage() {
 
       <div className="bk-narrow" style={{ textAlign: "center", marginTop: "2.25rem" }}>
         <p className="bk-lead">
-          Probability, linear algebra and calculus, and the models built from them: classical machine learning, deep networks, diffusion and
-          large language models. Each lesson is a visualisation you can drag, adjust and step through, so you can see why the maths works rather than just read that it does.
+          Move a vector, inspect a split in a decision tree or change how a language model samples its next token. Each example opens with controls, a worked calculation and a way back to the original.
         </p>
         <div className="flex flex-wrap justify-center gap-5" style={{ marginTop: "1.75rem" }}>
           <Link href="/atlas" className="bk-btn">
@@ -49,7 +46,7 @@ export default function HomePage() {
           </Link>
           {firstPlate ? (
             <Link href={lessonPath(firstPlate)} className="bk-btn">
-              Start with {firstPlate.title}
+              Try {firstPlate.title}
             </Link>
           ) : null}
         </div>
@@ -98,15 +95,12 @@ export default function HomePage() {
           <h2 id="routes-title" className="bk-h2">
             Learning paths
           </h2>
-          <p className="bk-sub bk-quiet">Everything a goal depends on, in an order where nothing comes before what it needs.</p>
+          <p className="bk-sub bk-quiet">Two optional routes through related ideas. Start wherever you like.</p>
         </header>
         <div className="grid gap-14 lg:grid-cols-2 lg:gap-20">
           <Itinerary target="sampling-and-decoding" title="To the language models" blurb="From vectors and chance to a model that writes." />
           <Itinerary target="guidance" title="To diffusion" blurb="From Gaussian noise to a picture guided by a prompt." />
         </div>
-        <p className="bk-quiet italic" style={{ textAlign: "center", marginTop: "1.75rem", fontSize: "1.02rem" }}>
-          Lessons in italic are older versions that are being updated.
-        </p>
       </section>
     </div>
   );

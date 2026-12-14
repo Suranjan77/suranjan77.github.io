@@ -1,6 +1,6 @@
 # Development plan
 
-**All five pilots are implemented. The other 41 topics have revised design briefs.** Independent learner evidence is pending.
+**All 46 topics now have standalone SVG prototypes.** Independent learner evidence is pending.
 
 [Jump to the topic index](#lesson-inventory) · [Review protocol](#review-protocol) · [Pilot sequence](#five-reference-experiences)
 
@@ -78,7 +78,7 @@ The order below is for design review. Each experiment tests a different need.
 4. [SVD](lessons/linear-algebra.md#svd-low-rank) — connect reconstruction quality with a storage constraint.
 5. [Self-attention](lessons/language-models.md#self-attention) — trace an abstract operation from toy arrays to a weighted output.
 
-**Current work.** The five independent prototypes are available for owner and learner review. Stay in phase 3 until the [learning review](#learning-review) has evidence. All 41 additional briefs have a topic-specific design decision drawn from a pilot. Those proposals have not been validated with learners. Keep production paused until requested.
+**Current work.** All 46 standalone SVG prototypes are available for owner and learner review, applying the five reference pilots and topic-specific design decisions across every track. Independent learner evidence remains pending under the [learning review](#learning-review).
 
 ### What the pilots changed
 
@@ -152,53 +152,53 @@ Update the inventory row and link the supporting note in the relevant track sect
 
 ## Lesson inventory
 
-Select any topic to open its design. Renderer and step counts describe existing routes. Brief means a proposed redesign is documented. The five standalone experiments retain atlas registration and bypass the earlier framed host. **Plate** means listed in `src/viz/plate-lessons.ts`. **Field** means outside that set in the earlier pipeline. P1–P5 name the five pilots. All other lessons await prioritisation. A review state is independent of whether a route is live.
+Select any topic to open its design. Renderer and example counts describe the live standalone SVG routes. Historical framed plate scenes remain listed in `src/viz/plate-lessons.ts` for their model and rendering tests. P1–P5 name the five reference pilots; the remaining 41 topics now ship standalone notebook SVG prototypes built from those pilot findings. Independent learner evidence is pending for every topic.
 
 | # | Track | Lesson | Renderer | Current steps | Priority | Review |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | probability | [`distributions-and-sampling`](lessons/probability.md#distributions-and-sampling) | Plate | 6 | Later | Brief |
+| 1 | probability | [`distributions-and-sampling`](lessons/probability.md#distributions-and-sampling) | Standalone SVG | 6 examples | Batch | Prototype |
 | 2 | probability | [`bayes-rule`](lessons/probability.md#bayes-rule) | Standalone SVG | 6 legacy entry links | P2 | [Prototype](lessons/probability.md#pilot-bayes) |
-| 3 | probability | [`lln-and-clt`](lessons/probability.md#lln-and-clt) | Plate | 6 | Later | Brief |
-| 4 | probability | [`entropy-cross-entropy-kl`](lessons/probability.md#entropy-cross-entropy-kl) | Plate | 4 | Later | Brief |
-| 5 | probability | [`maximum-likelihood`](lessons/probability.md#maximum-likelihood) | Plate | 4 | Later | Brief |
+| 3 | probability | [`lln-and-clt`](lessons/probability.md#lln-and-clt) | Standalone SVG | 6 examples | Batch | Prototype |
+| 4 | probability | [`entropy-cross-entropy-kl`](lessons/probability.md#entropy-cross-entropy-kl) | Standalone SVG | 4 examples | Batch | Prototype |
+| 5 | probability | [`maximum-likelihood`](lessons/probability.md#maximum-likelihood) | Standalone SVG | 4 examples | Batch | Prototype |
 | 6 | linear-algebra | [`vectors-and-dot-product`](lessons/linear-algebra.md#vectors-and-dot-product) | Standalone SVG | 6 examples | P1 | [Prototype](lessons/linear-algebra.md#pilot-vectors) |
-| 7 | linear-algebra | [`norms-and-projections`](lessons/linear-algebra.md#norms-and-projections) | Plate | 6 | Later | Brief |
-| 8 | linear-algebra | [`matrices-as-transformations`](lessons/linear-algebra.md#matrices-as-transformations) | Plate | 6 | Later | Brief |
-| 9 | linear-algebra | [`eigenvectors`](lessons/linear-algebra.md#eigenvectors) | Plate | 6 | Later | Brief |
+| 7 | linear-algebra | [`norms-and-projections`](lessons/linear-algebra.md#norms-and-projections) | Standalone SVG | 6 examples | Batch | Prototype |
+| 8 | linear-algebra | [`matrices-as-transformations`](lessons/linear-algebra.md#matrices-as-transformations) | Standalone SVG | 6 examples | Batch | Prototype |
+| 9 | linear-algebra | [`eigenvectors`](lessons/linear-algebra.md#eigenvectors) | Standalone SVG | 6 examples | Batch | Prototype |
 | 10 | linear-algebra | [`svd-low-rank`](lessons/linear-algebra.md#svd-low-rank) | Standalone SVG | 6 legacy entry links | P4 | [Prototype](lessons/linear-algebra.md#pilot-svd) |
-| 11 | calculus | [`derivatives`](lessons/calculus.md#derivatives) | Plate | 5 | Later | Brief |
+| 11 | calculus | [`derivatives`](lessons/calculus.md#derivatives) | Standalone SVG | 5 examples | Batch | Prototype |
 | 12 | calculus | [`gradients`](lessons/calculus.md#gradients) | Standalone SVG | 5 legacy entry links | P3 | [Prototype](lessons/calculus.md#pilot-gradients) |
-| 13 | calculus | [`chain-rule-computational-graphs`](lessons/calculus.md#chain-rule-computational-graphs) | Field | 5 | Later | Brief |
-| 14 | calculus | [`jacobians`](lessons/calculus.md#jacobians) | Field | 5 | Later | Brief |
-| 15 | calculus | [`taylor-and-curvature`](lessons/calculus.md#taylor-and-curvature) | Field | 5 | Later | Brief |
-| 16 | calculus | [`gradient-descent-optimisers`](lessons/calculus.md#gradient-descent-optimisers) | Field | 5 | Later | Brief |
-| 17 | classical-ml | [`regression`](lessons/classical-ml.md#regression) | Plate | 5 | Later | Brief |
-| 18 | classical-ml | [`bias-variance-overfitting`](lessons/classical-ml.md#bias-variance-overfitting) | Field | 5 | Later | Brief |
-| 19 | classical-ml | [`k-nearest-neighbours`](lessons/classical-ml.md#k-nearest-neighbours) | Field | 5 | Later | Brief |
-| 20 | classical-ml | [`support-vector-machines`](lessons/classical-ml.md#support-vector-machines) | Field | 5 | Later | Brief |
-| 21 | classical-ml | [`decision-trees`](lessons/classical-ml.md#decision-trees) | Field | 3 | Later | Brief |
-| 22 | classical-ml | [`random-forests`](lessons/classical-ml.md#random-forests) | Field | 2 | Later | Brief |
-| 23 | deep-learning | [`universal-approximation`](lessons/deep-learning.md#universal-approximation) | Plate | 5 | Later | Brief |
-| 24 | deep-learning | [`backpropagation`](lessons/deep-learning.md#backpropagation) | Field | 5 | Later | Brief |
-| 25 | deep-learning | [`convolutions`](lessons/deep-learning.md#convolutions) | Field | 5 | Later | Brief |
-| 26 | deep-learning | [`rnn-lstm`](lessons/deep-learning.md#rnn-lstm) | Field | 5 | Later | Brief |
-| 27 | deep-learning | [`residuals-and-normalisation`](lessons/deep-learning.md#residuals-and-normalisation) | Field | 5 | Later | Brief |
-| 28 | deep-learning | [`autoencoders-vae`](lessons/deep-learning.md#autoencoders-vae) | Field | 5 | Later | Brief |
-| 29 | deep-learning | [`gans`](lessons/deep-learning.md#gans) | Field | 2 | Later | Brief |
-| 30 | diffusion | [`forward-noising`](lessons/diffusion.md#forward-noising) | Plate | 5 | Later | Brief |
-| 31 | diffusion | [`score-and-denoising`](lessons/diffusion.md#score-and-denoising) | Field | 5 | Later | Brief |
-| 32 | diffusion | [`reverse-sampling`](lessons/diffusion.md#reverse-sampling) | Plate | 6 | Later | Brief |
-| 33 | diffusion | [`guidance`](lessons/diffusion.md#guidance) | Field | 5 | Later | Brief |
-| 34 | diffusion | [`training-objective`](lessons/diffusion.md#training-objective) | Field | 2 | Later | Brief |
-| 35 | llms | [`tokenisation-bpe`](lessons/language-models.md#tokenisation-bpe) | Plate | 4 | Later | Brief |
-| 36 | llms | [`embeddings`](lessons/language-models.md#embeddings) | Field | 2 | Later | Brief |
+| 13 | calculus | [`chain-rule-computational-graphs`](lessons/calculus.md#chain-rule-computational-graphs) | Standalone SVG | 5 examples | Batch | Prototype |
+| 14 | calculus | [`jacobians`](lessons/calculus.md#jacobians) | Standalone SVG | 5 examples | Batch | Prototype |
+| 15 | calculus | [`taylor-and-curvature`](lessons/calculus.md#taylor-and-curvature) | Standalone SVG | 5 examples | Batch | Prototype |
+| 16 | calculus | [`gradient-descent-optimisers`](lessons/calculus.md#gradient-descent-optimisers) | Standalone SVG | 5 examples | Batch | Prototype |
+| 17 | classical-ml | [`regression`](lessons/classical-ml.md#regression) | Standalone SVG | 5 examples | Batch | Prototype |
+| 18 | classical-ml | [`bias-variance-overfitting`](lessons/classical-ml.md#bias-variance-overfitting) | Standalone SVG | 5 examples | Batch | Prototype |
+| 19 | classical-ml | [`k-nearest-neighbours`](lessons/classical-ml.md#k-nearest-neighbours) | Standalone SVG | 5 examples | Batch | Prototype |
+| 20 | classical-ml | [`support-vector-machines`](lessons/classical-ml.md#support-vector-machines) | Standalone SVG | 5 examples | Batch | Prototype |
+| 21 | classical-ml | [`decision-trees`](lessons/classical-ml.md#decision-trees) | Standalone SVG | 3 examples | Batch | Prototype |
+| 22 | classical-ml | [`random-forests`](lessons/classical-ml.md#random-forests) | Standalone SVG | 2 examples | Batch | Prototype |
+| 23 | deep-learning | [`universal-approximation`](lessons/deep-learning.md#universal-approximation) | Standalone SVG | 5 examples | Batch | Prototype |
+| 24 | deep-learning | [`backpropagation`](lessons/deep-learning.md#backpropagation) | Standalone SVG | 5 examples | Batch | Prototype |
+| 25 | deep-learning | [`convolutions`](lessons/deep-learning.md#convolutions) | Standalone SVG | 5 examples | Batch | Prototype |
+| 26 | deep-learning | [`rnn-lstm`](lessons/deep-learning.md#rnn-lstm) | Standalone SVG | 5 examples | Batch | Prototype |
+| 27 | deep-learning | [`residuals-and-normalisation`](lessons/deep-learning.md#residuals-and-normalisation) | Standalone SVG | 5 examples | Batch | Prototype |
+| 28 | deep-learning | [`autoencoders-vae`](lessons/deep-learning.md#autoencoders-vae) | Standalone SVG | 5 examples | Batch | Prototype |
+| 29 | deep-learning | [`gans`](lessons/deep-learning.md#gans) | Standalone SVG | 2 examples | Batch | Prototype |
+| 30 | diffusion | [`forward-noising`](lessons/diffusion.md#forward-noising) | Standalone SVG | 5 examples | Batch | Prototype |
+| 31 | diffusion | [`score-and-denoising`](lessons/diffusion.md#score-and-denoising) | Standalone SVG | 5 examples | Batch | Prototype |
+| 32 | diffusion | [`reverse-sampling`](lessons/diffusion.md#reverse-sampling) | Standalone SVG | 6 examples | Batch | Prototype |
+| 33 | diffusion | [`guidance`](lessons/diffusion.md#guidance) | Standalone SVG | 5 examples | Batch | Prototype |
+| 34 | diffusion | [`training-objective`](lessons/diffusion.md#training-objective) | Standalone SVG | 2 examples | Batch | Prototype |
+| 35 | llms | [`tokenisation-bpe`](lessons/language-models.md#tokenisation-bpe) | Standalone SVG | 4 examples | Batch | Prototype |
+| 36 | llms | [`embeddings`](lessons/language-models.md#embeddings) | Standalone SVG | 2 examples | Batch | Prototype |
 | 37 | llms | [`self-attention`](lessons/language-models.md#self-attention) | Standalone SVG | 2 legacy entry links | P5 | [Prototype](lessons/language-models.md#pilot-attention) |
-| 38 | llms | [`multi-head-positional`](lessons/language-models.md#multi-head-positional) | Field | 2 | Later | Brief |
-| 39 | llms | [`transformer-block`](lessons/language-models.md#transformer-block) | Field | 2 | Later | Brief |
-| 40 | llms | [`next-token-training`](lessons/language-models.md#next-token-training) | Field | 2 | Later | Brief |
-| 41 | llms | [`sampling-and-decoding`](lessons/language-models.md#sampling-and-decoding) | Field | 2 | Later | Brief |
-| 42 | llms | [`rlhf`](lessons/language-models.md#rlhf) | Field | 2 | Later | Brief |
-| 43 | optimisation | [`landscapes-and-local-search`](lessons/optimisation.md#landscapes-and-local-search) | Plate | 4 | Later | Brief |
-| 44 | optimisation | [`genetic-algorithm`](lessons/optimisation.md#genetic-algorithm) | Plate | 4 | Later | Brief |
-| 45 | optimisation | [`particle-swarm`](lessons/optimisation.md#particle-swarm) | Plate | 4 | Later | Brief |
-| 46 | optimisation | [`simulated-annealing`](lessons/optimisation.md#simulated-annealing) | Plate | 4 | Later | Brief |
+| 38 | llms | [`multi-head-positional`](lessons/language-models.md#multi-head-positional) | Standalone SVG | 2 examples | Batch | Prototype |
+| 39 | llms | [`transformer-block`](lessons/language-models.md#transformer-block) | Standalone SVG | 2 examples | Batch | Prototype |
+| 40 | llms | [`next-token-training`](lessons/language-models.md#next-token-training) | Standalone SVG | 2 examples | Batch | Prototype |
+| 41 | llms | [`sampling-and-decoding`](lessons/language-models.md#sampling-and-decoding) | Standalone SVG | 2 examples | Batch | Prototype |
+| 42 | llms | [`rlhf`](lessons/language-models.md#rlhf) | Standalone SVG | 2 examples | Batch | Prototype |
+| 43 | optimisation | [`landscapes-and-local-search`](lessons/optimisation.md#landscapes-and-local-search) | Standalone SVG | 4 examples | Batch | Prototype |
+| 44 | optimisation | [`genetic-algorithm`](lessons/optimisation.md#genetic-algorithm) | Standalone SVG | 4 examples | Batch | Prototype |
+| 45 | optimisation | [`particle-swarm`](lessons/optimisation.md#particle-swarm) | Standalone SVG | 4 examples | Batch | Prototype |
+| 46 | optimisation | [`simulated-annealing`](lessons/optimisation.md#simulated-annealing) | Standalone SVG | 4 examples | Batch | Prototype |

@@ -4,6 +4,8 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
+**Engineering review.** The five notebook experiments below were checked in Chromium at 390 × 844 and 1366 × 768. The 25 example links opened at distinct states, including direct embeds. The common-run secants, signed branch sum, matched stamp, proposed endpoint and memory fork were reviewed at both widths. Browser checks exercised keyboard ranges, reset and the recorded extreme states. Entry screenshots and selected comparison and extreme states are stored locally in `_temp/geometry-browser/`. Physical touch devices, assistive technology and independent learner sessions remain pending.
+
 ## `derivatives`
 
 **Derivatives as slopes**
@@ -23,6 +25,10 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 **Small screens and input.** Place “Bring the jaws closer” by the active control. Keep both signed slopes on one unit run. Place the triangle below the curve with signed h presets and a left/right switch. Give x its own stepper and announce both differences.
 
 **Verification and fresh case.** For x² at x = 2 the secant slope is 4+h. At zero for |x| the two sides give −1 and 1. Ask whether a symmetric difference returning zero at the corner proves differentiability. It conceals the disagreement.
+
+**Implementation sketch.** Compare secants on the curve only with a second common-run view. The latter keeps the relative slopes distinguishable on the phone when the sample points nearly coincide. Keep the common-run lines visible with the analytic tangent hidden. Flag a rounded-away step before drawing a spurious flat secant.
+
+**Model and implementation review.** The x² fixture gives 3.5 and 4.5. At x = 0.2 on |x|, a step of −0.5 crosses the corner and gives −0.2. A step of −0.1 stays on the same arm and gives the derivative 1. If x + h rounds to x, the measured secant is unavailable. Independent learner evidence is pending.
 
 ## `gradients`
 
@@ -79,6 +85,10 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **Verification and fresh case.** At x = −1.5 the path derivatives −3 and 3 cancel. Ask what a step of −0.2 does there. The first-order terms cancel again, yet y rises by 0.04. Test both modes against the analytic result.
 
+**Implementation sketch.** Compare animated sensitivities with static branches and signed addition. Static marks enable a reversed view and preserve the meeting point under reduced motion. At cancellation the two endpoints overlap on either width, so keep the exact remainder in a separate enlarged ruler.
+
+**Model and implementation review.** The reverse-mode engine matches the two analytical path factors in the cancellation fixture. At x = 0.5 and h = −0.1 the first-order change is −0.4 and the square remainder is +0.01, giving an exact −0.39. The signed addition view leaves room for both coloured paths and has a separate fixed remainder ruler. Independent learner evidence is pending.
+
 ## `jacobians`
 
 **Jacobians** · Related maths · [Partial derivatives and gradients](calculus.md#gradients), [Matrices as transformations](linear-algebra.md#matrices-as-transformations)
@@ -98,6 +108,10 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 **Small screens and input.** Place “Halve the stamp” by the active control. Keep the matched notches and unscaled error ruler even when switching views. Use an input/output toggle with a common centre and extent. Radius buttons halve or double the stamp. Report corner coordinates and maximum discrepancy.
 
 **Verification and fresh case.** For horizontal offset h the first map’s vertical error is h². Halving h quarters it. Ask whether determinant one means distance is preserved. A horizontal edge at x = 1 stretches locally by √5.
+
+**Implementation sketch.** Compare a global warped grid with matched stamps. The stamps isolate the local error. At phone scale the halved stamp could appear to halve the error. Keep a fixed-scale ruler beside the magnified outlines and keep both matched notches on the same plot.
+
+**Model and implementation review.** The target’s contour uses corresponding points from the input square. At x = 0.5 a fresh right-edge probe gives local stretch √2 and determinant one. At the fold, asking for the vertical column locates its zero prediction at the centre. The SVG rescales the stamp while the separate ruler remains in output coordinates. Independent learner evidence is pending.
 
 ## `taylor-and-curvature`
 
@@ -119,6 +133,10 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **Verification and fresh case.** At x = 0 and h = 2 both approximations give −6 while the true value is 2. Ask whether zero second derivative guarantees linearity nearby. Halving h cuts the cubic residual eightfold.
 
+**Implementation sketch.** Compare whole Taylor curves with a three-tick endpoint ladder. The ladder shows which predictions coincide and resolves a small signed cubic remainder at both widths. Keep the curve as the orientation view and put the signed increments in the same reading order.
+
+**Model and implementation review.** The positive and negative half-steps around x = 1 preserve the quadratic update and reverse the remainder. At x = 0.5 with h = 2, a predicted decrease becomes an actual increase. The model test also checks the coincidence of the quadratic prediction and the true value on a quadratic. The detail ruler preserves both ticks at coincidence. Independent learner evidence is pending.
+
 ## `gradient-descent-optimisers`
 
 **Gradient descent: momentum and Adam** · Related maths · [Partial derivatives and gradients](calculus.md#gradients), [Taylor series and curvature](calculus.md#taylor-and-curvature)
@@ -138,3 +156,7 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 **Small screens and input.** Place “Clear history on one copy” by the active control. Show the two next steps at the shared point before either path continues. Show one selected state breakdown and compact trails. Buttons for single update, bounded batch and rewind replay deterministic inputs.
 
 **Verification and fresh case.** From (1,1) plain descent with η = 0.1 flips y without shrinking it. Adam’s first corrected step is nearly equal in magnitude per nonzero coordinate. Ask which methods can move at zero current gradient after a nonzero history. Momentum and Adam can.
+
+**Implementation sketch.** Compare completed trails with simultaneous next-step previews. Previews preserve the shared origin and show why memory can move a parameter at zero current gradient. Keep the cleared arrow dashed and the true arrow solid. Display signed components below the contour for a phone or an almost coincident fork.
+
+**Model and implementation review.** Starting at (1,1), momentum with rate 0.05 reaches y = 0 then proposes y = −0.9. The cleared copy at the same point proposes y = 0. At zero gradient with stored velocity (2,−4), the same rate still produces (−0.09,0.18). Rate edits replay the deterministic path, and the comparison branch previews the next update without advancing the clock. Independent learner evidence is pending.

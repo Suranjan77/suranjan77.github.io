@@ -73,8 +73,10 @@ export function trainSvm(points: readonly LabelledPoint[], spec: KernelSpec, C: 
     }
     if (H - L < 1e-12) return false;
     const eta = K[i][i] + K[j][j] - 2 * K[i][j];
-    if (eta <= 1e-12) return false;
-    let ajNew = aj + (y[j] * (Ei - Ej)) / eta;
+    // Coincident points give zero curvature along this feasible pair direction.
+    // The dual is linear there, so its derivative selects an endpoint.
+    const derivative = y[j] * (Ei - Ej);
+    let ajNew = eta > 1e-12 ? aj + derivative / eta : derivative > 1e-12 ? H : derivative < -1e-12 ? L : aj;
     ajNew = Math.min(H, Math.max(L, ajNew));
     if (Math.abs(ajNew - aj) < 1e-10 * (ajNew + aj + 1e-10)) return false;
     const aiNew = ai + y[i] * y[j] * (aj - ajNew);
@@ -136,3 +138,34 @@ export function marginViolations(svm: Svm): number {
 }
 
 export const predictClass = (svm: Svm, x: number, y: number) => (decision(svm, x, y) >= 0 ? 1 : 0);
+
+export const marginFixture = (extra: number): LabelledPoint[] => [
+  { x: -2, y: -1, c: 0 }, { x: -2, y: 1, c: 0 },
+  { x: 2, y: -1, c: 1 }, { x: 2, y: 1, c: 1 }, { x: extra, y: 0, c: 1 },
+];
+
+export function projectContacts(points: readonly LabelledPoint[], angle: number) {
+  const radians = angle / 180 * Math.PI;
+  const normal = [Math.cos(radians), Math.sin(radians)] as const;
+  const projected = points.map(p => normal[0] * p.x + normal[1] * p.y);
+  const lower = Math.max(...projected.filter((_, i) => points[i].c === 0));
+  const upper = Math.min(...projected.filter((_, i) => points[i].c === 1));
+  return { normal, projected, lower, upper, gap: upper - lower, center: (lower + upper) / 2 };
+}
+
+/**
+ * Both class hulls have contact locations at y=0, so their nearest distance
+ * equals the horizontal gap. At extra ≤ −2 the hulls intersect at (−2,0).
+ */
+export function fixtureHardFit(extra: number) {
+  const upper = Math.min(2, extra);
+  const gap = upper + 2;
+  if (gap <= 0) return null;
+  const wx = 2 / gap;
+  return { wx, wy: 0, b: -wx * (upper - 2) / 2, gap };
+}
+
+export function signedMargin(label: number, score: number) {
+  const margin = (label === 1 ? 1 : -1) * score;
+  return { margin, slack: Math.max(0, 1 - margin), prediction: Number(score >= 0) };
+}

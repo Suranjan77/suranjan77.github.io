@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import "@/viz/plate/fonts.css";
 import "./(site)/site.css";
 import "@/components/book/book.css";
 import { fontVariables } from "./(site)/fonts";

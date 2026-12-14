@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type PointerEvent } from "react";
-import { bounded, Embed, useView } from "@/viz/kit/Pilot";
+import { bounded, Embed, useHydrated, useView } from "@/viz/kit/Pilot";
 import { decompose, inspect, motifs, size } from "./experiment";
 import "./svd.css";
 
@@ -28,6 +28,7 @@ function pixels(values: Float64Array, signed: boolean) {
 }
 
 export default function Explorer() {
+  const hydrated = useHydrated();
   const [view, set] = useView(parse);
   const {rank, motif, mode, row, col, wipe} = view;
   const data = useMemo(()=>decompose(motif),[motif]);
@@ -43,7 +44,7 @@ export default function Explorer() {
     const cell = (x:number)=>Math.max(1,Math.min(size,1+Math.floor(size*x)));
     set({ col:cell((e.clientX-box.left)/box.width), row:cell((e.clientY-box.top)/box.height) });
   }
-  return <div data-scene-ready="true" className="lab svd">
+  return <div data-scene-ready={hydrated ? "true" : undefined} className="lab svd">
     <p className="grad-question">How much of a picture can you recover with two strips of numbers at a time?</p>
     <div className="lab-tools">
       {motifs.map((name,j)=><button key={name} aria-pressed={motif===j} onClick={()=>set({motif:j})}>{name}</button>)}

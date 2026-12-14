@@ -364,3 +364,32 @@ export function weightPolar(c: Classifier): { angleDeg: number; length: number }
     length: Math.hypot(c.w[0], c.w[1]),
   };
 }
+
+export const binaryRows: readonly Vec2[] = [[-2, 0], [-1, 0], [0, 0], [0, 1], [1, 1], [2, 1]];
+export const binaryCases = [binaryRows, [...binaryRows, [-2, 1] as Vec2], [[-2, 0], [-1, 0], [1, 1], [2, 1], [3, 0]], [[-2, 0], [-1, 0], [1, 1], [2, 1]]] as const satisfies readonly (readonly Vec2[])[];
+
+export function binaryReadout(line: Line, [x, y]: Vec2, threshold: number) {
+  const z = predict(line, x);
+  const p = sigmoid(z);
+  const assigned = sigmoid(y === 1 ? z : -z);
+  return { z, p, assigned, decision: Number(p >= threshold), squared: (z - y) ** 2, log: softplus(y === 1 ? -z : z) };
+}
+
+/** Gradient descent on the mean logistic loss plus 0.05 ‖(w,b)‖². */
+export function fitBinaryRows(rows: readonly Vec2[]) {
+  let slope = 0;
+  let intercept = 0;
+  for (let i = 0; i < 300; i++) {
+    let dw = slope * 0.1;
+    let db = intercept * 0.1;
+    for (const [x, y] of rows) {
+      const residual = (sigmoid(slope * x + intercept) - y) / rows.length;
+      dw += residual * x;
+      db += residual;
+    }
+    if (Math.hypot(dw, db) < 1e-7) return { slope, intercept, iterations: i, converged: true };
+    slope -= 0.5 * dw;
+    intercept -= 0.5 * db;
+  }
+  return { slope, intercept, iterations: 300, converged: false };
+}

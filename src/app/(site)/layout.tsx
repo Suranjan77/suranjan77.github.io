@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import "@/viz/plate/fonts.css";
 import "./site.css";
 import "@/components/book/book.css";
 import { fontVariables } from "./fonts";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
-import { FieldProvider } from "@/features/field/FieldProvider";
 import { getAbsoluteUrl, siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -60,13 +58,11 @@ export default function SiteRootLayout({
         <script dangerouslySetInnerHTML={{ __html: embedScript }} />
       </head>
       <body className="flex min-h-dvh flex-col font-sans text-ink">
-        <FieldProvider>
-          <SiteHeader />
-          <main id="main-content" className="min-w-0 flex-1">
-            {children}
-          </main>
-          <SiteFooter />
-        </FieldProvider>
+        <SiteHeader />
+        <main id="main-content" className="min-w-0 flex-1">
+          {children}
+        </main>
+        <SiteFooter />
       </body>
     </html>
   );

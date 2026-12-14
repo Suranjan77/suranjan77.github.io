@@ -7,7 +7,6 @@ import { getLesson, getTrack, isTrackId, lessonPath, lessonsInTrack, trackIds, t
 import { trackNeighbours } from "@/content/curriculum/graph";
 import { plateRange } from "@/content/curriculum/plates";
 import PlateCard from "@/features/atlas/PlateCard";
-import { isPlateLesson } from "@/viz/plate-lessons";
 
 export const dynamicParams = false;
 
@@ -31,7 +30,6 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
   if (!isTrackId(id)) notFound();
   const track = getTrack(id);
   const inTrack = lessonsInTrack(id);
-  const engraved = inTrack.filter((l) => isPlateLesson(l.slug)).length;
   const { needs, unlocks } = trackNeighbours(id);
   const outside = [...new Set(inTrack.flatMap((l) => l.prerequisites).filter((slug) => getLesson(slug).track !== id))].map(getLesson);
 
@@ -65,7 +63,6 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
             <span className="bk-swatch" aria-hidden="true" />
             <span className="bk-label bk-quiet">
               {plateRange(id)}
-              {engraved < inTrack.length ? ` · ${inTrack.length - engraved} being updated` : ""}
             </span>
           </p>
         </div>
@@ -77,7 +74,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
           <h2 id="plates-title" className="bk-h2">
             Lessons
           </h2>
-          <p className="bk-sub bk-quiet">In the suggested order.</p>
+          <p className="bk-sub bk-quiet">Open any example to try it.</p>
         </header>
         <ol className="bk-grid is-3">
           {inTrack.map((lesson) => (
@@ -106,7 +103,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
                       <span className="bk-label" style={{ minWidth: "4.6rem" }}>
                         {getTrack(lesson.track).title}
                       </span>
-                      <Link className="bk-link" href={lesson.status === "live" ? lessonPath(lesson) : trackPath(lesson.track)}>
+                      <Link className="bk-link" href={lesson.status === "live" ? lessonPath(lesson) : trackPath(lesson.track)} prefetch={false}>
                         {lesson.title}
                       </Link>
                     </li>
@@ -124,7 +121,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
                 <ul>
                   {needs.map((t) => (
                     <li key={t} data-track={t} className="flex items-baseline gap-3">
-                      <Link className="bk-link" href={trackPath(t)}>
+                      <Link className="bk-link" href={trackPath(t)} prefetch={false}>
                         {getTrack(t).title}
                       </Link>
                     </li>
@@ -142,7 +139,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
                 <ul>
                   {unlocks.map((t) => (
                     <li key={t} data-track={t} className="flex items-baseline gap-3">
-                      <Link className="bk-link" href={trackPath(t)}>
+                      <Link className="bk-link" href={trackPath(t)} prefetch={false}>
                         {getTrack(t).title}
                       </Link>
                     </li>

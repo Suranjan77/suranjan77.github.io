@@ -28,7 +28,7 @@ export function useCut(canvas: RefObject<HTMLCanvasElement | null>, load: () => 
 
     const fit = () => {
       const css = el.getBoundingClientRect();
-      const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       el.width = Math.round(css.width * dpr);
       el.height = Math.round(css.height * dpr);
       const ctx = el.getContext("2d");
@@ -80,9 +80,8 @@ export function useCut(canvas: RefObject<HTMLCanvasElement | null>, load: () => 
       if (ctx) cut.draw(ctx, Infinity);
     });
 
-    const fonts = document.fonts?.ready ?? Promise.resolve();
-    Promise.all([load(), fonts])
-      .then(([c]) => {
+    load()
+      .then((c) => {
         if (cancelled) return;
         cut = c;
         io.observe(el);

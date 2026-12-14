@@ -4,6 +4,10 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
+**Prototype evidence, 14 December 2026.** The five experiments preserve 23 legacy example indices. The focused deep-learning and diffusion model tests and two curriculum contracts passed together (159 tests). In Chromium at 390 × 844, worked cases checked exact signal/noise cancellation, chain replay and a frozen pin, the posterior midpoint at two noise scales, independent reverse draws, the zero-variance last reverse transition, score extrapolation and coincident tips, and the weighted-noise optimum with held batch membership. The observation drag passed at 390 × 844 and 1366 × 768, with a tap check at 390 × 844. Independent learner observations, physical-device touch and screen-reader review are pending.
+
+The Chromium layout audit opened every legacy example directly at 390 × 844 and 1366 × 768 with reduced motion. It checked distinct example states, key-driven control changes, URL reload, reset, working disclosure, embed entry and horizontal fit at 200% zoom. Entry, comparison and greyscale failure-case captures are in `_temp/network-notebooks/`. The greyscale captures cover the final reading so the input, operation and consequence can be inspected from the marks.
+
 ## `forward-noising`
 
 **Forward noising** · Related maths · [Expectation, the LLN and the CLT](probability.md#lln-and-clt)
@@ -23,6 +27,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 **Small screens and input.** Place “Scrub the noise level” by the active control. Keep the two signed terms and their sum beneath the same pixel. Use a before/after toggle, time input and pixel coordinates. Keep the value breakdown beneath the selected patch.
 
 **Verification and fresh case.** A = 1 gives the original. At A = 0.25, x₀ = 1 and ε = 0 give 0.5. Ask why reversing a fixed-noise scrub can restore the drawing. The interface retains the original and noise.
+
+**Prototype design review.** A fade alone cannot distinguish cancellation from absent signal. Use the same selected pixel with a shared-zero strip for signal, noise and unclipped sum immediately beneath the image. When the result is covered, +√½ and −√½ still meet the same zero with equal lengths. Phone controls include coordinate fields and a tap on the image, with an independently frozen comparison seed and time. The marginal mode keeps one Gaussian field. The Markov mode lets the same drawing advance through 20 knots with new Gaussian innovations, and the strip shows its last transition. Switching off the constructed centre value at a fixed seed leaves other field values unchanged.
 
 ## `score-and-denoising`
 
@@ -44,6 +50,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **Verification and fresh case.** For equally weighted clean points ±1 at y = 0 the score and mean are zero. Keep y at zero and change σ from 0.6 to 2. Ask whether the score or the type of stationary point changes. Symmetry keeps the score zero while the midpoint changes from a minimum to a maximum.
 
+**Prototype design review.** A field of arrows hides which discrete sources contribute to the average. Put sources and posterior shares above the observation and mean ruler, then register the same x coordinate with the density tangent below. With the answer covered, equal source bars balance over an empty midpoint while the density shows local curvature. At phone width a tiny posterior share can disappear below the plot resolution. The percentage labels and finite log weights identify it without inflating its bar.
+
 ## `reverse-sampling`
 
 **Reverse sampling** · Related maths · [Score and denoising](diffusion.md#score-and-denoising)
@@ -63,6 +71,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 **Small screens and input.** Place “Fork this point” by the active control. Keep the chosen component, its spread and one predecessor beside their shared start. Replace a dense branch tree with a selectable list of predecessor values and one highlighted path. Label time indices explicitly.
 
 **Verification and fresh case.** At s = 0 the within-component variance is zero, though component choice can remain uncertain. Check empirical predecessor moments against the mixture. Ask why repeatedly taking means changes diversity. It removes conditional randomness.
+
+**Prototype design review.** A dense tree obscures which part of the transition is stochastic. Use an observation, component-centre and predecessor row, with a selectable branch and an independent Gaussian replay. With the reading covered, re-running offsets holds the first segment in place and changes only the second segment. At t = 1 the offset controls disappear and both endpoint choices are still visible. The mean uses a triangle distinct from the component squares. Taking a step moves the selected sample to the new origin of the diagram.
 
 ## `guidance`
 
@@ -84,6 +94,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **Verification and fresh case.** For scores −1 and 2, g = 2 yields 5. Test coincident scores at all scales. Ask whether stronger guidance must improve coverage. Compare against a pinned unguided batch and report only observed changes.
 
+**Prototype design review.** A comparison of endpoint galleries conflates score arithmetic with its cumulative effect. Keep the signed score axis above paired endpoints for one batch and a fixed-bin count table. With values covered, the g = 2 tip extends past the conditional tip by one score interval. A coincident-tip state has a single labelled point and retains g. The ruler expands around extreme values and shows its bounds. The separate flow starts, integration steps and bin cutoffs stay fixed.
+
 ## `training-objective`
 
 **The diffusion loss** · Related maths · [Reverse sampling](diffusion.md#reverse-sampling), [Backpropagation](deep-learning.md#backpropagation)
@@ -103,3 +115,5 @@ Use two linked examples. A small original line drawing makes corruption recognis
 **Small screens and input.** Place “Adjust the predictor” by the active control. Keep the selected target, signed residual and its area together. Use fields for w and time. Keep ‘New draw’ distinct from ‘Update w’. Put the batch table below the chosen example.
 
 **Verification and fresh case.** For xₜ = 2, ε = 1, w = 0 the loss is 1 and derivative −4. At xₜ = 1 give +1 three times the weight of −1. Ask which prediction minimises squared loss. The weighted mean is ½ even though the most frequent target is +1.
+
+**Prototype design review.** A final loss curve obscures the sampled training target and can make equal losses look like equal gradients. Keep the prediction and target on a number line and draw the two opposing residual squares on a common scale. With the batch average covered, moving w from zero shrinks one square and enlarges the other. The gradient labels show their opposing signs. The positive-target-heavy fixture also labels its repeated contribution. On phones, a disclosure holds the full tuple table so the predictor control remains close to the visual.

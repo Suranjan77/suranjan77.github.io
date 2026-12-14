@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type PointerEvent } from "react";
-import { bounded, Embed, useView } from "@/viz/kit/Pilot";
+import { bounded, Embed, useHydrated, useView } from "@/viz/kit/Pilot";
 import { attention, decode, keys, queries, values, words, type Pair } from "./experiment";
 import "./attention.css";
 
@@ -18,6 +18,7 @@ function parse(p:URLSearchParams) {
     pin:p.get("pin")?.split(",").length===6 ? p.get("pin")! : "" };
 }
 export default function Explorer(){
+  const hydrated = useHydrated();
   const [view,set] = useView(parse);
   const {token,query,causal,pin} = view;
   const k=decode(view.k,keys), v=decode(view.v,values);
@@ -45,7 +46,7 @@ export default function Explorer(){
         onChange={e=>{const b:Pair=[...a];b[axis]=+e.target.value;update(which,token,b)}}/>
       <b>{fmt(a[axis])}</b></label>;
   }
-  return <div className="lab att" data-scene-ready="true">
+  return <div className="lab att" data-scene-ready={hydrated ? "true" : undefined}>
     <p className="grad-question">Can you move the output without changing which words get attention?</p>
     <div className="lab-tools" role="group" aria-label="Query token">Query
       {words.map((name,j)=><button key={name} aria-pressed={query===j} onClick={()=>set({query:j})}>{name}</button>)}

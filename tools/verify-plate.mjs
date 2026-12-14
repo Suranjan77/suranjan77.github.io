@@ -1,12 +1,12 @@
 // Multimodal visual & DOM verifier for Next.js plate lessons.
 //
 // Usage:
-//   node tools/verify-plate.mjs <track>/<slug> [more track/slug ...] [--base=http://127.0.0.1:3000] [--steps=1,2,3] [--size=1920x1080] [--out=_temp/verify]
+//   node tools/verify-plate.mjs --all | <track>/<slug> [more track/slug ...] [--base=http://127.0.0.1:3000] [--steps=1,2,3] [--size=1920x1080] [--out=_temp/verify]
 //
 // Captures _temp/verify/<slug>-s<k>.png (with ?step=k&still) for multimodal visual inspection,
 // and checks runtime errors, viewport containment, footer collisions, legend visibility, and banned copy.
 import { chromium } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const args = process.argv.slice(2);
@@ -19,6 +19,10 @@ for (const a of args) {
   } else {
     targets.push(a);
   }
+}
+if (opts.all) {
+  const registry = await readFile("src/viz/registry.tsx", "utf8");
+  targets.push(...Array.from(registry.matchAll(/import\("\.\/([^"]+)\/(?:Explorer|Scene)"\)/g), match => match[1]));
 }
 if (!targets.length) {
   console.error("Usage: node tools/verify-plate.mjs <track>/<slug> [...] [--base=http://127.0.0.1:3000] [--steps=1,2] [--size=1920x1080]");
@@ -37,9 +41,10 @@ function rectsOverlap(a, b, pad = 2) {
   return !(a.right + pad <= b.left || b.right + pad <= a.left || a.bottom + pad <= b.top || b.bottom + pad <= a.top);
 }
 
-let browser;
+let browser = process.env.CHROMIUM_PATH ? await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }) : undefined;
 const launchArgs = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
 for (const channel of ["chrome", "msedge"]) {
+  if (browser) break;
   try {
     browser = await chromium.launch({ channel, headless: true, args: launchArgs });
     break;
@@ -66,13 +71,15 @@ for (const target of targets) {
   const firstUrl = `${base}/atlas/${track}/${slug}?step=1&still`;
   await page.goto(firstUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.waitForSelector("[data-scene-ready]", { timeout: 25000 });
-  await page.waitForTimeout(450);
+  await page.evaluate(() => document.fonts.ready);
 
   const bayes = slug === "bayes-rule";
   const gradients = slug === "gradients";
   const lab = slug === "svd-low-rank" || slug === "self-attention";
-  const standalone = lab || bayes || gradients || slug === "vectors-and-dot-product";
-  const totalSteps = slug === "self-attention" ? 2 : gradients ? 5 : standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
+  const examples = await page.locator(".nb-examples a").count();
+  const notebook = examples > 0;
+  const standalone = notebook || lab || bayes || gradients || slug === "vectors-and-dot-product";
+  const totalSteps = notebook ? examples : slug === "self-attention" ? 2 : gradients ? 5 : standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
   const stepList = opts.steps
     ? String(opts.steps).split(",").map(Number).filter((n) => n >= 1 && n <= totalSteps)
     : Array.from({ length: totalSteps }, (_, i) => i + 1);
@@ -81,12 +88,12 @@ for (const target of targets) {
     if (s !== 1) {
       await page.goto(`${base}/atlas/${track}/${slug}?step=${s}&still`, { waitUntil: "domcontentloaded", timeout: 30000 });
       await page.waitForSelector("[data-scene-ready]", { timeout: 25000 });
-      await page.waitForTimeout(400);
+      await page.evaluate(() => document.fonts.ready);
     }
     const pngPath = path.join(outDir, `${slug}-s${s}.png`);
     await page.screenshot({ path: pngPath, fullPage: standalone });
 
-    const audit = await page.evaluate(({ bayes, gradients, lab }) => {
+    const audit = await page.evaluate(({ bayes, gradients, lab, notebook }) => {
       const box = (sel) => {
         const el = document.querySelector(sel);
         if (!el || el.hasAttribute("hidden")) return null;
@@ -97,10 +104,13 @@ for (const target of targets) {
       const figCap = document.querySelector("figure figcaption")?.textContent ?? "";
       const visibleText = [capEl?.textContent ?? "", figCap, document.querySelector(".plate-steps")?.textContent ?? ""].join(" | ");
       return {
-        diagram: box(lab ? ".lab-diagram" : bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
-        controls: box(lab ? ".lab-controls" : bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
-        formula: box(lab ? ".lab-reading" : bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
-        references: box(lab ? ".grad-reference summary" : bayes ? ".bayes-reference summary" : gradients ? ".grad-reference summary" : ".vector-reference summary"),
+        diagram: box(notebook ? ".nb-visual" : lab ? ".lab-diagram" : bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
+        controls: box(notebook ? ".nb-controls" : lab ? ".lab-controls" : bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
+        formula: box(notebook ? ".nb-reading" : lab ? ".lab-reading" : bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
+        references: box(notebook ? ".nb-working summary" : lab ? ".grad-reference summary" : bayes ? ".bayes-reference summary" : gradients ? ".grad-reference summary" : ".vector-reference summary"),
+        reset: box(".nb-question button"),
+        invalid: /\bNaN\b/.test(document.querySelector(".nb-workbench")?.textContent ?? ""),
+        equations: document.querySelectorAll(".nb-reference .katex").length,
         filter: box(".bayes-frame-switch button"),
         scrollOverflowY: document.documentElement.scrollHeight - window.innerHeight,
         scrollOverflowX: document.documentElement.scrollWidth - window.innerWidth,
@@ -111,7 +121,7 @@ for (const target of targets) {
         legend: box(".plate-legend"),
         visibleText,
       };
-    }, { bayes, gradients, lab });
+    }, { bayes, gradients, lab, notebook });
 
     const issues = [];
     if (!standalone && audit.scrollOverflowY > 2) issues.push(`vertical overflow ${audit.scrollOverflowY}px`);
@@ -122,6 +132,11 @@ for (const target of targets) {
       }
       if (rectsOverlap(audit.diagram, audit.controls)) issues.push("control overlaps drawing");
       if (rectsOverlap(audit.diagram, audit.formula)) issues.push("reading overlaps drawing");
+    }
+    if (notebook) {
+      if (!audit.reset || audit.reset.width < 44 || audit.reset.height < 44) issues.push("missing or undersized reset");
+      if (audit.invalid) issues.push("invalid numeric reading");
+      if (!audit.equations) issues.push("missing rendered equation");
     }
     if (bayes && (!audit.filter || audit.filter.width < 44 || audit.filter.height < 44)) issues.push("filter target below 44 × 44 CSS pixels");
     if (!standalone && !audit.steps) issues.push("missing .plate-steps footer bar");

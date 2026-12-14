@@ -22,7 +22,7 @@ describe("Bayes' rule curriculum", () => {
     for (const step of lesson.steps ?? []) {
       expect(step.prompt.length).toBeGreaterThan(10);
       expect(step.observe.length).toBeGreaterThan(10);
-      expect(step.claim.length).toBeGreaterThan(10);
+      expect(step.claim?.length).toBeGreaterThan(10);
     }
   });
 });

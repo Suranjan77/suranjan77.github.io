@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import CopyButton from "@/components/cosmos/CopyButton";
-import { Tex } from "@/viz/kit/Tex";
+import { cancelPendingUrl, replaceUrl, useHydrated } from "@/viz/kit/urlStore";
 import ContourMap from "./ContourMap";
 import ProfileAndJoin from "./ProfileAndJoin";
 import {
@@ -23,40 +23,43 @@ function readView(): GradientInputs {
   return readInputs(window.location.search);
 }
 
-export default function Explorer() {
-  const [inputs, setInputs] = useState<GradientInputs>(readView);
+export default function Explorer({ equation }: { equation?: ReactNode }) {
+  const hydrated = useHydrated();
+  const [local, setInputs] = useState<GradientInputs | null>(null);
+  const initial = useMemo(() => readInputs(hydrated ? window.location.search : ""), [hydrated]);
+  const inputs = local ?? initial;
+  const latest = useRef<GradientInputs | null>(null);
   const ev = evaluate(inputs);
   const readingSentence = describeSlice(inputs, ev);
 
-  const embed = new URL(window.location.href);
-  embed.search = "?embed=1";
-  embed.hash = "";
-  writeInputs(embed.searchParams, inputs);
-
   useEffect(() => {
-    const restore = () => setInputs(readView());
+    const restore = () => {
+      cancelPendingUrl();
+      const restored = readView();
+      latest.current = restored;
+      setInputs(restored);
+    };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
   function change(patch: Partial<GradientInputs>) {
     const next: GradientInputs = {
-      ...inputs,
+      ...(latest.current ?? inputs),
       ...patch,
     };
     next.x = clampPin(next.x);
     next.y = clampPin(next.y);
     next.angle = normalizeAngle(next.angle);
-    const url = new URL(window.location.href);
-    writeInputs(url.searchParams, next);
-    window.history.replaceState(window.history.state, "", url);
+    latest.current = next;
     setInputs(next);
+    replaceUrl((url) => writeInputs(url.searchParams, next));
   }
 
   const zeroGrad = ev.gradNorm < 1e-6;
 
   return (
-    <div data-scene-ready="true">
+    <div data-scene-ready={hydrated ? "true" : undefined}>
       <p className="grad-question">
         Which way is steepest? Follow the gradient’s shadow as you rotate the cut.
       </p>
@@ -252,10 +255,7 @@ export default function Explorer() {
               derivative at t = 0 is the dot product of the two axis slopes with the direction:
             </p>
             <div className="grad-equation" tabIndex={0} aria-label="Directional derivative formula">
-              <Tex
-                tex={String.raw`D_{\mathbf{u}} f(\mathbf{p}) = \left.\frac{d}{dt} f(\mathbf{p} + t\mathbf{u})\right|_{t=0} = \nabla f(\mathbf{p}) \cdot \mathbf{u} = \frac{\partial f}{\partial x} u_x + \frac{\partial f}{\partial y} u_y`}
-                display
-              />
+              {equation ?? <code>Dᵤf(p) = ∇f(p) · u = (∂f/∂x)uₓ + (∂f/∂y)uᵧ</code>}
             </div>
           </div>
           <div>
@@ -291,7 +291,13 @@ export default function Explorer() {
         <summary>Embed this view</summary>
         <CopyButton
           label="Copy embed code"
-          text={`<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Partial derivatives and gradients" width="100%" height="820" style="border:0" loading="lazy"></iframe>`}
+          getText={() => {
+            const embed = new URL(window.location.href);
+            embed.search = "?embed=1";
+            embed.hash = "";
+            writeInputs(embed.searchParams, inputs);
+            return `<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Partial derivatives and gradients" width="100%" height="820" style="border:0" loading="lazy"></iframe>`;
+          }}
         />
       </details>
     </div>

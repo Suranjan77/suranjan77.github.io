@@ -1,8 +1,10 @@
 # Linear algebra
 
-Keep coordinates, lengths and directions comparable between states. Use equal axis scales. Offer a numeric counterpart to every geometric gesture. Vectors and SVD have standalone prototypes.
+Keep coordinates, lengths and directions comparable between states. Use equal axis scales. Offer a numeric counterpart to every geometric gesture.
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
+
+**Engineering review.** The three notebook experiments below were checked in Chromium at 390 × 844 and 1366 × 768. Each of the 18 example links opened at a distinct mathematical state. The point, basis tips and diameter were dragged with a mouse and with emulated touch. Keyboard ranges and reset were checked at both widths. Entry screenshots and selected comparison and extreme states are stored locally in `_temp/geometry-browser/`. Physical touch devices, assistive technology and independent learner sessions remain pending.
 
 ## `vectors-and-dot-product`
 
@@ -56,6 +58,10 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 
 **Verification and fresh case.** Initially ℓ₂ picks (2,0) and ℓ∞ accepts every (t,0) with 1 ≤ t ≤ 3. Test translation of the line. For target (2,2) on the same problem ask how the tied interval changes. It expands to [0,4] on the x axis while the Euclidean contact stays at (2,0).
 
+**Implementation sketch.** Compared a table of candidate distances with an expanding contour. The contour exposes first contact and the table is useful for checking an individual point. Keep the line and square edge together at both widths. At radius just below 1 the strokes can appear to touch at phone scale, so the exact feasible intersection has its own heavy stroke and its endpoints remain labelled in the reading. At a slight tilt retain the dashed Euclidean reference and show the exact max-norm contact separately.
+
+**Model and implementation review.** Analytic support-face contacts match the baseline. From target (1,2), the line y = 0.5x − 0.75 touches the max-norm square at (2.5,0.5) with radius 1.5. Offsetting the line away from the contact changes the radius. The drag handle and coordinate ranges edit the same state. The pinned outline stores its original norm, centre and radius. Independent learner evidence is pending.
+
 ## `matrices-as-transformations`
 
 **Matrices as transformations** · Related maths · [Vectors and dot-product similarity](linear-algebra.md#vectors-and-dot-product)
@@ -76,6 +82,10 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 
 **Verification and fresh case.** Shear (x,y) → (x+y,y) preserves area. Reflection flips orientation. For (1,0), rotate 90° then shear to get (1,1). Reversing gives (0,1). Ask why matching determinants cannot establish equal maps.
 
+**Implementation sketch.** Compare direct manipulation of the image basis with four matrix entries. Keep both routes to the same values, prioritising the tips because they show which image vertex uses each column. On laptop and phone keep the image of the selected vertex and both addition arrows in the same panel. When both columns coincide, the independent ranges recover either column; dashed source geometry and the corner mark remain available even under a flip.
+
+**Model and implementation review.** A column moved up by one sends (2,1) to (2,3) while (0,2) stays fixed. The two composition orders both preserve area and fix the origin. A fresh point (0,2) goes to (−2,0) after rotation then shear, and to (−2,2) in reverse order. Independent column controls recover overlapped tips. Independent learner evidence is pending.
+
 ## `eigenvectors`
 
 **Eigenvectors** · Related maths · [Matrices as transformations](linear-algebra.md#matrices-as-transformations)
@@ -95,6 +105,10 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 **Small screens and input.** Place “Turn the diameter” by the active control. Keep the origin, signed image and perpendicular miss in the same crop. Use an angle input over 180° with a signed scale. If Av vanishes, display ‘Mapped to zero’ and prevent normalisation.
 
 **Verification and fresh case.** With diag(2,−1), the vertical eigenvalue is −1. A quarter-turn has no real eigenline. Ask how many lines survive 3I. Every direction does, so a fixed two-marker answer would be misleading.
+
+**Implementation sketch.** Compare one diameter plus a signed perpendicular guide with an eigenvector field. One diameter keeps reversal and collapse distinguishable at both widths. A tiny miss can overlap visually with the projection tip on the phone, so the signed reading retains additional precision. Use successive normalised vectors only after explicitly asking for another multiplication.
+
+**Model and implementation review.** The vertical probe reverses under diag(2,−1) and collapses under diag(2,0). At 45° the signed misses are −1.5 and −1 respectively. At 89.9° and 90.1° the first map’s miss has opposite signs. The browser drawing exposes a ring at the origin for collapse. Independent learner evidence is pending.
 
 ## `svd-low-rank`
 

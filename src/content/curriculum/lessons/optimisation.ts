@@ -8,12 +8,10 @@ export const optimisationLessons: readonly Lesson[] = [
     track: "optimisation",
     order: 1,
     title: "Landscapes and local search",
-    question: "How do you search when you cannot see the slope?",
-    summary:
-      "Random search samples blindly; hill climbing keeps any step that improves. On a bumpy landscape hill climbers get stuck in local optima, and restarts are the simplest cure.",
-    interaction:
-      "Send one to eight lantern expeditions across a fogbound relief survey under a shared 180-measure oil ledger, comparing the blind walk against the feeling walk.",
-    technique: "webgl",
+    question: "Can every permitted move climb uphill while a better location remains hidden?",
+    summary: "Local search can stop after checking every permitted neighbour even when the objective table contains a better value.",
+    interaction: "Probe a neighbour, move only to a measured improvement and compare a restart or wider probe range.",
+    technique: "svg",
     prerequisites: ["gradients"],
     status: "live",
     phase: 4,
@@ -22,44 +20,22 @@ export const optimisationLessons: readonly Lesson[] = [
     minutes: 6,
     tags: ["search", "hill climbing", "local optimum", "random search", "landscape"],
     maths: [
-      { label: "Greedy acceptance", tex: tex`x_{k+1} = \begin{cases} x' & \text{if } f(x') < f(x_k) \\ x_k & \text{otherwise} \end{cases}` },
+      { label: "Greedy move", tex: tex`x'=\arg\min_{u\in N(x)}f(u),\qquad x\leftarrow x'\;\text{if }f(x')<f(x)` },
     ],
     steps: [
-      {
-        title: "One climber gets trapped",
-        prompt: "Send the single climber and follow its chalk.",
-        observe:
-          "Every accepted step lands lower, so the chalk track only deepens until the nearest shallow basin holds it; every way out is a refused uphill step, and the ledger spends the rest of the 180 oil measures circling its floor.",
-        claim: "A single greedy hill climber accepts only downhill steps and gets trapped in the nearest local optimum.",
-      },
-      {
-        title: "Restarts find the global pit",
-        prompt: "Raise the expeditions lever to 8 and send them.",
-        observe:
-          "The 180 oil measures divide eight ways — shorter tracks from separate bivouacs — until one lantern crosses into the dashed ring at the deepest basin and the ledger records that expedition and measure.",
-        claim: "Splitting a fixed evaluation budget across multiple random restarts lets at least one climber start inside the global basin.",
-      },
-      {
-        title: "Blind search vs feeling walk",
-        prompt: "Flip the mode lever to random search and send 8 expeditions.",
-        observe:
-          "Blind sampling scatters lanterns across the whole map without following slopes: it never gets trapped, but rarely descends cleanly to the bottom of a narrow valley.",
-        claim: "Pure random search avoids traps by sampling uniformly, but wastes budget compared to local hill climbing inside a basin.",
-      },
-      {
-        title: "Budget trade-off",
-        prompt: "Return to hill climbing with 4 restarts and compare the oil spent per expedition.",
-        observe:
-          "Each restart shares the same 180-measure oil budget: too few restarts risk missing the deep valley, while too many leave each climber too little oil to reach the floor.",
-        claim: "Under a fixed evaluation budget, restart count trades off coverage across basins against convergence depth within each basin.",
-      },
+      { title: "Probe a neighbour", prompt: "Check both adjacent cells from C in the four-cell trap.", observe: "Both legal moves would raise the cost.", claim: "From C in [0, 4, 2, 3], the adjacent costs are 4 and 3." },
+      { title: "At a local stop", prompt: "Reveal the full table without taking another action.", observe: "The hidden zero is visible but the evaluated cells and paid count stay fixed.", claim: "A diagnostic reveal preserves the cost-2 best and the three paid evaluations." },
+      { title: "Restart in another basin", prompt: "Probe the grid from the initial cell, then choose a distant restart.", observe: "A restart can enter another basin and uncached starts count as evaluations.", claim: "Restarting at an unmeasured cell costs one evaluation and restarting at a measured cell reuses the cache." },
+      { title: "A wider neighbourhood", prompt: "Check every allowed alternative in the five-cell trap.", observe: "Even allowing two-cell moves leaves the best hidden.", claim: "At the cost-2 cell in [0, 5, 4, 2, 3], every move of up to two cells has higher cost." },
+    ],
+    assumptions: [
+      "The start costs one of at most 12 distinct objective evaluations. Probes reuse cached values.",
+      "The default neighbourhood has four axis-aligned moves, clipped at the grid edges. Ties prefer earlier row-major order. The two-cell setting allows a longer axis-aligned probe.",
     ],
     codex: [
-      "A fogbound relief survey hides several shallow basins and one deep global pit marked by a dashed ring. One to eight lantern expeditions share a fixed budget of 180 oil measures; a lever switches between greedy hill climbing (the feeling walk) and uniform random search (the blind walk), while the right ledger logs every expedition's best elevation.",
-      "Without gradients, a local searcher can only test a nearby candidate x' and accept it when f(x') < f(x). Because it refuses every uphill move, its final answer depends completely on which basin of attraction it starts in. Multi-start hill climbing fixes this by partitioning the same evaluation budget across independent starting points.",
-      "Exact deterministic runs on a fixed 2D multi-modal test landscape with a strict 180-evaluation budget split evenly across restarts.",
+      "A local search sees only the cells it evaluates. After checking all legal neighbours the greedy step takes the best strictly lower cost, or stops.",
+      "A diagnostic reveal changes what the reader sees. It leaves the search log unchanged. Compare restarts and neighbour rules by the number of distinct objective evaluations.",
     ],
-    assumptions: ["Fixed budget of 180 function evaluations split evenly across restarts."],
     references: [{ label: "Russell & Norvig, Artificial Intelligence: A Modern Approach, ch. 4", href: "https://aima.cs.berkeley.edu/" }],
   },
   {
@@ -67,12 +43,10 @@ export const optimisationLessons: readonly Lesson[] = [
     track: "optimisation",
     order: 2,
     title: "Genetic algorithms",
-    question: "Can selection and mutation find good solutions?",
-    summary:
-      "A population of candidates competes; the fitter ones are selected, crossed over and mutated. Too little mutation and the population stalls; too much and it forgets what it found.",
-    interaction:
-      "Crank seasons on a breeding chart of thirty-two stars, weaving the four best lines on the pedigree loom and turning the scatter wheel while watching the diversity glass settle.",
-    technique: "webgl",
+    question: "Where did each bit come from, and which operation can introduce a bit both parents lack?",
+    summary: "Selection chooses parents, crossover copies their bits and mutation introduces variation.",
+    interaction: "Slide the crossover cut through the two masks. Flip a bit and evaluate the new offspring separately.",
+    technique: "svg",
     prerequisites: ["landscapes-and-local-search"],
     status: "live",
     phase: 4,
@@ -81,44 +55,24 @@ export const optimisationLessons: readonly Lesson[] = [
     minutes: 7,
     tags: ["genetic algorithm", "selection", "crossover", "mutation", "population"],
     maths: [
-      { label: "Offspring update", tex: tex`x_{\text{child}} = \operatorname{crossover}(x_{p_1}, x_{p_2}) + \mathcal{N}(0, \sigma^2 I)` },
+      { label: "Fitness", tex: tex`F(b)=\sum_{j=1}^8\mathbf1\{b_j=t_j\}-0.15\sum_{j=1}^8 b_j` },
+      { label: "Offspring", tex: tex`c_j=b_j^{(1)}\; (j\le k),\qquad c_j=b_j^{(2)}\; (j>k)` },
+      { label: "Mutation", tex: tex`c'_j=c_j\oplus\mathbf1\{u_j<p_{\rm mut}\}` },
     ],
     steps: [
-      {
-        title: "Selection pulls toward deep basins",
-        prompt: "Crank twelve seasons and follow the ringed four.",
-        observe:
-          "Each season only the top lines breed on the pedigree loom — one parent's easting woven with the other's northing — pulling the brightest stars into the deepest hollow while struck poor lines gather as ghosts in the margin.",
-        claim: "Elitist selection and crossover concentrate the population into the deepest basin over twelve generations.",
-      },
-      {
-        title: "Too little vs too much mutation",
-        prompt: "Turn σ to 0.02 and run eight seasons; then turn σ to 0.85 and run eight.",
-        observe:
-          "At 0.02 hatchlings hang within a hair of their parents and the diversity glass runs nearly empty; at 0.85 the shake overwhelms the weave and scatters the flock across the whole chart, while 0.25 holds between the two.",
-        claim: "Too little mutation collapses diversity prematurely; too much mutation destroys selection's progress and turns search into noise.",
-      },
-      {
-        title: "Crossover recombines good coordinates",
-        prompt: "Set σ back to 0.25 and step through seasons 1 to 6 while watching the pedigree loom.",
-        observe:
-          "Each offspring inherits one coordinate from each elite parent before mutation, allowing separate discoveries along x and y to combine in one generation.",
-        claim: "Coordinate crossover combines strong traits from different parents faster than independent random walks.",
-      },
-      {
-        title: "The exploration–exploitation balance",
-        prompt: "Compare the diversity glass at season 12 under moderate mutation (σ ≈ 0.25).",
-        observe:
-          "At moderate σ, the elite cluster tightens around the optimum while the glass retains enough spread to keep probing the rim of the hollow.",
-        claim: "Effective evolutionary search balances selection pressure (exploitation) against mutation scale σ (exploration).",
-      },
+      { title: "Trace inheritance", prompt: "Slide the cut through the two aligned parents.", observe: "The inherited child gets the prefix from one parent and the suffix from the other.", claim: "Cutting 11000000 and 00110000 after bit two inherits 11110000." },
+      { title: "Introduce a missing bit", prompt: "Compare the inherited and mutated values at bit 5.", observe: "Both parents have zero there. Only the flip introduces a one.", claim: "Flipping bit five adds one match and costs 0.15, for a fitness gain of 0.85." },
+      { title: "Inspect replacement", prompt: "Inspect the population after the manual child replaces the weakest member.", observe: "Its score and the elite policy play different roles in the replacement.", claim: "The manual trial leaves the best-ranked incumbent protected while replacing the weakest." },
+      { title: "Replay a seeded generation", prompt: "Rewind and advance to inspect the same automatic birth.", observe: "The seed, tournament, cut, draw for each bit and survival decision reproduce the same offspring.", claim: "Rewinding and advancing with the same seed and settings regenerates the same tournament and bit draws." },
+    ],
+    assumptions: [
+      "The fixture has eight eight-bit masks. Fitness counts matches to 11111000 and subtracts 0.15 per selected bit.",
+      "Seeded runs use three-candidate tournaments, a single cut, independent bit mutations and an optional unchanged elite.",
     ],
     codex: [
-      "Thirty-two candidate stars scatter across a multi-basin night chart. Each season, the top 25% breed on the pedigree loom — crossing one parent's easting with another's northing — and receive Gaussian mutation noise σ controlled by the scatter wheel. The diversity glass tracks population spread while struck candidates appear in the margin.",
-      "A genetic algorithm replaces a single trajectory with a population that evolves by selection, crossover, and mutation: x_child = crossover(x_p1, x_p2) + N(0, σ²I). Selection discards weak regions, crossover recombines promising coordinates, and mutation supplies the variation needed to escape local hollows.",
-      "Exact seeded 32-individual population with top-25% elitist selection, coordinate crossover, and isotropic Gaussian mutation.",
+      "Single-cut crossover makes the source of each inherited bit visible. If both parents have the same bit at one position, changing the cut cannot introduce the alternative there.",
+      "In the automatic run, a draw below the mutation probability flips the bit. Elitism preserves one previous candidate by replacing the weakest new child.",
     ],
-    assumptions: ["Top 25% elitist selection with coordinate crossover and isotropic Gaussian mutation."],
     references: [{ label: "Holland, Adaptation in Natural and Artificial Systems (1975)", href: "https://mitpress.mit.edu/9780262581110/" }],
   },
   {
@@ -126,12 +80,10 @@ export const optimisationLessons: readonly Lesson[] = [
     track: "optimisation",
     order: 3,
     title: "Particle swarm optimisation",
-    question: "How does a flock find the lowest valley?",
-    summary:
-      "Each particle remembers its own best position and hears the swarm's best. Inertia keeps it moving; the two pulls bend its path. The balance decides whether the swarm explores or collapses too early.",
-    interaction:
-      "Guide twenty-four birds across dusk fields of grain. Each bird plants a personal flag at its own richest find while the steeple lantern lights the whole flock's best find. Slide the momentum lever, wind the call horn, advance sixty flights, and watch the sweep ledger settle.",
-    technique: "webgl",
+    question: "Can these three contributions carry a particle past its shared target?",
+    summary: "See inertia, the personal-best pull and the shared-best pull in one frozen velocity update.",
+    interaction: "Mute one vector while the random draws stay fixed, then advance the whole swarm.",
+    technique: "svg",
     prerequisites: ["landscapes-and-local-search"],
     status: "live",
     phase: 4,
@@ -140,44 +92,24 @@ export const optimisationLessons: readonly Lesson[] = [
     minutes: 7,
     tags: ["particle swarm", "swarm intelligence", "inertia", "exploration", "exploitation"],
     maths: [
-      { label: "PSO velocity", tex: tex`v_i \leftarrow w v_i + c_1 r_1 (p_i - x_i) + c_2 r_2 (g - x_i)` },
+      { label: "Velocity sum", tex: tex`\mathbf v'=\omega\mathbf v+c_1\mathbf r_1\odot(\mathbf p-\mathbf x)+c_2\mathbf r_2\odot(\mathbf g-\mathbf x)` },
+      { label: "Proposed position", tex: tex`\mathbf x'=\mathbf x+\mathbf v'` },
     ],
     steps: [
-      {
-        title: "Flock convergence",
-        prompt: "Fly sixty flights and follow the lantern and the tails.",
-        observe:
-          "With momentum at 0.72 and the call horn at 1.4, the birds sweep wide across the hedged fields at first. As the flock's best deepens, the horn funnels the sweep into the deepest hollow, the tails shorten, and every bird's flag gathers around the steeple lantern.",
-        claim: "Balanced inertia (w = 0.72) and social pull (c₂ = 1.4) let the swarm explore broadly before converging on the global minimum.",
-      },
-      {
-        title: "Premature collapse",
-        prompt: "Drop the momentum lever to 0.2, wind the call horn to 2.8, and fly again.",
-        observe:
-          "With little momentum and a loud horn, each flight snaps toward whichever hollow the first sweep lit. The flags cluster on that shallow field, the sweep ledger flattens early, and the deepest hollow stays unfound.",
-        claim: "Low inertia and excessive social pull cause premature collapse into the first shallow local optimum discovered.",
-      },
-      {
-        title: "Overshooting with high inertia",
-        prompt: "Raise momentum w above 1.0 with a modest horn and advance 40 flights.",
-        observe:
-          "When inertia exceeds 1, birds carry too much speed past the lantern, swinging wide in long tails instead of settling inside the valley.",
-        claim: "Excessive inertia prevents velocity damping, causing particles to overshoot and orbit around good basins.",
-      },
-      {
-        title: "Personal memory vs flock lantern",
-        prompt: "Compare each bird's planted flag (pᵢ) with the steeple lantern (g) mid-flight.",
-        observe:
-          "Personal flags anchor birds to their own best discoveries while the steeple lantern shares the flock's best; balancing both lets scouts pull the swarm out of shallow basins.",
-        claim: "PSO combines cognitive memory c₁(pᵢ − xᵢ) with social attraction c₂(g − xᵢ) to coordinate distributed search.",
-      },
+      { title: "One frozen update", prompt: "Select a particle and compare its three terms.", observe: "The arrows add before the position changes.", claim: "A particle with its personal best equal to its current position has a zero personal term." },
+      { title: "Inertia overshoot", prompt: "Mute inertia in the first horizontal snapshot.", observe: "The two unchanged pulls land at 1. With inertia the proposal lands at 3.", claim: "Holding both pulls at 0.5 and removing a velocity of 2 moves the proposal from 3 to 1." },
+      { title: "Attraction overshoot", prompt: "Inspect both attraction terms with inertia off.", observe: "Two pulls of 0.8 move the particle 1.6 units toward a target one unit away.", claim: "Two positive pulls of 0.8 each overshoot the target at 1 by 0.6." },
+      { title: "A bounded move", prompt: "Inspect the proposed and accepted tips at the boundary.", observe: "A crossed coordinate is clamped and outward velocity is zeroed.", claim: "Crossing the upper x bound clamps x to 3 and zeroes the carried x velocity." },
+    ],
+    assumptions: [
+      "The seeded swarm has four particles with unit inertia and attraction multipliers, except where a contribution is muted.",
+      "The initial horizontal demonstrations use fixed horizontal draws. Bests update together after all four positions are evaluated.",
+      "Positions stay within [−3, 3] on each axis.",
     ],
     codex: [
-      "Twenty-four birds sweep across a multi-valley landscape. Each bird plants a flag at its own personal best pᵢ, while the steeple lantern marks the flock's global best g. The momentum lever sets inertia w, the call horn sets social pull c₂, and the flight track advances up to 60 synchronous updates.",
-      "At every step, each particle updates velocity via vᵢ ← w·vᵢ + c₁r₁(pᵢ − xᵢ) + c₂r₂(g − xᵢ) and moves to xᵢ + vᵢ. Inertia keeps birds gliding across ridges, cognitive pull remembers personal finds, and social pull draws the flock together. Too much social pull with too little inertia collapses the swarm onto the first local basin; too much inertia keeps it overshooting.",
-      "Exact 24-particle deterministic PSO trace with velocity magnitude clamped to 0.65 and fixed cognitive weight c₁ = 1.2.",
+      "A particle adds its previous velocity and two randomly weighted pulls before moving. The personal and shared bests used in the sum belong to the same frozen generation.",
+      "The unclipped proposal and the accepted position can differ. Boundary clamping also changes the velocity carried into the next update.",
     ],
-    assumptions: ["24 particles with clamped velocity magnitude 0.65 and fixed cognitive pull c₁ = 1.2."],
     references: [{ label: "Kennedy & Eberhart, Particle Swarm Optimization (1995)", href: "https://doi.org/10.1109/ICNN.1995.488968" }],
   },
   {
@@ -185,12 +117,10 @@ export const optimisationLessons: readonly Lesson[] = [
     track: "optimisation",
     order: 4,
     title: "Simulated annealing",
-    question: "Why accept a step that makes things worse?",
-    summary:
-      "Annealing sometimes accepts uphill moves, with a probability that shrinks as the temperature cools. Early on it explores; later it settles.",
-    interaction:
-      "Work the smith's cooling bench. Set the furnace dial, strike the iron rail with the small hammer to propose one step at a time, or start the water drip wheel to cool the glowing billet along the double-well groove while the brass acceptance scale weighs every uphill climb.",
-    technique: "webgl",
+    question: "When does a fixed random draw let the search accept a higher cost?",
+    summary: "Temperature changes the chance of accepting a cost increase, which allows some paths to leave a local trap.",
+    interaction: "Warm a fixed proposal above its acceptance crossing. Then compare cooling schedules using identical offsets and draws.",
+    technique: "svg",
     prerequisites: ["landscapes-and-local-search"],
     status: "live",
     phase: 6,
@@ -199,45 +129,24 @@ export const optimisationLessons: readonly Lesson[] = [
     minutes: 6,
     tags: ["simulated annealing", "temperature", "acceptance probability", "metropolis"],
     maths: [
-      { label: "Metropolis acceptance", tex: tex`P(\text{accept}) = \min\!\left(1,\, \exp\!\left(-\frac{\Delta E}{T}\right)\right)` },
-      { label: "Boltzmann equilibrium", tex: tex`p_T(x) \propto \exp\!\left(-\frac{E(x)}{T}\right)` },
+      { label: "Metropolis acceptance", tex: tex`a(\Delta E,T)=\min(1,e^{-\Delta E/T}),\qquad T>0` },
+      { label: "Cooling", tex: tex`T_k=T_0 r^k` },
+      { label: "Uphill decision", tex: tex`\mathrm{accept}\iff u<a(\Delta E,T),\qquad \Delta E>0` },
     ],
     steps: [
-      {
-        title: "Frozen in the shallow trap",
-        prompt: "Strike the hammer twenty times at heat 0.1 and watch the acceptance scale.",
-        observe:
-          "With the furnace dial at 0.1, the acceptance scale barely twitches on any uphill climb. Refused climbs pile up as chips in the tray, and the cold billet stays trapped in the shallow left hollow.",
-        claim: "At low temperature T = 0.1, exp(−ΔE/T) is near zero, so uphill proposals are rejected and the search stays trapped locally.",
-      },
-      {
-        title: "Vaulting the barrier",
-        prompt: "Raise the furnace dial to 1.6, start the drip wheel, and let the schedule run to the end.",
-        observe:
-          "White-hot, the billet takes uphill climbs the scale allows — vaulting the ridge into the deep right hollow and back again. As the drip wheel dims the heat, allowed climbs narrow until the billet settles for good in the deep right hollow.",
-        claim: "Starting hot lets Metropolis moves cross energy barriers, while gradual cooling locks the billet into the deeper global minimum.",
-      },
-      {
-        title: "Too hot never settles",
-        prompt: "Set the furnace to 1.6 and strike the hammer manually without cooling.",
-        observe:
-          "When temperature stays high, exp(−ΔE/T) remains large even for big uphill jumps, so the billet keeps bouncing back out of the deep valley.",
-        claim: "Without cooling, high temperature explores freely but cannot concentrate probability mass in the global minimum.",
-      },
-      {
-        title: "The Metropolis rule",
-        prompt: "Watch the brass acceptance scale as ΔE and T change together.",
-        observe:
-          "Every downhill step (ΔE ≤ 0) is accepted with probability 1; uphill steps are accepted with probability exp(−ΔE/T), which depends only on the ratio of barrier height to temperature.",
-        claim: "Metropolis acceptance P = min(1, exp(−ΔE/T)) smoothly interpolates between random exploration (high T) and greedy descent (T → 0).",
-      },
+      { title: "Cold proposal", prompt: "Compare the draw 0.4 with the interval for a rise of 2 at T = 2.", observe: "The probability of about 0.368 is too small to accept.", claim: "For a rise of 2 at temperature 2, exp(−1) is below 0.4." },
+      { title: "Warm proposal", prompt: "Commit the warmer fixed proposal and inspect the cost markers.", observe: "The current cost increases and the best cost stays at zero.", claim: "Committing an accepted rise of 2 changes the current cost to 2 and preserves the best cost of 0." },
+      { title: "A smaller increase", prompt: "Change the rise to 1 at the same temperature T = 2.", observe: "The probability rises to about 0.607 and the draw accepts.", claim: "For a rise of 1 at temperature 2, exp(−0.5) exceeds 0.4." },
+      { title: "A fork between schedules", prompt: "Step through the paired schedules and inspect the first divergent proposal.", observe: "The same random draw and offset can lead to different states after the temperatures differ.", claim: "At any paired proposal index, the two schedules use identical draws and offsets." },
+    ],
+    assumptions: [
+      "The objective is a fixed one-dimensional cost table. Left and right proposals are symmetric and out-of-range proposals are self-loops.",
+      "A positive cost increase at zero temperature is rejected. Uphill acceptance uses strict inequality. Paired schedules cool geometrically over 30 illustrative proposals.",
     ],
     codex: [
-      "A glowing iron billet rests on a double-well energy rail: a shallow trap on the left and a deeper global hollow on the right, separated by an energy ridge. The furnace dial sets starting temperature T₀, the hammer proposes single random moves, the water drip wheel runs exponential cooling, and the brass acceptance scale displays exp(−ΔE/T) while rejected moves collect as chips.",
-      "Simulated annealing accepts every improving move (ΔE ≤ 0) and accepts worsening moves with Metropolis probability exp(−ΔE/T). At high temperature, the billet can climb over energy barriers; as T cools slowly, the Boltzmann equilibrium distribution p_T(x) ∝ exp(−E(x)/T) concentrates sharply in the lowest-energy valley.",
-      "Exact seeded 1D double-well Metropolis chain of 120 steps with exponential cooling T_k = T₀ · r^k.",
+      "For a fixed proposal and draw, warming increases the acceptance probability for an uphill move. A committed uphill move raises the current cost and leaves the best observed cost behind.",
+      "After two paths diverge, pair later proposals by their offset and draw index. The same offset can lead to different cost changes from different starting locations.",
     ],
-    assumptions: ["1D double-well energy potential with exponential cooling T_k = T₀ · r^k."],
     references: [{ label: "Kirkpatrick, Gelatt & Vecchi, Optimization by Simulated Annealing (1983)", href: "https://doi.org/10.1126/science.220.4598.671" }],
   },
 ];

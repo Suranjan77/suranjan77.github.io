@@ -1,36 +1,11 @@
 import Link from "next/link";
-import { lessonPath, lessons, orderedTracks, trackPath } from "@/content/curriculum";
+import { orderedTracks, trackPath } from "@/content/curriculum";
 import { plateRange } from "@/content/curriculum/plates";
 import { siteConfig } from "@/lib/site";
 import { Rule } from "@/components/book/Fleuron";
-import CommandPalette, { type PaletteEntry } from "./CommandPalette";
+import CommandPalette from "./CommandPalette";
 import NavLink from "./NavLink";
 import PartsMenu from "./PartsMenu";
-
-function paletteEntries(): PaletteEntry[] {
-  const trackTitle = new Map(orderedTracks.map((t) => [t.id, t.title]));
-  return [
-    ...orderedTracks.map((track) => ({
-      title: track.title,
-      href: trackPath(track.id),
-      track: track.id,
-      mark: "",
-      hint: "Topic",
-      keywords: `${track.tagline} ${track.id}`.toLowerCase(),
-    })),
-    ...lessons.map((lesson) => ({
-      title: lesson.title,
-      href: lesson.status === "live" ? lessonPath(lesson) : trackPath(lesson.track),
-      track: lesson.track,
-      mark: "",
-      hint: trackTitle.get(lesson.track) ?? "",
-      keywords: `${lesson.question} ${lesson.tags.join(" ")} ${trackTitle.get(lesson.track)}`.toLowerCase(),
-      planned: lesson.status !== "live",
-    })),
-    { title: "All lessons", href: "/atlas", mark: "", hint: "Page", keywords: "contents chart all lessons list topics" },
-    { title: "About", href: "/about", mark: "", hint: "Page", keywords: "about method privacy licence embedding credits" },
-  ];
-}
 
 /** The site header: name, navigation and search. */
 export default function SiteHeader() {
@@ -58,7 +33,7 @@ export default function SiteHeader() {
             <ul>
               {orderedTracks.map((track) => (
                 <li key={track.id} data-track={track.id}>
-                  <Link href={trackPath(track.id)}>
+                  <Link href={trackPath(track.id)} prefetch={false}>
                     <span className="bk-nav-title">{track.title}</span>
                     <span className="bk-label bk-quiet">{plateRange(track.id)}</span>
                   </Link>
@@ -69,7 +44,7 @@ export default function SiteHeader() {
           <NavLink href="/about">About</NavLink>
         </nav>
         <div className="bk-head-end">
-          <CommandPalette entries={paletteEntries()} />
+          <CommandPalette />
         </div>
       </div>
       <Rule />

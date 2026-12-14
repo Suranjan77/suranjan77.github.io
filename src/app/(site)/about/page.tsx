@@ -14,24 +14,24 @@ const sections = [
     id: "how",
     title: "How it is built",
     body: [
-      "Each lesson pairs a small model with a drawing of it. The model does the maths: seeded random numbers, exact formulas where they exist, and numerical methods where they don't. It is tested on its own against known answers. The drawing only shows what the model computes, and colour is kept for the one thing being explained.",
+      "Each example pairs a drawing with a mathematical model. We check the calculations against known answers and use repeatable random draws so you can compare settings.",
       "Where a lesson simplifies something, it says so. Where a result comes from a paper or textbook, the lesson links to it.",
-      "Equations are typeset with KaTeX when the site is built, so no maths renderer is sent to your browser.",
+      "KaTeX typesets the reference equations. Open the working to connect the symbols with the current example.",
     ],
   },
   {
     id: "access",
     title: "Accessibility",
     body: [
-      "Anything you can drag can also be moved with the keyboard: focus it and use the arrow keys, holding Shift for bigger steps. ← and → move between the steps of a lesson. Each visualisation keeps a text description of what it currently shows for screen readers, and everything it shows is also written in the text.",
-      "If your system asks for reduced motion, the visualisations appear finished instead of animating in.",
+      "Use Tab to reach the controls, arrow keys to adjust a focused slider, and Enter or Space to activate a button. Each example includes a text reading. Reset returns to the opening values.",
+      "You can inspect the current state without waiting for an animation.",
     ],
   },
   {
     id: "privacy",
     title: "Privacy",
     body: [
-      "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. Lesson settings stay in your browser and appear in the address bar only so that you can share them.",
+      "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. The address bar records settings so you can share a particular view. Text entered in the tokenisation example stays after the # in the address. Anyone you send that link to can read it.",
     ],
   },
   {
@@ -62,9 +62,7 @@ export default function AboutPage() {
               What this is
             </h2>
             <p className="first flush">
-              {siteConfig.author} makes {siteConfig.name}, a set of interactive lessons on the maths behind modern AI. It starts with probability, linear algebra and
-              calculus, and works up through classical machine learning and deep networks to diffusion models and language models. Each lesson asks one
-              question and lets you find the answer yourself: drag something, change a setting, and watch what happens.
+              {siteConfig.author} makes {siteConfig.name}, a collection of interactive visualisations of the maths behind AI. Open any technique alongside a lecture, paper or notebook. Change an input, compare the result and inspect the calculation.
             </p>
           </section>
           {sections.map((section) => (
@@ -90,15 +88,14 @@ export default function AboutPage() {
               . It has no explicit software licence, so being able to read it is not permission to redistribute it.
             </p>
             <p>
-              A few interface pieces (the search, the copy confirmation, the step track and the loader in the older lessons) are adapted from{" "}
+              A few interface pieces (the search, copy confirmation and loader) are adapted from{" "}
               <a href="https://github.com/isas1/forever-ai-components" className="bk-link" rel="noopener">
                 Forever AI Components
               </a>{" "}
               by isas1, used under the MIT licence.
             </p>
             <p>
-              Set in Fraunces and Source Serif 4, under the SIL Open Font Licence; labels inside the visualisations use Bodoni Moda, EB Garamond and Pinyon Script. Built with Next.js, React, Tailwind CSS and KaTeX; the
-              equations are typeset when the site is built, so no maths renderer is sent to your browser.
+              Set in Fraunces and Source Serif 4, under the SIL Open Font Licence. Built with Next.js, React, Tailwind CSS and KaTeX.
             </p>
           </section>
 

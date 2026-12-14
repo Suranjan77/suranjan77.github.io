@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import CopyButton from "@/components/cosmos/CopyButton";
-import { Tex } from "@/viz/kit/Tex";
+import { cancelPendingUrl, replaceUrl, useHydrated } from "@/viz/kit/urlStore";
 import {
   counts,
   defaultInputs,
@@ -25,14 +25,18 @@ type ViewState = {
   pinned: BayesInputs | null;
 };
 
-function readView(): ViewState {
-  const params = new URLSearchParams(window.location.search);
+function parseView(searchStr: string): ViewState {
+  const params = new URLSearchParams(searchStr);
   const comparison = params.get("compare");
   return {
     inputs: readInputs(params.toString()),
     frame: readFrame(params.toString()),
     pinned: comparison ? readInputs(comparison) : null,
   };
+}
+
+function readView(): ViewState {
+  return parseView(window.location.search);
 }
 
 function writeView(params: URLSearchParams, view: ViewState) {
@@ -197,8 +201,12 @@ function CountTable({ tally, frame }: { tally: BayesCounts; frame: ReferenceFram
   );
 }
 
-export default function Explorer() {
-  const [view, setView] = useState(readView);
+export default function Explorer({ equation }: { equation?: ReactNode }) {
+  const hydrated = useHydrated();
+  const [local, setView] = useState<ViewState | null>(null);
+  const initial = useMemo(() => parseView(hydrated ? window.location.search : ""), [hydrated]);
+  const view = local ?? initial;
+  const latest = useRef<ViewState | null>(null);
   const { inputs, frame, pinned } = view;
   const tally = counts(inputs);
   const second = frame === "positives" ? tally.falsePositive : tally.falseNegative;
@@ -208,23 +216,22 @@ export default function Explorer() {
   const readingSentence = describeComparison(inputs, tally, frame);
   const repeatDisabled = inputs.round === 1 && tally.positive === 0;
 
-  const embed = new URL(window.location.href);
-  embed.search = "?embed=1";
-  embed.hash = "";
-  writeView(embed.searchParams, view);
-
   useEffect(() => {
-    const restore = () => setView(readView());
+    const restore = () => {
+      cancelPendingUrl();
+      const restored = readView();
+      latest.current = restored;
+      setView(restored);
+    };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
   function change(patch: Partial<ViewState>) {
-    const next = { ...view, ...patch };
-    const url = new URL(window.location.href);
-    writeView(url.searchParams, next);
-    window.history.replaceState(window.history.state, "", url);
+    const next = { ...(latest.current ?? view), ...patch };
+    latest.current = next;
     setView(next);
+    replaceUrl((url) => writeView(url.searchParams, next));
   }
 
   const questionHeading =
@@ -235,7 +242,7 @@ export default function Explorer() {
       : "Chance of a positive given the condition (sensitivity)";
 
   return (
-    <div data-scene-ready="true">
+    <div data-scene-ready={hydrated ? "true" : undefined}>
       <p className="bayes-question">
         {inputs.round === 2
           ? frame === "positives" ? "Among those who test positive twice, how many are affected?" : "Among affected first positives, how many test positive again?"
@@ -365,7 +372,7 @@ export default function Explorer() {
               {formatCount(tally.falsePositive)} unaffected positives
             </p>
             <div className="bayes-equation" tabIndex={0} aria-label="Bayes’ rule formula">
-              <Tex tex={String.raw`P(H\mid+) = \frac{ps}{ps+(1-p)f}`} display />
+              {equation ?? <code>P(H | +) = ps / (ps + (1 − p)f)</code>}
             </div>
             <p>
               <i>H</i> means affected and + means a positive result. <i>p</i> is the affected share
@@ -429,7 +436,13 @@ export default function Explorer() {
         <summary>Embed this view</summary>
         <CopyButton
           label="Copy embed code"
-          text={`<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Bayes' rule" width="100%" height="780" style="border:0" loading="lazy"></iframe>`}
+          getText={() => {
+            const embed = new URL(window.location.href);
+            embed.search = "?embed=1";
+            embed.hash = "";
+            writeView(embed.searchParams, view);
+            return `<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Bayes' rule" width="100%" height="780" style="border:0" loading="lazy"></iframe>`;
+          }}
         />
       </details>
     </div>

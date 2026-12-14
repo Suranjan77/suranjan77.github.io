@@ -73,3 +73,20 @@ export function unitBall(metric: Metric, segments = 64): [number, number][] {
   if (metric === "linf") return [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   return Array.from({ length: segments }, (_, i) => [Math.cos((2 * Math.PI * i) / segments), Math.sin((2 * Math.PI * i) / segments)] as [number, number]);
 }
+
+export const neighbourFixture: readonly LabelledPoint[] = [
+  { x: 0, y: .2, c: 0 }, { x: 0, y: -.5, c: 1 },
+  { x: -1, y: 0, c: 1 }, { x: 1, y: 0, c: 0 },
+  { x: 0, y: 1.5, c: 0 }, { x: 1.5, y: 1.5, c: 1 },
+  { x: -1.8, y: 1.5, c: 0 }, { x: 1.8, y: -1.5, c: 1 },
+  { x: -1.8, y: -1.8, c: 1 }, { x: 2.2, y: .3, c: 0 },
+  { x: -2.3, y: -.3, c: 0 }, { x: .1, y: -2.5, c: 1 },
+];
+
+export function scaledNeighbours(points: readonly LabelledPoint[], x: number, y: number, k: number, xScale: number) {
+  const scaled = points.map(point => ({ ...point, x: point.x * xScale }));
+  const vote = classify(scaled, x * xScale, y, k, "l2", 2);
+  const ordered = nearest(scaled, x * xScale, y, points.length, "l2");
+  const distances = scaled.map(point => distance("l2", x * xScale, y, point.x, point.y));
+  return { ...vote, ordered, distances };
+}

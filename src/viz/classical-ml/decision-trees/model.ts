@@ -33,9 +33,10 @@ export function impurity(c: readonly number[], criterion: Criterion): number {
 const coord = (p: LabelledPoint, f: Feature) => (f === 0 ? p.x : p.y);
 
 /** Impurity decrease from splitting `idx` at feature < threshold. */
-export function gainAt(points: readonly LabelledPoint[], idx: readonly number[], feature: Feature, threshold: number, criterion: Criterion) {
-  const left = idx.filter((i) => coord(points[i], feature) < threshold);
-  const right = idx.filter((i) => coord(points[i], feature) >= threshold);
+export function gainAt(points: readonly LabelledPoint[], idx: readonly number[], feature: Feature, threshold: number, criterion: Criterion, inclusive = false) {
+  const takesLeft = (i: number) => inclusive ? coord(points[i], feature) <= threshold : coord(points[i], feature) < threshold;
+  const left = idx.filter(takesLeft);
+  const right = idx.filter(i => !takesLeft(i));
   const cl = counts(points, left);
   const cr = counts(points, right);
   const n = idx.length || 1;
@@ -136,4 +137,49 @@ export function leaves(tree: TreeNode): TreeNode[] {
 
 export function depth(tree: TreeNode): number {
   return tree.left && tree.right ? 1 + Math.max(depth(tree.left), depth(tree.right)) : 0;
+}
+
+export function splitCandidates(points: readonly LabelledPoint[], idx: readonly number[], feature: Feature) {
+  const values = [...new Set(idx.map(i => feature === 0 ? points[i].x : points[i].y))].sort((a, b) => a - b);
+  return values.slice(0, -1).map((value, i) => (value + values[i + 1]) / 2);
+}
+
+export const trayPoints: readonly LabelledPoint[] = [
+  { x: -2, y: 1.7, c: 0 }, { x: 0, y: 1.1, c: 0 }, { x: .8, y: -.8, c: 0 }, { x: 2, y: -.2, c: 1 },
+];
+export const xorPoints: readonly LabelledPoint[] = [
+  { x: -1, y: -1, c: 0 }, { x: -1, y: 1, c: 1 }, { x: 1, y: -1, c: 1 }, { x: 1, y: 1, c: 0 },
+];
+export const treePoints: readonly LabelledPoint[] = [
+  ...trayPoints, { x: -2.3, y: -2.2, c: 1 }, { x: -1.8, y: -.8, c: 1 }, { x: -1.2, y: .8, c: 0 }, { x: -.8, y: -.2, c: 0 },
+  { x: .3, y: -2.1, c: 1 }, { x: 1.4, y: 2.2, c: 1 }, { x: 1.9, y: -1.5, c: 1 }, { x: 2.3, y: 1.5, c: 1 },
+];
+
+export interface TrayNode {
+  id: number;
+  ids: number[];
+  bounds: Bounds;
+  prediction: number;
+  split?: { feature: Feature; threshold: number; left: TrayNode; right: TrayNode };
+}
+
+export function buildTrayTree(points: readonly LabelledPoint[], rules: readonly number[], id = 1, ids = points.map((_, i) => i), bounds: Bounds = BOUNDS): TrayNode {
+  const node: TrayNode = { id, ids, bounds, prediction: majority(counts(points, ids)) };
+  const rule = rules[id - 1];
+  if (!rule || id >= 8) return node;
+  const feature = (rule >= 16 ? 1 : 0) as Feature;
+  const threshold = splitCandidates(points, ids, feature)[rule % 16 - 1];
+  if (threshold === undefined) return node;
+  const split = gainAt(points, ids, feature, threshold, "gini", true);
+  const low = [...bounds] as Bounds;
+  const high = [...bounds] as Bounds;
+  low[feature * 2 + 1] = threshold;
+  high[feature * 2] = threshold;
+  node.split = { feature, threshold, left: buildTrayTree(points, rules, id * 2, split.left, low), right: buildTrayTree(points, rules, id * 2 + 1, split.right, high) };
+  return node;
+}
+
+export function trayPath(tree: TrayNode, x: number, y: number): TrayNode[] {
+  const split = tree.split;
+  return split ? [tree, ...trayPath((split.feature === 0 ? x : y) <= split.threshold ? split.left : split.right, x, y)] : [tree];
 }

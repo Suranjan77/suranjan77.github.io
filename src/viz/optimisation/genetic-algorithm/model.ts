@@ -65,3 +65,48 @@ export function ringedSpread(gen: GaGeneration, count = RINGED_COUNT): number {
   }
   return maxDist;
 }
+
+export const targetMask = "11111000";
+export const maskPopulation = ["11000000", "00110000", "01100110", "10000101", "01011101", "10100011", "00000000", "10110100"];
+export function bitMaskScore(mask: string) {
+  let matches = 0;
+  let selected = 0;
+  for (let i = 0; i < mask.length; i++) {
+    matches += Number(mask[i] === targetMask[i]);
+    selected += Number(mask[i] === "1");
+  }
+  return matches - .15 * selected;
+}
+
+export function breedMasks(first: string, second: string, cut: number, mutate: readonly boolean[]) {
+  const inherited = first.slice(0, cut) + second.slice(cut);
+  const child = [...inherited].map((bit, i) => mutate[i] ? (bit === "0" ? "1" : "0") : bit).join("");
+  return { inherited, child, before: bitMaskScore(inherited), after: bitMaskScore(child) };
+}
+
+export function maskTournament(population: readonly string[], candidates: readonly number[]) {
+  return candidates.reduce((best, i) => bitMaskScore(population[i]) > bitMaskScore(population[best]) || bitMaskScore(population[i]) === bitMaskScore(population[best]) && i < best ? i : best);
+}
+
+export function runMaskGenerations(generations: number, mutation: number, elite: boolean, seed: number) {
+  const rng = createRng(seed);
+  let population = maskPopulation.slice();
+  const log = [];
+  for (let generation = 0; generation < generations; generation++) {
+    const births = population.map(() => {
+      const tournament = () => Array.from({ length: 3 }, () => Math.floor(rng.next() * population.length));
+      const groups = [tournament(), tournament()];
+      const parents = groups.map(group => maskTournament(population, group));
+      const cut = 1 + Math.floor(rng.next() * 7);
+      const draws = Array.from({ length: 8 }, () => rng.next());
+      return { groups, parents, cut, draws, ...breedMasks(population[parents[0]], population[parents[1]], cut, draws.map(draw => draw < mutation)) };
+    });
+    const eliteIndex = elite ? maskTournament(population, population.map((_, i) => i)) : null;
+    const next = births.map(birth => birth.child);
+    const dropped = eliteIndex === null ? null : next.reduce((worst, mask, i) => bitMaskScore(mask) <= bitMaskScore(next[worst]) ? i : worst, 0);
+    if (dropped !== null && eliteIndex !== null) next[dropped] = population[eliteIndex];
+    log.push({ previous: population, births, population: next, dropped, eliteIndex });
+    population = next;
+  }
+  return log;
+}

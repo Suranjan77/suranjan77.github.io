@@ -24,6 +24,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **Verification and fresh case.** At z = 0 the predicted probability is ½ and loss is ln 2. Moving only the threshold leaves log loss unchanged. For a negative row at z = 3, ask whether raising the threshold to 0.99 removes the penalty. The decision changes from positive to negative, but the loss stays near 3.05.
 
+**Prototype review, 14 December 2026.** Compare separate least-squares and logistic panes with the shared predictor and two rulers. The shared predictor isolates the effect of the decision gate without changing any score. At phone width the gate originally sat below other controls. It now sits with the probability tick. Route state preserves the pin and both coefficients. The model checks the 0 and −4 positive-row scores, the negative-row cost at a 0.99 gate, and both fits.
+
 ## `bias-variance-overfitting`
 
 **Overfitting and the bias–variance trade-off** · Related maths · [Linear and logistic regression](classical-ml.md#regression), [Expectation, the LLN and the CLT](probability.md#lln-and-clt)
@@ -43,6 +45,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 **Small screens and input.** Place “Change the degree” by the active control. Keep the mean, true value and spread on one ruler with the selected degree. Swap the stack for a prediction strip on phones. Offer a sample selector, degree input and resample action. Keep the target tick visible and its full curve optional.
 
 **Verification and fresh case.** For equally weighted predictions 1 and 3 against target 2, bias is zero and population variance one. Ask what more repeats change. They improve the estimate of variability without reducing the variability of a single fit.
+
+**Prototype review, 14 December 2026.** Compare a stack of sampled curves with a prediction strip at one x. The strip keeps mean, target and matched per-fit deviations together. The opening strip crowded predictions onto a narrow section of the axis, so the first view uses a narrower fixed ruler. Exact values remain in the fit picker and overflow arrows preserve the contribution of predictions beyond the ruler. Curves are optional. The model checks exact QR recovery, decreasing training error and the two-fit decomposition.
 
 ## `k-nearest-neighbours`
 
@@ -64,6 +68,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **Verification and fresh case.** With ordered labels A,B,B,A,A the result switches A → B → A at k = 1,3,5. Ask whether a distant added point can change k = 3 with the metric frozen. It cannot enter the selected set.
 
+**Prototype review, 14 December 2026.** Compare a sampled decision map with the query ellipse and ranked boundary table. Use the ellipse and rank slots as the primary evidence. A closed ellipse alone wrongly includes an uncounted tied neighbour, so the counted and outside rows straddle a dashed table cut. Keyboard ranges move the query and a pointer can drag the same crosshair. Model tests check the equal-distance boundary, the one-vote switch and the distant-point case.
+
 ## `support-vector-machines`
 
 **Support vector machines** · Related maths · [Norms and projections](linear-algebra.md#norms-and-projections), [Linear and logistic regression](classical-ml.md#regression)
@@ -83,6 +89,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 **Small screens and input.** Place “Pull this point inward” by the active control. Keep the old and new contact ticks on a common normal. Provide angle and offset inputs plus a point selector. Display one constraint numerically. Keep solver comparison available without dragging.
 
 **Verification and fresh case.** For two classes on x = ±2, the centred hard-margin gap is 4. Test coincident opposite labels in soft mode. Ask whether margin 0.6 means an error. The class is correct but incurs slack 0.4.
+
+**Prototype review, 14 December 2026.** Compare watching a trained line move with inspecting the projected contacts. The projection explains why moving E from 4 to 3 does nothing. A separate tick keeps the pinned contact readable on a phone. The analytic hard fit is scoped to these class hulls, and the soft fit lists nonzero coefficients. Model tests check the unchanged contact, inward contact, failed orientation, slack 0.4 and coincident opposite labels.
 
 ## `decision-trees`
 
@@ -104,6 +112,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **Verification and fresh case.** Splitting two A and two B into pure halves gains 0.5. Ask why a perfectly balanced XOR data set frustrates a greedy positive-gain rule. Every first axis split can have zero gain even though a second split solves it.
 
+**Prototype review, 14 December 2026.** Compare a branching diagram with a focused spatial cut and two weighted trays. The focused version keeps the source rows and local denominator visible. A narrow pure tray can have zero height, so its width, fraction and row IDs remain visible. The routed query is available as inequalities and the URL retains the committed tree. Model tests check the 1/24 gain and a zero-gain XOR root followed by a positive child gain.
+
 ## `random-forests`
 
 **Random forests** · Related maths · [Decision trees](classical-ml.md#decision-trees), [Overfitting and the bias–variance trade-off](classical-ml.md#bias-variance-overfitting)
@@ -123,3 +133,9 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 **Small screens and input.** Place “Copy this tree” by the active control. Keep one repeated error column beside the count. Offer an independent tree next. Show a tally, an indexable slip and a row inclusion list. Offer deterministic add-one and add-ten controls, plus a seed reset.
 
 **Verification and fresh case.** For draw [1,1,3,4] from four IDs only 2 is out of bag. Three trees vote A, B, B. Only the first omitted the selected training row. Ask for the out-of-bag prediction. It is A despite the full vote for B.
+
+**Prototype review, 14 December 2026.** Compare a decision field with aligned vote slips and held-out error stamps. The slip wall shows the repeated error vertically, while the eligibility tally shows precisely which trees contributed. On a phone, the detailed slip page shows up to six rows and the aggregate retains all votes. The fixed three-slip case isolates out-of-bag counting. Model tests check bag replay, copies, duplicates, no eligible voters and the differing full and out-of-bag winners.
+
+### Prototype review evidence
+
+The responsive experiments use HTML controls and SVG figures or tables. The model checks are under the corresponding topic folders. Chromium checked all 25 direct example URLs at 390 × 844 and 1366 × 768 with reduced motion. Each topic also had a boundary interaction and reset check after bare embedded entry. Entry and edited-state screenshots were inspected at both sizes. The kNN query and SVM point were dragged at both sizes, and keyboard ranges reached both extremes in kNN. At 360 and 683 CSS pixels, Enter opened both explanation panels and the page stayed within the viewport. Local captures are in `_temp/method-review/`. Engineering review does not supply independent learner evidence. Learner sessions, physical touch devices and assistive technology review are pending.

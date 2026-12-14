@@ -9,17 +9,40 @@
  * readers, site colours.
  */
 import { useEffect, useRef, useState } from "react";
+import { flushUrl } from "@/viz/kit/urlStore";
 
-/** Copies `text`, or the page's current address (with its step and settings) when `text` is omitted. */
-export default function CopyButton({ text, label }: { text?: string; label: string }) {
+/** Copies `text` / `getText()`, or the page's current address (with its step and settings) when omitted. */
+export default function CopyButton({
+  text,
+  getText,
+  label,
+  embedTitle,
+}: {
+  text?: string;
+  getText?: () => string;
+  label: string;
+  embedTitle?: string;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
     try {
-      const value = text ?? (() => {
+      flushUrl();
+      const value = text ?? getText?.() ?? (() => {
         const url = new URL(window.location.href);
+        if (embedTitle) {
+          url.searchParams.set("embed", "1");
+          const frame = document.createElement("iframe");
+          frame.src = url.href;
+          frame.title = embedTitle;
+          frame.width = "100%";
+          frame.height = "840";
+          frame.style.border = "0";
+          frame.loading = "lazy";
+          return frame.outerHTML;
+        }
         url.searchParams.delete("embed");
         return url.toString();
       })();

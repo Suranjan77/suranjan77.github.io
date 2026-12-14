@@ -4,7 +4,6 @@ import Fleuron from "@/components/book/Fleuron";
 import { lessonPath, lessons, lessonsInTrack, orderedTracks, trackPath } from "@/content/curriculum";
 import { plateNumber } from "@/content/curriculum/plates";
 import StarChart from "@/features/atlas/StarChart";
-import { isPlateLesson } from "@/viz/plate-lessons";
 
 export const metadata: Metadata = {
   title: "All lessons",
@@ -13,13 +12,12 @@ export const metadata: Metadata = {
 };
 
 export default function AtlasPage() {
-  const updated = lessons.filter((l) => isPlateLesson(l.slug)).length;
   return (
     <div className="bk-wrap">
       <header className="bk-title-block">
         <span className="bk-label">{`${lessons.length} lessons in ${orderedTracks.length} topics`}</span>
         <h1 className="bk-h1">All lessons</h1>
-        <p className="bk-sub">grouped by topic, in the suggested order</p>
+        <p className="bk-sub">Choose any technique to explore its working example.</p>
       </header>
 
       <div style={{ margin: "2.25rem 0 2.5rem" }}>
@@ -44,9 +42,9 @@ export default function AtlasPage() {
               {lessonsInTrack(track.id).map((lesson) => {
                 const live = lesson.status === "live";
                 return (
-                  <li key={lesson.slug} className={`bk-entry${isPlateLesson(lesson.slug) ? "" : " is-proof"}`}>
+                  <li key={lesson.slug} className="bk-entry">
                     <span className="n">{plateNumber(lesson.slug)}.</span>
-                    <Link className="t" href={live ? lessonPath(lesson) : trackPath(lesson.track)}>
+                    <Link className="t" href={live ? lessonPath(lesson) : trackPath(lesson.track)} prefetch={false}>
                       {lesson.title}
                     </Link>
                     <span className="dots" aria-hidden="true" />
@@ -58,9 +56,6 @@ export default function AtlasPage() {
           </section>
         ))}
       </div>
-      <p className="bk-quiet italic" style={{ textAlign: "center", fontSize: "1.02rem" }}>
-        {updated} of {lessons.length} lessons are in the new style. Those in italic are older versions that are being updated.
-      </p>
 
       <section className="bk-section" aria-labelledby="chart-title">
         <header className="bk-section-head">
@@ -71,26 +66,7 @@ export default function AtlasPage() {
           <p className="bk-sub bk-quiet">The basics sit near the centre; the further out a lesson is, the more it builds on.</p>
         </header>
         <StarChart />
-        <dl className="flex justify-center gap-10" style={{ marginTop: "1.5rem" }}>
-          <div className="flex items-center gap-2.5">
-            <dt>
-              <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true">
-                <circle cx="1.2" cy="1" r="11" fill="#c8912e" opacity="0.42" style={{ mixBlendMode: "multiply" }} />
-                <circle r="5" fill="var(--color-ink)" />
-              </svg>
-            </dt>
-            <dd className="bk-label">New style</dd>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <dt>
-              <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true">
-                <circle r="5" fill="none" stroke="var(--color-ink)" strokeWidth="1.2" />
-                <circle r="1.4" fill="var(--color-ink)" />
-              </svg>
-            </dt>
-            <dd className="bk-label">Older version</dd>
-          </div>
-        </dl>
+        <p className="bk-sub bk-quiet">Focus a point to trace its background topics. Open any point to try the example.</p>
       </section>
     </div>
   );

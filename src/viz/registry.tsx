@@ -1,67 +1,68 @@
 "use client";
 
 /**
- * Lesson slug → scene, loaded on demand. Each scene lives in
- * src/viz/<track>/<slug>/Scene.tsx next to its model and model test.
+ * Lesson slug → scene, split per static route with SSR enabled so each exported
+ * HTML page includes its pre-rendered SVG and loads only its own explorer chunk.
  * Add a lesson's line here when it goes live (the curriculum test checks).
  */
 import dynamic from "next/dynamic";
-import type { ComponentType } from "react";
-import OrbitLoader from "@/components/cosmos/OrbitLoader";
+import type { ComponentType, ReactNode } from "react";
 
-const loading = () => <OrbitLoader />;
+export interface LessonSceneProps {
+  equation?: ReactNode;
+}
 
-const scenes: Record<string, ComponentType> = {
-  "distributions-and-sampling": dynamic(() => import("./probability/distributions-and-sampling/Scene"), { ssr: false, loading }),
-  "bayes-rule": dynamic(() => import("./probability/bayes-rule/Explorer"), { ssr: false, loading }),
-  "lln-and-clt": dynamic(() => import("./probability/lln-and-clt/Scene"), { ssr: false, loading }),
-  "entropy-cross-entropy-kl": dynamic(() => import("./probability/entropy-cross-entropy-kl/Scene"), { ssr: false, loading }),
-  "maximum-likelihood": dynamic(() => import("./probability/maximum-likelihood/Scene"), { ssr: false, loading }),
-  "vectors-and-dot-product": dynamic(() => import("./linear-algebra/vectors-and-dot-product/Explorer"), { ssr: false, loading }),
-  "norms-and-projections": dynamic(() => import("./linear-algebra/norms-and-projections/Scene"), { ssr: false, loading }),
-  "matrices-as-transformations": dynamic(() => import("./linear-algebra/matrices-as-transformations/Scene"), { ssr: false, loading }),
-  "eigenvectors": dynamic(() => import("./linear-algebra/eigenvectors/Scene"), { ssr: false, loading }),
-  "svd-low-rank": dynamic(() => import("./linear-algebra/svd-low-rank/Explorer"), { ssr: false, loading }),
-  "derivatives": dynamic(() => import("./calculus/derivatives/Scene"), { ssr: false, loading }),
-  "gradients": dynamic(() => import("./calculus/gradients/Explorer"), { ssr: false, loading }),
-  "chain-rule-computational-graphs": dynamic(() => import("./calculus/chain-rule-computational-graphs/Scene"), { ssr: false, loading }),
-  "jacobians": dynamic(() => import("./calculus/jacobians/Scene"), { ssr: false, loading }),
-  "taylor-and-curvature": dynamic(() => import("./calculus/taylor-and-curvature/Scene"), { ssr: false, loading }),
-  "gradient-descent-optimisers": dynamic(() => import("./calculus/gradient-descent-optimisers/Scene"), { ssr: false, loading }),
-  "regression": dynamic(() => import("./classical-ml/regression/Scene"), { ssr: false, loading }),
-  "bias-variance-overfitting": dynamic(() => import("./classical-ml/bias-variance-overfitting/Scene"), { ssr: false, loading }),
-  "k-nearest-neighbours": dynamic(() => import("./classical-ml/k-nearest-neighbours/Scene"), { ssr: false, loading }),
-  "support-vector-machines": dynamic(() => import("./classical-ml/support-vector-machines/Scene"), { ssr: false, loading }),
-  "decision-trees": dynamic(() => import("./classical-ml/decision-trees/Scene"), { ssr: false, loading }),
-  "random-forests": dynamic(() => import("./classical-ml/random-forests/Scene"), { ssr: false, loading }),
-  "universal-approximation": dynamic(() => import("./deep-learning/universal-approximation/Scene"), { ssr: false, loading }),
-  "backpropagation": dynamic(() => import("./deep-learning/backpropagation/Scene"), { ssr: false, loading }),
-  "convolutions": dynamic(() => import("./deep-learning/convolutions/Scene"), { ssr: false, loading }),
-  "rnn-lstm": dynamic(() => import("./deep-learning/rnn-lstm/Scene"), { ssr: false, loading }),
-  "residuals-and-normalisation": dynamic(() => import("./deep-learning/residuals-and-normalisation/Scene"), { ssr: false, loading }),
-  "autoencoders-vae": dynamic(() => import("./deep-learning/autoencoders-vae/Scene"), { ssr: false, loading }),
-  "gans": dynamic(() => import("./deep-learning/gans/Scene"), { ssr: false, loading }),
-  "forward-noising": dynamic(() => import("./diffusion/forward-noising/Scene"), { ssr: false, loading }),
-  "score-and-denoising": dynamic(() => import("./diffusion/score-and-denoising/Scene"), { ssr: false, loading }),
-  "reverse-sampling": dynamic(() => import("./diffusion/reverse-sampling/Scene"), { ssr: false, loading }),
-  "guidance": dynamic(() => import("./diffusion/guidance/Scene"), { ssr: false, loading }),
-  "training-objective": dynamic(() => import("./diffusion/training-objective/Scene"), { ssr: false, loading }),
-  "tokenisation-bpe": dynamic(() => import("./llms/tokenisation-bpe/Scene"), { ssr: false, loading }),
-  "embeddings": dynamic(() => import("./llms/embeddings/Scene"), { ssr: false, loading }),
-  "self-attention": dynamic(() => import("./llms/self-attention/Explorer"), { ssr: false, loading }),
-  "multi-head-positional": dynamic(() => import("./llms/multi-head-positional/Scene"), { ssr: false, loading }),
-  "transformer-block": dynamic(() => import("./llms/transformer-block/Scene"), { ssr: false, loading }),
-  "next-token-training": dynamic(() => import("./llms/next-token-training/Scene"), { ssr: false, loading }),
-  "sampling-and-decoding": dynamic(() => import("./llms/sampling-and-decoding/Scene"), { ssr: false, loading }),
-  "rlhf": dynamic(() => import("./llms/rlhf/Scene"), { ssr: false, loading }),
-  "landscapes-and-local-search": dynamic(() => import("./optimisation/landscapes-and-local-search/Scene"), { ssr: false, loading }),
-  "genetic-algorithm": dynamic(() => import("./optimisation/genetic-algorithm/Scene"), { ssr: false, loading }),
-  "particle-swarm": dynamic(() => import("./optimisation/particle-swarm/Scene"), { ssr: false, loading }),
-  "simulated-annealing": dynamic(() => import("./optimisation/simulated-annealing/Scene"), { ssr: false, loading }),
+const scenes: Record<string, ComponentType<LessonSceneProps>> = {
+  "distributions-and-sampling": dynamic(() => import("./probability/distributions-and-sampling/Explorer")),
+  "bayes-rule": dynamic(() => import("./probability/bayes-rule/Explorer")),
+  "lln-and-clt": dynamic(() => import("./probability/lln-and-clt/Explorer")),
+  "entropy-cross-entropy-kl": dynamic(() => import("./probability/entropy-cross-entropy-kl/Explorer")),
+  "maximum-likelihood": dynamic(() => import("./probability/maximum-likelihood/Explorer")),
+  "vectors-and-dot-product": dynamic(() => import("./linear-algebra/vectors-and-dot-product/Explorer")),
+  "norms-and-projections": dynamic(() => import("./linear-algebra/norms-and-projections/Explorer")),
+  "matrices-as-transformations": dynamic(() => import("./linear-algebra/matrices-as-transformations/Explorer")),
+  "eigenvectors": dynamic(() => import("./linear-algebra/eigenvectors/Explorer")),
+  "svd-low-rank": dynamic(() => import("./linear-algebra/svd-low-rank/Explorer")),
+  "derivatives": dynamic(() => import("./calculus/derivatives/Explorer")),
+  "gradients": dynamic(() => import("./calculus/gradients/Explorer")),
+  "chain-rule-computational-graphs": dynamic(() => import("./calculus/chain-rule-computational-graphs/Explorer")),
+  "jacobians": dynamic(() => import("./calculus/jacobians/Explorer")),
+  "taylor-and-curvature": dynamic(() => import("./calculus/taylor-and-curvature/Explorer")),
+  "gradient-descent-optimisers": dynamic(() => import("./calculus/gradient-descent-optimisers/Explorer")),
+  "regression": dynamic(() => import("./classical-ml/regression/Explorer")),
+  "bias-variance-overfitting": dynamic(() => import("./classical-ml/bias-variance-overfitting/Explorer")),
+  "k-nearest-neighbours": dynamic(() => import("./classical-ml/k-nearest-neighbours/Explorer")),
+  "support-vector-machines": dynamic(() => import("./classical-ml/support-vector-machines/Explorer")),
+  "decision-trees": dynamic(() => import("./classical-ml/decision-trees/Explorer")),
+  "random-forests": dynamic(() => import("./classical-ml/random-forests/Explorer")),
+  "universal-approximation": dynamic(() => import("./deep-learning/universal-approximation/Explorer")),
+  "backpropagation": dynamic(() => import("./deep-learning/backpropagation/Explorer")),
+  "convolutions": dynamic(() => import("./deep-learning/convolutions/Explorer")),
+  "rnn-lstm": dynamic(() => import("./deep-learning/rnn-lstm/Explorer")),
+  "residuals-and-normalisation": dynamic(() => import("./deep-learning/residuals-and-normalisation/Explorer")),
+  "autoencoders-vae": dynamic(() => import("./deep-learning/autoencoders-vae/Explorer")),
+  "gans": dynamic(() => import("./deep-learning/gans/Explorer")),
+  "forward-noising": dynamic(() => import("./diffusion/forward-noising/Explorer")),
+  "score-and-denoising": dynamic(() => import("./diffusion/score-and-denoising/Explorer")),
+  "reverse-sampling": dynamic(() => import("./diffusion/reverse-sampling/Explorer")),
+  "guidance": dynamic(() => import("./diffusion/guidance/Explorer")),
+  "training-objective": dynamic(() => import("./diffusion/training-objective/Explorer")),
+  "tokenisation-bpe": dynamic(() => import("./llms/tokenisation-bpe/Explorer")),
+  "embeddings": dynamic(() => import("./llms/embeddings/Explorer")),
+  "self-attention": dynamic(() => import("./llms/self-attention/Explorer")),
+  "multi-head-positional": dynamic(() => import("./llms/multi-head-positional/Explorer")),
+  "transformer-block": dynamic(() => import("./llms/transformer-block/Explorer")),
+  "next-token-training": dynamic(() => import("./llms/next-token-training/Explorer")),
+  "sampling-and-decoding": dynamic(() => import("./llms/sampling-and-decoding/Explorer")),
+  "rlhf": dynamic(() => import("./llms/rlhf/Explorer")),
+  "landscapes-and-local-search": dynamic(() => import("./optimisation/landscapes-and-local-search/Explorer")),
+  "genetic-algorithm": dynamic(() => import("./optimisation/genetic-algorithm/Explorer")),
+  "particle-swarm": dynamic(() => import("./optimisation/particle-swarm/Explorer")),
+  "simulated-annealing": dynamic(() => import("./optimisation/simulated-annealing/Explorer")),
 };
 
 /** Renders the scene registered for a lesson, or nothing. */
-export function LessonScene({ slug }: { slug: string }) {
+export function LessonScene({ slug, equation }: { slug: string } & LessonSceneProps) {
   const Scene = scenes[slug];
-  return Scene ? <Scene /> : null;
+  return Scene ? <Scene equation={equation} /> : null;
 }

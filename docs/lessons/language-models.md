@@ -4,6 +4,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
+**Engineering review.** All seven notebook experiments below and the self-attention pilot were verified in Chromium at 390 × 844 (emulated touch and reduced motion) and 1366 × 768, covering overlapping BPE seams and fragment-only free text, 3D orthographic embedding projection with zero-vector cosine handling, RoPE common-shift invariance, pre-norm residual branch isolation, masked next-token loss, pinned uniform draw decoding with undo, and KL-regularised policy comparison (`e2e/language-models.spec.ts` and `e2e/attention.spec.ts`). Physical touch devices, assistive technology and independent learner sessions remain pending.
+
 ## `tokenisation-bpe`
 
 **Tokenisation with BPE**

@@ -120,3 +120,29 @@ export function runAnnealing(steps: number, tStart: number, cooling: number, see
   const { xs, temps, acceptedUphill, bestX, bestE } = runAnnealingDetailed(steps, tStart, cooling, seed);
   return { xs, temps, acceptedUphill, bestX, bestE };
 }
+export const toyEnergy = [0, 2, 3, 1, -1, -2, 0] as const;
+export const freshEnergy = [0, 1, 3, 1, -1, -2, 0] as const;
+
+export function proposalDecision(costs: readonly number[], current: number, offset: number, draw: number, temperature: number) {
+  const raw = current + offset;
+  const outside = raw < 0 || raw >= costs.length;
+  const candidate = outside ? current : raw;
+  const delta = costs[candidate] - costs[current];
+  const probability = delta <= 0 ? 1 : temperature > 0 ? Math.exp(-delta / temperature) : 0;
+  const accepted = delta <= 0 || draw < probability;
+  return { current, candidate, outside, delta, temperature, offset, draw, probability, accepted, next: accepted ? candidate : current };
+}
+
+export function annealingSchedule(costs: readonly number[], t0: number, cooling: number, steps: number, seed: number) {
+  const rng = createRng(seed);
+  let current = 0;
+  let best = current;
+  return Array.from({ length: steps }, (_, i) => {
+    const offset = i === 0 ? 1 : rng.next() < .5 ? -1 : 1;
+    const draw = i === 0 ? .4 : rng.next();
+    const result = proposalDecision(costs, current, offset, draw, t0 * cooling ** i);
+    current = result.next;
+    if (costs[current] < costs[best]) best = current;
+    return { ...result, best };
+  });
+}

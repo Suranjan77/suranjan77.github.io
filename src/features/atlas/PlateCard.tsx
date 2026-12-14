@@ -1,19 +1,17 @@
 import Link from "next/link";
 import { getTrack, lessonPath, trackPath, type Lesson } from "@/content/curriculum";
-import { isPlateLesson } from "@/viz/plate-lessons";
 
 /**
  * One plate: its number, title in capitals, the question it answers in
- * italic. Lessons not yet engraved are marked as proofs of the earlier edition.
+ * italic.
  */
 export default function PlateCard({ lesson, showPart = false }: { lesson: Lesson; showPart?: boolean }) {
   const live = lesson.status === "live";
-  const engraved = isPlateLesson(lesson.slug);
   return (
     <Link
       href={live ? lessonPath(lesson) : trackPath(lesson.track)}
       data-track={lesson.track}
-      className={`bk-card is-plate${engraved ? "" : " is-proof"}`}
+      className="bk-card is-plate"
     >
       <span className="bk-card-top">
         <span className="bk-label">{lesson.minutes} min</span>
@@ -22,13 +20,13 @@ export default function PlateCard({ lesson, showPart = false }: { lesson: Lesson
       <span className="bk-h3">{lesson.title}</span>
       <span className="q">{lesson.question}</span>
       <span className="bk-card-foot">
-        {engraved ? (
+        {live ? (
           <>
             <span className="bk-swatch" aria-hidden="true" />
           </>
         ) : (
           <span className="bk-quiet italic" style={{ fontSize: "1rem" }}>
-            {live ? "Older version, being updated" : "Coming soon"}
+            Coming soon
           </span>
         )}
       </span>

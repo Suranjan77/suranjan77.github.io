@@ -177,3 +177,21 @@ export function minNormOnLine(n: Vec2, c: number, p: number): Vec2 {
   const nq = Math.pow(an[0], q) + Math.pow(an[1], q);
   return [(Math.sign(n[0]) * Math.pow(an[0], q - 1) * c) / nq, (Math.sign(n[1]) * Math.pow(an[1], q - 1) * c) / nq];
 }
+
+/** The line is y = slope*x + intercept. A contact set is a segment, possibly a point. */
+export function lineContacts(target: Vec2, slope: number, intercept: number, p: 1 | 2 | typeof Infinity) {
+  const n: Vec2 = [-slope, 1];
+  const c = intercept - dot(n, target);
+  const shift = (v: Vec2): Vec2 => [target[0] + v[0], target[1] + v[1]];
+  const a = minNormOnLine(n, c, p);
+  const radius = lpNorm(a, p);
+  let points: [Vec2, Vec2] = [shift(a), shift(a)];
+  if (radius > 0 && p === Infinity && slope === 0) {
+    points = [shift([-radius, c]), shift([radius, c])];
+  }
+  if (radius > 0 && p === 1 && Math.abs(slope) === 1) {
+    points = [shift([c / n[0], 0]), shift([0, c])];
+    if (points[0][0] > points[1][0]) points.reverse();
+  }
+  return { points, radius };
+}
