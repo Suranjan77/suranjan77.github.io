@@ -50,6 +50,8 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 
 **First build.** Implement Euclidean projection first. For polygonal balls solve the one-dimensional convex piecewise-linear distance along the line. Evaluate breakpoints and adjacent equal minima. Use SVG paths for the ball and a distinct heavy stroke for a continuum of solutions.
 
+**Design decision from Gradients.** Mark the two ends of a flat contact separately from the draggable target. For the square, rotate the line just off horizontal in either direction. The chosen contact moves to opposite ends. Keep a short angular scale and report the true contact interval even when endpoints would overlap in pixels. Determine ties from the model before projecting them onto the screen.
+
 **Small screens and input.** Place “Grow to first contact” by the active control. Keep both ends of a flat contact visible. Keep the contact label next to the line. Offer point coordinates, direction angle and a ‘First contact’ button. Read out the interval when solutions tie.
 
 **Verification and fresh case.** Initially ℓ₂ picks (2,0) and ℓ∞ accepts every (t,0) with 1 ≤ t ≤ 3. Test translation of the line. For target (2,2) on the same problem ask how the tied interval changes. It expands to [0,4] on the x axis while the Euclidean contact stays at (2,0).
