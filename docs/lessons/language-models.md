@@ -120,6 +120,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Use inputs [A, B, C, PAD] with targets [B, C, EOS, ignore]. Maintain an explicit loss mask. Compute log probabilities stably. Return ‘no target’ when every target is masked. Keep the budget example independent of the token fixture.
 
+**Design decision from Bayes.** Place one bracket over valid target positions. Shift the ribbon by one token, then add padding without extending the bracket. Keep an end-of-sequence token distinct from an ignored position. When every target is ignored show no mean. The optional compute-budget comparison should have its own units and leave the alignment unchanged.
+
 **Small screens and input.** Place “Change the chance of C” by the active control. Keep the matched column and divisor marks in view. Show one selected prefix, its target and contribution with previous/next buttons. The budget comparison uses a separate constant-compute control.
 
 **Verification and fresh case.** For target probabilities ½ and ¼, mean loss is 1.5 ln 2 and perplexity √8. For [A,B,PAD] with an explicit end token as the final target, ask which prediction B supplies. It scores EOS and the mean has two terms. Separately ask what doubling N does at constant C under the stated approximation. It halves D without by itself predicting quality.
