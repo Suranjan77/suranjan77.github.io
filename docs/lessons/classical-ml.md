@@ -118,6 +118,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **First build.** Start with one shallow tree and a fixed random stream per tree index. Cache sampled IDs, split features and predictions. Put the selected tree in the foreground. Aggregate the rest into a vote distribution to keep the cost bounded.
 
+**Design decision from Bayes.** Switch a selected training row between all trees and eligible out-of-bag voters. Slide ineligible slips out of the denominator with their IDs intact. A row drawn twice still disqualifies only one tree. Show the remaining count before the vote share and an empty tally if every tree included that row.
+
 **Small screens and input.** Place “Copy this tree” by the active control. Keep one repeated error column beside the count. Offer an independent tree next. Show a tally, an indexable slip and a row inclusion list. Offer deterministic add-one and add-ten controls, plus a seed reset.
 
 **Verification and fresh case.** For draw [1,1,3,4] from four IDs only 2 is out of bag. Three trees vote A, B, B. Only the first omitted the selected training row. Ask for the out-of-bag prediction. It is A despite the full vote for B.
