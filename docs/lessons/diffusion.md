@@ -38,6 +38,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **First build.** Use two log weights and normalise by subtracting their maximum. Start at y = 0.3, σ = 0.6. Compute the score analytically and compare against a finite difference of log density. Use the same y coordinate for the tangent and the posterior marker.
 
+**Design decision from Bayes.** Treat each clean point as a possible source of the observation. Display the two prior-weighted likelihoods before normalisation and transfer the resulting shares to a balance beam. At extreme y report log weights to avoid showing an impossible source merely because its probability is visually negligible. The mean marker may sit over an empty location.
+
 **Small screens and input.** Place “Move the noisy point” by the active control. Keep both supports, the balance point and observation on the same axis. Provide y and σ inputs, two accessible posterior percentages and a signed score readout. Toggle density and log density without moving y.
 
 **Verification and fresh case.** For equally weighted clean points ±1 at y = 0 the score and mean are zero. Keep y at zero and change σ from 0.6 to 2. Ask whether the score or the type of stationary point changes. Symmetry keeps the score zero while the midpoint changes from a minimum to a maximum.
