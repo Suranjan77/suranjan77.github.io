@@ -118,6 +118,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Start with a grid of eight simple monochrome shapes. If trained weights are bundled, include their preprocessing and latent dimension. Cache the decoded background separately from point samples. State whether the displayed latent view is native or projected.
 
+**Design decision from Vectors.** Pin the standard-normal sample separately from the latent point. Changing one posterior scale stretches only that coordinate’s displacement at fixed noise. Re-sampling should keep the posterior outline and KL fixed. Pair both decoded thumbnails with the same original. Use distinct symbols for mean, draw and prior centre when they coincide.
+
 **Small screens and input.** Place “Move the noise point” by the active control. Keep the scaled offset and the changed reconstruction beside the input. Provide two latent coordinate inputs, a mean/sample toggle and fixed-noise comparison. Display original and reconstruction at identical scale.
 
 **Verification and fresh case.** At μ = 0 and σ = 1 the KL is zero. Ask whether this guarantees perfect reconstruction. Matching the prior imposes no such guarantee. Test that fixed ε reproduces the same output.
