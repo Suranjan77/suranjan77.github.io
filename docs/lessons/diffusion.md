@@ -78,6 +78,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **First build.** Use two conditional Gaussian densities at the same noise level with equal prior weight. Derive the unconditional score from posterior responsibilities. Implement a one-step vector comparison before a finite sampler. Document its integration rule and time grid.
 
+**Design decision from Gradients.** Keep a signed ruler through the two score tips. When the conditional and unconditional scores coincide, collapse the interval to one labelled point. Preserve the guidance setting so separating the tips restores the extrapolation. If the combined tip leaves the visible region, extend the ruler with units before shortening any vector.
+
 **Small screens and input.** Place “Extend past the conditional tip” by the active control. Retain the interval between both score tips while the combined tip moves. Provide g presets, a numeric field and a fixed-seed batch switch. Stack arrow arithmetic above a compact distribution summary.
 
 **Verification and fresh case.** For scores −1 and 2, g = 2 yields 5. Test coincident scores at all scales. Ask whether stronger guidance must improve coverage. Compare against a pinned unguided batch and report only observed changes.
