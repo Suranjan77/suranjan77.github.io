@@ -125,6 +125,12 @@ export function drawOrderPlate(ink: B.Ink, activeOrder: OrderId, step: number): 
     B.outline(ink, rectPoly(baX - 53, cy - 31, baX + 53, cy + 31), { w: onOrderStep ? 1.2 : 0.8, seed: 108 });
   }
 
+  // Two small opposing burin arrows across the hinge (replaces missing ⇄ glyph)
+  B.stroke(ink, [[hingeX - 9, cy - 5], [hingeX + 9, cy - 5]], 1.2, { taper: 1, seed: 109 });
+  B.stroke(ink, [[hingeX + 4, cy - 9], [hingeX + 9, cy - 5], [hingeX + 4, cy - 1]], 1.1, { taper: 1, seed: 110 });
+  B.stroke(ink, [[hingeX + 9, cy + 5], [hingeX - 9, cy + 5]], 1.2, { taper: 1, seed: 111 });
+  B.stroke(ink, [[hingeX - 4, cy + 1], [hingeX - 9, cy + 5], [hingeX - 4, cy + 9]], 1.1, { taper: 1, seed: 112 });
+
   // Two landing cradles above the toggle
   drawCradleSolid(ink, AB, CRADLES.leftCx, CRADLES.cy, abActive && onOrderStep, 120);
   drawCradleSolid(ink, BA, CRADLES.rightCx, CRADLES.cy, baActive && onOrderStep, 160);
@@ -144,12 +150,6 @@ export function drawOrderPlateText(
     size: 20,
     weight: abBold ? 700 : 500,
     track: 0.06,
-    align: "center",
-  });
-  engraveText(ctx, "⇄", (ORDER_BOX.x0 + ORDER_BOX.x1) / 2, 676, {
-    font: FONTS.roman,
-    size: 20,
-    weight: 400,
     align: "center",
   });
   engraveText(ctx, "B·A", ORDER_BOX.baX, 676, {

@@ -20,19 +20,19 @@ import { CONTOUR_STEP, drawBenchmarks, drawContours, drawHachures, PIT, SUMMIT }
 import { drawStrips } from "./draw-strips";
 import { drawWitness } from "./draw-witness";
 import { SHEET, fromSheet, toSheet } from "./sheet";
-import { B, borderInk, engraveText, FONTS, writeScript } from "@/viz/plate/engine/index.js";
+import { B, borderInk, engraveText, FONTS, PAL, writeScript } from "@/viz/plate/engine/index.js";
 
-/** The frozen layout — world 1920 × 1080. Every figure card draws against these. */
+/** The frozen layout — world 1920 × 1080, strictly inside SAFE = [96, 68, 1824, 990]. */
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036],       // the plate's outer frame (corners)
-  head: [960, 100],                   // running head "Uphill"
-  mapTitle: [680, 125],               // "The hill country", above the sheet (C5)
-  map: [140, 150, 1220, 860],         // the map sheet's corners (C5)
-  eastStrip: [140, 885, 670, 990],    // the slice strips' corners (C6)
-  northStrip: [690, 885, 1220, 990],
-  ledger: [1300, 150, 1880, 640],     // the climb ledger's corners (C7)
-  witness: [1300, 680, 1880, 1035],   // the contour-crossing inset's corners (C8)
-  captionBox: [140, 1000, 1080, 30],  // [x,y,w,h]; the design anchors it at (140,1010)
+  border: [70, 44, 1850, 1016],       // the plate's outer frame (corners)
+  head: [120, 90],                    // Lesson Title + Question anchor
+  mapTitle: [680, 134],               // "The hill country", above the sheet
+  map: [140, 150, 1220, 860],         // the map sheet's corners
+  eastStrip: [140, 880, 670, 976],    // the slice strips' corners
+  northStrip: [690, 880, 1220, 976],
+  ledger: [1265, 145, 1815, 515],     // the climb ledger's corners (inside SAFE)
+  witness: [1265, 535, 1815, 800],    // the contour-crossing inset's corners (inside SAFE)
+  legend: [1265, 815, 550, 165],      // KaTeX equations legend (inside SAFE)
 } as const;
 
 const PIN_LABEL = "the walker's pin on the survey map";
@@ -206,18 +206,24 @@ export default function GradientsScene() {
     // What the lesson is told about the step. No settled flag — C2's gates read
     // positions and watched facts, not motions in flight.
     const feed = () => {
+      const p = fromSheet(pin.value);
+      const [gx, gy] = grad(p.x, p.y);
+      const mag = Math.hypot(gx, gy);
+      const a = (arm.value * Math.PI) / 180;
+      const cl = climb(p.x, p.y, [Math.cos(a), -Math.sin(a)]);
+      const notes: string[] = [];
+      if (seen.summit) notes.push("Reached the summit (+4): both partials vanish and the needle drops to a point.");
+      else if (seen.pit) notes.push("Reached the pit (-4): steepest descent along -∇f ends at the hollow.");
+      else if (mag > 0.2 && Math.abs(cl) < 0.08) notes.push("Along a contour, directional climb ∇f · u is 0 — all change is perpendicular.");
+      else if (mag > 0.2 && Math.abs(cl - mag) < 0.08) notes.push(`Arm aligned with ∇f: climb peaks at +|∇f| = +${mag.toFixed(2)}.`);
       host.report({
         met: checkMet({
           step: host.step,
-          controls: { pin: fromSheet(pin.value), theta: arm.value },
+          controls: { pin: p, theta: arm.value },
           seen,
         }),
-        notes: [],
+        notes,
       });
-      // The strips' spoken slopes, recomputed on every feed and set only when the words
-      // change — an arm swing that leaves the pin still says nothing new.
-      const p = fromSheet(pin.value);
-      const [gx, gy] = grad(p.x, p.y);
       const words = `east-west cut: slope ${fmt2(gx)} at the pin; north-south cut: slope ${fmt2(gy)} at the pin`;
       if (stripsLive.textContent !== words) stripsLive.textContent = words;
     };
@@ -255,7 +261,7 @@ export default function GradientsScene() {
     drawBenchmarks(mapInk);
     mapInk.build();
 
-    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
     host.ready();
     return {
       build() { cut(); },
@@ -264,38 +270,66 @@ export default function GradientsScene() {
         ink.draw(ctx, Infinity);
         mapInk.draw(ctx, Infinity); // the hill country stands still — cut once at mount
         armInk.draw(ctx, Infinity); // recut with every swing and pin move — whole, never grown
+        // Paper cartouche behind the compass box so contour lines & hachures never cut through face labels.
+        const wp = fromSheet(pin.value);
+        const ic = instrumentCut(wp);
+        ctx.save();
+        ctx.fillStyle = PAL.paper;
+        ctx.fillRect(ic.box[0][0] + 1, ic.box[0][1] + 1, ic.box[1][0] - ic.box[0][0] - 2, ic.box[2][1] - ic.box[0][1] - 2);
+        ctx.restore();
         pinInk.draw(ctx, Infinity); // recut with every pin move — the compass rides the pin
-        // The face's two lines on the box and the arm's tip figure: one fresh cut of each per
-        // frame — recomputed like C7's ledger letters, never stale against the ink. Both modules
-        // prove track 0 (engraveText adds track·size per character; 0.06 breaks both fits).
-        const ic = instrumentCut(fromSheet(pin.value));
         engraveText(ctx, ic.face.coords, ic.center[0], ic.face.baselineYs[0], { font: FONTS.roman, size: 12, weight: 500 });
         engraveText(ctx, ic.face.steepness, ic.center[0], ic.face.baselineYs[1], { font: FONTS.roman, size: 12, weight: 500 });
-        const ac = armCut(LAYOUT.map, fromSheet(pin.value), arm.value);
-        if (ac.label) engraveText(ctx, ac.label.text, ac.label.x, ac.label.y, { font: FONTS.roman, size: 16, weight: 500 });
-        engraveText(ctx, "Uphill", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
-        engraveText(ctx, "The hill country", LAYOUT.mapTitle[0], LAYOUT.mapTitle[1], { font: FONTS.roman, size: 20, track: 0.06 });
-        const [sx, sy] = toSheet(SUMMIT); // (924.83, 749.83) — the summit, lower right of the sheet
-        engraveText(ctx, "4", sx + 14, sy + 6, { font: FONTS.roman, size: 16, weight: 500, track: 0.06 });
-        const [px, py] = toSheet(PIT); // (435.17, 260.17) — the pit, upper left
-        engraveText(ctx, "-4", px + 14, py + 6, { font: FONTS.roman, size: 16, weight: 500, track: 0.06 });
-        strips.draw(ctx, Infinity); // recut with every pin move — drawn whole, never grown
-        const wp = fromSheet(pin.value);
+        const ac = armCut(LAYOUT.map, wp, arm.value);
+        if (ac.label) {
+          ctx.save();
+          ctx.fillStyle = PAL.paper;
+          ctx.fillRect(ac.label.x - 28, ac.label.y - 14, 56, 20);
+          ctx.restore();
+          engraveText(ctx, ac.label.text, ac.label.x, ac.label.y, { font: FONTS.roman, size: 15, weight: 600 });
+        }
+        // Header: Title + Question.
+        engraveText(ctx, "PARTIAL DERIVATIVES AND GRADIENTS", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 26, weight: 600, track: 0.12, align: "left" });
+        engraveText(ctx, "Which way is steepest uphill on a surface?", LAYOUT.head[0], LAYOUT.head[1] + 26, { font: FONTS.roman, size: 18, italic: true, weight: 400, align: "left" });
+        engraveText(ctx, "The hill country", LAYOUT.mapTitle[0], LAYOUT.mapTitle[1], { font: FONTS.roman, size: 16, track: 0.08 });
+        // Summit and pit benchmark labels on paper pads so hachures never collide with them.
+        const [sx, sy] = toSheet(SUMMIT);
+        ctx.save();
+        ctx.fillStyle = PAL.paper;
+        ctx.fillRect(sx + 8, sy - 11, 28, 22);
+        ctx.restore();
+        engraveText(ctx, "+4", sx + 22, sy + 5, { font: FONTS.roman, size: 15, weight: 600, track: 0.04 });
+        const [px, py] = toSheet(PIT);
+        ctx.save();
+        ctx.fillStyle = PAL.paper;
+        ctx.fillRect(px + 8, py - 11, 28, 22);
+        ctx.restore();
+        engraveText(ctx, "-4", px + 22, py + 5, { font: FONTS.roman, size: 15, weight: 600, track: 0.04 });
+        strips.draw(ctx, Infinity);
         const [gx, gy] = grad(wp.x, wp.y);
-        // The partials at the strips' right ends: 48 units left of each strip's edge,
-        // 6 below the datum — engraved every frame, so they are live with the pin.
-        engraveText(ctx, fmt2(gx), 622, 943.5, { font: FONTS.roman, size: 16, weight: 500, track: 0.06 });
-        engraveText(ctx, fmt2(gy), 1172, 943.5, { font: FONTS.roman, size: 16, weight: 500, track: 0.06 });
-        ledger.draw(ctx, Infinity); // recut with every pin move and arm swing — whole, never grown
-        // The ledger's letters: steepness beside the bob, the staff's scale in chalk script,
-        // and the brass rule under it all. One fresh ledgerCut per frame — recomputed like
-        // C6's partials, never stale against the ink.
-        const lc = ledgerCut(LAYOUT.ledger, fromSheet(pin.value), arm.value);
-        engraveText(ctx, lc.m.toFixed(2), lc.bob[0] + 14, lc.bob[1] + 5, { font: FONTS.roman, size: 16, weight: 500, track: 0.06, align: "left" });
-        for (const t of lc.ticks) writeScript(ctx, String(t.v), 1660, t.y + 5, { size: 14, align: "left" });
-        engraveText(ctx, "along the contour: 0 · across it: the steepness", 1590, 615, { font: FONTS.roman, size: 16, weight: 500, track: 0.06 });
-        witness.draw(ctx, Infinity); // recut with every pin move — the magnifier follows the pin
-        engraveText(ctx, "The right angle", 1590, 715, { font: FONTS.roman, size: 16, weight: 500, track: 0.06 });
+        const stripMidY = (LAYOUT.eastStrip[1] + LAYOUT.eastStrip[3]) / 2 + 5;
+        engraveText(ctx, fmt2(gx), 622, stripMidY, { font: FONTS.roman, size: 15, weight: 500, track: 0.04 });
+        engraveText(ctx, fmt2(gy), 1172, stripMidY, { font: FONTS.roman, size: 15, weight: 500, track: 0.04 });
+        // Enriched climb ledger inside LAYOUT.ledger [1265, 145, 1815, 515].
+        ledger.draw(ctx, Infinity);
+        const lc = ledgerCut(LAYOUT.ledger, wp, arm.value);
+        const lx0 = LAYOUT.ledger[0], ly0 = LAYOUT.ledger[1], lx1 = LAYOUT.ledger[2], ly1 = LAYOUT.ledger[3];
+        engraveText(ctx, "STEEPNESS |∇f|", lx0 + 120, ly0 + 34, { font: FONTS.roman, size: 13, weight: 600, track: 0.1 });
+        engraveText(ctx, "CLIMB ∇f · u", lx0 + 340, ly0 + 34, { font: FONTS.roman, size: 13, weight: 600, track: 0.1 });
+        engraveText(ctx, lc.m.toFixed(2), lc.bob[0] + 14, lc.bob[1] + 5, { font: FONTS.roman, size: 15, weight: 600, track: 0.04, align: "left" });
+        engraveText(ctx, `∂f/∂x = ${fmt2(gx)}`, lx0 + 28, ly1 - 74, { font: FONTS.roman, size: 14, weight: 500, align: "left" });
+        engraveText(ctx, `∂f/∂y = ${fmt2(gy)}`, lx0 + 28, ly1 - 50, { font: FONTS.roman, size: 14, weight: 500, align: "left" });
+        engraveText(ctx, `∇f · u = ${lc.climb >= 0 ? "+" : ""}${lc.climb.toFixed(2)}`, lx1 - 28, ly1 - 50, { font: FONTS.roman, size: 15, weight: 600, align: "right" });
+        for (const t of lc.ticks) writeScript(ctx, String(t.v), lc.staff[0][0] + 22, t.y + 5, { size: 14, align: "left" });
+        engraveText(ctx, "along contour: 0 · across it: |∇f|", (lx0 + lx1) / 2, ly1 - 18, { font: FONTS.roman, size: 14, italic: true, weight: 400 });
+        // Clipped witness inset inside LAYOUT.witness [1265, 535, 1815, 800].
+        witness.draw(ctx, Infinity);
+        const wx0 = LAYOUT.witness[0], wy0 = LAYOUT.witness[1], wx1 = LAYOUT.witness[2];
+        ctx.save();
+        ctx.fillStyle = PAL.paper;
+        ctx.fillRect((wx0 + wx1) / 2 - 96, wy0 + 13, 192, 24);
+        ctx.restore();
+        engraveText(ctx, "THE RIGHT ANGLE (4×)", (wx0 + wx1) / 2, wy0 + 30, { font: FONTS.roman, size: 13, weight: 600, track: 0.1 });
         return false;
       },
     };

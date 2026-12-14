@@ -22,15 +22,19 @@ describe("tokenisation-bpe lesson text", () => {
     }
   });
 
-  it("preserves both step titles and pins the updated prompts", () => {
+  it("preserves the opening step titles and pins four steps", () => {
     expect(lesson.steps!.map((s) => s.title)).toEqual([
       "Start from characters",
       "Fuse frequent pairs",
+      "Subwords generalise",
+      "Why numbers fracture",
     ]);
-    expect(lesson.steps!.map((s) => s.prompt)).toEqual([
+    expect(lesson.steps![0].prompt).toBe(
       "Press the return lever or flip a sample peg with merges at 0 to inspect the galley letter by letter.",
+    );
+    expect(lesson.steps![1].prompt).toBe(
       "Pull the merge crank upward through the merges and watch the galley and the ledger.",
-    ]);
+    );
   });
 
   it("preserves the opening question and mathematical assumption", () => {

@@ -101,37 +101,37 @@ describe("RegressionScene", () => {
   it("reports met: false on arrival at every step", async () => {
     for (let step = 0; step < 5; step++) {
       await render({ step });
-      expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+      expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     }
   });
 
   it("opens step 2 after pressing Step downhill twice and Least squares", async () => {
     await render({ step: 1 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
 
     act(() => {
       button("Step downhill").click();
       button("Step downhill").click();
       button("Least squares").click();
     });
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("opens step 5 after pressing shelf Step downhill and Best fit", async () => {
     await render({ step: 4 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
 
     act(() => {
       button("Step downhill on the shelf").click();
       button("Best fit").click();
     });
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
-  it("places the caption box on the left and announces live readouts", async () => {
+  it("leaves the caption in the footer band and announces live readouts", async () => {
     await render({ step: 0 });
     const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
-    expect(cap.style.textAlign).toBe("left");
+    expect(cap.style.left).toBe("");
     const live = container.querySelector(".regression-readout");
     expect(live?.textContent).toContain("Weighing pan");
   });

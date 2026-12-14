@@ -10,9 +10,9 @@ export type Pt = [number, number];
 
 /** The three boards inside the chalk column (1380,160)–(1840,560): 120 high each, 12 px
  *  gutters, 8 px margins top and bottom — the column fills its region exactly. */
-export const SLAT_UNAVOIDABLE: readonly [number, number, number, number] = [1392, 168, 1828, 288];
-export const SLAT_GAP: readonly [number, number, number, number] = [1392, 300, 1828, 420];
-export const SLAT_PAID: readonly [number, number, number, number] = [1392, 432, 1828, 552];
+export const SLAT_UNAVOIDABLE: readonly [number, number, number, number] = [1392, 168, 1815, 288];
+export const SLAT_GAP: readonly [number, number, number, number] = [1392, 300, 1815, 420];
+export const SLAT_PAID: readonly [number, number, number, number] = [1392, 432, 1815, 552];
 
 /** The gap fill: 24 px per bit inside the middle slat, inset 6 px from its frame — capacity
  *  4.5 bits; above the cap the fill stands at the zone's brim and the number beside the
@@ -67,7 +67,7 @@ export function drawSlatFrames(ink: B.Ink): void {
  *  shoulder, bases level a hair below the sacks' body line (312). */
 export function drawGallerySlates(ink: B.Ink, xs: readonly number[], baseY: number): void {
   for (let i = 0; i < xs.length; i++) {
-    const pts = slateQuad(xs[i] + 96, baseY);
+    const pts = slateQuad(xs[i], baseY);
     B.outline(ink, pts, { w: 1.2 });
     B.stipple(ink, [pts], { density: 0.01, r: 0.5, seed: 41 + i });
   }

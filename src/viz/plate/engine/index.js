@@ -5,6 +5,7 @@
 //   copper.js the copper plate, grooves, burin and swarf (for close-ups of the cutting)
 export * as B from './burin.js';
 export * from './plate.js';
+export * from './sketch.js';
 export { Wash } from './wash.js';
 export * as Copper from './copper.js';
 import * as B from './burin.js';

@@ -33,8 +33,8 @@ import {
 
 /** Frozen 1920 × 1080 world layout. */
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as const,
-  head: [960, 90] as const,
+  border: [70, 44, 1850, 1016] as const,
+  head: [120, 84] as const,
   window: {
     centre: [480, 315] as const,
     radius: 148,
@@ -57,7 +57,7 @@ export const LAYOUT = {
     scale: 72,
   },
   ledger: {
-    frame: [1120, 145, 1790, 945] as const,
+    frame: [1120, 145, 1790, 888] as const,
     chart: [1190, 215, 1735, 515] as const,
     lever: {
       pivot: [1335, 720] as const,
@@ -69,6 +69,7 @@ export const LAYOUT = {
       radius: 78,
     },
   },
+  legend: [1120, 898, 670, 86] as const,
   captionBox: [140, 970, 1650, 52] as const,
 } as const;
 
@@ -204,7 +205,7 @@ export default function ForwardNoisingScene() {
           settled: !crank.dragging && crank.value === crank.target,
           seen,
         }),
-        notes: [],
+        notes: [`t = ${controls.t.toFixed(2)} · ᾱ = ${alphaBar(controls.schedule, controls.t).toFixed(2)} · ${controls.schedule}`],
       });
 
       const text = statusLine(controls.t, controls.schedule);
@@ -243,7 +244,7 @@ export default function ForwardNoisingScene() {
       return false;
     });
 
-    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
     host.ready();
 
     return {
@@ -270,10 +271,19 @@ export default function ForwardNoisingScene() {
         drawLedgerDynamic(ctx, t, schedule, LAYOUT.ledger);
 
         // Lettering — plain words only, through engraveText / writeScript.
-        engraveText(ctx, "Forward noising", LAYOUT.head[0], LAYOUT.head[1], {
+        engraveText(ctx, "FORWARD NOISING", LAYOUT.head[0], LAYOUT.head[1], {
           font: FONTS.roman,
-          size: 30,
-          track: 0.14,
+          size: 26,
+          weight: 600,
+          track: 0.12,
+          align: "left",
+        });
+        engraveText(ctx, "How does adding noise erase structure into a Gaussian?", LAYOUT.head[0], LAYOUT.head[1] + 24, {
+          font: FONTS.roman,
+          size: 17,
+          italic: true,
+          weight: 400,
+          align: "left",
         });
         engraveText(ctx, "ROSE WINDOW", LAYOUT.window.centre[0], 122, {
           font: FONTS.roman,
@@ -363,7 +373,7 @@ export default function ForwardNoisingScene() {
           ctx,
           `ᾱ = ${alphaBar(schedule, t).toFixed(2)}  ·  halfway t = ${tHalf.toFixed(2)}`,
           1455,
-          892,
+          868,
           { font: FONTS.roman, size: 15, track: 0.06 },
         );
 

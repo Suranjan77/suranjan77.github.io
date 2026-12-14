@@ -2,12 +2,26 @@ import { B, FONTS, engraveText } from "@/viz/plate/engine/index.js";
 import { DEG, words } from "./model";
 
 export const ROSE = {
-  cx: 1450,
-  cy: 330,
-  r: 210,
-  scale: 100,
-  unitR: 150,
-  queryR: 192,
+  cx: 555,
+  cy: 517,
+  r: 261,
+  scale: 142,
+  unitR: 192,
+  queryR: 235,
+};
+
+/** Small angular offsets (degrees) so near-collinear mason words never collide around the rim. */
+const LABEL_NUDGE_DEG: Record<string, number> = {
+  stone: -7,
+  mortar: 8,
+  course: 7,
+  joint: -9,
+  arch: 2,
+  chord: 16,
+  line: -22,
+  plumb: -5,
+  level: -8,
+  square: 12,
 };
 
 function circlePts(cx: number, cy: number, r: number, steps = 64): [number, number][] {
@@ -61,22 +75,25 @@ export function drawWordRose(
 
 export function drawRoseLabels(
   ctx: CanvasRenderingContext2D,
-  mode: "reach" | "direction",
+  _mode: "reach" | "direction",
   leaderWord: string,
 ): void {
+  const labelR = ROSE.r + 32;
   for (const w of words) {
-    const [tx, ty] = wordTip(w.vector, mode);
-    const dx = tx - ROSE.cx;
-    const dy = ty - ROSE.cy;
-    const dist = Math.hypot(dx, dy) || 1;
-    const lx = tx + (dx / dist) * 16;
-    const ly = ty + (dy / dist) * 16 + 4;
+    const baseAngle = Math.atan2(w.vector[1], w.vector[0]);
+    const nudge = (LABEL_NUDGE_DEG[w.word] ?? 0) * DEG;
+    const a = baseAngle + nudge;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const lx = ROSE.cx + labelR * ca;
+    const ly = ROSE.cy - labelR * sa + 4;
+    const align: CanvasTextAlign = ca > 0.25 ? "left" : ca < -0.25 ? "right" : "center";
     engraveText(ctx, w.word.toUpperCase(), lx, ly, {
       font: FONTS.roman,
-      size: 13,
-      track: 0.12,
+      size: 23,
+      track: 0.1,
       weight: w.word === leaderWord ? 700 : 400,
-      align: "center",
+      align,
     });
   }
 }

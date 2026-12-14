@@ -33,13 +33,13 @@ describe("the yard floor", () => {
     expect(CALLED_X).toBe(1490); // xForMu(4.6), integer-exact
   });
 
-  it("the waiting sack stays inside the border and clears the map's foot", () => {
-    expect(WAIT_AT).toEqual([1770, 1024]);
-    const w = sackBody(1770, 1024);
-    expect(Math.max(...w.map((p) => p[0]))).toBe(1818); // border right is 1850
-    expect(Math.min(...w.map((p) => p[0]))).toBe(1722);
-    expect(Math.min(...w.map((p) => p[1]))).toBe(909);  // mouth line; the map's foot is 870
-    expect(Math.max(...w.map((p) => p[1]))).toBe(1024); // base — the patch reaches 1029, inside 1036
+  it("the waiting sack stays inside SAFE and clears the map's foot", () => {
+    expect(WAIT_AT).toEqual([1710, 982]);
+    const w = sackBody(1710, 982);
+    expect(Math.max(...w.map((p) => p[0]))).toBeLessThanOrEqual(1824); // inside SAFE right
+    expect(Math.min(...w.map((p) => p[0]))).toBeGreaterThanOrEqual(96);
+    expect(Math.min(...w.map((p) => p[1]))).toBe(867);  // mouth line; clears map's foot
+    expect(Math.max(...w.map((p) => p[1]))).toBe(982);  // base inside SAFE bottom (990)
   });
 
   it("the mouth straddles the mouth line — ellipse centre 6 above it", () => {

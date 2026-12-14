@@ -37,6 +37,7 @@ export function createControls(sheet, overlay) {
     const [wx, wy] = sheet.toWorld(e.clientX, e.clientY);
     let best = null, dist = Infinity;
     for (const c of list) {
+      if (c.proxy.hidden) continue;
       const d = c.hit(wx, wy);
       if (d <= c.grab && d < dist) { best = c; dist = d; }
     }

@@ -36,6 +36,21 @@ export function plateLenses(lesson: Lesson, prerequisites: readonly Lesson[], ne
       <section aria-label="Explanation">
         <p className="plate-lens-lead">{lesson.summary}</p>
         {lesson.codex?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        {lesson.maths?.length ? (
+          <section aria-label="Equations">
+            <h3 className="plate-label">Equations</h3>
+            <dl className="plate-lens-maths">
+              {lesson.maths.map((line) => (
+                <div key={line.label}>
+                  <dt>{line.label}</dt>
+                  <dd>
+                    <Tex tex={line.tex} display />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
         {lesson.steps?.some((s) => s.claim) ? (
           <section aria-label="What each step shows">
             <h3 className="plate-label">What each step shows</h3>

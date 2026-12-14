@@ -3,7 +3,7 @@ import { PIGMENT } from "@/viz/plate/sheet.js";
 import type { PairAnalysis } from "./model";
 import { DIAL, tipOf } from "./draw-sundial";
 
-export const PANEL_H = 128;
+export const PANEL_H = 2 * DIAL.scale;
 export const SHADOW_EPS = 0.03;
 export const OXIDE_RED = "#8e3b2e";
 
@@ -71,7 +71,7 @@ export function drawShadowPanel(
     wash.add({
       path,
       polys: [poly],
-      color: PIGMENT["linear-algebra"],
+      color: PIGMENT.blueGrey,
       alpha: 0.28,
       t0: 0,
       dur: 0.01,

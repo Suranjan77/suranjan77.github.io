@@ -11,7 +11,7 @@ const atStart = (step: number, over: Partial<CheckInputs> = {}): CheckInputs => 
 
 describe("START", () => {
   it("pins the two arrival states at 0 merges on the observatory text", () => {
-    expect(START).toHaveLength(2);
+    expect(START).toHaveLength(4);
     expect(START[0]).toEqual({ merges: 0, sample: "observatory" });
     expect(START[1]).toEqual({ merges: 0, sample: "observatory" });
   });

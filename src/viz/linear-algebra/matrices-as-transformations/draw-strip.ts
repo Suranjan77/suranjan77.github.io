@@ -3,12 +3,12 @@ import { PIGMENT } from "@/viz/plate/sheet.js";
 import { STRIP_SETTINGS, type SettingId } from "./model";
 
 export const STRIP = {
-  x0: 240,
-  y0: 985,
-  x1: 1140,
-  y1: 1030,
-  detX: 1180,
-  detY: 1005,
+  x0: 200,
+  y0: 932,
+  x1: 1040,
+  y1: 976,
+  detX: 1095,
+  detY: 960,
 } as const;
 
 export function slotCentreX(index: number): number {
@@ -104,7 +104,7 @@ export function drawStripText(ctx: CanvasRenderingContext2D, active: SettingId, 
   for (let i = 0; i < STRIP_SETTINGS.length; i++) {
     const s = STRIP_SETTINGS[i];
     const isActive = s.id === active;
-    engraveText(ctx, s.label, slotCentreX(i), 1007, {
+    engraveText(ctx, s.label, slotCentreX(i), STRIP.y0 + 22, {
       font: FONTS.roman,
       size: 15,
       weight: isActive ? 700 : 400,
@@ -122,7 +122,7 @@ export function drawStripText(ctx: CanvasRenderingContext2D, active: SettingId, 
   });
 
   if (det < -1e-9) {
-    engraveText(ctx, "inside out", STRIP.detX, 1026, {
+    engraveText(ctx, "inside out", STRIP.detX, 982, {
       font: FONTS.roman,
       italic: true,
       size: 15,

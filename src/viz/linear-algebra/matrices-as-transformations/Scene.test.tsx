@@ -61,11 +61,11 @@ describe("MatricesScene frame", () => {
   it("pins the turn arc geometry inside the bench box", () => {
     expect(degFromPath(0.5)).toBe(0);
     expect(pathFromDeg(25)).toBeCloseTo(0.75, 12);
-    expect(turnArcPoint(0.5)).toEqual([640, 940]);
+    expect(turnArcPoint(0.5)).toEqual([640, 890]);
     const left = turnArcPoint(0);
     const right = turnArcPoint(1);
-    expect(left[0]).toBeCloseTo(348.9, 1);
-    expect(right[0]).toBeCloseTo(931.1, 1);
+    expect(left[0]).toBeCloseTo(640 - 330 * Math.sin((50 * Math.PI) / 180), 1);
+    expect(right[0]).toBeCloseTo(640 + 330 * Math.sin((50 * Math.PI) / 180), 1);
     expect(left[0]).toBeGreaterThan(LAYOUT.bench[0]);
     expect(right[0]).toBeLessThan(LAYOUT.bench[2]);
   });
@@ -79,23 +79,23 @@ describe("MatricesScene frame", () => {
     expect(sliders[0].getAttribute("aria-valuenow")).toBe("50");
     expect(radios.map((r) => r.getAttribute("aria-label"))).toEqual(["turn then shear", "shear then turn"]);
     expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
   });
 
   it("passes step 0 when turned past 15° with Shift+ArrowRight and brought back", async () => {
     await render(0);
     const rail = document.querySelector<HTMLElement>('[data-layer="overlay"] [role="slider"]')!;
     act(() => { rail.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true, cancelable: true })); });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     act(() => { rail.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", shiftKey: true, bubbles: true, cancelable: true })); });
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("passes step 4 when the order toggle switches to shear then turn", async () => {
     await render(4);
     const group = document.querySelector<HTMLElement>('[data-layer="overlay"] [role="radiogroup"]')!;
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     act(() => { group.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 });

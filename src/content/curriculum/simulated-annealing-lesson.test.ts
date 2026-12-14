@@ -18,11 +18,14 @@ describe("simulated-annealing lesson text", () => {
   });
 
   it("pins the step titles and prompts", () => {
-    expect(lesson.steps!.map((s) => s.title)).toEqual(["Frozen in the shallow trap", "Vaulting the barrier"]);
-    expect(lesson.steps!.map((s) => s.prompt)).toEqual([
-      "Strike the hammer twenty times at heat 0.1 and watch the acceptance scale.",
-      "Raise the furnace dial to 1.6, start the drip wheel, and let the schedule run to the end.",
+    expect(lesson.steps!.map((s) => s.title)).toEqual([
+      "Frozen in the shallow trap",
+      "Vaulting the barrier",
+      "Too hot never settles",
+      "The Metropolis rule",
     ]);
+    expect(lesson.steps![0].prompt).toBe("Strike the hammer twenty times at heat 0.1 and watch the acceptance scale.");
+    expect(lesson.steps![1].prompt).toBe("Raise the furnace dial to 1.6, start the drip wheel, and let the schedule run to the end.");
   });
 
   it("leaves the question and maths untouched", () => {

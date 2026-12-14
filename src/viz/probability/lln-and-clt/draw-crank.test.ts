@@ -12,11 +12,11 @@ describe("draw-crank", () => {
     expect(crankAngle(3)).toBeCloseTo((3 * Math.PI) / 4, 6);
   });
 
-  it("places four detent labels inside the dial radius", () => {
+  it("places four detent labels cleanly outside the dial rim", () => {
     const labels = detentLabels();
     expect(labels.map((l) => l.text)).toEqual(["1", "2", "5", "30"]);
     for (const l of labels) {
-      expect(Math.hypot(l.x - CRANK.cx, l.y - CRANK.cy)).toBeLessThanOrEqual(CRANK.r);
+      expect(Math.hypot(l.x - CRANK.cx, l.y - CRANK.cy)).toBeGreaterThan(CRANK.r);
     }
   });
 

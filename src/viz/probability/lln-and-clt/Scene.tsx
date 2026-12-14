@@ -11,31 +11,47 @@ import { useMemo } from "react";
 import { findLesson } from "@/content/curriculum";
 import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
 import { createChoice, createDial } from "@/viz/plate/controls/index.js";
-import { B, Wash, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+import {
+  B,
+  FONTS,
+  PAL,
+  SKETCH,
+  Wash,
+  borderInk,
+  constructCross,
+  constructGrid,
+  constructLine,
+  coralCallout,
+  coralLine,
+  engraveText,
+  offsetBlock,
+  sketchHandle,
+  titleHighlight,
+} from "@/viz/plate/engine/index.js";
 import { START, checkMet, scoopsAt, snapCrankIndex } from "./checks";
-import { RED_CHALK, WALL, drawChalkWall, type WallGeometry } from "./draw-chalk-wall";
-import { CRANK, CRANK_CAPTION, detentLabels, drawCrank } from "./draw-crank";
+import { WALL, drawChalkWall, type WallGeometry } from "./draw-chalk-wall";
+import { CRANK, CRANK_CAPTION, crankAngle, detentLabels, drawCrank } from "./draw-crank";
 import { SHELF, drawGrainShelf } from "./draw-grain-shelf";
-import { PARENT_BIN, drawParentBand, parentSummary } from "./draw-parent";
+import { PARENT_BIN, drawParentBand, parentCurvePoints, parentSummary } from "./draw-parent";
 import { BRIDGE, drawWeighbridge } from "./draw-weighbridge";
 import { GRAIN_IDS, grainSpecs, oneSack, parentOf, type GrainId, type ScoopCount } from "./model";
 
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036],
-  head: [960, 100],
-  parentBand: [200, 130, 1150, 400],
+  border: [70, 44, 1850, 1016],
+  head: [120, 90],
+  parentBand: [200, 145, 1150, 400],
   scoopWheel: [1180, 300, 46],
   weighbridge: [420, 620, 1180, 780],
   crank: [1330, 700, 85],
-  wall: [1430, 130, 1830, 830],
-  shelf: [220, 880, 760, 990],
+  wall: [1430, 145, 1815, 830],
+  shelf: [220, 868, 760, 976],
   scoopPos: [
-    [290, 935],
-    [425, 935],
-    [560, 935],
-    [695, 935],
+    [290, 922],
+    [425, 922],
+    [560, 922],
+    [695, 922],
   ],
-  captionBox: [1180, 985, 650, 44],
+  legend: [810, 848, 575, 140],
 } as const;
 
 export default function LlnCltScene() {
@@ -254,6 +270,11 @@ export default function LlnCltScene() {
       const cut = () => {
         ink = new B.Ink();
         borderInk(ink, [...LAYOUT.border]);
+        // Connect the parent scoop chute to the weighbridge and the bridge linkage to the chalk wall.
+        B.stroke(ink, [[1145, 395], [1145, 520], [1070, 620]], 1.4);
+        B.stroke(ink, [[1175, 395], [1175, 535], [1110, 620]], 1.4);
+        B.stroke(ink, [[1180, 695], [1238, 695]], 1.6);
+        B.stroke(ink, [[1415, 695], [1430, 695]], 1.6);
         ink.instant("main");
         ink.build();
         crankKey = -1;
@@ -264,7 +285,7 @@ export default function LlnCltScene() {
         rebuildShelf();
       };
       cut();
-      host.captionBox(LAYOUT.captionBox, "right");
+      host.legend(LAYOUT.legend);
       host.ready();
 
       const detents = detentLabels();
@@ -275,6 +296,75 @@ export default function LlnCltScene() {
         },
         draw(ctx: CanvasRenderingContext2D) {
           if (!ink) return false;
+          const p = parentOf(grain);
+          const xLo = PARENT_BIN.x0 + PARENT_BIN.padX;
+          const spanX = PARENT_BIN.x1 - PARENT_BIN.padX - xLo;
+          const xMuParent = xLo + p.mean * spanX;
+          const xMuWall = WALL.plotX0 + p.mean * (WALL.plotX1 - WALL.plotX0);
+
+          // ---- Layer 1: Off-register chalky colour blocks (strictly UNDER graphite)
+          titleHighlight(ctx, LAYOUT.head[0], LAYOUT.head[1], "EXPECTATION,", { size: 26, track: 0.12 });
+
+          const pPts = parentCurvePoints(grain);
+          offsetBlock(
+            ctx,
+            [
+              ...pPts,
+              [pPts[pPts.length - 1][0], PARENT_BIN.floorY],
+              [pPts[0][0], PARENT_BIN.floorY],
+            ],
+            SKETCH.ochre,
+            { dx: 6, dy: 5, alpha: 0.28, seed: 3 },
+          );
+
+          const activeShelfIdx = GRAIN_IDS.indexOf(grain);
+          if (activeShelfIdx >= 0) {
+            const [sx, sy] = SHELF.positions[activeShelfIdx];
+            offsetBlock(
+              ctx,
+              [
+                [sx - 46, sy - 22],
+                [sx + 46, sy - 22],
+                [sx + 46, sy + 20],
+                [sx - 46, sy + 20],
+              ],
+              SKETCH.mustard,
+              { dx: 4, dy: 3, alpha: shelfLive ? 0.44 : 0.24, seed: 13 },
+            );
+          }
+
+          // ---- Layer 2: Light construction graphite (#a8998a, overshooting guides)
+          constructGrid(
+            ctx,
+            [xLo, PARENT_BIN.curveTopY, PARENT_BIN.x1 - PARENT_BIN.padX, PARENT_BIN.floorY],
+            spanX / 5,
+            (PARENT_BIN.floorY - PARENT_BIN.curveTopY) / 3,
+            { alpha: 0.25, overshoot: 8 },
+          );
+          constructGrid(
+            ctx,
+            [WALL.plotX0, WALL.baseY - WALL.maxH, WALL.plotX1, WALL.baseY],
+            (WALL.plotX1 - WALL.plotX0) / 5,
+            WALL.maxH / 4,
+            { alpha: 0.24, overshoot: 8 },
+          );
+          // True expectation μ vertical construction guides in parent bin & chalk wall
+          constructLine(ctx, [xMuParent, PARENT_BIN.curveTopY - 8], [xMuParent, PARENT_BIN.floorY + 12], {
+            overshoot: 6,
+            dashed: true,
+            alpha: 0.65,
+            w: 1.1,
+          });
+          constructLine(ctx, [xMuWall, WALL.baseY - WALL.maxH - 8], [xMuWall, WALL.baseY + 12], {
+            overshoot: 6,
+            dashed: true,
+            alpha: 0.65,
+            w: 1.1,
+          });
+          constructCross(ctx, xMuParent, PARENT_BIN.floorY, { size: 9 });
+          constructCross(ctx, xMuWall, WALL.baseY, { size: 9 });
+
+          // ---- Layer 3: Plotted dark graphite, wash, and lettering
           wallWash?.draw(ctx, Infinity);
           ink.draw(ctx, Infinity);
           parentInk?.draw(ctx, Infinity);
@@ -283,10 +373,31 @@ export default function LlnCltScene() {
           wallInk?.draw(ctx, Infinity);
           shelfInk?.draw(ctx, Infinity);
 
-          engraveText(ctx, "Averages", LAYOUT.head[0], LAYOUT.head[1], {
+          engraveText(ctx, "EXPECTATION, THE LLN AND THE CLT", LAYOUT.head[0], LAYOUT.head[1], {
             font: FONTS.roman,
-            size: 30,
-            track: 0.14,
+            size: 26,
+            weight: 600,
+            track: 0.12,
+            align: "left",
+          });
+          engraveText(ctx, "Why does averaging tame noise — and why does the bell curve keep appearing?", LAYOUT.head[0], LAYOUT.head[1] + 26, {
+            font: FONTS.roman,
+            size: 18,
+            italic: true,
+            weight: 400,
+            align: "left",
+          });
+          engraveText(ctx, "μ", xMuParent, PARENT_BIN.floorY + 18, {
+            font: FONTS.roman,
+            size: 15,
+            italic: true,
+            color: PAL.inkSoft,
+          });
+          engraveText(ctx, "μ", xMuWall, WALL.baseY + 18, {
+            font: FONTS.roman,
+            size: 15,
+            italic: true,
+            color: PAL.inkSoft,
           });
           engraveText(ctx, parentSummary(grain), PARENT_BIN.x1 - 24, PARENT_BIN.y0 + 28, {
             font: FONTS.roman,
@@ -319,18 +430,6 @@ export default function LlnCltScene() {
               size: 20,
               italic: true,
             });
-          } else if (wallGeo && wallGeo.bellPoints.length > 1) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(wallGeo.bellPoints[0][0], wallGeo.bellPoints[0][1]);
-            for (let i = 1; i < wallGeo.bellPoints.length; i++) {
-              ctx.lineTo(wallGeo.bellPoints[i][0], wallGeo.bellPoints[i][1]);
-            }
-            ctx.strokeStyle = RED_CHALK;
-            ctx.lineWidth = 2.2;
-            ctx.lineCap = "round";
-            ctx.stroke();
-            ctx.restore();
           }
 
           if (wallOpen && scoops === 30 && wallGeo) {
@@ -366,6 +465,42 @@ export default function LlnCltScene() {
               alpha: shelfLive ? 1 : 0.5,
             });
           });
+
+          // ---- Layer 4: Coral Gaussian CLT bell, σ/√n bracket, callout & crank sketchHandle
+          if (wallOpen && wallGeo && wallGeo.bellPoints.length > 1) {
+            coralLine(ctx, wallGeo.bellPoints, { w: 2.5 });
+          }
+          if (wallOpen) {
+            const halfW = (p.sd / Math.sqrt(scoops)) * (WALL.plotX1 - WALL.plotX0);
+            const brY = WALL.baseY + 26;
+            coralLine(
+              ctx,
+              [
+                [xMuWall - halfW, brY - 5],
+                [xMuWall - halfW, brY],
+                [xMuWall + halfW, brY],
+                [xMuWall + halfW, brY - 5],
+              ],
+              { w: 2.0 },
+            );
+          }
+
+          const spreadSd = (p.sd / Math.sqrt(scoops)).toFixed(3);
+          coralCallout(
+            ctx,
+            wallOpen ? [WALL.x0 + 8, 520] : [CRANK.cx, CRANK.cy - 55],
+            [1190, 445],
+            [
+              "Spread shrinks as σ / √n",
+              wallOpen ? `n = ${scoops} scoops: spread = ${spreadSd}` : "Turn crank to weigh sacks.",
+            ],
+            { size: 14, curve: -10 },
+          );
+
+          const ka = crankAngle(crank.value);
+          const kx = CRANK.cx + Math.cos(ka) * (CRANK.r - 16);
+          const ky = CRANK.cy + Math.sin(ka) * (CRANK.r - 16);
+          sketchHandle(ctx, kx, ky, { active: crank.dragging, r: 11 });
 
           return false;
         },

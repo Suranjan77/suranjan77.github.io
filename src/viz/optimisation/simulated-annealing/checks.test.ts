@@ -12,7 +12,7 @@ const at = (over: Partial<CheckInputs> = {}): CheckInputs => ({
 
 describe("START", () => {
   it("begins both steps cold at T0 = 0.1 with drip stopped", () => {
-    expect(START).toHaveLength(2);
+    expect(START).toHaveLength(4);
     expect(START[0]).toEqual({ tStart: 0.1, strikes: 0, dripRunning: false });
     expect(START[1]).toEqual({ tStart: 0.1, strikes: 0, dripRunning: false });
   });

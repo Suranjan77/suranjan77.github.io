@@ -1,607 +1,944 @@
 "use client";
 
 /**
- * Norms and projections — PL. XXI.
+ * Norms and projections — Plotter-Sketch Sheet.
  *
- * "Closest" is found by cutting rings. Contour rings of equal distance are cut
- * outward from a point, one after another, until a ring first touches a line;
- * that ring is cut heavy and its contact is washed. Change the norm and every
- * ring is burnished and re-cut in a new shape (circle, diamond, square), and the
- * first touch moves: to the foot of a right angle, or onto a corner.
- *   0. I    L2: circles; the touch is the foot of the perpendicular.
- *   1. II   L1: p slides 2 → 1; diamonds; the touch slides onto a corner.
- *   2. III  L∞: p slides 1 → ∞ through 2; squares.
- *   3. IV   smallest weights, L2: rings from O; both weights non-zero.
- *   4. V    smallest weights, L1: a corner on an axis; that axis washed.
- *   5. VI   turn the line (12° steps, [ and ]) and count the touches on an axis.
- * I–III follow the mark (p moves with it); IV–VI are stations. While the hand
- * moves the figure is a trial proof; when it rests the fine proof is cut.
+ * Left: plotted coordinate sheet with construction grid & cross, constraint
+ * line n·w = c (or line ℓ), expanding norm contour rings (L2 circle, L1
+ * diamond, L∞ square) with an off-register chalky block on the touching norm
+ * ball, and coral callouts for 90° orthogonality (L2) vs axis-corner sparsity
+ * (L1). Bottom-left: native norm selector (createChoice) and ±12° line-turn
+ * buttons on step 6. Right: Three Unit Balls + live norm comparison table,
+ * drafted 3× Contact Detail zoom inset, and KaTeX legend.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { findLesson } from "@/content/curriculum";
-import { useLesson } from "@/features/lesson/context";
 import type { Vec2 } from "@/viz/kit/math/vec";
-import PlateStage, { type PlateHost, type PlateScene } from "@/viz/plate/PlateStage";
-import { PIGMENT } from "@/viz/plate/sheet.js";
-import { PAL } from "@/viz/plate/engine/plate.js";
-import { B, Wash, engraveText, measure, borderInk, roundelFrame, leader, wrapLines } from "@/viz/plate/engine/index.js";
+import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
+import { createChoice } from "@/viz/plate/controls/index.js";
+import {
+  B,
+  FONTS,
+  PAL,
+  SKETCH,
+  borderInk,
+  constructCross,
+  constructGrid,
+  constructLine,
+  coralCallout,
+  coralLine,
+  engraveText,
+  offsetBlock,
+  titleHighlight,
+  wrapLines,
+} from "@/viz/plate/engine/index.js";
 import { checkMet } from "./checks";
 import {
-  LINE_C, NEAR_A, NEAR_B, START_DEG, STATIONS, TURN_DEG, ballOutline, clamp01, formatP, lpNorm, modeOf, normalAt, onAxis, pAt, ringRadii, stationOf,
-  touchNear, touchWeights, type Mode, type Touch,
+  LINE_C,
+  NEAR_A,
+  NEAR_B,
+  START_DEG,
+  STATIONS,
+  TURN_DEG,
+  ballOutline,
+  formatP,
+  lpNorm,
+  modeOf,
+  normalAt,
+  onAxis,
+  pAt,
+  ringRadii,
+  touchNear,
+  touchWeights,
+  type Mode,
+  type Touch,
 } from "./model";
 
-const LABEL = "Norms and projections: drag the slider to change the norm, and turn a line to see where the smallest weights land";
+export const LAYOUT = {
+  border: [70, 44, 1850, 1016] as const,
+  head: [120, 86] as const,
+  board: [125, 160, 1020, 885] as const,
+  selector: [130, 910, 1010, 968] as const,
+  presets: {
+    l2: [188, 939] as const,
+    l1: [298, 939] as const,
+    linf: [408, 939] as const,
+    "min-l2": [528, 939] as const,
+    "min-l1": [658, 939] as const,
+    "turn-line": [792, 939] as const,
+  },
+  turnLeftBtn: [884, 920, 942, 958] as const,
+  turnRightBtn: [950, 920, 1008, 958] as const,
+  ballsCard: [1075, 160, 1805, 490] as const,
+  ballsCentre: [1215, 340] as const,
+  ballsRadius: 88,
+  zoomCard: [1075, 515, 1805, 760] as const,
+  zoomBox: [1102, 560, 1392, 742] as const,
+  legend: [1075, 785, 730, 185] as const,
+} as const;
 
-// ---------- the plate's layout (landscape world, 1920 × 1080; desktop first) ----------
-const S = 120; // px per unit in Fig. 2
-const NEAR = { o: [840, 720] as const, rect: [540, 240, 1335, 880] as const };
-const WGT = { o: [880, 548] as const, rect: [500, 262, 1262, 834] as const, ax: [3.1, 2.3] as const };
-const FIG1 = { c: [270, 372] as const, r: 92 };
-const ROUNDEL = [1565, 470, 185] as const;
-const MG = 3; // Fig. 3's magnification
-const RULER = { x0: 600, x1: 1480, y: 968 };
-const LABEL_BOX = [470, 228, 1345, 905] as const;
-const ROM = ["I", "II", "III", "IV", "V", "VI"];
-const NAMES: [string, string][] = [["L2", ""], ["L1", ""], ["L∞", ""], ["smallest weights", "L2"], ["smallest weights", "L1"], ["turn the line", ""]];
-const CUT_S = 1.5; // seconds for the burin to re-cut the figure after a burnish
-const WASH_ALPHA = 0.34;
-const GARAMOND = "EB Garamond";
+const PRESET_IDS = ["l2", "l1", "linf", "min-l2", "min-l1", "turn-line"] as const;
+type PresetId = (typeof PRESET_IDS)[number];
+
+const PRESET_LABELS: Record<PresetId, string> = {
+  l2: "L2",
+  l1: "L1",
+  linf: "L∞",
+  "min-l2": "min L2",
+  "min-l1": "min L1",
+  "turn-line": "turn line",
+};
 
 const MET_NOTE = [
-  "the residual meets the line at a right angle: least squares",
-  "the diamond touches at a corner: the touch has slid along the line",
-  "the square touches too, at a corner of its own, nearer than the circle's foot",
-  "the circle touches off both axes: both weights are non-zero",
-  "a corner touched first: one weight is zero",
-  "turned and counted: the touch is on an axis every time",
+  "Residual meets the line at 90°: least squares.",
+  "Diamond touches at a corner along the line.",
+  "Square corner reaches the line at distance 1.20.",
+  "L2 circle touches off both axes: both weights non-zero.",
+  "L1 diamond corner lands on an axis: one weight is zero.",
+  "Turned and counted: the L1 touch lands on an axis every time.",
 ];
+
+type Pt = [number, number];
 
 const num = (v: number) => (v < 0 && Math.abs(v) >= 0.005 ? "−" : "") + Math.abs(v).toFixed(2);
 const pText = (p: number) => (p === Infinity ? "∞" : formatP(p));
+const unit = (v: Vec2): Pt => {
+  const L = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / L, v[1] / L];
+};
 
-type Pt = [number, number];
-type Seg = [string, boolean];
-interface Label { text: string; x: number; y: number; align: "left" | "center" | "right"; size: number; weight: number }
-interface Dyn { ink: any; labels: Label[]; washes: Pt[][]; heads: { text: string; sub: string } }
+function clipSeg(a: Pt, b: Pt, r: readonly [number, number, number, number]): [Pt, Pt] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (const [p, q] of [
+    [-dx, a[0] - r[0]],
+    [dx, r[2] - a[0]],
+    [-dy, a[1] - r[1]],
+    [dy, r[3] - a[1]],
+  ] as [number, number][]) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const u = q / p;
+    if (p < 0) {
+      if (u > t1) return null;
+      if (u > t0) t0 = u;
+    } else {
+      if (u < t0) return null;
+      if (u < t1) t1 = u;
+    }
+  }
+  return [
+    [a[0] + dx * t0, a[1] + dy * t0],
+    [a[0] + dx * t1, a[1] + dy * t1],
+  ];
+}
 
 interface Geo {
+  station: number;
   mode: Mode;
   p: number;
   deg: number;
   touch: Touch;
-  key: string;
+  origin: Pt;
+  scale: number;
 }
 
-function geoAt(value: number, net: number): Geo {
-  const mode = modeOf(value);
-  const p = pAt(value);
-  const deg = START_DEG + (stationOf(value) === 5 ? TURN_DEG * net : 0);
+function geoFor(station: number, net: number): Geo {
+  const v = station / (STATIONS - 1);
+  const mode = modeOf(v);
+  const p = pAt(v);
+  const deg = START_DEG + (station === 5 ? TURN_DEG * net : 0);
   const touch = mode === "near" ? touchNear(p) : touchWeights(p, deg);
-  return { mode, p, deg, touch, key: `${mode}|${p}|${deg}` };
+  const origin: Pt = mode === "near" ? [550, 680] : [572, 522];
+  const scale = mode === "near" ? 120 : 108;
+  return { station, mode, p, deg, touch, origin, scale };
 }
 
-const unit = (v: Vec2): Vec2 => { const L = Math.hypot(v[0], v[1]) || 1; return [v[0] / L, v[1] / L]; };
-
-/** The part of the segment a→b inside the rectangle (Liang–Barsky), or null. */
-function clipSeg(a: Pt, b: Pt, r: readonly number[]): [Pt, Pt] | null {
-  let t0 = 0, t1 = 1;
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  for (const [p, q] of [[-dx, a[0] - r[0]], [dx, r[2] - a[0]], [-dy, a[1] - r[1]], [dy, r[3] - a[1]]] as [number, number][]) {
-    if (p === 0) { if (q < 0) return null; continue; }
-    const u = q / p;
-    if (p < 0) { if (u > t1) return null; if (u > t0) t0 = u; } else { if (u < t0) return null; if (u < t1) t1 = u; }
-  }
-  return [[a[0] + dx * t0, a[1] + dy * t0], [a[0] + dx * t1, a[1] + dy * t1]];
-}
-
-/** The runs of a polyline that lie inside a circle. */
-function insideCircle(pts: Pt[], c: Pt, r: number): Pt[][] {
-  const runs: Pt[][] = [];
-  let cur: Pt[] = [];
-  for (const p of pts) {
-    if (Math.hypot(p[0] - c[0], p[1] - c[1]) <= r) cur.push(p);
-    else { if (cur.length > 1) runs.push(cur); cur = []; }
-  }
-  if (cur.length > 1) runs.push(cur);
-  return runs;
-}
-
-const circlePoly = (c: Pt, r: number, n = 28): Pt[] => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((i / n) * 2 * Math.PI), c[1] + r * Math.sin((i / n) * 2 * Math.PI)] as Pt);
-const bandPoly = (a: Pt, b: Pt, half: number): Pt[] => {
-  const d = unit([b[0] - a[0], b[1] - a[1]]), n: Pt = [-d[1], d[0]];
-  return [[a[0] + n[0] * half, a[1] + n[1] * half], [b[0] + n[0] * half, b[1] + n[1] * half], [b[0] - n[0] * half, b[1] - n[1] * half], [a[0] - n[0] * half, a[1] - n[1] * half]];
-};
-
-const mathText = (ctx: CanvasRenderingContext2D, segs: Seg[], x: number, y: number, size: number, { align = "center", p = 1, weight = 500, alpha = 1 }: { align?: "left" | "center" | "right"; p?: number; weight?: number; alpha?: number } = {}) => {
-  const o = (s: Seg) => ({ size, font: GARAMOND, weight, italic: s[1] });
-  const ws = segs.map((s) => measure(ctx, s[0], o(s)).tw);
-  const total = ws.reduce((m, v) => m + v, 0);
-  let cx = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
-  segs.forEach((s, i) => { engraveText(ctx, s[0], cx, y, { ...o(s), align: "left", p, alpha }); cx += ws[i]; });
-};
-
-/** The least distance between segment a–b and segment c–d, by sampling. */
-function segGap(a: Pt, b: Pt, c: Pt, d: Pt): number {
-  let best = Infinity;
-  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3) + 1, m = Math.ceil(Math.hypot(d[0] - c[0], d[1] - c[1]) / 3) + 1;
-  for (let i = 0; i <= n; i++) {
-    const x = a[0] + ((b[0] - a[0]) * i) / n, y = a[1] + ((b[1] - a[1]) * i) / n;
-    for (let j = 0; j <= m; j++) best = Math.min(best, Math.hypot(x - (c[0] + ((d[0] - c[0]) * j) / m), y - (c[1] + ((d[1] - c[1]) * j) / m)));
-  }
-  return best;
-}
-
-/** Hachures laid on the far side of a line: short strokes, leaning, never even. */
-function shore(ink: any, a: Pt, b: Pt, away: Pt, { gap = 9, reach = 20, lean = 0.45, w = 0.8, inside, avoid }: { gap?: number; reach?: number; lean?: number; w?: number; inside?: (p: Pt) => boolean; avoid?: [Pt, Pt] }) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = unit([b[0] - a[0], b[1] - a[1]]);
-  // lean the strokes along the line a little
-  const m: Pt = [away[0] * Math.cos(lean) + d[0] * Math.sin(lean), away[1] * Math.cos(lean) + d[1] * Math.sin(lean)];
-  for (let s = gap / 2, i = 0; s < L; s += gap, i++) {
-    const len = reach * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7 + 0.6)));
+function shore(
+  ink: B.Ink,
+  a: Pt,
+  b: Pt,
+  away: Pt,
+  inside: (p: Pt) => boolean,
+) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const d = unit([b[0] - a[0], b[1] - a[1]]);
+  const lean = 0.45;
+  const m: Pt = [
+    away[0] * Math.cos(lean) + d[0] * Math.sin(lean),
+    away[1] * Math.cos(lean) + d[1] * Math.sin(lean),
+  ];
+  for (let s = 5, i = 0; s < L; s += 11, i++) {
+    const len = 16 * (0.48 + 0.52 * Math.abs(Math.sin(i * 1.7 + 0.6)));
     const p0: Pt = [a[0] + d[0] * s + away[0] * 3, a[1] + d[1] * s + away[1] * 3];
     const p1: Pt = [p0[0] + m[0] * len, p0[1] + m[1] * len];
-    if (inside && !(inside(p0) && inside(p1))) continue;
-    if (avoid && segGap(p0, p1, avoid[0], avoid[1]) < 7) continue;
-    B.stroke(ink, [p0, p1], w, { taper: 5, swell: true });
+    if (!inside(p0) || !inside(p1)) continue;
+    B.stroke(ink, [p0, p1], 0.85, { taper: 4, swell: true });
   }
 }
 
 export default function NormsScene() {
-  const { report } = useLesson();
-  const steps = useMemo(() => findLesson("norms-and-projections")?.steps ?? [], []);
-  const [met, setMet] = useState(false);
-  const [notes, setNotes] = useState<readonly string[]>([]);
-  const log = useCallback((note: string) => {
-    setNotes((cur) => (cur[0] === note ? cur : [note, ...cur.filter((n) => n !== note)].slice(0, 3)));
-  }, []);
-  useEffect(() => report({ met, notes }), [met, notes, report]);
+  const lesson = useMemo(() => findLesson("norms-and-projections"), []);
+  const steps = lesson?.steps ?? [];
 
-  const mount = useCallback(
-    (host: PlateHost): PlateScene => {
-      const sheet = host.sheet as any;
-      const pull = host.pull as any;
-
-      // ---------- the reader's state: how the line has been turned at VI ----------
-      let net = 0; // net turns of the line, counter-clockwise positive
+  const mount: PlateMount = useMemo(
+    () => (host: PlateHost) => {
+      let stationIdx = Math.max(0, Math.min(STATIONS - 1, host.step));
+      let auto = false;
+      let net = 0;
       let turnsMade = 0;
       let onAxisCount = 0;
       let lastAxis: 0 | 1 | null = null;
-      let metNow = false;
+      let statusNote = "";
+
+      let frameInk = new B.Ink();
+      let dynInk = new B.Ink();
+
       const resetVisit = () => {
-        net = 0; turnsMade = 0; onAxisCount = 0;
+        net = 0;
+        turnsMade = 0;
+        onAxisCount = 0;
         lastAxis = onAxis(touchWeights(1, START_DEG).contact);
+        statusNote = "";
       };
       resetVisit();
-      const stationNow = () => stationOf(pull.value as number);
+
+      const modeChoice = createChoice(host.sheet, {
+        options: PRESET_IDS.map((id) => ({
+          id,
+          label: `${PRESET_LABELS[id]} norm mode`,
+          at: [...LAYOUT.presets[id]],
+        })),
+        init: PRESET_IDS[stationIdx],
+        label: "norm and mode selector",
+        grab: 54,
+        draw: false,
+      });
+      host.controls.add(modeChoice);
+
+      const makeTurnBtn = (label: string, onClick: () => void) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "plate-control";
+        b.setAttribute("aria-label", label);
+        Object.assign(b.style, {
+          position: "absolute",
+          background: "transparent",
+          border: "0",
+          padding: "0",
+          cursor: "pointer",
+          pointerEvents: "auto",
+        });
+        b.addEventListener("click", onClick);
+        host.overlay.appendChild(b);
+        return b;
+      };
+
       const turn = (d: number) => {
-        if (stationNow() !== 5) return;
+        if (stationIdx !== 5) return;
         net += d;
         turnsMade += 1;
         const t = touchWeights(1, START_DEG + TURN_DEG * net);
         const ax = onAxis(t.contact);
         if (ax !== null) onAxisCount += 1;
-        if (ax !== null && lastAxis !== null && ax !== lastAxis) log("it jumps from one axis to the other, never between");
+        if (ax !== null && lastAxis !== null && ax !== lastAxis) {
+          statusNote = "Jumped from one axis to the other, never between.";
+        }
         lastAxis = ax;
+        rebuildDynamic();
+        feed();
       };
-      let lastIdx = -1;
-      host.onStep((idx: number) => {
-        if (idx === lastIdx) return;
-        lastIdx = idx;
-        resetVisit();
-        metNow = false;
-        setMet(false);
-        setNotes([]);
+
+      const turnLeftBtn = makeTurnBtn("Turn line left 12 degrees (key [)", () => turn(1));
+      const turnRightBtn = makeTurnBtn("Turn line right 12 degrees (key ])", () => turn(-1));
+
+      const syncBtns = () => {
+        const L = host.sheet.layout as unknown as { ox: number; oy: number; scale: number };
+        const show = stationIdx === 5;
+        turnLeftBtn.hidden = !show;
+        turnRightBtn.hidden = !show;
+        if (!show) return;
+        for (const [btn, r] of [
+          [turnLeftBtn, LAYOUT.turnLeftBtn],
+          [turnRightBtn, LAYOUT.turnRightBtn],
+        ] as const) {
+          btn.style.left = `${L.ox + r[0] * L.scale}px`;
+          btn.style.top = `${L.oy + r[1] * L.scale}px`;
+          btn.style.width = `${(r[2] - r[0]) * L.scale}px`;
+          btn.style.height = `${(r[3] - r[1]) * L.scale}px`;
+        }
+      };
+
+      const ballMini = (p: number, r = 1, n = 180): Pt[] => {
+        const [cx, cy] = LAYOUT.ballsCentre;
+        const rad = LAYOUT.ballsRadius;
+        return ballOutline(p, r, n).map((u) => [cx + u[0] * rad, cy - u[1] * rad]);
+      };
+
+      const buildStatic = () => {
+        frameInk = new B.Ink();
+        borderInk(frameInk, [...LAYOUT.border]);
+        for (const box of [LAYOUT.board, LAYOUT.ballsCard, LAYOUT.zoomCard]) {
+          B.outline(
+            frameInk,
+            [
+              [box[0], box[1]],
+              [box[2], box[1]],
+              [box[2], box[3]],
+              [box[0], box[3]],
+            ],
+            { w: 1.35, vary: 0.06 },
+          );
+        }
+        // Drafted zoom inset box
+        const [zx0, zy0, zx1, zy1] = LAYOUT.zoomBox;
+        B.outline(
+          frameInk,
+          [
+            [zx0, zy0],
+            [zx1, zy0],
+            [zx1, zy1],
+            [zx0, zy1],
+          ],
+          { w: 1.2, vary: 0.05 },
+        );
+        // Three unit balls reference outlines
+        for (const pVal of [1, 2, Infinity]) {
+          B.outline(frameInk, ballMini(pVal), { w: 1.05, vary: 0.2, step: 3, run: 0 });
+        }
+        frameInk.instant("main");
+        frameInk.build();
+      };
+
+      const rebuildDynamic = () => {
+        const geo = geoFor(stationIdx, net);
+        const { p, touch, origin, scale, mode } = geo;
+        const weights = mode === "weights";
+        const toBoard = (u: Vec2): Pt => [origin[0] + u[0] * scale, origin[1] - u[1] * scale];
+        const clipRect: readonly [number, number, number, number] = [
+          LAYOUT.board[0] + 18,
+          LAYOUT.board[1] + 18,
+          LAYOUT.board[2] - 18,
+          LAYOUT.board[3] - 18,
+        ];
+
+        dynInk = new B.Ink();
+
+        // 1. Constraint line clipped to the coordinate sheet
+        const lineU: [Vec2, Vec2] = weights
+          ? (() => {
+              const n = normalAt(geo.deg);
+              const base: Vec2 = [n[0] * LINE_C, n[1] * LINE_C];
+              const t: Vec2 = [-n[1], n[0]];
+              return [
+                [base[0] - 12 * t[0], base[1] - 12 * t[1]],
+                [base[0] + 12 * t[0], base[1] + 12 * t[1]],
+              ];
+            })()
+          : [
+              [-12 * NEAR_A[0], -12 * NEAR_A[1]],
+              [12 * NEAR_A[0], 12 * NEAR_A[1]],
+            ];
+        const lineS = clipSeg(toBoard(lineU[0]), toBoard(lineU[1]), clipRect) as [Pt, Pt];
+        const centre = toBoard(touch.centre);
+        const contact = toBoard(touch.contact);
+        const ld = unit([lineS[1][0] - lineS[0][0], lineS[1][1] - lineS[0][1]]);
+        let away: Pt = [-ld[1], ld[0]];
+        if ((centre[0] - contact[0]) * away[0] + (centre[1] - contact[1]) * away[1] > 0) {
+          away = [-away[0], -away[1]];
+        }
+
+        B.stroke(dynInk, [lineS[0], lineS[1]], 2.1, { taper: 10, swell: false });
+        shore(
+          dynInk,
+          lineS[0],
+          lineS[1],
+          away,
+          (q) =>
+            q[0] > clipRect[0] &&
+            q[0] < clipRect[2] &&
+            q[1] > clipRect[1] &&
+            q[1] < clipRect[3],
+        );
+
+        // 2. Plotted contour rings from centre out to touching ring
+        const ringPts = (r: number, n = 220): Pt[] =>
+          ballOutline(p, r, n).map((u) => toBoard([touch.centre[0] + u[0], touch.centre[1] + u[1]]));
+        for (const r of ringRadii(touch.radius, 0.3)) {
+          B.outline(dynInk, ringPts(r), { w: 0.9, vary: 0.2, step: 3, run: 0, seed: 7 + Math.round(r * 4) });
+        }
+        B.outline(dynInk, ringPts(touch.radius), { w: 2.5, vary: 0.25, step: 2.5, run: 0, seed: 3 });
+
+        // 3. Centre & contact dots
+        if (weights) dynInk.dot(centre[0], centre[1], 3.4);
+        else {
+          const cRing: Pt[] = Array.from({ length: 18 }, (_, i) => {
+            const a = (i / 18) * Math.PI * 2;
+            return [centre[0] + 6.5 * Math.cos(a), centre[1] + 6.5 * Math.sin(a)];
+          });
+          B.outline(dynInk, cRing, { w: 1.3, vary: 0.15, step: 2, run: 0 });
+          dynInk.dot(centre[0], centre[1], 2.6);
+        }
+        dynInk.dot(contact[0], contact[1], 4.2);
+
+        // 4. Heavy outline on the active unit ball in top-right panel
+        B.outline(dynInk, ballMini(p, 1, 200), { w: 2.6, vary: 0.22, step: 2.5, run: 0, seed: 11 });
+
+        // 5. Turn-line buttons outline on step 6
+        if (stationIdx === 5) {
+          for (const r of [LAYOUT.turnLeftBtn, LAYOUT.turnRightBtn]) {
+            B.outline(
+              dynInk,
+              [
+                [r[0], r[1]],
+                [r[2], r[1]],
+                [r[2], r[3]],
+                [r[0], r[3]],
+              ],
+              { w: 1.2, vary: 0.05 },
+            );
+          }
+        }
+
+        dynInk.instant("main");
+        dynInk.build();
+        host.sheet.invalidate();
+      };
+
+      const feed = () => {
+        const geo = geoFor(stationIdx, net);
+        const value = stationIdx / (STATIONS - 1);
+        const met = checkMet({
+          step: host.step,
+          value,
+          dragging: false,
+          turns: turnsMade,
+        });
+        const rv: Vec2 =
+          geo.mode === "weights"
+            ? geo.touch.contact
+            : [NEAR_B[0] - geo.touch.contact[0], NEAR_B[1] - geo.touch.contact[1]];
+        const normNote = `p = ${pText(geo.p)} · ‖·‖₁=${num(lpNorm(rv, 1))} · ‖·‖₂=${num(lpNorm(rv, 2))} · ‖·‖∞=${num(lpNorm(rv, Infinity))}`;
+        const activeNote = statusNote || (met ? MET_NOTE[host.step] : normNote);
+        host.report({ met, notes: [activeNote] });
+        host.describe(
+          `Norms and projections, mode ${PRESET_LABELS[PRESET_IDS[stationIdx]]}, ${normNote}`,
+        );
+      };
+
+      modeChoice.onChange((id: string) => {
+        if (auto) return;
+        const idx = PRESET_IDS.indexOf(id as PresetId);
+        if (idx < 0) return;
+        stationIdx = idx;
+        if (stationIdx !== 5) statusNote = "";
+        syncBtns();
+        rebuildDynamic();
+        feed();
       });
 
       host.onKey((event: KeyboardEvent) => {
-        const k = event.key;
-        if (k === "[" || k === "]") turn(k === "[" ? 1 : -1);
-        else return;
-        event.preventDefault();
-        sheet.invalidate();
+        if (event.key === "[" || event.key === "]") {
+          if (stationIdx !== 5) return;
+          event.preventDefault();
+          turn(event.key === "[" ? 1 : -1);
+        }
       });
-      const button = (cls: string, text: string, label: string, onClick: () => void) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = cls;
-        b.textContent = text;
-        b.setAttribute("aria-label", label);
-        b.addEventListener("click", () => { onClick(); sheet.invalidate(); });
-        return b;
-      };
-      const turnsEl = document.createElement("div");
-      turnsEl.className = "plate-turns";
-      turnsEl.appendChild(button("plate-turn", "↶", "Turn the line left, 12° (key [)", () => turn(1)));
-      turnsEl.appendChild(button("plate-turn", "↷", "Turn the line right, 12° (key ])", () => turn(-1)));
-      turnsEl.hidden = true;
-      host.overlay.appendChild(turnsEl);
-      let placed = "";
-      const placeButtons = (L: { ox: number; oy: number; scale: number }) => {
-        const key = `${L.ox}|${L.oy}|${L.scale}`;
-        if (key === placed) return;
-        placed = key;
-        turnsEl.style.left = `${L.ox + ROUNDEL[0] * L.scale}px`;
-        turnsEl.style.top = `${L.oy + 905 * L.scale}px`;
-      };
-      // the italic math is set in Garamond: wake the sheet once the face has loaded
-      if (typeof document !== "undefined" && document.fonts) {
-        Promise.all([document.fonts.load(`italic 20px "${GARAMOND}"`), document.fonts.load(`500 20px "${GARAMOND}"`)]).then(() => sheet.invalidate()).catch(() => {});
-      }
 
-      // ---------- the pull runs along the ruler ----------
-      pull.setPath((p: number) => [RULER.x0 + p * (RULER.x1 - RULER.x0), RULER.y]);
+      host.onStep((idx) => {
+        const clamped = Math.max(0, Math.min(STATIONS - 1, idx));
+        auto = true;
+        stationIdx = clamped;
+        modeChoice.set(PRESET_IDS[clamped]);
+        auto = false;
+        resetVisit();
+        syncBtns();
+        rebuildDynamic();
+        feed();
+      });
 
-      // ---------- the engraved furniture: border, Fig. 1's three unit balls ----------
-      let border = new B.Ink();
-      const cutBorder = (L: any) => {
-        const [px, py, px1, py1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-        border = new B.Ink();
-        borderInk(border, [px + 18, py + 18, px1 - 18, py1 - 18]);
-        border.instant("main");
-        border.build();
-      };
-      cutBorder(sheet.layout);
-      // the lesson's equations are written in this empty corner of the plate
-      host.legend([110, 800, 390, 215]);
-
-      const g1 = (u: Vec2): Pt => [FIG1.c[0] + u[0] * FIG1.r, FIG1.c[1] - u[1] * FIG1.r];
-      const ball = (p: number, r = 1, n = 240): Pt[] => ballOutline(p, r, n).map((u) => g1(u));
-      const measureCtx = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
-      // where each ball's leader leaves it, and the label it runs to (labels at the right of the figure)
-      const BALL_KEYS: { p: number; y: number; text: string }[] = [
-        { p: 1, y: -0.4, text: "p = 1" },
-        { p: 2, y: 0.28, text: "p = 2" },
-        { p: Infinity, y: 0.8, text: "p = ∞" },
-      ];
-      const ballX = (p: number, y: number) => (p === 1 ? 1 - Math.abs(y) : p === 2 ? Math.sqrt(1 - y * y) : 1);
-      const fig1 = new B.Ink();
-      {
-        fig1.group("g");
-        for (const k of BALL_KEYS) B.outline(fig1, ball(k.p), { w: 1.0, vary: 0.35, step: 3, run: 0 });
-        // axes through the middle of the three balls, as hairlines
-        B.stroke(fig1, [g1([-1.18, 0]), g1([1.18, 0])], 0.6, { taper: 6, swell: false });
-        B.stroke(fig1, [g1([0, -1.18]), g1([0, 1.18])], 0.6, { taper: 6, swell: false });
-        for (const k of BALL_KEYS) {
-          const from = g1([ballX(k.p, k.y), k.y]);
-          B.stroke(fig1, [from, [FIG1.c[0] + FIG1.r * 1.42, from[1]]], 0.7, { taper: 3, swell: false });
-          fig1.dot(from[0], from[1], 1.8);
-        }
-        fig1.schedule("g", 1.4, 3.2, { conc: 6 });
-        fig1.build();
-      }
-
-      // ---------- the dynamic ink: what the pull makes ----------
-      const build = (ctx: CanvasRenderingContext2D, geo: Geo, fine: boolean): Dyn => {
-        const ink = new B.Ink();
-        const labels: Label[] = [];
-        const washes: Pt[][] = [];
-        const { p, touch } = geo;
-        const weights = geo.mode === "weights";
-        const O: readonly [number, number] = weights ? WGT.o : NEAR.o;
-        const rect = weights ? WGT.rect : NEAR.rect;
-        const fig = (u: Vec2): Pt => [O[0] + u[0] * S, O[1] - u[1] * S];
-        const centre = fig(touch.centre), contact = fig(touch.contact);
-        const sq = Math.abs(p - 2) < 0.02;
-        const axis = weights ? onAxis(touch.contact) : null;
-
-        // ---- the line: a ruled rule, clipped to the figure
-        const lineU: [Vec2, Vec2] = weights
-          ? (() => { const n = normalAt(geo.deg); const base: Vec2 = [n[0] * LINE_C, n[1] * LINE_C], t: Vec2 = [-n[1], n[0]]; return [[base[0] - 12 * t[0], base[1] - 12 * t[1]], [base[0] + 12 * t[0], base[1] + 12 * t[1]]] as [Vec2, Vec2]; })()
-          : [[-12 * NEAR_A[0], -12 * NEAR_A[1]], [12 * NEAR_A[0], 12 * NEAR_A[1]]];
-        const lineS = clipSeg(fig(lineU[0]), fig(lineU[1]), rect) as [Pt, Pt];
-        const ld = unit([lineS[1][0] - lineS[0][0], lineS[1][1] - lineS[0][1]]);
-        let away: Pt = [-ld[1], ld[0]];
-        if ((centre[0] - contact[0]) * away[0] + (centre[1] - contact[1]) * away[1] > 0) away = [-away[0], -away[1]];
-        const toCentre = unit([centre[0] - contact[0], centre[1] - contact[1]]);
-        const [rcx, rcy, rr] = ROUNDEL;
-        const leaderSeg: [Pt, Pt] = (() => { const dx = rcx - contact[0], dy = rcy - contact[1], dl = Math.hypot(dx, dy) || 1; return [contact, [rcx - (dx / dl) * (rr + 1), rcy - (dy / dl) * (rr + 1)]]; })();
-        ink.group("ol");
-        B.stroke(ink, [lineS[0], lineS[1]], 1.9, { taper: 14, swell: false });
-        ink.group("h");
-        shore(ink, lineS[0], lineS[1], away, { gap: fine ? 9 : 14, reach: 22, avoid: leaderSeg, inside: (q) => q[0] > rect[0] && q[0] < rect[2] && q[1] > rect[1] && q[1] < rect[3] });
-
-        // ---- the axes (weights): ruled, with a unit tick each
-        const segs: [Pt, Pt][] = [[lineS[0], lineS[1]]];
-        if (weights) {
-          ink.group("ol");
-          const ax0 = fig([-WGT.ax[0], 0]), ax1 = fig([WGT.ax[0], 0]), ay0 = fig([0, -WGT.ax[1]]), ay1 = fig([0, WGT.ax[1]]);
-          B.stroke(ink, [ax0, ax1], 1.3, { taper: 8, swell: false });
-          B.stroke(ink, [ay0, ay1], 1.3, { taper: 8, swell: false });
-          segs.push([ax0, ax1], [ay0, ay1]);
-          for (let k = 1; k <= 3; k++) for (const sg of [1, -1]) {
-            if (k <= WGT.ax[0]) B.stroke(ink, [fig([sg * k, 0.07]), fig([sg * k, -0.07])], 1.0, { taper: 1.5, swell: false });
-            if (k <= WGT.ax[1]) B.stroke(ink, [fig([0.07, sg * k]), fig([-0.07, sg * k])], 1.0, { taper: 1.5, swell: false });
-          }
-        }
-
-        // ---- the rings, cut one after another; the touching ring is cut heavy
-        const ringPts = (r: number, n = 240): Pt[] => ballOutline(p, r, n).map((u) => fig([touch.centre[0] + u[0], touch.centre[1] + u[1]]));
-        ink.group("rings");
-        for (const r of ringRadii(touch.radius)) B.outline(ink, ringPts(r), { w: 0.9, vary: 0.3, step: 3, run: 0, seed: 7 + Math.round(r * 4) });
-        ink.group("touch");
-        B.outline(ink, ringPts(touch.radius), { w: 2.6, vary: 0.35, step: 2.5, run: 0, seed: 3 });
-        const rOut = ringPts(touch.radius, 96).reduce((m, q) => Math.max(m, Math.hypot(q[0] - centre[0], q[1] - centre[1])), 0);
-
-        // ---- the centre, the contact, the residual
-        ink.group("ol");
-        if (weights) ink.dot(centre[0], centre[1], 3.2);
-        else {
-          B.outline(ink, circlePoly(centre, 7, 18), { w: 1.3, vary: 0.2, step: 2, run: 0 });
-          ink.dot(centre[0], centre[1], 2.4);
-        }
-        ink.dot(contact[0], contact[1], 3.8);
-        if (sq) {
-          B.stroke(ink, [centre, contact], 1.3, { taper: 6, swell: false });
-          const m = 13, t0: Vec2 = ld[0] >= 0 ? ld : [-ld[0], -ld[1]];
-          B.stroke(ink, [[contact[0] + t0[0] * m, contact[1] + t0[1] * m], [contact[0] + t0[0] * m + toCentre[0] * m, contact[1] + t0[1] * m + toCentre[1] * m], [contact[0] + toCentre[0] * m, contact[1] + toCentre[1] * m]], 1.0, { taper: 2, swell: false });
-          segs.push([centre, contact]);
-        }
-        washes.push(circlePoly(contact, 14));
-        if (axis !== null) {
-          // the axis the answer sits on, cut heavy from O to the contact and washed
-          B.stroke(ink, [fig([0, 0]), contact], 4.2, { taper: 16 });
-          washes.push(bandPoly(fig([0, 0]), contact, 8));
-        }
-
-        // ---- Fig. 3: the touching ring and the line, magnified, in the roundel
-        const rc: Pt = [rcx, rcy];
-        const mag = (q: Pt): Pt => [rcx + MG * (q[0] - contact[0]), rcy + MG * (q[1] - contact[1])];
-        const rin = rr - 8;
-        ink.group("ol");
-        for (const run of insideCircle(ringPts(touch.radius, 1440).map(mag), rc, rin)) B.stroke(ink, run, 2.7, { taper: 14 });
-        const longL: Pt[] = [];
-        for (let s = -rr * 1.2; s <= rr * 1.2; s += 4) longL.push([rcx + ld[0] * s, rcy + ld[1] * s]);
-        for (const run of insideCircle(longL, rc, rin)) B.stroke(ink, run, 1.9, { taper: 10, swell: false });
-        // hachures on the far side of the magnified line
-        for (let s = -rr, i = 0; s <= rr; s += 15, i++) {
-          const q0: Pt = [rcx + ld[0] * s + away[0] * 4, rcy + ld[1] * s + away[1] * 4];
-          const len = 18 + 14 * Math.abs(Math.sin(i * 1.7 + 0.6));
-          const q1: Pt = [q0[0] + away[0] * len, q0[1] + away[1] * len];
-          if (Math.hypot(q0[0] - rcx, q0[1] - rcy) < rin - 3 && Math.hypot(q1[0] - rcx, q1[1] - rcy) < rin - 3) B.stroke(ink, [q0, q1], 0.9, { taper: 6 });
-        }
-        if (sq) {
-          B.stroke(ink, [rc, [rcx + toCentre[0] * (rin - 6), rcy + toCentre[1] * (rin - 6)]], 1.2, { taper: 8, swell: false });
-          const m = 22, t0: Vec2 = ld[0] >= 0 ? ld : [-ld[0], -ld[1]];
-          B.stroke(ink, [[rcx + t0[0] * m, rcy + t0[1] * m], [rcx + t0[0] * m + toCentre[0] * m, rcy + t0[1] * m + toCentre[1] * m], [rcx + toCentre[0] * m, rcy + toCentre[1] * m]], 1.1, { taper: 2, swell: false });
-        }
-        ink.dot(rcx, rcy, 4);
-        washes.push(circlePoly(rc, 22));
-
-        // ---- Fig. 1: the current norm's unit ball, cut heavy over the three
-        B.outline(ink, ball(p, 1, 240), { w: 2.7, vary: 0.35, step: 2.5, run: 0, seed: 11 });
-
-        // ---- labels, set where nothing else is
-        const boxes: number[][] = [];
-        segs.push(leaderSeg);
-        const hits = (b: number[]) => {
-          if (b[0] < LABEL_BOX[0] || b[2] > LABEL_BOX[2] || b[1] < LABEL_BOX[1] || b[3] > LABEL_BOX[3]) return true;
-          for (const q of boxes) if (!(b[2] < q[0] || b[0] > q[2] || b[3] < q[1] || b[1] > q[3])) return true;
-          for (const [s0, s1] of segs) {
-            const L = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]), n = Math.ceil(L / 4);
-            for (let i = 0; i <= n; i++) {
-              const x = s0[0] + ((s1[0] - s0[0]) * i) / n, y = s0[1] + ((s1[1] - s0[1]) * i) / n;
-              if (x > b[0] - 3 && x < b[2] + 3 && y > b[1] - 3 && y < b[3] + 3) return true;
-            }
-          }
-          return false;
-        };
-        /** Set `text` near `anchor`, trying distances `radii` and directions `phis` (screen radians). Returns the direction and distance used. */
-        const put = (text: string, size: number, anchor: Pt, phis: number[], radii: number[]): { phi: number; r: number } => {
-          const w = measure(ctx, text, { size, italic: true, weight: 500, font: GARAMOND }).tw;
-          for (const r of radii) for (const phi of phis) {
-            const ax = anchor[0] + r * Math.cos(phi), ay = anchor[1] + r * Math.sin(phi);
-            const cx = Math.cos(phi), sy = Math.sin(phi);
-            const align: Label["align"] = cx > 0.35 ? "left" : cx < -0.35 ? "right" : "center";
-            const base = sy > 0.35 ? ay + size * 0.75 : sy < -0.35 ? ay : ay + size * 0.3;
-            const x0 = align === "left" ? ax : align === "right" ? ax - w : ax - w / 2;
-            const b = [x0 - 2, base - size * 0.82, x0 + w + 2, base + size * 0.25];
-            if (!hits(b)) { boxes.push(b); labels.push({ text, x: ax, y: base, align, size, weight: 500 }); return { phi, r }; }
-          }
-          const ax = anchor[0] + radii[0] * Math.cos(phis[0]), ay = anchor[1] + radii[0] * Math.sin(phis[0]);
-          boxes.push([ax, ay - size * 0.8, ax + w, ay + size * 0.3]);
-          labels.push({ text, x: ax, y: ay, align: "left", size, weight: 500 });
-          return { phi: phis[0], r: radii[0] };
-        };
-        const around = (phi0: number): number[] => [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, Math.PI].map((d) => phi0 + d);
-        // the centre: its label stands outside the rings, joined by a hairline
-        {
-          const R = rOut + 16;
-          const { phi } = put(weights ? "O" : "b", 24, centre, weights ? [2.356, 3.14, 3.927, -2.356, -1.571, 1.571] : [-2.356, -1.571, -0.785, 3.927, 2.356, 0.785, 3.14, 0, 1.571], [R]);
-          const c = Math.cos(phi), s = Math.sin(phi);
-          B.stroke(ink, [[centre[0] + c * 10, centre[1] + s * 10], [centre[0] + c * (R - 4), centre[1] + s * (R - 4)]], 0.7, { taper: 4, swell: false });
-        }
-        // the line's name near its upper end
-        {
-          const end: Pt = [lineS[0][0] + ld[0] * 40, lineS[0][1] + ld[1] * 40];
-          const nPhi = Math.atan2(-away[1], -away[0]);
-          put(weights ? "n·w = c" : "ℓ", 22, end, [nPhi, nPhi + Math.PI, nPhi + 0.6, nPhi - 0.6], [14, 22, 34]);
-        }
-        if (weights) {
-          put("w₁", 22, fig([WGT.ax[0], 0]), [0, -0.6, 0.6, -1.2], [10, 18]);
-          put("w₂", 22, fig([0, WGT.ax[1]]), [-1.571, -1, -2.1, 0], [10, 18]);
-        }
-        // the contact, on the far side of the line
-        put(weights ? "w" : "c", 22, contact, around(Math.atan2(away[1], away[0])), [34, 44, 56]);
-
-        // what the touch is called
-        const heads = (() => {
-          if (sq) return { text: "a right angle", sub: "The residual meets the line at a right angle." };
-          if (p === 1 || p === Infinity) return { text: "a corner", sub: "A corner of the ring rests on the line." };
-          return { text: "a tangent", sub: "The ring grazes the line: neither square nor cornered." };
-        })();
-
-        ink.schedule("ol", 0, CUT_S * 0.45, { conc: 7 });
-        ink.schedule("h", CUT_S * 0.35, CUT_S * 0.95, { conc: 40 });
-        ink.schedule("rings", CUT_S * 0.12, CUT_S * 0.8, { conc: 1.1 });
-        ink.schedule("touch", CUT_S * 0.75, CUT_S, { conc: 2 });
-        if (!fine) { for (const g of ["ol", "h", "rings", "touch"]) ink.instant(g); }
-        ink.build();
-        return { ink, labels, washes, heads };
-      };
-
-      const washFor = (dyn: Dyn): any => {
-        const w: any = new Wash({ scale: 1.2 });
-        dyn.washes.forEach((poly, i) => {
-          const path = new Path2D();
-          poly.forEach(([x, y], k) => (k ? path.lineTo(x, y) : path.moveTo(x, y)));
-          path.closePath();
-          w.add({ path, polys: [poly], color: PIGMENT["linear-algebra"], alpha: WASH_ALPHA, origin: poly[0], t0: 0, dur: 1.0, seed: 3 + i, spill: 2.5, backruns: 0, pool: 0.4 });
-        });
-        return w;
-      };
-
-      let trial: { key: string; dyn: Dyn } | null = null;
-      let fineState: { key: string; dyn: Dyn; wash: any } | null = null;
-      let cutT0 = 0;
-      let first = true;
+      buildStatic();
+      rebuildDynamic();
+      syncBtns();
+      host.legend(LAYOUT.legend);
+      host.ready();
+      feed();
 
       return {
-        build(layout: any) {
-          cutBorder(layout);
+        build() {
+          buildStatic();
+          rebuildDynamic();
+          syncBtns();
         },
-        draw(ctx: CanvasRenderingContext2D, t: number, L: any, dt = 0.016) {
-          void dt;
-          placeButtons(sheet.layout);
-          const reduced = sheet.reduced || sheet.still;
-          const value = pull.value as number;
-          const moving = pull.dragging || Math.abs(value - (pull.target as number)) > 0.002;
-          const geo = geoAt(value, net);
-          let busy = t < 6;
-          const station = stationOf(value);
-          turnsEl.hidden = station !== 5;
-          const stNow = host.step;
+        draw(ctx: CanvasRenderingContext2D) {
+          syncBtns();
+          const geo = geoFor(stationIdx, net);
+          const { p, touch, origin, scale, mode } = geo;
+          const weights = mode === "weights";
+          const toBoard = (u: Vec2): Pt => [origin[0] + u[0] * scale, origin[1] - u[1] * scale];
+          const centre = toBoard(touch.centre);
+          const contact = toBoard(touch.contact);
+          const sq = Math.abs(p - 2) < 0.02;
+          const axis = weights ? onAxis(touch.contact) : null;
+          const [bx0, by0, bx1, by1] = LAYOUT.board;
 
-          // ---- the teaching check: the pure checkMet decides; the loop only feeds it
-          if (!metNow && checkMet({ step: stNow, value, dragging: moving, turns: turnsMade })) {
-            metNow = true;
-            setMet(true);
-            log(MET_NOTE[stNow]);
-          }
+          // ---- Layer 1: Off-register chalky colour blocks (strictly UNDER graphite)
+          titleHighlight(ctx, LAYOUT.head[0], LAYOUT.head[1], 140, { h: 26 });
 
-          // ---- ink: the border and the lettering
-          const k = (a: number, b: number) => (reduced ? 1 : clamp01((t - a) / b));
-          border.draw(ctx);
-          const [px0, , px1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
-          engraveText(ctx, "LINEAR ALGEBRA", px0 + 48, 98, { size: 22, weight: 600, track: 0.16, align: "left", p: k(0.2, 1.4) });
-          engraveText(ctx, "NORMS AND PROJECTIONS.", 960, 150, { size: 50, weight: 600, track: 0.12, p: k(0.4, 2.2) });
-          engraveText(ctx, "What is the closest point, and what does close mean?", 960, 192, { size: 26, italic: true, weight: 400, p: k(2.0, 1.4) });
-          const lab = (s: string, x: number, y: number, size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, weight: 600, track: 0.14, p: k(tt, 1.2), ...o });
-          const note = (s: string, x: number, y: number, size: number, tt: number, o: object = {}) => engraveText(ctx, s, x, y, { size, italic: true, weight: 400, p: k(tt, 1.2), ...o });
+          // Touching norm contour fill
+          const touchPoly = ballOutline(p, touch.radius, 180).map((u) =>
+            toBoard([touch.centre[0] + u[0], touch.centre[1] + u[1]]),
+          );
+          offsetBlock(ctx, touchPoly, axis !== null || sq ? SKETCH.sage : SKETCH.mustard, {
+            dx: 6,
+            dy: 5,
+            alpha: 0.24,
+            seed: 3,
+          });
 
-          // ---- the figure: a trial proof while the hand moves, the fine proof cut when it rests
-          let dyn: Dyn;
-          let washT = -1;
-          if (moving) {
-            if (!trial || trial.key !== geo.key) trial = { key: geo.key, dyn: build(measureCtx, geo, false) };
-            dyn = trial.dyn;
-            fineState = null;
-            dyn.ink.draw(ctx, Infinity);
-          } else {
-            if (!fineState || fineState.key !== geo.key) {
-              const d = build(measureCtx, geo, true);
-              fineState = { key: geo.key, dyn: d, wash: washFor(d) };
-              cutT0 = reduced ? -1e4 : first ? Math.max(t, 0) + 2.4 : t;
-              first = false;
+          // Active preset pill highlight
+          const activeId = PRESET_IDS[stationIdx];
+          const pAtPos = LAYOUT.presets[activeId];
+          offsetBlock(
+            ctx,
+            [
+              [pAtPos[0] - 48, pAtPos[1] - 16],
+              [pAtPos[0] + 48, pAtPos[1] - 16],
+              [pAtPos[0] + 48, pAtPos[1] + 15],
+              [pAtPos[0] - 48, pAtPos[1] + 15],
+            ],
+            SKETCH.mustard,
+            { dx: 4, dy: 3, alpha: 0.44, seed: 13 },
+          );
+
+          if (stationIdx === 5) {
+            for (const r of [LAYOUT.turnLeftBtn, LAYOUT.turnRightBtn]) {
+              offsetBlock(
+                ctx,
+                [
+                  [r[0], r[1]],
+                  [r[2], r[1]],
+                  [r[2], r[3]],
+                  [r[0], r[3]],
+                ],
+                SKETCH.sage,
+                { dx: 3, dy: 3, alpha: 0.36, seed: 17 },
+              );
             }
-            dyn = fineState.dyn;
-            const dt0 = t - cutT0;
-            dyn.ink.draw(ctx, reduced ? Infinity : dt0);
-            if (dt0 < CUT_S + 0.2) busy = true;
-            washT = reduced ? 10 : dt0 - CUT_S * 0.8;
           }
-          // the wash is laid under the ink once the burin has done
-          if (washT >= 0 && fineState) {
-            fineState.wash.draw(ctx, washT);
-            if (washT < 1.2) busy = true;
-          }
-          const dp = moving || reduced ? 1 : clamp01((t - cutT0 - CUT_S * 0.5) / 0.7);
-          fig1.draw(ctx, reduced ? Infinity : t);
 
-          // ---- the written parts of the figures
-          for (const l of dyn.labels) engraveText(ctx, l.text, l.x, l.y, { size: l.size, italic: true, weight: l.weight, align: l.align, p: dp * k(3.0, 0.4), font: GARAMOND });
+          // Active unit ball in top-right card
+          offsetBlock(ctx, ballMini(p, 1, 160), SKETCH.sage, {
+            dx: 5,
+            dy: 4,
+            alpha: 0.28,
+            seed: 5,
+          });
 
-          // Fig. 1: the three balls' names, the heading, the readout
-          const fx = FIG1.c[0];
-          for (const b of BALL_KEYS) {
-            const y = FIG1.c[1] - b.y * FIG1.r;
-            note(b.text, fx + FIG1.r * 1.42 + 8, y + 6, 20, 3.2, { align: "left", font: GARAMOND, weight: 500 });
+          // Active norm readout row highlight in top-right card
+          const rowIdx = p === 1 ? 0 : p === 2 ? 1 : 2;
+          const rowBaseY = weights ? 302 : 254;
+          const rowY = rowBaseY + rowIdx * 42;
+          offsetBlock(
+            ctx,
+            [
+              [1425, rowY - 22],
+              [1778, rowY - 22],
+              [1778, rowY + 12],
+              [1425, rowY + 12],
+            ],
+            SKETCH.mustard,
+            { dx: 4, dy: 3, alpha: 0.34, seed: 19 },
+          );
+
+          // ---- Layer 2: Light construction graphite (#a8998a, overshooting guides)
+          const gxMin = origin[0] - Math.floor((origin[0] - bx0 - 24) / scale) * scale;
+          const gxMax = origin[0] + Math.floor((bx1 - 24 - origin[0]) / scale) * scale;
+          const gyMin = origin[1] - Math.floor((origin[1] - by0 - 24) / scale) * scale;
+          const gyMax = origin[1] + Math.floor((by1 - 24 - origin[1]) / scale) * scale;
+          constructGrid(ctx, [gxMin, gyMin, gxMax, gyMax], scale, scale, {
+            alpha: 0.28,
+            overshoot: 10,
+          });
+          constructLine(ctx, [bx0 + 18, origin[1]], [bx1 - 18, origin[1]], {
+            overshoot: 8,
+            alpha: 0.65,
+            w: 1.0,
+          });
+          constructLine(ctx, [origin[0], by0 + 18], [origin[0], by1 - 18], {
+            overshoot: 8,
+            alpha: 0.65,
+            w: 1.0,
+          });
+          constructCross(ctx, origin[0], origin[1], { size: 10 });
+          if (!weights) {
+            constructCross(ctx, centre[0], centre[1], { size: 10 });
           }
-          lab("FIG. 1 · THREE UNIT BALLS", fx, 512, 17, 3.0);
-          const { touch } = geo;
-          const weights = geo.mode === "weights";
-          const rv: Vec2 = weights ? touch.contact : [NEAR_B[0] - touch.contact[0], NEAR_B[1] - touch.contact[1]];
-          const rows: [number, string, number][] = [[1, "₁", lpNorm(rv, 1)], [2, "₂", lpNorm(rv, 2)], [Infinity, "∞", lpNorm(rv, Infinity)]];
-          let ry = 556;
+
+          // Top-right unit balls construction cross
+          const [bcx, bcy] = LAYOUT.ballsCentre;
+          const br = LAYOUT.ballsRadius;
+          constructLine(ctx, [bcx - br * 1.24, bcy], [bcx + br * 1.24, bcy], { overshoot: 4, alpha: 0.55 });
+          constructLine(ctx, [bcx, bcy - br * 1.24], [bcx, bcy + br * 1.24], { overshoot: 4, alpha: 0.55 });
+          constructCross(ctx, bcx, bcy, { size: 8 });
+
+          // ---- Layer 3: Plotted dark graphite strokes & lettering
+          frameInk.draw(ctx, Infinity);
+          dynInk.draw(ctx, Infinity);
+
+          // Title & Question
+          engraveText(ctx, "NORMS AND PROJECTIONS", LAYOUT.head[0], LAYOUT.head[1], {
+            font: FONTS.roman,
+            size: 27,
+            weight: 600,
+            track: 0.11,
+            align: "left",
+          });
+          engraveText(
+            ctx,
+            "What is the closest point, and what does 'close' mean?",
+            LAYOUT.head[0],
+            LAYOUT.head[1] + 28,
+            { font: FONTS.roman, size: 18, italic: true, weight: 400, align: "left" },
+          );
+
+          // Left coordinate sheet annotations
+          engraveText(
+            ctx,
+            weights ? "MINIMUM-NORM WEIGHTS ON CONSTRAINT LINE" : "CLOSEST POINT ON LINE BY GROWING NORM BALLS",
+            bx0 + 22,
+            by0 + 30,
+            { font: FONTS.roman, size: 13, weight: 600, track: 0.14, align: "left", color: PAL.inkSoft },
+          );
+          engraveText(ctx, weights ? "O" : "b", centre[0] - 14, centre[1] - 10, {
+            font: FONTS.roman,
+            size: 20,
+            italic: true,
+            weight: 600,
+            align: "right",
+          });
+          engraveText(ctx, weights ? "w" : "c", contact[0] + 14, contact[1] + 20, {
+            font: FONTS.roman,
+            size: 20,
+            italic: true,
+            weight: 700,
+            align: "left",
+          });
           if (weights) {
-            mathText(ctx, [["w", true], [` = (${num(touch.contact[0])}, ${num(touch.contact[1])})`, false]], fx, ry, 25, { p: dp });
-            ry += 36;
+            engraveText(ctx, "w₁", bx1 - 24, origin[1] - 10, {
+              font: FONTS.roman,
+              size: 18,
+              italic: true,
+              align: "right",
+            });
+            engraveText(ctx, "w₂", origin[0] + 12, by0 + 44, {
+              font: FONTS.roman,
+              size: 18,
+              italic: true,
+              align: "left",
+            });
+            const n = normalAt(geo.deg);
+            const anchorLine = toBoard([n[0] * LINE_C - 1.2 * n[1], n[1] * LINE_C + 1.2 * n[0]]);
+            engraveText(ctx, `n·w = ${LINE_C}`, anchorLine[0] + 10, anchorLine[1] - 8, {
+              font: FONTS.roman,
+              size: 17,
+              italic: true,
+              align: "left",
+            });
+          } else {
+            const lineAnchor = toBoard([2.2, 2.2 * NEAR_A[1]]);
+            engraveText(ctx, "ℓ", lineAnchor[0], lineAnchor[1] - 14, {
+              font: FONTS.roman,
+              size: 20,
+              italic: true,
+              align: "center",
+            });
           }
-          for (const [pv, sub, val] of rows) {
-            const on = Math.abs(geo.p - pv) < 1e-9 || (pv === Infinity && geo.p === Infinity);
-            const segsT: Seg[] = weights
-              ? [["‖", false], ["w", true], [`‖${sub} = ${num(val)}`, false]]
-              : [["‖", false], ["b", true], [" − ", false], ["c", true], [`‖${sub} = ${num(val)}`, false]];
-            mathText(ctx, segsT, fx, ry, 23, { p: k(3.2, 1.0), weight: on ? 700 : 500, alpha: on ? 1 : 0.62 });
-            ry += 32;
+
+          // Selector bar labels
+          for (const id of PRESET_IDS) {
+            const [px, py] = LAYOUT.presets[id];
+            const on = id === activeId;
+            engraveText(ctx, PRESET_LABELS[id], px, py + 5, {
+              font: FONTS.roman,
+              size: 15,
+              weight: on ? 700 : 400,
+              color: on ? PAL.ink : PAL.inkSoft,
+            });
           }
-          note(`the norm now: p = ${pText(geo.p)}`, fx, ry + 10, 20, 3.4);
-
-          // Fig. 2
-          const O2 = weights ? WGT.o : NEAR.o;
-          lab("FIG. 2 · THE RINGS", O2[0] + 20, 930, 17, 3.2);
-          if (station === 5) {
-            mathText(ctx, [[`on an axis: ${onAxisCount} of ${turnsMade} turns`, true]], O2[0] + 20, 884, 25, { p: dp });
+          if (stationIdx === 5) {
+            engraveText(
+              ctx,
+              "-12°",
+              (LAYOUT.turnLeftBtn[0] + LAYOUT.turnLeftBtn[2]) / 2,
+              LAYOUT.turnLeftBtn[1] + 24,
+              { font: FONTS.roman, size: 15, weight: 600 },
+            );
+            engraveText(
+              ctx,
+              "+12°",
+              (LAYOUT.turnRightBtn[0] + LAYOUT.turnRightBtn[2]) / 2,
+              LAYOUT.turnRightBtn[1] + 24,
+              { font: FONTS.roman, size: 15, weight: 600 },
+            );
           }
 
-          // Fig. 3: the roundel, the name of the touch, the leader
-          const [rcx, rcy, rr] = ROUNDEL;
-          lab("FIG. 3 · THE TOUCH, MAGNIFIED", rcx, rcy + rr + 42, 17, 3.8);
-          note(dyn.heads.text, rcx, rcy + rr + 82, 27, 4.0, { p: dp * k(4.0, 0.8) });
-          const nl = wrapLines(ctx, dyn.heads.sub, 380, { size: 20, italic: true, weight: 400 });
-          nl.forEach((s: string, i: number) => note(s, rcx, rcy + rr + 118 + i * 25, 20, 4.2 + i * 0.3, { p: dp * k(4.2, 0.8) }));
-          const contactPx: Pt = geo.mode === "weights" ? [WGT.o[0] + touch.contact[0] * S, WGT.o[1] - touch.contact[1] * S] : [NEAR.o[0] + touch.contact[0] * S, NEAR.o[1] - touch.contact[1] * S];
-          const dx = rcx - contactPx[0], dy = rcy - contactPx[1], dl = Math.hypot(dx, dy) || 1;
-          leader(ctx, contactPx, [rcx - (dx / dl) * (rr + 1), rcy - (dy / dl) * (rr + 1)], { p: k(3.6, 1.2) * dp, w: 1.0 });
-          roundelFrame(ctx, rcx, rcy, rr, { p: k(3.4, 1.4), w: 2.8 });
+          // ---- Top-right Card: Three Unit Balls & Live Norm Comparison
+          const [cx0, cy0] = LAYOUT.ballsCard;
+          engraveText(ctx, "THREE UNIT BALLS & NORM COMPARISON", cx0 + 24, cy0 + 32, {
+            font: FONTS.roman,
+            size: 14,
+            weight: 600,
+            track: 0.14,
+            align: "left",
+          });
+          for (const [pv, yOff, lbl] of [
+            [1, -0.42, "p = 1"],
+            [2, 0.28, "p = 2"],
+            [Infinity, 0.82, "p = ∞"],
+          ] as const) {
+            const y = bcy - yOff * br;
+            const on = Math.abs(p - pv) < 1e-9 || (pv === Infinity && p === Infinity);
+            engraveText(ctx, lbl, bcx + br + 16, y + 5, {
+              font: FONTS.roman,
+              size: 16,
+              italic: true,
+              weight: on ? 700 : 400,
+              color: on ? SKETCH.coral : PAL.inkSoft,
+              align: "left",
+            });
+          }
 
-          // ---- the ruler and its six states
-          const pr = k(4.2, 1.6), w = RULER.x1 - RULER.x0;
+          const rv: Vec2 = weights
+            ? touch.contact
+            : [NEAR_B[0] - touch.contact[0], NEAR_B[1] - touch.contact[1]];
+          if (weights) {
+            const w0 = num(touch.contact[0]);
+            const w1 = num(touch.contact[1]);
+            engraveText(ctx, `w = (${w0}, ${w1})`, 1430, 245, {
+              font: FONTS.roman,
+              size: 21,
+              weight: 600,
+              color: axis !== null ? SKETCH.coral : PAL.ink,
+              align: "left",
+            });
+          }
+          const rows: [number, string, number][] = [
+            [1, "‖·‖₁  (L1 diamond)", lpNorm(rv, 1)],
+            [2, "‖·‖₂  (L2 circle)", lpNorm(rv, 2)],
+            [Infinity, "‖·‖∞  (L∞ square)", lpNorm(rv, Infinity)],
+          ];
+          rows.forEach(([pv, title, val], idx) => {
+            const y = rowBaseY + idx * 42;
+            const on = Math.abs(p - pv) < 1e-9 || (pv === Infinity && p === Infinity);
+            engraveText(ctx, `${title}: ${num(val)}`, 1432, y, {
+              font: FONTS.roman,
+              size: 18,
+              weight: on ? 700 : 400,
+              color: on ? PAL.ink : PAL.inkSoft,
+              align: "left",
+            });
+          });
+          engraveText(ctx, `active norm: p = ${pText(p)}`, 1432, 434, {
+            font: FONTS.roman,
+            size: 16,
+            italic: true,
+            color: PAL.inkSoft,
+            align: "left",
+          });
+          if (stationIdx === 5) {
+            engraveText(
+              ctx,
+              `axis hits: ${onAxisCount} of ${turnsMade} turns  ·  line normal ${Math.round(geo.deg)}°`,
+              1432,
+              466,
+              { font: FONTS.roman, size: 16, weight: 600, color: SKETCH.coral, align: "left" },
+            );
+          }
+
+          // ---- Mid-right Card: Enlarged Contact Detail (clipped drafted zoom inset)
+          const [zxCard0, zyCard0] = LAYOUT.zoomCard;
+          engraveText(ctx, "ENLARGED CONTACT DETAIL (3×)", zxCard0 + 24, zyCard0 + 30, {
+            font: FONTS.roman,
+            size: 14,
+            weight: 600,
+            track: 0.14,
+            align: "left",
+          });
+
+          const [zx0, zy0, zx1, zy1] = LAYOUT.zoomBox;
+          const zcx = (zx0 + zx1) / 2;
+          const zcy = (zy0 + zy1) / 2;
+          const MG = 2.6;
+          const zoomPt = (q: Pt): Pt => [zcx + MG * (q[0] - contact[0]), zcy + MG * (q[1] - contact[1])];
+
           ctx.save();
+          ctx.beginPath();
+          ctx.rect(zx0 + 2, zy0 + 2, zx1 - zx0 - 4, zy1 - zy0 - 4);
+          ctx.clip();
+
+          constructCross(ctx, zcx, zcy, { size: 14 });
+          const zBall = ballOutline(p, touch.radius, 360).map((u) =>
+            zoomPt(toBoard([touch.centre[0] + u[0], touch.centre[1] + u[1]])),
+          );
+          offsetBlock(ctx, zBall, axis !== null || sq ? SKETCH.sage : SKETCH.mustard, {
+            dx: 4,
+            dy: 3,
+            alpha: 0.3,
+            seed: 21,
+          });
           ctx.strokeStyle = PAL.ink;
-          ctx.lineCap = "butt";
-          const reach = RULER.x0 + w * pr;
-          ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(RULER.x0 - 24, RULER.y); ctx.lineTo(Math.min(reach, RULER.x1 + 24), RULER.y); ctx.stroke();
-          ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(RULER.x0 - 24, RULER.y + 6); ctx.lineTo(Math.min(reach, RULER.x1 + 24), RULER.y + 6); ctx.stroke();
-          for (let i = 0; i <= (STATIONS - 1) * 5; i++) {
-            const x = RULER.x0 + (w * i) / ((STATIONS - 1) * 5);
-            if (x > reach) break;
-            const major = i % 5 === 0;
-            ctx.lineWidth = major ? 1.8 : 0.8;
-            ctx.beginPath(); ctx.moveTo(x, RULER.y + (major ? 16 : 11)); ctx.lineTo(x, RULER.y - (major ? 14 : 6)); ctx.stroke();
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          zBall.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.closePath();
+          ctx.stroke();
+
+          // Constraint line in zoom inset
+          const lineZoomA: Pt = [
+            zcx - (weights ? normalAt(geo.deg)[1] : NEAR_A[0]) * -200,
+            zcy - (weights ? normalAt(geo.deg)[0] : -NEAR_A[1]) * -200,
+          ];
+          const lineDir = weights
+            ? unit([-normalAt(geo.deg)[1], -normalAt(geo.deg)[0]])
+            : unit([NEAR_A[0], -NEAR_A[1]]);
+          void lineZoomA;
+          ctx.strokeStyle = PAL.ink;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(zcx - lineDir[0] * 220, zcy - lineDir[1] * 220);
+          ctx.lineTo(zcx + lineDir[0] * 220, zcy + lineDir[1] * 220);
+          ctx.stroke();
+
+          if (sq) {
+            const toC = unit([centre[0] - contact[0], centre[1] - contact[1]]);
+            coralLine(ctx, [[zcx, zcy], [zcx + toC[0] * 110, zcy + toC[1] * 110]], { w: 2.0 });
+            const t0: Pt = lineDir[0] >= 0 ? lineDir : [-lineDir[0], -lineDir[1]];
+            const m = 18;
+            coralLine(
+              ctx,
+              [
+                [zcx + t0[0] * m, zcy + t0[1] * m],
+                [zcx + t0[0] * m + toC[0] * m, zcy + t0[1] * m + toC[1] * m],
+                [zcx + toC[0] * m, zcy + toC[1] * m],
+              ],
+              { w: 1.8 },
+            );
           }
+          if (axis !== null) {
+            const axDir = unit([origin[0] - contact[0], origin[1] - contact[1]]);
+            coralLine(ctx, [[zcx, zcy], [zcx + axDir[0] * 120, zcy + axDir[1] * 120]], { w: 3.0 });
+          }
+
+          ctx.fillStyle = SKETCH.coral;
+          ctx.beginPath();
+          ctx.arc(zcx, zcy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
-          for (let i = 0; i < STATIONS; i++) {
-            const x = RULER.x0 + (w * i) / (STATIONS - 1), on = i === station, a = on ? 1 : 0.62;
-            const [n1, n2] = NAMES[i];
-            const first1 = n2 ? `${ROM[i]} · ${n1}` : `${ROM[i]} · ${n1}`;
-            engraveText(ctx, first1, x, 1014, { size: 16, italic: true, weight: on ? 700 : 400, p: pr, alpha: a });
-            if (n2) engraveText(ctx, n2, x, 1034, { size: 16, italic: true, weight: on ? 700 : 400, p: pr, alpha: a });
+
+          // Zoom card text summary
+          const headTitle = sq
+            ? "Right-angle tangency"
+            : axis !== null
+              ? "Corner contact on axis"
+              : "Corner contact";
+          const headSub = sq
+            ? "The L2 circle grazes the line cleanly at 90°: both coordinates stay active."
+            : axis !== null
+              ? `The L1 diamond hits the line at a sharp corner on an axis, forcing ${axis === 0 ? "w₂ = 0" : "w₁ = 0"}.`
+              : p === 1
+                ? "The L1 diamond's corner touches first, sliding away from the perpendicular foot."
+                : "The L∞ square's corner reaches the line first, nearer in max norm.";
+          engraveText(ctx, headTitle, 1418, zyCard0 + 74, {
+            font: FONTS.roman,
+            size: 22,
+            italic: true,
+            weight: 600,
+            color: SKETCH.coral,
+            align: "left",
+          });
+          wrapLines(ctx, headSub, 360, { font: FONTS.roman, size: 17, italic: true, weight: 400 }).forEach(
+            (line: string, i: number) => {
+              engraveText(ctx, line, 1418, zyCard0 + 112 + i * 25, {
+                font: FONTS.roman,
+                size: 17,
+                italic: true,
+                align: "left",
+              });
+            },
+          );
+
+          // ---- Layer 4: Coral explaining marks & margin callouts
+          if (sq) {
+            coralLine(ctx, [centre, contact], { w: 2.3 });
+            const toC = unit([centre[0] - contact[0], centre[1] - contact[1]]);
+            const lDir = unit(weights ? [-normalAt(geo.deg)[1], -normalAt(geo.deg)[0]] : [NEAR_A[0], -NEAR_A[1]]);
+            const t0: Pt = lDir[0] >= 0 ? lDir : [-lDir[0], -lDir[1]];
+            const m = 14;
+            coralLine(
+              ctx,
+              [
+                [contact[0] + t0[0] * m, contact[1] + t0[1] * m],
+                [contact[0] + t0[0] * m + toC[0] * m, contact[1] + t0[1] * m + toC[1] * m],
+                [contact[0] + toC[0] * m, contact[1] + toC[1] * m],
+              ],
+              { w: 1.8 },
+            );
+            coralCallout(
+              ctx,
+              contact,
+              [bx0 + 28, by0 + 70],
+              [
+                "90° perpendicular (least squares)",
+                weights ? "Smallest L2 weights keep both coordinates." : "Residual meets line at a right angle.",
+              ],
+              { curve: -18 },
+            );
+          } else if (axis !== null) {
+            coralLine(ctx, [origin, contact], { w: 3.8 });
+            coralCallout(
+              ctx,
+              contact,
+              [bx0 + 28, by0 + 70],
+              [
+                "Exact zero weight (sparse!)",
+                axis === 0 ? `w = (${num(touch.contact[0])}, 0.00): w₂ = 0` : `w = (0.00, ${num(touch.contact[1])}): w₁ = 0`,
+              ],
+              { curve: -18 },
+            );
+          } else {
+            coralCallout(
+              ctx,
+              contact,
+              [bx0 + 28, by0 + 70],
+              [
+                p === 1 ? "L1 diamond corner touches first" : "L∞ square corner touches first",
+                `Distance ${num(touch.radius)} differs from L2's foot.`,
+              ],
+              { curve: -16 },
+            );
           }
-          return busy;
+
+          return false;
         },
         dispose() {
-          turnsEl.remove();
+          turnLeftBtn.remove();
+          turnRightBtn.remove();
         },
       };
     },
-    [log],
+    [],
   );
 
   return (
-    <div className="plate-frame">
-      <PlateStage mount={mount} label={LABEL} steps={steps} />
-    </div>
+    <PlateStage
+      mount={mount}
+      label="Norms and projections: compare L2, L1, and max norms and see how L1 yields sparse weights"
+      steps={steps}
+    />
   );
 }

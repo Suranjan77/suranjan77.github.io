@@ -12,6 +12,8 @@ export interface StepStart {
 export const START: readonly StepStart[] = [
   { w: 0.72, c2: 1.4, flight: 0 },
   { w: 0.72, c2: 1.4, flight: 0 },
+  { w: 1.05, c2: 1.2, flight: 0 },
+  { w: 0.72, c2: 1.4, flight: 20 },
 ];
 
 export const CONVERGE_FLIGHTS = PSO_FLIGHTS;
@@ -59,6 +61,12 @@ export function checkMet(i: CheckInputs): boolean {
         state.gLoss >= COLLAPSE_LOSS_MIN &&
         Math.hypot(state.gx - GLOBAL_MIN[0], state.gy - GLOBAL_MIN[1]) > 1.0
       );
+    }
+    case 2: {
+      return i.settled && i.seen.flown && i.controls.w >= 0.95 && flight >= 30;
+    }
+    case 3: {
+      return i.settled && flight >= 20;
     }
     default:
       return false;

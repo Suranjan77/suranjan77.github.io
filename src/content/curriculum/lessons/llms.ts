@@ -30,13 +30,34 @@ export const llmLessons: readonly Lesson[] = [
         prompt: "Press the return lever or flip a sample peg with merges at 0 to inspect the galley letter by letter.",
         observe:
           "Every character stands on its own foot as a single loose sort — 42 sorts for the whole line — and the count bar spans its full length.",
+        claim: "At zero merges, every character is its own token: the vocabulary is tiny, but the sequence is maximally long.",
       },
       {
         title: "Fuse frequent pairs",
         prompt: "Pull the merge crank upward through the merges and watch the galley and the ledger.",
         observe:
-          "Each pull casts the ledger's stained top pair in the furnace into one wider ligature sort with a joined waist, shortening the count bar above the galley.",
+          "Each pull casts the ledger's top pair in the furnace into one wider ligature sort with a joined waist, shortening the count bar above the galley.",
+        claim: "Each greedy BPE merge fuses the single most frequent adjacent pair, shortening the sequence while growing the vocabulary by one.",
       },
+      {
+        title: "Subwords generalise",
+        prompt: "Inspect the neural-network sample with merges cast and watch how common stems and endings assemble.",
+        observe:
+          "Frequent substrings fuse into reusable word pieces, while rarer words split into smaller pieces rather than collapsing to an unknown token.",
+        claim: "Subword vocabularies compress common morphemes into single tokens while still representing any unseen word from smaller pieces.",
+      },
+      {
+        title: "Why numbers fracture",
+        prompt: "Inspect the arithmetic sample and see how multi-digit numbers split unevenly across tokens.",
+        observe:
+          "Digits do not share the regular letter-pair statistics of prose, so adjacent numbers break at arbitrary digit boundaries.",
+        claim: "Because BPE merges purely by pair frequency, multi-digit numbers split inconsistently — explaining why LLMs struggle with digit alignment and spelling.",
+      },
+    ],
+    codex: [
+      "The composing galley lays out a line of text as individual metal sorts under a sequence-length bar. Below left, the pair ledger tallies every adjacent pair of sorts; pulling the merge crank casts the highest-frequency pair in the furnace into one wider joined-waist ligature sort everywhere on the galley. Three pegs swap between prose, technical text, and arithmetic.",
+      "Byte-pair encoding (BPE) starts from single characters and greedily repeats one rule: find the most frequent adjacent pair (a*, b*) and merge every occurrence into a new symbol. That single loop trades sequence length for vocabulary size, discovering common stems, prefixes, and endings automatically without hand-written grammar rules.",
+      "Exact greedy BPE trained per sample line with whitespace held as a word boundary. Production tokenisers (GPT, Llama, Gemini) train the same merge table over billions of bytes of mixed text and code, producing 32,000 to 256,000 tokens.",
     ],
     assumptions: ["Whitespace acts as a word boundary so merges stay within words."],
     references: [{ label: "Sennrich et al., Neural Machine Translation of Rare Words with Subword Units (2016)", href: "https://arxiv.org/abs/1508.07909" }],

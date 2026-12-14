@@ -21,25 +21,26 @@ export interface SheetSwitchCut {
 
 export function sheetSwitchCut(active: ProfileId, rect: Rect): SheetSwitchCut {
   const [x0, y0, x1, y1] = rect;
-  const w = 195;
-  const h = 150;
-  const passRect: Rect = [x0 + 12, y0 + 16, x0 + 12 + w, y0 + 16 + h];
-  const brokenRect: Rect = [x1 - 12 - w, y1 - 14 - h, x1 - 12, y1 - 14];
+  const gap = 14;
+  const padX = 8;
+  const w = Math.floor((x1 - x0 - 2 * padX - gap) / 2);
+  const passRect: Rect = [x0 + padX, y0 + 16, x0 + padX + w, y1 - 14];
+  const brokenRect: Rect = [x0 + padX + w + gap, y0 + 16, x1 - padX, y1 - 14];
 
   const passTab: SheetTab = {
     id: "pass",
     label: "the pass",
     rect: passRect,
-    pinAt: [(passRect[0] + passRect[2]) / 2, passRect[1] + 18],
-    labelAt: [(passRect[0] + passRect[2]) / 2, passRect[3] - 18],
+    pinAt: [(passRect[0] + passRect[2]) / 2, passRect[1] + 20],
+    labelAt: [(passRect[0] + passRect[2]) / 2, passRect[3] - 24],
     active: active === "pass",
   };
   const brokenTab: SheetTab = {
     id: "broken",
-    label: "the broken road",
+    label: "broken road",
     rect: brokenRect,
-    pinAt: [(brokenRect[0] + brokenRect[2]) / 2, brokenRect[1] + 18],
-    labelAt: [(brokenRect[0] + brokenRect[2]) / 2, brokenRect[3] - 18],
+    pinAt: [(brokenRect[0] + brokenRect[2]) / 2, brokenRect[1] + 20],
+    labelAt: [(brokenRect[0] + brokenRect[2]) / 2, brokenRect[3] - 24],
     active: active === "broken",
   };
 

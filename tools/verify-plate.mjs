@@ -1,0 +1,147 @@
+// Multimodal visual & DOM verifier for Next.js plate lessons.
+//
+// Usage:
+//   node tools/verify-plate.mjs <track>/<slug> [more track/slug ...] [--base=http://127.0.0.1:3000] [--steps=1,2,3] [--size=1920x1080] [--out=_temp/verify]
+//
+// Captures _temp/verify/<slug>-s<k>.png (with ?step=k&still) for multimodal visual inspection,
+// and checks runtime errors, viewport containment, footer collisions, legend visibility, and banned copy.
+import { chromium } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+
+const args = process.argv.slice(2);
+const opts = {};
+const targets = [];
+for (const a of args) {
+  if (a.startsWith("--")) {
+    const [k, v] = a.slice(2).split(/=(.*)/s);
+    opts[k] = v ?? true;
+  } else {
+    targets.push(a);
+  }
+}
+if (!targets.length) {
+  console.error("Usage: node tools/verify-plate.mjs <track>/<slug> [...] [--base=http://127.0.0.1:3000] [--steps=1,2] [--size=1920x1080]");
+  process.exit(2);
+}
+
+const base = String(opts.base ?? "http://127.0.0.1:3000").replace(/\/$/, "");
+const [W, H] = String(opts.size ?? "1920x1080").split("x").map(Number);
+const outDir = path.resolve(String(opts.out ?? "_temp/verify"));
+await mkdir(outDir, { recursive: true });
+
+const BANNED = /\b(plate|engrav\w*|burin|burnish\w*|stippl\w*|hairline|roundel|frontispiece|colophon|folio|observatory|cosmos|galaxy|constellation|amphitheatre|spotlight)\b/i;
+
+function rectsOverlap(a, b, pad = 2) {
+  if (!a || !b || a.width === 0 || b.width === 0) return false;
+  return !(a.right + pad <= b.left || b.right + pad <= a.left || a.bottom + pad <= b.top || b.bottom + pad <= a.top);
+}
+
+let browser;
+const launchArgs = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
+for (const channel of ["chrome", "msedge"]) {
+  try {
+    browser = await chromium.launch({ channel, headless: true, args: launchArgs });
+    break;
+  } catch { /* try next */ }
+}
+if (!browser) browser = await chromium.launch({ headless: true });
+
+let failures = 0;
+for (const target of targets) {
+  const [track, slug] = target.split("/");
+  if (!track || !slug) {
+    console.error(`Invalid target "${target}" — expected <track>/<slug>`);
+    failures++;
+    continue;
+  }
+  const page = await browser.newPage({ viewport: { width: W, height: H } });
+  const errs = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/favicon/.test(m.text())) errs.push(`[console] ${m.text()}`);
+  });
+  page.on("pageerror", (e) => errs.push(`[pageerror] ${e.message}`));
+
+  // Probe step 1 to discover total steps if --steps is omitted
+  const firstUrl = `${base}/atlas/${track}/${slug}?step=1&still`;
+  await page.goto(firstUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.waitForSelector("[data-scene-ready]", { timeout: 25000 });
+  await page.waitForTimeout(450);
+
+  const bayes = slug === "bayes-rule";
+  const standalone = bayes || slug === "vectors-and-dot-product";
+  const totalSteps = standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
+  const stepList = opts.steps
+    ? String(opts.steps).split(",").map(Number).filter((n) => n >= 1 && n <= totalSteps)
+    : Array.from({ length: totalSteps }, (_, i) => i + 1);
+
+  for (const s of stepList) {
+    if (s !== 1) {
+      await page.goto(`${base}/atlas/${track}/${slug}?step=${s}&still`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await page.waitForSelector("[data-scene-ready]", { timeout: 25000 });
+      await page.waitForTimeout(400);
+    }
+    const pngPath = path.join(outDir, `${slug}-s${s}.png`);
+    await page.screenshot({ path: pngPath, fullPage: standalone });
+
+    const audit = await page.evaluate((bayes) => {
+      const box = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el || el.hasAttribute("hidden")) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+      };
+      const capEl = document.querySelector('[data-layer="cap"]');
+      const figCap = document.querySelector("figure figcaption")?.textContent ?? "";
+      const visibleText = [capEl?.textContent ?? "", figCap, document.querySelector(".plate-steps")?.textContent ?? ""].join(" | ");
+      return {
+        diagram: box(bayes ? ".bayes-population" : ".vector-diagram"),
+        controls: box(bayes ? ".bayes-rate" : ".vector-control"),
+        formula: box(bayes ? ".bayes-reading" : ".vector-formula, .vector-ranks"),
+        references: box(bayes ? ".bayes-reference summary" : ".vector-reference summary"),
+        filter: box(".bayes-primary"),
+        scrollOverflowY: document.documentElement.scrollHeight - window.innerHeight,
+        scrollOverflowX: document.documentElement.scrollWidth - window.innerWidth,
+        back: box(".plate-back"),
+        steps: box(".plate-steps"),
+        toggle: box(".plate-lens-toggle"),
+        cap: box('[data-layer="cap"]'),
+        legend: box(".plate-legend"),
+        visibleText,
+      };
+    }, bayes);
+
+    const issues = [];
+    if (!standalone && audit.scrollOverflowY > 2) issues.push(`vertical overflow ${audit.scrollOverflowY}px`);
+    if (audit.scrollOverflowX > 0) issues.push(`horizontal overflow ${audit.scrollOverflowX}px`);
+    if (standalone) {
+      for (const key of ["diagram", "controls", "formula", "references"]) {
+        if (!audit[key]?.width || !audit[key]?.height) issues.push("missing " + key);
+      }
+      if (rectsOverlap(audit.diagram, audit.controls)) issues.push("control overlaps drawing");
+      if (rectsOverlap(audit.diagram, audit.formula)) issues.push("reading overlaps drawing");
+    }
+    if (bayes && (!audit.filter || audit.filter.width < 44 || audit.filter.height < 44)) issues.push("filter target below 44 × 44 CSS pixels");
+    if (!standalone && !audit.steps) issues.push("missing .plate-steps footer bar");
+    if (!standalone && !audit.legend) issues.push("missing visible .plate-legend equations");
+    if (rectsOverlap(audit.back, audit.steps)) issues.push("back overlaps steps");
+    if (rectsOverlap(audit.toggle, audit.steps)) issues.push("toggle overlaps steps");
+    if (rectsOverlap(audit.cap, audit.back)) issues.push("caption overlaps back");
+    if (rectsOverlap(audit.cap, audit.toggle)) issues.push("caption overlaps toggle");
+    if (rectsOverlap(audit.cap, audit.steps)) issues.push("caption overlaps steps");
+    const bannedMatch = audit.visibleText.match(BANNED);
+    if (bannedMatch) issues.push(`banned copy word "${bannedMatch[0]}"`);
+
+    const tag = issues.length || errs.length ? "WARN/FAIL" : "OK";
+    console.log(`[${tag}] ${track}/${slug} step ${s}/${totalSteps} -> ${path.relative(process.cwd(), pngPath)}${issues.length ? " | " + issues.join("; ") : ""}`);
+    if (issues.length) failures++;
+  }
+  if (errs.length) {
+    console.log(`  ERRORS (${slug}):`, errs.join("\n  "));
+    failures++;
+  }
+  await page.close();
+}
+
+await browser.close();
+process.exit(failures > 0 ? 1 : 0);

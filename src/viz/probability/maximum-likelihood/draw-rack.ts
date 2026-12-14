@@ -45,7 +45,9 @@ export function strandSpacing(sigma: number): number {
  *  spanning the axis width, and the spare-mesh board's plank. */
 export function drawFrame(ink: B.Ink): void {
   B.stroke(ink, BEAM, 2.8);
-  for (const x of LEG_XS) B.stroke(ink, [[x, BEAM[0][1]], [x, LEG_BOTTOM_Y]], 2.4);
+  B.stroke(ink, [[LEG_XS[0], BEAM[0][1]], [LEG_XS[0], LEG_BOTTOM_Y]], 2.4);
+  // Stop right post above the furrow map (y = 565) so it never cuts across the map inset.
+  B.stroke(ink, [[LEG_XS[1], BEAM[0][1]], [LEG_XS[1], 565]], 2.4);
   B.stroke(ink, RAIL, 2.0);
   B.outline(ink, BOARD, { w: 1.4 });
 }

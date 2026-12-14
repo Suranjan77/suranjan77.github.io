@@ -61,16 +61,16 @@ describe("VectorsScene frame", () => {
     expect(s[0].getAttribute("aria-label")).toBe("rod a on the sundial");
     expect(s[1].getAttribute("aria-label")).toBe("query rod on the word-rose");
     expect(radios().map((r) => r.getAttribute("aria-label"))).toEqual(["by reach", "by direction"]);
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
   });
 
   it("step 4: two Shift+ArrowUp presses double rod a from 1.0 to 2.0", async () => {
     await renderAt(3);
     const rodA = sliders()[0];
     press(rodA, "ArrowUp", true);
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     press(rodA, "ArrowUp", true);
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("step 5 and step 6: turning query with ArrowLeft changes leader and finds a direction disagreement", async () => {
@@ -78,13 +78,13 @@ describe("VectorsScene frame", () => {
     const query = sliders()[1];
     press(query, "ArrowLeft");
     press(query, "ArrowLeft"); // 120 -> 110: chord -> arch
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
 
     await renderAt(5);
     const query6 = sliders()[1];
     for (let k = 0; k < 4; k++) press(query6, "ArrowLeft"); // 120 -> 100
     const group = document.querySelector<HTMLElement>('[data-layer="overlay"] [role="radiogroup"]')!;
     press(group, " ");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 });

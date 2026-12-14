@@ -26,24 +26,24 @@ import { B, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
 /** The frozen layout — world 1920 × 1080. O34–O39 draw against these (extend here if a
  *  figure needs more). */
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
-  head: [960, 86] as readonly [number, number],
-  fields: [140, 120, 1420, 980] as readonly [number, number, number, number],
-  speedRule: [140, 102, 540, 114] as readonly [number, number, number, number],
+  border: [70, 44, 1850, 1016] as readonly [number, number, number, number],
+  head: [120, 84] as readonly [number, number],
+  fields: [140, 145, 1420, 925] as readonly [number, number, number, number],
+  speedRule: [140, 125, 540, 137] as readonly [number, number, number, number],
   steeple: [1600, 200] as readonly [number, number],
   lever: [1510, 420, 1510, 620] as readonly [number, number, number, number], // y 620 = 0.2, y 420 = 1.2
   horn: [1680, 520, 64] as readonly [number, number, number],                 // dial centre & radius
   c1Tablet: [1580, 640, 1740, 678] as readonly [number, number, number, number],
-  ledger: [1500, 700, 1820, 960] as readonly [number, number, number, number],
-  flightTrack: [140, 1002, 920, 1002] as readonly [number, number, number, number],
+  ledger: [1500, 700, 1820, 868] as readonly [number, number, number, number],
+  flightTrack: [140, 962, 920, 962] as readonly [number, number, number, number],
   captionBox: [960, 992, 500, 32] as readonly [number, number, number, number],
-  legend: [1500, 968, 320, 56] as readonly [number, number, number, number],
+  legend: [1500, 882, 320, 98] as readonly [number, number, number, number],
 } as const;
 
 /** The model space is x ∈ [−2.5, 2.5], y ∈ [−2.1, 2.1] (y-up); the field band on the sheet
  *  is [140, 120]–[1420, 980] (y-down), so fieldY flips the sign of the climb. */
 export const fieldX = (x: number): number => 140 + ((x + 2.5) / 5.0) * 1280;
-export const fieldY = (y: number): number => 980 - ((y + 2.1) / 4.2) * 860;
+export const fieldY = (y: number): number => 925 - ((y + 2.1) / 4.2) * 780;
 
 const freshSeen = (): Seen => ({ flown: false, tuned: false });
 
@@ -86,7 +86,7 @@ export default function ParticleSwarmScene() {
       draw: false, // the horn is drawn by the frame cards
     });
     const flights = createPathHandle(host.sheet, {
-      path: (p: number) => [140 + p * 780, 1002],
+      path: (p: number) => [140 + p * 780, 962],
       label: "flight progress",
       valueText: (p: number) => `flight ${Math.round(p * PSO_FLIGHTS)} of ${PSO_FLIGHTS}`,
       init: START[0].flight / PSO_FLIGHTS,
@@ -255,7 +255,6 @@ export default function ParticleSwarmScene() {
       fields.ink.build();
     };
     cut();
-    host.captionBox(LAYOUT.captionBox, "left");
     host.legend(LAYOUT.legend);
     host.ready();
     return {
@@ -287,7 +286,8 @@ export default function ParticleSwarmScene() {
         engraveText(ctx, "2.8", 1608, 588, { font: FONTS.roman, size: 10 });
         engraveText(ctx, "Personal pull c₁ = 1.2", (LAYOUT.c1Tablet[0] + LAYOUT.c1Tablet[2]) / 2, 664, { font: FONTS.roman, size: 12 });
         engraveText(ctx, "Max speed 0.65", LAYOUT.speedRule[0] + 190, 112, { font: FONTS.roman, size: 12 });
-        engraveText(ctx, "The Flock", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        engraveText(ctx, "PARTICLE SWARM OPTIMISATION", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 26, weight: 600, track: 0.12, align: "left" });
+        engraveText(ctx, "How does a flock find the lowest valley?", LAYOUT.head[0], LAYOUT.head[1] + 24, { font: FONTS.roman, size: 17, italic: true, weight: 400, align: "left" });
         return false;
       },
     };

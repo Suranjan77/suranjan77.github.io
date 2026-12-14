@@ -26,8 +26,8 @@ import { B, borderInk, engraveText, writeScript, FONTS } from "@/viz/plate/engin
 /** The frozen layout — world 1920 × 1080. O49–O55 draw against these (extend here if a
  *  figure needs more). */
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
-  head: [960, 86] as readonly [number, number],
+  border: [70, 44, 1850, 1016] as readonly [number, number, number, number],
+  head: [120, 84] as readonly [number, number],
   rail: [160, 560, 1760, 780] as readonly [number, number, number, number],
   furnace: [260, 300, 68] as readonly [number, number, number],           // dial centre & radius
   scale: [1000, 260, 120] as readonly [number, number, number],           // brass scale centre & radius
@@ -228,7 +228,6 @@ export default function SimulatedAnnealingScene() {
       quench.ink.build();
     };
     cut();
-    host.captionBox(LAYOUT.captionBox, "left");
     host.legend(LAYOUT.legend);
     host.ready();
     return {
@@ -315,7 +314,8 @@ export default function SimulatedAnnealingScene() {
         trail?.ink.draw(ctx, Infinity);
         billet?.wash.draw(ctx, Infinity);
         billet?.ink.draw(ctx, Infinity);
-        engraveText(ctx, "Slow Cooling", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        engraveText(ctx, "SIMULATED ANNEALING", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 26, weight: 600, track: 0.12, align: "left" });
+        engraveText(ctx, "Why accept a step that makes things worse?", LAYOUT.head[0], LAYOUT.head[1] + 24, { font: FONTS.roman, size: 17, italic: true, weight: 400, align: "left" });
         // Plain words: the furnace's name above it, the dial's two ends engraved at the arc
         // points, and the hammer's word below its press area.
         engraveText(ctx, "Furnace T₀", LAYOUT.furnace[0], 210, { font: FONTS.roman, size: 15 });

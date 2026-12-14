@@ -98,13 +98,14 @@ export function witnessCut(rect: Rect, p: Pt, levels: Level[]): WitnessCut {
       [center[0] + SIDE * tx, center[1] + SIDE * ty],
     ];
   }
+  const inner: Rect = [rect[0] + 13, rect[1] + 13, rect[2] - 13, rect[3] - 13];
   const contours: [number, number][][] = [];
   for (const level of levels) {
     for (const loop of level.loops) {
       for (let i = 0; i + 1 < loop.length; i++) {
         const a: [number, number] = [center[0] + (loop[i][0] - p.x) * scale, center[1] - (loop[i][1] - p.y) * scale];
         const b: [number, number] = [center[0] + (loop[i + 1][0] - p.x) * scale, center[1] - (loop[i + 1][1] - p.y) * scale];
-        const seg = clipSeg(a, b, rect);
+        const seg = clipSeg(a, b, inner);
         if (seg) contours.push(seg);
       }
     }

@@ -48,7 +48,7 @@ export const probabilityLessons: readonly Lesson[] = [
         title: "The pile",
         prompt: "Compare the pile with the density curve.",
         observe:
-          "At n = 2,000 the true density curve p(x) is laid over the stippled columns and the area beneath it is shaded. The columns track the curve: tall under the steep shoulder of the board, short under the flat ends.",
+          "At n = 2,000 the true density curve p(x) is laid over the shaded columns and the area beneath it is filled. The columns track the curve: tall under the steep shoulder of the board, short under the flat ends.",
         claim:
           "At 2,000 seeded draws the pile follows the density curve column by column: the pile is the density, built up one grain at a time.",
       },
@@ -78,7 +78,7 @@ export const probabilityLessons: readonly Lesson[] = [
       },
     ],
     codex: [
-      "The vertical u-rule on the left holds the uniform supply of grains from 0 to 1, released through the hopper's slide gate onto the carved ramp board F(x). Each grain runs across to the board at its own u-height and drops from the board's underside into forty floor bins across the window −4 to 4, stacking into stippled columns. The last twelve grains keep their hairline paths so you can follow them; at 2,000 grains the true density p(x) is laid over the pile. Fig. 3 at the upper right shows five equally spaced drops meeting a steep and a flat stretch of the curve, with unequal landing gaps below.",
+      "The vertical u-rule on the left holds the uniform supply of grains from 0 to 1, released through the hopper's slide gate onto the carved ramp board F(x). Each grain runs across to the board at its own u-height and drops from the board's underside into forty floor bins across the window −4 to 4, stacking into shaded columns. The last twelve grains keep their thin trail paths so you can follow them; at 2,000 grains the true density p(x) is laid over the pile. Fig. 3 at the upper right shows five equally spaced drops meeting a steep and a flat stretch of the curve, with unequal landing gaps below.",
       "Inverse-transform sampling. A height u on the rule is a chance; the ramp answers with the x whose cumulative probability is u — F⁻¹(u). Where the ramp is steep, many heights map into a narrow stretch of x, so grains crowd there; where it is flat, the same heights spread over a wide stretch. The pile's height is therefore the ramp's slope, the density p(x): the chute converts equal chances in u into unequal landings in x, and the crowd of landings traces the density exactly.",
       "Exact. Every grain is a seeded inverse-CDF draw, so the same seed gives the same pile, and the density curve is the distribution's own p(x), not a fit to the pile. The pile is a sample of 2,000 draws, so it wobbles around the curve by the usual sampling error; that wobble is expected, not a bug.",
     ],
@@ -97,83 +97,83 @@ export const probabilityLessons: readonly Lesson[] = [
     track: "probability",
     order: 2,
     title: "Bayes' rule",
-    question: "How should a piece of evidence change what you believe?",
+    question: "Why can a positive test still leave a low chance of the condition?",
     summary:
-      "Bayes' rule turns a prior and a likelihood into a posterior. Counting households on a town plan makes base rates visible; shaking the sieve over the town and reading the cart turns the rule into a count.",
+      "Bayes' rule turns a prior and a likelihood into a posterior. Filter a population to positive results and compare the affected and unaffected contributions to the denominator.",
     interaction:
-      "Step through six steps. A town plan lays out a thousand household lots; ten are ill at 1 in 100, each a cross-hatched shuttered door. Turn the prevalence wheel to re-lay the town at a new rate, and hold the sieve to shake it: everything that passes the mesh falls into the iron cart, the positives. The tally board by the cart counts what is inside. In the last step the cart's 59 households are re-laid on a small plan and tested again. Stop at the fifth step with the wheel at 1 in 5 or more.",
-    technique: "webgl",
+      "Keep the positives, pin a comparison and change prevalence at fixed test rates. The count table shows the exact working. Test rates and a repeat test are optional.",
+    technique: "canvas",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
     phase: 2,
     inAI:
-      "Classifier outputs are posteriors; spam filters are naive Bayes; classifier-free guidance in diffusion is Bayes' rule on scores; calibration asks whether a model's posteriors can be trusted.",
+      "Precision is the fraction of predicted positives that actually belong to the target class. It depends on prevalence as well as the true-positive and false-positive rates.",
     minutes: 7,
     tags: ["prior", "posterior", "likelihood", "base rate", "sensitivity", "specificity"],
     maths: [
       { label: "Bayes' rule", tex: tex`P(H \mid E) = \frac{P(E \mid H)\,P(H)}{P(E)} = \frac{P(E \mid H)\,P(H)}{P(E \mid H)P(H) + P(E \mid \neg H)P(\neg H)}` },
-      { label: "In counts", tex: tex`P(\text{ill} \mid +) = \frac{\text{ill and positive}}{\text{all positive}} = \frac{9}{59} \approx 15\%` },
+      { label: "In expected counts", tex: tex`P(\text{affected} \mid +) = \frac{\text{affected and positive}}{\text{all positive}} = \frac{9}{58.5} \approx 15.38\%` },
       { label: "A second test", tex: tex`\frac{P(H \mid E_1, E_2)}{P(\neg H \mid E_1, E_2)} = \frac{P(H)}{P(\neg H)} \cdot \frac{P(E_1 \mid H)}{P(E_1 \mid \neg H)} \cdot \frac{P(E_2 \mid H)}{P(E_2 \mid \neg H)}` },
     ],
     steps: [
       {
         title: "The population",
-        prompt: "Count the ill: how rare is it?",
+        prompt: "How many observations are affected before the test?",
         observe:
-          "A town plan lays out a thousand household lots, forty by twenty-five. Ten of them are ill: each ill lot is cross-hatched like a shuttered door, and the other 990 carry a single shallow hatch stroke. The wheel stands at the bottom of its travel, reading 1 in 100.",
+          "At 1% prevalence, 10 of 1,000 expected observations are affected.",
         claim:
-          "Ten of the thousand household lots are cross-hatched: before any test, the chance that a household is ill is 1 in 100.",
+          "Before seeing the result, the chance that a randomly chosen observation is affected is 1%.",
       },
       {
-        title: "The test finds the ill",
-        prompt: "Shake the sieve and find the ill house the mesh let stay.",
+        title: "Affected positives",
+        prompt: "Keep the positives and look at the affected contribution.",
         observe:
-          "Hold the sieve and shake. The mesh lets nine of the ten ill households tumble through into the iron cart; one ill lot keeps its place on the plan, the one the test missed. The cart holds nine figures, all cross-hatched.",
+          "The positive group includes 9 of the 10 expected affected observations.",
         claim:
-          "Nine of the ten ill households tumble through the mesh and one keeps its place on the plan: a sensitivity of 90% finds nine ill households in ten and misses the tenth.",
+          "Sensitivity of 90% selects nine affected cases out of ten in expectation.",
       },
       {
         title: "False alarms",
-        prompt: "Keep shaking. Compare the healthy figures in the cart with the ill ones.",
+        prompt: "Compare the unaffected and affected contributions.",
         observe:
-          "The mesh is not fine enough to stop every healthy householder: 5% of the 990 well tumble through too. Keep shaking and about fifty healthy figures join the nine ill in the cart. The tally board climbs to ill 9 · well 50 · in the cart 59.",
+          "Among 990 unaffected observations, a 5% false-positive rate yields an expected 49.5 positives.",
         claim:
-          "Fifty healthy households tumble through the mesh against nine ill ones: when the illness is rare, false alarms outnumber true positives more than five to one.",
+          "The much larger unaffected group supplies more positives despite its lower positive rate.",
       },
       {
         title: "The posterior",
-        prompt: "Read the chance that a household in the cart is ill.",
+        prompt: "What share of all positives is affected?",
         observe:
-          "The sift is done. The ill figures are drawn to the cart's floor, the healthy stack above them, and the tally board reads 9 of 59 — about 1 in 7. Counted, not computed: you can see the cart is mostly healthy.",
+          "The expected positive total is 58.5, made up of 9 affected and 49.5 unaffected cases.",
         claim:
-          "Of the 59 households in the cart, 9 are ill: the chance that a positive household is ill is 9 of 59, about 1 in 7, counted rather than computed.",
+          "The affected share of positives is 9 divided by 58.5, or about 15.38%.",
       },
       {
-        title: "A commoner illness",
-        prompt: "Turn the wheel up until the sickness is common, and watch what happens to the cart.",
+        title: "Higher prevalence",
+        prompt: "Compare the positive group at higher prevalence.",
         observe:
-          "Turn the wheel past 1 in 5 and the town is re-laid: 200 ill lots among the 1000. The cart empties and refills as the shake runs again, and now 180 of 220 in the cart are ill. The board reads about 4 in 5.",
+          "At 20% prevalence, the same rates give 180 affected positives and 40 unaffected positives.",
         claim:
-          "With the same sieve, a prevalence of 20% makes 180 of the 220 households in the cart ill, about 4 in 5: the evidence did not change, the prior did, and the posterior followed it.",
+          "Changing the prior to 20% raises the affected share of positives to 180 divided by 220.",
       },
       {
         title: "Test again",
-        prompt: "Shake the small sieve. How many who test positive twice are ill?",
+        prompt: "What share of the twice-positive group is affected?",
         observe:
-          "Back at 1 in 100, the 59 households from the cart are re-laid on the small plan and shaken a second time, errors independent of the first test. Eight of the nine ill test positive again; three of the fifty well do. The board reads 8 of 11 — the first answer became the second question.",
+          "With conditional independence and the same test rates, 8.1 affected and 2.475 unaffected cases are expected to test positive twice.",
         claim:
-          "After two positive tests, 8 of the 11 households left in the cart are ill: the first posterior became the second test's prior.",
+          "The first posterior becomes the prior for the repeat. The affected share becomes 8.1 divided by 10.575.",
       },
     ],
     codex: [
-      "A thousand households laid as a town plan, forty lots by twenty-five. The ill lots are cross-hatched like shuttered doors; the well carry a single shallow hatch. The sieve is the test: its mesh lets nine ill households in ten through, and about one healthy householder in twenty through too. Everything that passes falls into the iron cart — the positives — and the tally board by the cart counts them. The small plan at the lower left re-lays the cart's households for the second test.",
-      "Bayes' rule is a count of the people who are left. A positive result rules out everyone who tested negative; the chance of being ill is then the ill share of those who remain: ill and positive over all positive. When the illness is rare, the few true positives are swamped by false alarms from the many well people, so a good test still gives a modest posterior. Raise the prior and the same test becomes convincing; test the positives again and the first posterior becomes the next prior.",
-      "Exact, in counts. Every number shown is an expected count, rounded to whole people so the groups still add up (to 1,000, or to 59 for the second test); 9 of 59 is 15.3%, where the formula gives 15.4%, and 8 of 11 is 73%, where it gives 76%. The second test assumes its errors are independent of the first.",
+      "Group 1,000 expected observations by true class. Applying the test selects a share of each class: sensitivity selects affected cases, and the false-positive rate selects unaffected cases.",
+      "Bayes' rule asks what fraction of the selected group came from the affected class. When prevalence is low, false alarms from the much larger unaffected class can outnumber the true positives. If there are no positives, the conditional probability is undefined.",
+      "The counts are expectations, which can be fractional. For a repeat, use the first positive group and apply the same rates under conditional independence.",
     ],
     assumptions: [
-      "The households are expected counts, rounded to whole households so the groups still add up. The rounding moves the posteriors by a few percent at most.",
-      "Sensitivity (90%) and specificity (95%) are treated as known exactly; real tests report them with uncertainty.",
-      "The second test's errors are independent of the first's, given whether the person is ill. Real repeat tests are often correlated, which makes a second positive worth less.",
+      "The observations and rates are synthetic. Counts are expectations in an illustrative population of 1,000.",
+      "Sensitivity and the false-positive rate are held fixed as prevalence changes.",
+      "The two test results are independent given the true class in the repeat example.",
     ],
     references: [
       { label: "Gigerenzer & Hoffrage, How to improve Bayesian reasoning without instruction: frequency formats (1995)", href: "https://doi.org/10.1037/0033-295X.102.4.684" },
@@ -290,22 +290,31 @@ export const probabilityLessons: readonly Lesson[] = [
         title: "Surprise is measured in bits",
         prompt: "Drag the belief sacks on the mezzanine and read what a wrong guess costs under each one.",
         observe: "A sack you priced at ½ costs one bit of surprise, at ¼ two bits, at 1/1024 ten. Confident wrong guesses are expensive.",
+        claim: "Halving your belief probability adds exactly 1 bit of surprise: −log₂(q) climbs steeply as q approaches zero.",
       },
       {
         title: "Entropy is the unavoidable part",
         prompt: "Drag the truth sacks toward level grain, then toward one crop brim-full.",
         observe: "The unavoidable slat reads log₂ 5 ≈ 2.32 bits for level grain across five crops, and zero for one certain crop — the floor keeps even that reading finite.",
+        claim: "Entropy H(p) peaks at log₂ 5 ≈ 2.32 bits when all five crops are equally likely and falls to 0 bits when one outcome is certain.",
       },
       {
         title: "KL is the price of being wrong",
         prompt: "Turn the transfer wheel to pour the truth into the belief, then nudge one sack away.",
         observe: "The gap slat shuts to zero only when the two rows match — then it reopens on a nudge. Nudge the truth while the belief follows nothing and the gap changes anyway: it is not a distance.",
+        claim: "KL divergence D_KL(p ‖ q) = H(p, q) − H(p) is strictly positive whenever q differs from p, and vanishes only when q = p.",
       },
       {
         title: "This is the training loss",
         prompt: "Fill the wheat sack to the brim so the truth is one crop.",
         observe: "With the truth certain, cross-entropy is just the slate under that crop's sack — the loss a language model minimises for every token. Perplexity is 2 to that power.",
+        claim: "When the true distribution is one-hot on wheat, cross-entropy collapses to −log₂ q(wheat), the exact per-token negative log-likelihood loss.",
       },
+    ],
+    codex: [
+      "Five crops sit in two rows of grain sacks: the floor row is the true distribution p, and the mezzanine row is your belief q. Below each mezzanine sack hangs a slate showing its individual surprise −log₂ q(x) in bits. On the right, three boards stack unavoidable entropy H(p), the excess KL gap D_KL(p ‖ q), and total paid cross-entropy H(p, q); the transfer wheel pours p directly into q.",
+      "Every event x carries surprise −log₂ q(x) bits when encoded with belief q. Averaging those surprises under the true frequencies p gives cross-entropy H(p, q) = H(p) + D_KL(p ‖ q). Because D_KL(p ‖ q) ≥ 0 by Gibbs' inequality, you can never beat the source's own entropy H(p), and every mismatch between belief and truth adds strictly positive extra bits.",
+      "Exact in bits (base-2 logarithm), with a probability floor of 0.001 on q so −log₂ q(x) stays finite near zero. Deep-learning frameworks typically use natural logarithms (nats), which rescales every board by a constant factor of ln 2 without changing where the minimum lies.",
     ],
     assumptions: [
       "Measured in bits (log base 2); deep-learning libraries use natural logs (nats), which only rescales by ln 2.",
@@ -345,22 +354,31 @@ export const probabilityLessons: readonly Lesson[] = [
         title: "Each heap votes",
         prompt: "Slide the carriage and watch the stems.",
         observe: "Every heap sends one stem up to the hanging sieve — its length is that heap's chance under the mesh. Slide the carriage and the stems rise and fall together; the balance weighs their product as a sum of logs, in nats. A heap caught in the sieve's tail gets a stub of a stem, and the whole scale tips down: one bad heap can sink the day.",
+        claim: "Each data point contributes p(xᵢ | μ, σ) to the joint likelihood; sliding μ towards the sample mean raises the stems together and lowers the negative log-likelihood.",
       },
       {
         title: "Spread is a trade-off",
         prompt: "Change the mesh in and out.",
         observe: "A mesh too coarse spreads the sieve thin: nearly every stem shrinks, while only the far tails fatten to cover their distance. A mesh too fine starves the outskirts — the outermost heaps' stems shrink to a hair. The mesh that keeps every stem alive is the data's own spread.",
+        claim: "Too small a σ crushes tail likelihoods while too large a σ flattens the peak; the MLE σ̂ balances both at the sample standard deviation.",
       },
       {
         title: "A landscape of parameters",
         prompt: "Drag the star, or pump the bellows downhill.",
         observe: "The ploughed field at the lower right is the loss: every setting of carriage and mesh has a cost, furrowed every half nat. Drag the star or pump the bellows and the estimate rolls downhill to the carved star — where the arithmetic puts it. The balance weighs the sum of every stem's log, so on a heavier day each wrong setting costs more nats.",
+        claim: "Following the negative gradient of average NLL in (μ, σ) space converges directly to the closed-form MLE (μ̂, σ̂).",
       },
       {
         title: "Outliers pull",
         prompt: "Weigh the day's heaps and the stray sack.",
         observe: "Call in the stray sack at 4.6 and every stem is re-weighed across twenty-nine heaps. The centre slides toward the sack and the hung mesh steps coarser to cover it: the spread jumps from 0.69 to 0.92, a third wider, and the carved star moves to meet them. Maximum likelihood trusts every heap it is given — one bad heap drags the whole estimate toward itself.",
+        claim: "Because Gaussian NLL penalises squared distance (xᵢ − μ)², a single far outlier pulls both μ̂ and σ̂ noticeably towards it.",
       },
+    ],
+    codex: [
+      "Twenty-eight data heaps sit along the x-axis, each sending a vertical stem up to the Gaussian density curve p(x | μ, σ). Sliding the carriage moves the mean μ and turning the wheel changes the spread σ, while the balance weighs the average negative log-likelihood in nats. At lower right, a contour map of the loss over (μ, σ) marks the exact MLE with a star; the bellows takes one gradient step downhill and the lever brings in an outlier at x = 4.6.",
+      "Maximising the product of independent likelihoods ∏ p(xᵢ | μ, σ) is equivalent to minimising the average negative log-likelihood −(1/n) ∑ ln p(xᵢ | μ, σ). For a Gaussian, setting the partial derivatives with respect to μ and σ to zero yields the sample mean μ̂ and sample standard deviation σ̂. Because the log-density falls quadratically in the tails, an extreme outlier incurs a huge penalty unless μ shifts and σ widens to cover it.",
+      "Exact for the 28 fixed data points (29 with the outlier). The variance estimate divides by n rather than n − 1, which is the exact MLE and carries the classic (n − 1)/n finite-sample bias. Loss is measured in nats (natural log).",
     ],
     assumptions: [
       "The data really do come from one Gaussian (except the optional outlier), so the model is correctly specified.",

@@ -1,5 +1,4 @@
 import {
-  ANGLE_BEHIND,
   ANGLE_START,
   LEN_DOUBLE,
   LEN_START,
@@ -26,7 +25,7 @@ export interface StepStart {
 export const START: readonly StepStart[] = [
   { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 1. Two arrows (dot = 3.12)
   { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 2. Edge on
-  { angleDeg: ANGLE_BEHIND, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 3. Behind (just past 90°)
+  { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 3. Behind (cross the vertical)
   { angleDeg: ANGLE_START, len: LEN_UNIT, queryDeg: QUERY_START, mode: "reach" }, // 4. Twice as long (unit length)
   { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 5. The words (by reach)
   { angleDeg: ANGLE_START, len: LEN_START, queryDeg: QUERY_START, mode: "reach" }, // 6. Cosine (toggle available)
@@ -72,7 +71,7 @@ export function checkMet(i: CheckInputs): boolean {
       return Math.abs(pair.cosine) <= EDGE_COS;
     case 2:
       // Step 3 (Behind): rod a moved and rests past 90° where dot < 0.
-      return i.seen.rodMoved && pair.dot < 0;
+      return i.seen.rodMoved && pair.dot < -1e-10;
     case 3: {
       // Step 4 (Twice as long): double a from unit length while keeping the angle near 30°.
       const cos30 = Math.cos((ANGLE_START * Math.PI) / 180);

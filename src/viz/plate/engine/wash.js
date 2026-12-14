@@ -1,116 +1,139 @@
-// wash.js — hand colouring, the way plates were coloured after printing: transparent watercolour laid region by
-// region, blooming out from where the brush touched. Each region is painted once into its own cached sheet:
-//   · the colour spills a few px past the engraved line and sits a little off register (the colourist worked fast);
-//   · the pigment is uneven — lighter and heavier patches from a low-frequency density field;
-//   · it pools into a darker tide-line at the edge of the wet area (the "water mark" edge);
-//   · a backrun or two (cauliflower bloom) in large regions;
-//   · granulation: pigment settles into the valleys of the paper, so the paper's tooth shows through.
-// It is an independent layer: draw it between the paper and the ink (multiply), or leave it out entirely.
-//   const w = new Wash({ scale: 1.5 });
-//   w.add({ path, polys, color: '#d9962a', origin: [x, y], t0: 26.3, dur: 1.4 });
-//   w.draw(ctx, t);
+// wash.js — Tablet-Sketch off-register chalky colour blocks.
+//
+// Following Lemo-Opuscar's Tablet Sketch Explainer colour-block rule:
+//   · Colour sits strictly UNDER the graphite ink (multiply blend).
+//   · Every block is visibly shifted off-register down-right (default [6, 5] world units)
+//     with a subtly ragged normal-displaced edge (never vector-sterile, never wet watercolour).
+//   · Flat chalky fill perforated only by subtle paper-tooth grain — zero cauliflower backruns,
+//     zero dark blur tide-lines, and zero radial bloom wipe motion graphics.
 import * as B from './burin.js';
-const { clamp, noise1, noise2, RNG, bboxOf } = B;
+const { noise2, bboxOf } = B;
 
 const hex = c => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 
-function densityTex(W, H, seed) {                     // low-frequency density field, alpha = how much pigment to lift
-  const c = document.createElement('canvas'); c.width = Math.ceil(W / 4); c.height = Math.ceil(H / 4); const g = c.getContext('2d'), im = g.createImageData(c.width, c.height);
-  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-    const n = noise2(x / 22, y / 22, seed) * 0.6 + noise2(x / 7, y / 7, seed + 1) * 0.4;
-    const i = (y * c.width + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 0; im.data[i + 3] = Math.max(0, (n - 0.35)) * 255 * 0.75;
-  }
-  g.putImageData(im, 0, 0); return c;
-}
 let grainC = null;
-function grainTex() {                                   // paper tooth: speckles where pigment does not settle
+function grainTex() {
   if (grainC) return grainC;
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), im = g.createImageData(512, 512);
-  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const n = noise2(x / 1.6, y / 1.6, 3) * 0.6 + noise2(x / 5, y / 5, 4) * 0.4; const i = (y * 512 + x) * 4; im.data[i + 3] = Math.max(0, n - 0.48) * 255 * 1.6; }
-  g.putImageData(im, 0, 0); grainC = c; return c;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'), im = g.createImageData(512, 512);
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+    const n = noise2(x / 1.8, y / 1.8, 3) * 0.6 + noise2(x / 6, y / 6, 4) * 0.4;
+    const i = (y * 512 + x) * 4;
+    im.data[i + 3] = Math.max(0, n - 0.54) * 255 * 1.15;
+  }
+  g.putImageData(im, 0, 0);
+  grainC = c;
+  return c;
 }
 
-// a canvas Path2D traced from raw polygons — a wash region may be described by polys alone
-function polyPath(polys) { const p = new Path2D(); for (const poly of polys) { for (let i = 0; i < poly.length; i++) { const [x, y] = poly[i]; i ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); } return p; }
+function raggedPolys(polys, seed = 1, amp = 1.35) {
+  if (!polys || !polys.length) return [];
+  return polys.map((poly, pi) => {
+    if (!poly || poly.length < 3) return poly;
+    const out = [];
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = poly[i];
+      const [x1, y1] = poly[(i + 1) % n];
+      const ex = x1 - x0, ey = y1 - y0;
+      const len = Math.hypot(ex, ey) || 1;
+      const nx = -ey / len, ny = ex / len;
+      const segs = Math.max(1, Math.ceil(len / 18));
+      for (let s = 0; s < segs; s++) {
+        const u = s / segs;
+        const px = x0 + ex * u, py = y0 + ey * u;
+        const j = (noise2(px * 0.03, py * 0.03, seed + pi * 7) - 0.5) * 2 * amp;
+        out.push([px + nx * j, py + ny * j]);
+      }
+    }
+    return out;
+  });
+}
+
+function polyPath(polys) {
+  const p = new Path2D();
+  for (const poly of polys) {
+    if (!poly || !poly.length) continue;
+    for (let i = 0; i < poly.length; i++) {
+      const [x, y] = poly[i];
+      if (i) p.lineTo(x, y); else p.moveTo(x, y);
+    }
+    p.closePath();
+  }
+  return p;
+}
 
 export class Wash {
-  // scale: cache resolution (canvas px per world unit)
-  constructor({ scale = 1.5 } = {}) { this.items = []; this.k = scale; }
+  constructor({ scale = 1.25 } = {}) { this.items = []; this.k = scale; }
+
   /**
-   * @param {object} o
-   * @param {Path2D|null} [o.path] region outline; traced from polys at paint time when omitted.
-   * @param {any} o.polys one or more rings of [x, y] points
-   * @param {string} o.color
-   * @param {number} [o.alpha=0.62]
-   * @param {number[] | null} [o.origin=null] bloom origin; defaults to the region centre.
-   * @param {number} [o.t0=0]
-   * @param {number} [o.dur=1.2]
-   * @param {number} [o.spill=3.5]
-   * @param {number[]} [o.offset=[2, 1.5]]
-   * @param {number} [o.seed=1]
-   * @param {number} [o.pool=0.5]
-   * @param {number} [o.lift=0.6]
-   * @param {number[] | null} [o.backruns=null]
+   * @param {object} [o]
+   * @param {Path2D|null} [o.path]
+   * @param {any} [o.polys]
+   * @param {string} [o.color]
+   * @param {number} [o.alpha]
+   * @param {readonly number[] | null} [o.origin]
+   * @param {number} [o.t0]
+   * @param {number} [o.dur]
+   * @param {number} [o.spill]
+   * @param {readonly number[]} [o.offset]
+   * @param {number} [o.seed]
+   * @param {number} [o.pool]
+   * @param {number} [o.lift]
+   * @param {number | null} [o.backruns]
    */
-  add({ path, polys, color, alpha = 0.62, origin = null, t0 = 0, dur = 1.2, spill = 3.5, offset = [2, 1.5], seed = 1, pool = 0.5, lift = 0.6, backruns = null }) {
-    const bb = bboxOf(polys), o = origin || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
-    const far = Math.max(...[[bb[0], bb[1]], [bb[2], bb[1]], [bb[0], bb[3]], [bb[2], bb[3]]].map(([x, y]) => Math.hypot(x - o[0], y - o[1]))) + spill * 3;
-    const it = { _path: path || null, polys, color, alpha, o, far, t0, dur, spill, offset, seed, pool, lift, bb, cache: null };
-    // path stays lazy: a region described by polys alone gets its canvas outline traced at first use (browser only)
-    Object.defineProperty(it, 'path', { enumerable: true, get() { return this._path || (this._path = polyPath(this.polys)); } });
-    it.backruns = backruns ?? ((bb[2] - bb[0]) * (bb[3] - bb[1]) > 12000 ? 2 : 0);
-    this.items.push(it); return this;
+  add({ path = null, polys = null, color = '#f1c04f', alpha = 0.36, origin = null, t0 = 0, dur = 0.01, spill = 0.8, offset = [5.5, 4.5], seed = 1 } = {}) {
+    const hasPolys = Array.isArray(polys) && polys.length > 0;
+    const bb = hasPolys ? bboxOf(polys) : [0, 0, 1920, 1080];
+    const o = origin || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+    const off = (offset && (offset[0] !== 0 || offset[1] !== 0)) ? offset : [5, 4];
+    const it = { _path: path, polys, color, alpha: Math.min(0.46, alpha), o, t0, dur, spill, offset: off, seed, bb, cache: null };
+    Object.defineProperty(it, 'path', {
+      enumerable: true,
+      get() {
+        if (this.polys && this.polys.length) return this._ragged || (this._ragged = polyPath(raggedPolys(this.polys, this.seed)));
+        return this._path;
+      },
+    });
+    this.items.push(it);
+    return this;
   }
+
   _paint(it) {
-    const k = this.k, pad = it.spill * 2 + 12, x0 = it.bb[0] - pad, y0 = it.bb[1] - pad, W = Math.ceil((it.bb[2] - it.bb[0] + 2 * pad) * k), H = Math.ceil((it.bb[3] - it.bb[1] + 2 * pad) * k);
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-    const col = hex(it.color), dark = col.map(v => v * 0.62);
-    const toLocal = ctx => { ctx.setTransform(k, 0, 0, k, (-x0 + it.offset[0]) * k, (-y0 + it.offset[1]) * k); };
-    // 1. the body of the wash, spilling past the line
-    toLocal(g); g.fillStyle = rgba(col); g.strokeStyle = rgba(col); g.lineJoin = 'round';
-    g.globalAlpha = 1; g.fill(it.path); g.lineWidth = it.spill * 2; g.stroke(it.path);
-    // 2. uneven pigment: lift some of it away in soft patches
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = it.lift; g.imageSmoothingEnabled = true;
-    g.drawImage(densityTex(W, H, it.seed * 7 + 1), 0, 0, W, H);
-    // 3. backruns: a pale bloom with a darker rim where wet paint crept back into drying paint
-    const R = RNG(it.seed * 31 + 5);
-    for (let b = 0; b < it.backruns; b++) {
-      let bx, by, tries = 0; do { bx = it.bb[0] + R() * (it.bb[2] - it.bb[0]); by = it.bb[1] + R() * (it.bb[3] - it.bb[1]); } while (!B.inPoly(it.polys, bx, by) && ++tries < 40);
-      const r = Math.min(it.bb[2] - it.bb[0], it.bb[3] - it.bb[1]) * (0.12 + R() * 0.12), blob = new Path2D();
-      for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, rr = r * (0.75 + 0.5 * noise1(a * 3 + b * 9, it.seed + b)); const x = bx + Math.cos(a) * rr, y = by + Math.sin(a) * rr; i ? blob.lineTo(x, y) : blob.moveTo(x, y); }
-      toLocal(g); g.save(); g.clip(it.path); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 0.35; g.fillStyle = '#000'; g.fill(blob);
-      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.45; g.strokeStyle = rgba(dark); g.lineWidth = 1.6; g.stroke(blob); g.restore();
+    const k = this.k, pad = Math.max(8, Math.abs(it.offset[0]) + Math.abs(it.offset[1]) + 8);
+    const x0 = it.bb[0] - pad, y0 = it.bb[1] - pad;
+    const W = Math.max(1, Math.ceil((it.bb[2] - it.bb[0] + 2 * pad) * k));
+    const H = Math.max(1, Math.ceil((it.bb[3] - it.bb[1] + 2 * pad) * k));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const col = hex(it.color);
+    g.setTransform(k, 0, 0, k, (-x0 + it.offset[0]) * k, (-y0 + it.offset[1]) * k);
+    g.fillStyle = rgba(col);
+    g.strokeStyle = rgba(col);
+    g.lineJoin = 'round';
+    const p2d = it.path;
+    if (p2d) {
+      g.fill(p2d);
+      if (it.spill > 0) { g.lineWidth = Math.min(1.6, it.spill); g.stroke(p2d); }
     }
-    // 4. the tide-line: pigment pooled at the outer edge of the wet area
-    const E = document.createElement('canvas'); E.width = W; E.height = H; const e = E.getContext('2d');
-    toLocal(e); e.lineJoin = 'round'; e.strokeStyle = rgba(dark); e.lineWidth = it.spill * 2 + 3.2; e.stroke(it.path);
-    e.globalCompositeOperation = 'destination-out'; e.lineWidth = Math.max(0.5, it.spill * 2 - 1.6); e.stroke(it.path); e.fill(it.path);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = it.pool; g.filter = 'blur(0.8px)'; g.drawImage(E, 0, 0); g.filter = 'none';
-    // a softer inner pooling just inside the line
-    toLocal(g); g.save(); g.clip(it.path); g.globalAlpha = it.pool * 0.35; g.strokeStyle = rgba(dark); g.lineWidth = 6; g.filter = 'blur(2px)'; g.stroke(it.path); g.restore(); g.filter = 'none';
-    // 5. granulation: the paper's tooth
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 0.55;
-    const pat = g.createPattern(grainTex(), 'repeat'); g.fillStyle = pat; g.fillRect(0, 0, W, H);
-    it.cache = { c, x0: x0, y0: y0, w: W / k, h: H / k };
+    // Chalky paper-tooth grain lifted cleanly out of the flat block
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    g.globalAlpha = 0.34;
+    const pat = g.createPattern(grainTex(), 'repeat');
+    if (pat) { g.fillStyle = pat; g.fillRect(0, 0, W, H); }
+    it.cache = { c, x0, y0, w: W / k, h: H / k };
   }
-  draw(ctx, t, { k = 1 } = {}) {
+
+  draw(ctx, _t = Infinity, { k = 1 } = {}) {
     for (const it of this.items) {
-      const p = clamp((t - it.t0) / it.dur); if (p <= 0) continue;
       if (!it.cache) this._paint(it);
-      const e = 1 - Math.pow(1 - p, 2.2), R = it.far * e * 1.08;
-      const ring = (ctx2, dx = 0, dy = 0) => { ctx2.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, rr = R * (0.86 + 0.28 * noise1(a * 2.2 + it.seed * 7, it.seed) + 0.06 * noise1(a * 9, it.seed + 3)); const x = it.o[0] + dx + Math.cos(a) * rr, y = it.o[1] + dy + Math.sin(a) * rr; i ? ctx2.lineTo(x, y) : ctx2.moveTo(x, y); } ctx2.closePath(); };
       ctx.save();
-      if (p < 1) { ring(ctx); ctx.clip(); }
-      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = it.alpha * k;
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = it.alpha * k;
       ctx.drawImage(it.cache.c, it.cache.x0, it.cache.y0, it.cache.w, it.cache.h);
       ctx.restore();
-      // the wet front travelling with the bloom
-      if (p < 1 && p > 0.02) {
-        ctx.save(); ctx.translate(it.offset[0], it.offset[1]); ctx.clip(it.path); ctx.translate(-it.offset[0], -it.offset[1]);
-        ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.35 * (1 - p) * k; ctx.strokeStyle = it.color; ctx.lineWidth = 5;
-        ring(ctx, it.offset[0], it.offset[1]); ctx.stroke(); ctx.restore();
-      }
     }
   }
 }

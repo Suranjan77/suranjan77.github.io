@@ -15,7 +15,7 @@ describe("START and legacy removal", () => {
   it("defines six step starts and drops restsOn", () => {
     expect(START).toHaveLength(6);
     expect(START[0]).toEqual({ angleDeg: 30, len: 1.8, queryDeg: 120, mode: "reach" });
-    expect(START[2].angleDeg).toBeGreaterThan(90);
+    expect(START[2].angleDeg).toBeLessThan(90);
     expect(START[3].len).toBe(1);
     expect("restsOn" in checksModule).toBe(false);
   });
@@ -38,7 +38,7 @@ describe("checkMet — six sundial and ledger gates", () => {
 
   it("step 3 (Behind): met after moving rod a into negative dot product", () => {
     expect(checkMet(at(2))).toBe(false); // arrival state without hand movement
-    expect(checkMet(at(2, { seen: { ...empty, rodMoved: true } }))).toBe(true);
+    expect(checkMet(at(2, { controls: { ...START[2], angleDeg: 115 }, seen: { ...empty, rodMoved: true } }))).toBe(true);
     expect(checkMet(at(2, { controls: { ...START[2], angleDeg: 60 }, seen: { ...empty, rodMoved: true } }))).toBe(false);
   });
 

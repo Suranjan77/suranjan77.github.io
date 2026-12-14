@@ -12,7 +12,7 @@ const at = (over: Partial<CheckInputs> = {}): CheckInputs => ({
 
 describe("START", () => {
   it("pins both steps to the scattered opening state", () => {
-    expect(START).toHaveLength(2);
+    expect(START).toHaveLength(4);
     expect(START[0]).toEqual({ w: 0.72, c2: 1.4, flight: 0 });
     expect(START[1]).toEqual({ w: 0.72, c2: 1.4, flight: 0 });
   });

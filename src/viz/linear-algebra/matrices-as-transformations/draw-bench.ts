@@ -5,10 +5,10 @@ export const BENCH = {
   x0: 200,
   y0: 640,
   x1: 1180,
-  y1: 960,
+  y1: 915,
   headX: 640,
   headY: 560,
-  railR: 380,
+  railR: 330,
   topThick: 48,
   legW: 76,
 } as const;
@@ -33,8 +33,8 @@ export function drawBenchBase(ink: B.Ink): void {
   const leftLegX1 = leftLegX0 + legW;
   const rightLegX1 = x1 - 44;
   const rightLegX0 = rightLegX1 - legW;
-  const stretchY0 = 870;
-  const stretchY1 = 902;
+  const stretchY0 = 840;
+  const stretchY1 = 870;
 
   // Heavy timber top slab + mortised legs + stretcher bar
   const topSlab = rectPoly(x0, y0, x1, topY1);

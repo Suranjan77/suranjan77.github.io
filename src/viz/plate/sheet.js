@@ -24,16 +24,16 @@ export { PAL };
 const PROD = (() => { try { return process.env.NODE_ENV === 'production'; } catch { return false; } })();
 export const isDebug = () => !PROD || new URLSearchParams(location.search).has('debug');
 export const PIGMENT = {
-  probability: '#c8912e', 'linear-algebra': '#b4505a', calculus: '#6f8a3a', 'classical-ml': '#c4512f',
-  'deep-learning': '#3f4f7a', diffusion: '#4f8f80', llms: '#3f5fa8', optimisation: '#a35a2e',
-  blueGrey: '#a9bcc0', buff: '#d8c08a',
+  probability: '#e0b354', 'linear-algebra': '#d88273', calculus: '#8da86e', 'classical-ml': '#dc7a56',
+  'deep-learning': '#7c8eb2', diffusion: '#79ad9f', llms: '#7892c4', optimisation: '#cc8b5c',
+  blueGrey: '#a9bcc0', buff: '#e6cb87', coral: '#dc6a4c', mustard: '#f1c04f',
 };
 export const ROMAN = n => { const r = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, k] of r) while (n >= v) { s += k; n -= v; } return s; };
 
 const CSS = `html,body{margin:0;height:100%;overflow:hidden;background:${PAL.paper};color:${PAL.ink}}
 #paper,#gl,#ink{position:fixed;inset:0;width:100%;height:100%;display:block}
 #gl,#ink{mix-blend-mode:multiply}
-#ink{touch-action:none;outline:none;cursor:crosshair}
+#ink{touch-action:none;outline:none;cursor:default}
 #ink:focus-visible{outline:1px solid ${PAL.ink};outline-offset:-6px}
 #back{position:fixed;top:14px;left:18px;z-index:5;font:600 11px/1 "Bodoni Moda",serif;letter-spacing:.16em;color:${PAL.ink};text-decoration:none;opacity:.7}
 #back:hover,#back:focus-visible{opacity:1;text-decoration:underline;text-underline-offset:3px;outline:none}
@@ -53,11 +53,9 @@ const CSS = `html,body{margin:0;height:100%;overflow:hidden;background:${PAL.pap
 const HOST_CSS = `.sheet-host{position:relative;overflow:hidden;isolation:isolate;background:${PAL.paper};color:${PAL.ink}}
 .sheet-host [data-layer=paper],.sheet-host [data-layer=gl],.sheet-host [data-layer=ink]{position:absolute;inset:0;width:100%;height:100%;display:block}
 .sheet-host [data-layer=gl],.sheet-host [data-layer=ink]{mix-blend-mode:multiply}
-.sheet-host [data-layer=ink]{touch-action:none;outline:none;cursor:crosshair}
+.sheet-host [data-layer=ink]{touch-action:none;outline:none;cursor:default}
 .sheet-host [data-layer=ink]:focus-visible{outline:1px solid ${PAL.ink};outline-offset:-6px}
-.sheet-host [data-layer=cap]{position:absolute;left:8%;right:8%;bottom:max(3.2%,12px);z-index:4;text-align:center;pointer-events:none;font:italic 400 clamp(15px,1.55vw,21px)/1.4 "EB Garamond",Georgia,serif;color:${PAL.ink};clip-path:inset(0 0 0 0)}
-.sheet-host [data-layer=cap].cut{animation:write .9s cubic-bezier(.3,.1,.3,1) both}
-@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.sheet-host [data-layer=cap]{position:absolute;left:8%;right:8%;bottom:max(3.2%,12px);z-index:4;text-align:center;pointer-events:none;font:italic 400 clamp(15px,1.55vw,21px)/1.4 "EB Garamond",Georgia,serif;color:${PAL.ink}}
 .sheet-host [data-layer=nogl]{position:absolute;inset:0;display:grid;place-items:center;padding:2rem;text-align:center;font:italic 18px/1.5 "EB Garamond",Georgia,serif;z-index:6;background:${PAL.paper}}
 .sheet-host [data-layer=nogl][hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.sheet-host [data-layer=cap].cut{animation:none}}`;
@@ -101,7 +99,7 @@ export async function createSheet(opts = {}) {
   };
   addEventListener('keydown', onKey);
 
-  await Promise.all(['600 40px "Bodoni Moda"', 'italic 400 40px "Bodoni Moda"', '400 40px "Pinyon Script"', 'italic 400 20px "EB Garamond"'].map(f => document.fonts.load(f).catch(() => {})));
+  await Promise.all(['600 40px "Bodoni Moda"', 'italic 400 40px "Bodoni Moda"', '400 40px "Pinyon Script"', '400 20px "EB Garamond"', 'italic 400 20px "EB Garamond"'].map(f => document.fonts.load(f).catch(() => {})));
 
   const pctx = paper.getContext('2d'), ctx = ink.getContext('2d');
   const layout = { W: 0, H: 0, portrait: false, plate: null, scale: 1, ox: 0, oy: 0, dpr: 1, cssW: 0, cssH: 0, mobile: false };
@@ -130,7 +128,7 @@ export async function createSheet(opts = {}) {
   const origin = () => host ? ink.getBoundingClientRect() : { left: 0, top: 0 };
   const sheet = {
     paper, ink, glCanvas: glc, ctx, layout, reduced, fast, still, mobile: () => layout.mobile,
-    cutTime: () => (reduced || still) ? 1e4 : (performance.now() - clock0) / 1000,
+    cutTime: () => 1e4,
     restart() { clock0 = performance.now(); dirty = true; },
     invalidate() { dirty = true; },
     // client (viewport) coordinates <-> world; in container mode the canvas origin is the host's, not the window's
@@ -138,7 +136,7 @@ export async function createSheet(opts = {}) {
     toScreen: (x, y) => { const r = origin(); return [r.left + layout.ox + x * layout.scale, r.top + layout.oy + y * layout.scale]; },
     caption(text) {
       if (cap.textContent === text) return;
-      cap.textContent = text; cap.classList.remove('cut'); void cap.offsetWidth; cap.classList.add('cut');
+      cap.textContent = text;
     },
     onFrame(fn) { frameFns.add(fn); return () => frameFns.delete(fn); },
     noGL() { nogl.hidden = false; },

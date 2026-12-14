@@ -51,7 +51,9 @@ for (const path of lessons) {
     }
   });
 
-  test(`${path} moves between steps from the keyboard and keeps the step in the URL`, async ({ page }) => {
+  // Standalone experiments exercise their legacy entry URLs and keyboard controls in focused specs.
+  const standalone = ["/atlas/linear-algebra/vectors-and-dot-product", "/atlas/probability/bayes-rule"];
+  if (!standalone.includes(path)) test(`${path} moves between steps from the keyboard and keeps the step in the URL`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
     await page.locator("body").press("ArrowRight");

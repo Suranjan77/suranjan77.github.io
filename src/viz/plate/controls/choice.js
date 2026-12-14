@@ -7,7 +7,7 @@
 // opts: options (required, at least two { id, label, at: [x, y] }), label (required),
 // init (default: the first id), grab = 40 (world units), draw = true (false: the lesson draws its
 // own ring).
-import { B } from '../engine/index.js';
+import { B, offsetBlock, SKETCH } from '../engine/index.js';
 
 export function createChoice(sheet, opts = {}) {
   const { options, label, init = null, grab = 40, draw: drawMark = true } = opts;
@@ -88,7 +88,8 @@ export function createChoice(sheet, opts = {}) {
     draw(ctx) {
       if (!drawMark) return;
       const [x, y] = atOf(cur), pts = [];
-      for (let i = 0; i < 40; i++) { const a = i * Math.PI * 2 / 40; pts.push([x + Math.cos(a) * 10, y + Math.sin(a) * 10]); }
+      for (let i = 0; i < 32; i++) { const a = i * Math.PI * 2 / 32; pts.push([x + Math.cos(a) * 12, y + Math.sin(a) * 12]); }
+      offsetBlock(ctx, pts, SKETCH.mustard, { dx: 4, dy: 3, alpha: 0.44, amp: 0.9, seed: 5 });
       const ink = new B.Ink();
       B.outline(ink, pts, { w: 1.8 });
       ink.draw(ctx);

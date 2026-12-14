@@ -18,11 +18,14 @@ describe("particle-swarm lesson text", () => {
   });
 
   it("pins the step titles and prompts", () => {
-    expect(lesson.steps!.map((s) => s.title)).toEqual(["Flock convergence", "Premature collapse"]);
-    expect(lesson.steps!.map((s) => s.prompt)).toEqual([
-      "Fly sixty flights and follow the lantern and the tails.",
-      "Drop the momentum lever to 0.2, wind the call horn to 2.8, and fly again.",
+    expect(lesson.steps!.map((s) => s.title)).toEqual([
+      "Flock convergence",
+      "Premature collapse",
+      "Overshooting with high inertia",
+      "Personal memory vs flock lantern",
     ]);
+    expect(lesson.steps![0].prompt).toBe("Fly sixty flights and follow the lantern and the tails.");
+    expect(lesson.steps![1].prompt).toBe("Drop the momentum lever to 0.2, wind the call horn to 2.8, and fly again.");
   });
 
   it("leaves the question and maths untouched", () => {

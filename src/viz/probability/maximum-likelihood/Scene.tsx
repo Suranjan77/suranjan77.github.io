@@ -23,25 +23,39 @@ import {
 } from "./draw-map";
 import { drawBellows } from "./draw-bellows";
 import { drawLever, LEVER, LEVER_LABELS } from "./draw-lever";
-import { B, borderInk, engraveText, FONTS, Wash } from "@/viz/plate/engine/index.js";
+import {
+  B,
+  FONTS,
+  SKETCH,
+  Wash,
+  borderInk,
+  constructCircle,
+  constructCross,
+  constructGrid,
+  constructLine,
+  coralCallout,
+  coralLine,
+  engraveText,
+  offsetBlock,
+  sketchHandle,
+  titleHighlight,
+} from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. P84–P90 draw against these (extend here if a
  *  figure needs more). Deviations from the design are recorded in the card header. */
 const LAYOUT = {
-  border: [70, 44, 1850, 1036],        // the plate's outer frame (corners)
-  head: [960, 100],                    // running head "Likelihood"
-  axis: [200, 900, 1700, 930],         // floor axis band, engraved −4…6 (P84)
-  rack: [240, 150, 1660, 480],         // racking frame (P85)
-  railY: 300,                          // the rail; it spans the axis width 200…1700 so the
-                                       // carriage and the heaps share one scale
-  board: [1380, 160, 1660, 290],       // the rack's side board with five spare meshes (P85)
+  border: [70, 44, 1850, 1016],        // the plate's outer frame (corners)
+  head: [120, 90],                     // Title + Question header
+  axis: [200, 900, 1700, 930],         // floor axis band, engraved -4..6
+  rack: [240, 150, 1660, 480],         // racking frame
+  railY: 300,
+  board: [1380, 160, 1660, 290],       // spare meshes board
   wheel: [1560, 225, 60],              // mesh dial centre and radius
-  balance: [1690, 380, 1840, 570],     // the balance (P87) — right edge inside the border
-  map: MAP_INSET,                      // furrow-map inset (P88) — right edge trimmed 1870 → 1840,
-                                      // one px inside borderInk's hairline at x 1841; draw-map owns it
-  bellows: [1230, 640, 55],            // press-and-hold centre and radius (P89)
-  lever: [240, 980, 620, 1040],        // the lever plate (P90)
-  captionBox: [700, 1000, 460, 30],    // the design anchors it at (700, 1010), left
+  balance: [1690, 380, 1815, 570],     // the balance inside SAFE
+  map: MAP_INSET,
+  bellows: [1230, 640, 55],
+  lever: [240, 945, 620, 990],
+  legend: [120, 148, 355, 130],        // KaTeX equations in upper-left clearing
 } as const;
 
 /** The three coordinate maps. μ −4…6 spans x 200…1700 on the rail and axis (150 px per unit)
@@ -105,6 +119,7 @@ export default function MaximumLikelihoodScene() {
       label: "mesh fineness",
       valueText: (v: number) => `mesh spread ${v.toFixed(2)}`,
       init: MESHES[START.meshIndex],
+      draw: false,
     });
     const star = createPoint(host.sheet, {
       bounds: [1560, 630, 1800, 820],
@@ -147,10 +162,10 @@ export default function MaximumLikelihoodScene() {
       yardKey = key;
       oInk = new B.Ink();
       if (ctrl.outlier) {
-        drawMounds(oInk, dataFor(true).slice(18, 28)); // the ten honest heaps the lever adds
-        drawCalledSack(oInk);                          // stood at xForMu(4.6) = 1490
+        drawMounds(oInk, dataFor(true).slice(18, 28).map(xForMu)); // map math values to world x!
+        drawCalledSack(oInk);                                       // stood at xForMu(4.6) = 1490
       } else {
-        drawWaitingSack(oInk);                         // waits off-axis until called in
+        drawWaitingSack(oInk);
       }
       oInk.build();
     };
@@ -417,22 +432,77 @@ export default function MaximumLikelihoodScene() {
       borderInk(ink, [...LAYOUT.border]);
       drawMapFrame(ink); // the map's frame is static geometry — cut once, like the border
       // The yard's static floor — world units, cut once, refit-safe.
-      drawAxis(ink, LAYOUT.axis);          // the ruled band [200, 900]–[1700, 930], its ticks
-      drawMounds(ink, dataFor(false));     // the day's eighteen heaps at their values
+      drawAxis(ink, LAYOUT.axis);
+      drawMounds(ink, dataFor(false).map(xForMu)); // map math values to world x so mounds sit under stems!
       ink.instant("main");
       ink.build();
     };
     cut();
-    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
     host.ready();
     return {
       build() { cut(); },
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
+        const sig = hungSigma(ctrl.sigma);
+        const cx = xForMu(ctrl.mu);
+        const xs = dataFor(ctrl.outlier);
+        const best = mle(xs);
+
+        // ---- Layer 1: Off-register chalky colour blocks (strictly UNDER graphite)
+        titleHighlight(ctx, LAYOUT.head[0], LAYOUT.head[1], "MAXIMUM", { size: 26, track: 0.12 });
+
+        // Central ±1σ band under the Gaussian density curve
+        const bandLo = Math.max(200, xForMu(ctrl.mu - sig));
+        const bandHi = Math.min(1500, xForMu(ctrl.mu + sig));
+        if (bandHi - bandLo > 8) {
+          const bandPts: [number, number][] = [];
+          for (let px = bandLo; px <= bandHi; px += 6) {
+            bandPts.push([px, CROWN_Y - stemLength(muForX(px), ctrl.mu, sig)]);
+          }
+          bandPts.push([bandHi, CROWN_Y - stemLength(muForX(bandHi), ctrl.mu, sig)]);
+          offsetBlock(
+            ctx,
+            [...bandPts, [bandHi, CROWN_Y], [bandLo, CROWN_Y]],
+            SKETCH.ochre,
+            { dx: 5, dy: 4, alpha: 0.3, seed: 3 },
+          );
+        }
+
+        // Active lever choice off-register block
+        const activeLeverAt = ctrl.outlier ? LEVER.sack : LEVER.heaps;
+        offsetBlock(
+          ctx,
+          [
+            [activeLeverAt[0] - 58, activeLeverAt[1] - 12],
+            [activeLeverAt[0] + 58, activeLeverAt[1] - 12],
+            [activeLeverAt[0] + 58, activeLeverAt[1] + 12],
+            [activeLeverAt[0] - 58, activeLeverAt[1] + 12],
+          ],
+          SKETCH.mustard,
+          { dx: 4, dy: 3, alpha: 0.42, seed: 13 },
+        );
+
+        // ---- Layer 2: Light construction graphite (#a8998a, overshooting guides)
+        constructGrid(ctx, [1560, 630, 1800, 820], 48, 47.5, { alpha: 0.25, overshoot: 6 });
+        constructCross(ctx, starX(best.mu), starY(best.sigma), { size: 10 });
+        constructLine(ctx, [cx, LAYOUT.railY], [cx, LAYOUT.axis[1]], {
+          overshoot: 8,
+          dashed: true,
+          alpha: 0.62,
+          w: 1.0,
+        });
+        constructCross(ctx, cx, LAYOUT.axis[1], { size: 10 });
+        constructCircle(ctx, LAYOUT.wheel[0], LAYOUT.wheel[1], LAYOUT.wheel[2] + 8, {
+          dashed: true,
+          alpha: 0.4,
+        });
+
+        // ---- Layer 3: Plotted dark graphite, wash, and lettering
         ink.draw(ctx, Infinity);
         oInk?.draw(ctx, Infinity); // the lever's answer — drawn whole, never grown
         rWash?.draw(ctx, 0);       // fully bloomed (t0 −5) — the stain sits under the bowl
-        sInk?.draw(ctx, Infinity); // the stems rise from the crowns, behind the sieve's lattice
+        sInk?.draw(ctx, Infinity); // the stems rise from the crowns up to the Gaussian density curve
         rInk?.draw(ctx, Infinity); // rack and sieve stand crisp over wash and rods
         bInk?.draw(ctx, Infinity); // the balance stands clear of rack, rods and map
         if (scaleLabel) engraveText(ctx, scaleLabel, FACE_X, FACE_Y, { font: FONTS.roman, size: 12 });
@@ -446,7 +516,39 @@ export default function MaximumLikelihoodScene() {
         for (const [x, label] of AXIS_LABELS) {
           engraveText(ctx, label, x, 926, { font: FONTS.roman, size: 15 });
         }
-        engraveText(ctx, "Likelihood", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        engraveText(ctx, "MAXIMUM LIKELIHOOD", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 26, weight: 600, track: 0.12, align: "left" });
+        engraveText(ctx, "Which parameters make the data least surprising?", LAYOUT.head[0], LAYOUT.head[1] + 26, { font: FONTS.roman, size: 18, italic: true, weight: 400, align: "left" });
+
+        // ---- Layer 4: Coral Gaussian curve, MLE target ring, callout & tactile sketchHandles
+        const gaussPts: [number, number][] = [];
+        for (let px = 200; px <= 1500; px += 8) {
+          gaussPts.push([px, CROWN_Y - stemLength(muForX(px), ctrl.mu, sig)]);
+        }
+        coralLine(ctx, gaussPts, { w: 2.5 });
+
+        // Closed-form MLE target ring on the contour map
+        const bx = starX(best.mu);
+        const by = starY(best.sigma);
+        const mleRing: [number, number][] = Array.from({ length: 21 }, (_, q) => {
+          const a = (q / 20) * Math.PI * 2;
+          return [bx + Math.cos(a) * 11, by + Math.sin(a) * 11];
+        });
+        coralLine(ctx, mleRing, { w: 1.9 });
+
+        const peakX = Math.max(240, Math.min(1440, cx));
+        const peakY = CROWN_Y - stemLength(ctrl.mu, ctrl.mu, sig);
+        const noteAt: [number, number] = ctrl.mu < 0 ? [1120, 435] : [275, 435];
+        const calloutLines = ctrl.outlier
+          ? ["Outlier pulls MLE mean right", `Stray sack at 4.6 shifts μ̂ to ${best.mu.toFixed(2)}.`]
+          : ["MLE maximises product of stem heights", `Peak at μ̂ = ${best.mu.toFixed(2)}, σ̂ = ${best.sigma.toFixed(2)}.`];
+        coralCallout(ctx, [peakX, peakY], noteAt, calloutLines, { size: 14, curve: -12 });
+
+        sketchHandle(ctx, carriage.value[0], carriage.value[1], { active: carriage.dragging, r: 10 });
+        sketchHandle(ctx, wheel.position()[0], wheel.position()[1], { active: wheel.dragging, r: 9.5 });
+        sketchHandle(ctx, star.value[0], star.value[1], { active: star.dragging, r: 9 });
+        sketchHandle(ctx, LAYOUT.bellows[0], LAYOUT.bellows[1], { active: bellows.dragging, r: 10.5 });
+        sketchHandle(ctx, activeLeverAt[0], activeLeverAt[1], { active: lever.dragging, r: 8.5 });
+
         return false;
       },
     };

@@ -34,9 +34,9 @@ describe("regression finish", () => {
     expect(typeof checkMet).toBe("function");
     expect(START).toHaveLength(5);
     expect(LAYOUT.bench).toEqual([100, 140, 1180, 620]);
-    expect(LAYOUT.pan).toEqual([1260, 140, 1830, 380]);
-    expect(LAYOUT.inset).toEqual([1260, 420, 1830, 620]);
-    expect(LAYOUT.shelf).toEqual([100, 680, 1830, 1000]);
+    expect(LAYOUT.pan).toEqual([1260, 140, 1820, 380]);
+    expect(LAYOUT.inset).toEqual([1260, 398, 1820, 560]);
+    expect(LAYOUT.shelf).toEqual([100, 680, 1820, 985]);
   });
 
   it("the design's numbers hold end to end", () => {

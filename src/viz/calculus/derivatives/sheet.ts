@@ -9,25 +9,25 @@ export type Rect = readonly [number, number, number, number];
 export type Pt2 = [number, number];
 
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as Rect,
-  head: [960, 100] as readonly [number, number],
-  survey: [140, 130, 1780, 700] as Rect,
-  level: [160, 740, 520, 995] as Rect,
-  rack: [600, 716, 1335, 746] as Rect,
-  tap: [1390, 731] as readonly [number, number],
-  tapRadius: 26,
-  book: [560, 780, 1420, 980] as Rect,
-  sheetSwitch: [1470, 760, 1880, 950] as Rect,
-  captionBox: [160, 1004, 1260, 30] as Rect,
+  border: [70, 44, 1850, 1016] as Rect,
+  head: [120, 92] as readonly [number, number],
+  survey: [120, 142, 1410, 625] as Rect,
+  legend: [1445, 142, 365, 225] as Rect,
+  level: [1445, 385, 1810, 685] as Rect,
+  rack: [230, 650, 1185, 680] as Rect,
+  tap: [1255, 665] as readonly [number, number],
+  tapRadius: 24,
+  book: [120, 715, 1410, 975] as Rect,
+  sheetSwitch: [1445, 715, 1810, 975] as Rect,
 } as const;
 
-/** Survey-sheet plot mapping: chainage 900 (x = 0) sits at wx = 960; y = 0 sits at wy = 470. */
+/** Survey-sheet plot mapping: chainage 900 (x = 0) sits at wx = 765; y = 0 sits at wy = 425. */
 export const SURVEY_PLOT = {
-  cx: 960,
-  cy: 470,
-  xScale: 300,
-  yScale: 96,
-  datumY: 668,
+  cx: 765,
+  cy: 425,
+  xScale: 235,
+  yScale: 84,
+  datumY: 598,
 } as const;
 
 export function xToSheet(x: number): number {

@@ -4,11 +4,11 @@ import { BENCH, drawBenchBase, drawTurnHead, railHandlePoint } from "./draw-benc
 
 describe("draw-bench", () => {
   it("pins the bench bounds and swan-neck head to the design coordinates", () => {
-    expect([BENCH.x0, BENCH.y0, BENCH.x1, BENCH.y1]).toEqual([200, 640, 1180, 960]);
+    expect([BENCH.x0, BENCH.y0, BENCH.x1, BENCH.y1]).toEqual([200, 640, 1180, 915]);
     expect([BENCH.headX, BENCH.headY]).toEqual([640, 560]);
-    expect(railHandlePoint(0)).toEqual([640, 940]);
-    expect(railHandlePoint(-50)[0]).toBeCloseTo(348.9, 1);
-    expect(railHandlePoint(50)[0]).toBeCloseTo(931.1, 1);
+    expect(railHandlePoint(0)).toEqual([640, 890]);
+    expect(railHandlePoint(-50)[0]).toBeCloseTo(640 - 330 * Math.sin((50 * Math.PI) / 180), 1);
+    expect(railHandlePoint(50)[0]).toBeCloseTo(640 + 330 * Math.sin((50 * Math.PI) / 180), 1);
     // Clamps beyond ±50°
     expect(railHandlePoint(90)).toEqual(railHandlePoint(50));
     expect(railHandlePoint(-90)).toEqual(railHandlePoint(-50));

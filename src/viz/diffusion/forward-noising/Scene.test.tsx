@@ -114,19 +114,19 @@ describe("ForwardNoisingScene", () => {
 
   it("nudging the crank on step 1 opens its gate", async () => {
     await render({ step: 0 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const [crank] = controls();
     pressKey(crank, "ArrowRight");
     expect(crank.getAttribute("aria-valuenow")).toBe("0.1");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("flipping the schedule lever to cosine on step 4 opens its gate", async () => {
     await render({ step: 3 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const [, lever] = controls();
     pressKey(lever, "ArrowRight");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("Space toggles the brass tag ring", async () => {

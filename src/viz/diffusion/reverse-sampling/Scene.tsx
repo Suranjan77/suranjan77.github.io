@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findLesson } from "@/content/curriculum";
 import { useLesson } from "@/features/lesson/context";
 import PlateStage, { type PlateHost, type PlateScene } from "@/viz/plate/PlateStage";
+import { createPathHandle } from "@/viz/plate/controls/index.js";
 import { PIGMENT } from "@/viz/plate/sheet.js";
 import { PAL } from "@/viz/plate/engine/plate.js";
 import { B, Wash, engraveText, borderInk, roundelFrame, leader, wrapLines } from "@/viz/plate/engine/index.js";
@@ -36,9 +37,8 @@ const LABEL = "Reverse sampling: drag the slider to run the noise backwards into
 const FIG1 = { c: [330, 520], s: 82 };
 const FIG2 = { c: [960, 532], s: 108, clip: 2.8 };
 const ROUNDEL = [1565, 505, 188] as const;
-const RULER = { x0: 560, x1: 1360, y: 968 };
-const NAMES = ["the static", "half way", "home", "one step", "steps", "fresh noise"];
-const ROM = ["I", "II", "III", "IV", "V", "VI"];
+const RULER = { x0: 560, x1: 1360, y: 942 };
+const NAMES = ["static", "half way", "home", "1 step", "steps", "fresh noise"];
 const WASH_ALPHA = 0.3;
 const CUT_S = 0.9; // seconds for the burin to re-cut the grains after a burnish
 const SLICES = 4; // the solver's slices: fixed, so DDPM's fresh noise is the same on every machine
@@ -70,8 +70,16 @@ export default function ReverseSamplingScene() {
   const mount = useCallback(
     (host: PlateHost): PlateScene => {
       const sheet = host.sheet as any;
-      const pull = host.pull as any;
       const scope = host.scope as any;
+      const pull = createPathHandle(host.sheet, {
+        path: (p: number) => [RULER.x0 + p * (RULER.x1 - RULER.x0), RULER.y],
+        label: "Reverse sampling stage",
+        init: host.step / (STATIONS - 1),
+        play: false,
+        draw: true,
+        valueText: (p: number) => NAMES[stationOf(p)] ?? "stage",
+      });
+      host.controls.add(pull);
 
       // ---------- the data, the static and the solver ----------
       const { Y, part } = targets(M_DATA);
@@ -213,7 +221,7 @@ export default function ReverseSamplingScene() {
       counts.className = "plate-turns";
       counts.appendChild(button("plate-turn", "−", "Fewer sampler steps (key [)", () => changeCount(-1)));
       counts.appendChild(button("plate-turn", "+", "More sampler steps (key ])", () => changeCount(1)));
-      const swapBtn = button("plate-swap", "DDIM ⇄ DDPM", "Switch the sampler between DDIM and DDPM (key D)", swapSampler);
+      const swapBtn = button("plate-swap", "DDIM / DDPM", "Switch the sampler between DDIM and DDPM (key D)", swapSampler);
       host.overlay.appendChild(counts);
       host.overlay.appendChild(swapBtn);
       let placed = "";
@@ -232,24 +240,21 @@ export default function ReverseSamplingScene() {
       host.onStep((idx: number) => {
         if (idx === lastIdx) return;
         lastIdx = idx;
+        pull.set(idx / (STATIONS - 1), true);
         arrive(idx);
       });
 
-      // ---------- the pull runs along the ruler ----------
-      pull.setPath((p: number) => [RULER.x0 + p * (RULER.x1 - RULER.x0), RULER.y]);
-
       // ---------- the engraved furniture: border, Fig. 1's tracery, Fig. 2's wash ----------
       let border = new B.Ink();
-      const cutBorder = (L: any) => {
-        const [px, py, px1, py1] = (L.plate ?? [0, 0, 1920, 1080]) as number[];
+      const cutBorder = () => {
         border = new B.Ink();
-        borderInk(border, [px + 18, py + 18, px1 - 18, py1 - 18]);
+        borderInk(border, [70, 44, 1850, 1016]);
         border.instant("main");
         border.build();
       };
-      cutBorder(sheet.layout);
+      cutBorder();
       // the lesson's equations are written in this empty corner of the plate
-      host.legend([110, 800, 390, 215]);
+      host.legend([110, 800, 390, 180]);
 
       const map = (f: { c: readonly number[]; s: number }) => (p: number[]) => [f.c[0] + p[0] * f.s, f.c[1] + p[1] * f.s];
       const fig1 = new B.Ink();
@@ -371,8 +376,8 @@ export default function ReverseSamplingScene() {
       };
 
       return {
-        build(layout: any) {
-          cutBorder(layout);
+        build() {
+          cutBorder();
         },
         draw(ctx: CanvasRenderingContext2D, t: number, L: any, dt = 0.016) {
           void dt;
@@ -496,7 +501,7 @@ export default function ReverseSamplingScene() {
           for (let i = 0; i < STATIONS; i++) {
             const x = RULER.x0 + (w * i) / (STATIONS - 1), on = i === st, a = on ? 1 : 0.62;
             const name = i === 4 ? `${settings[4].count} steps` : NAMES[i];
-            engraveText(ctx, `${ROM[i]} · ${name}`, x, 1004, { size: 17, italic: true, weight: on ? 700 : 400, p: pr, alpha: a });
+            engraveText(ctx, name, x, 976, { size: 16, italic: true, weight: on ? 700 : 400, p: pr, alpha: a });
           }
           return busy;
         },
@@ -508,9 +513,5 @@ export default function ReverseSamplingScene() {
     [log],
   );
 
-  return (
-    <div className="plate-frame">
-      <PlateStage mount={mount} label={LABEL} steps={steps} />
-    </div>
-  );
+  return <PlateStage mount={mount} label={LABEL} steps={steps} />;
 }

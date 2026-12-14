@@ -3,13 +3,13 @@ import { PIGMENT } from "@/viz/plate/sheet.js";
 import { OXIDE_RED } from "./draw-shadow-panel";
 
 export const STRIP = {
-  x0: 300,
-  y0: 950,
-  x1: 940,
-  y1: 990,
-  midX: 620,
+  x0: 210,
+  y0: 805,
+  x1: 850,
+  y1: 849,
+  midX: 530,
   scale: 64,
-  valueAt: [620, 1010] as const,
+  valueAt: [530, 895] as const,
 };
 
 function polyPath(poly: readonly (readonly [number, number])[]): Path2D | undefined {
@@ -90,15 +90,15 @@ export function drawComponentStrip(
 }
 
 export function drawStripLabels(ctx: CanvasRenderingContext2D, dotVal: number): void {
-  engraveText(ctx, "a₁b₁ + a₂b₂", STRIP.x0, 938, {
+  engraveText(ctx, "a₁b₁ + a₂b₂", STRIP.x0, STRIP.y0 - 11, {
     font: FONTS.roman,
-    size: 18,
+    size: 26,
     italic: true,
     align: "left",
   });
   engraveText(ctx, formatDot(dotVal), STRIP.valueAt[0], STRIP.valueAt[1], {
     font: FONTS.roman,
-    size: 24,
+    size: 32,
     weight: 600,
     align: "center",
   });

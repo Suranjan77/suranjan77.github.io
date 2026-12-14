@@ -161,7 +161,7 @@ export function createBlockRig(
     scene.add(group);
 
     burin.shadow({ center: [0, 1, 0], radius: 3.6, res: 2048 });
-    const catcherMesh = burin.catcher(11, 0, { period: 0.05, wMax: 1.9, shadowGain: 0.68 });
+    const catcherMesh = burin.catcher(3.2, 0, { period: 0.05, wMax: 1.9, shadowGain: 0.68 });
     catcherMesh.material.uniforms.uThr.value.set(0.04, 0.5, 0.9);
     burin.edges.width = 1.5;
 

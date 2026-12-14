@@ -8,8 +8,10 @@ export interface StepStart {
 /** Starting state for each step:
  *  Step 0: 32 stars scattered, season 0, σ = 0.25.
  *  Step 1: flock as step 1 left it, season 12, σ = 0.25. */
-export const START: readonly [StepStart, StepStart] = [
+export const START: readonly StepStart[] = [
   { season: 0, sigma: 0.25 },
+  { season: 12, sigma: 0.25 },
+  { season: 1, sigma: 0.25 },
   { season: 12, sigma: 0.25 },
 ];
 
@@ -43,6 +45,12 @@ export function checkMet(i: CheckInputs): boolean {
     }
     case 1: {
       return i.seen.lowSeen && i.seen.highSeen;
+    }
+    case 2: {
+      return i.settled && season >= 6;
+    }
+    case 3: {
+      return i.settled && season >= 12 && sigma >= 0.15 && sigma <= 0.4;
     }
     default:
       return false;

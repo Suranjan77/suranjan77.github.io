@@ -15,17 +15,30 @@ import { BELIEF_SACK, CLOTH, TRUTH_SACK, drawFloor, drawGallery, drawGrain, poly
 import { drawWalls } from "./draw-walls";
 import { GAP_CLOTH, SLAT_GAP, SLAT_PAID, SLAT_UNAVOIDABLE, drawGallerySlates, drawSlatFrames, formatBits, gapFill, slateBits } from "./draw-slats";
 import { BRASS, FACE_R, LABEL_POS, WHEEL_C, drawWheel } from "./draw-wheel";
-import { B, borderInk, engraveText, FONTS, PAL, Wash } from "@/viz/plate/engine/index.js";
+import {
+  B,
+  FONTS,
+  PAL,
+  SKETCH,
+  Wash,
+  borderInk,
+  constructLine,
+  coralCallout,
+  engraveText,
+  offsetBlock,
+  sketchHandle,
+  titleHighlight,
+} from "@/viz/plate/engine/index.js";
 
 /** The frozen layout — world 1920 × 1080. p64–p67 draw against these. */
 const LAYOUT = {
-  border: [70, 44, 1850, 1036],       // the plate's outer frame (corners)
-  head: [960, 100],                   // running head "Bits"
+  border: [70, 44, 1850, 1016],       // the plate's outer frame (corners)
+  head: [120, 90],                    // Title + Question header
   floor: [160, 460, 1240, 940],       // granary floor corners (p64)
-  gallery: [200, 120, 1240, 330],     // mezzanine plank gallery (p64)
-  chalk: [1380, 160, 1840, 560],      // three chalk slats on the right wall (p66)
+  gallery: [200, 138, 1240, 330],     // mezzanine plank gallery (p64)
+  chalk: [1380, 160, 1815, 560],      // three chalk slats on the right wall (p66)
   wheel: [1500, 760, 80],             // transfer dial centre and radius (p67)
-  captionBox: [1380, 1000, 460, 30],  // [x,y,w,h]; the design anchors it at (1380,1010), right
+  legend: [1605, 635, 210, 310],      // KaTeX equations right of the wheel
 } as const;
 
 /** Sack columns and handle bands. The band bottom is exactly FLOOR and the top exactly
@@ -56,7 +69,7 @@ const NAME_Y = 928;
 
 /** The leaning slates stand a hair below the sacks' body lines (312) — in front of them on
  *  the plank, their bases level so their lettering stays upright. */
-const SLATE_BASE_Y = 316;
+const SLATE_BASE_Y = 382;
 
 const freshSeen = (): Seen => ({ qMoved: false, poured: false, pNudged: false, pLevel: false, pCertain: false });
 
@@ -295,56 +308,106 @@ export default function EntropyScene() {
       ink.build();
     };
     cut();
-    host.captionBox(LAYOUT.captionBox, "right");
+    host.legend(LAYOUT.legend);
     host.ready();
     return {
       build() { cut(); },
       draw(ctx: CanvasRenderingContext2D) {
         if (!ink) return false;
+
+        // ---- Layer 1: Off-register chalky colour blocks (strictly UNDER graphite)
+        titleHighlight(ctx, LAYOUT.head[0], LAYOUT.head[1], "ENTROPY,", { size: 26, track: 0.12 });
+
+        if (nums.gap > 0.02) {
+          offsetBlock(
+            ctx,
+            [
+              [SLAT_GAP[0], SLAT_GAP[1]],
+              [SLAT_GAP[2], SLAT_GAP[1]],
+              [SLAT_GAP[2], SLAT_GAP[3]],
+              [SLAT_GAP[0], SLAT_GAP[3]],
+            ],
+            SKETCH.coral,
+            { dx: 5, dy: 4, alpha: 0.2, seed: 9 },
+          );
+        }
+
+        // ---- Layer 2: Light construction graphite probability reference lines (0.20, 0.50, 1.00)
+        const refProbs: readonly [number, string][] = [
+          [0.2, "0.20"],
+          [0.5, "0.50"],
+          [1 - 4 * FLOOR, "1.00"],
+        ];
+        for (const [prob, lbl] of refProbs) {
+          const yT = yForShare(prob, PBAND);
+          constructLine(ctx, [215, yT], [1185, yT], { overshoot: 8, dashed: true, alpha: 0.45 });
+          engraveText(ctx, lbl, 206, yT + 4, {
+            font: FONTS.roman,
+            size: 12,
+            color: PAL.inkSoft,
+            align: "right",
+          });
+          const yB = yForShare(prob, QBAND);
+          constructLine(ctx, [215, yB], [1185, yB], { overshoot: 8, dashed: true, alpha: 0.45 });
+          engraveText(ctx, lbl, 192, yB + 4, {
+            font: FONTS.roman,
+            size: 12,
+            color: PAL.inkSoft,
+            align: "right",
+          });
+        }
+
+        // ---- Layer 3: Plotted ink, wash, and lettering
         wash.draw(ctx, Infinity); // the cloth tints under the ink — multiply
         brassWash.draw(ctx, Infinity); // the wheel's metal under its cuts — multiply, painted whole
         ink.draw(ctx, Infinity);
         gInk?.draw(ctx, Infinity); // recut with every move — drawn whole, never grown
         wInk?.draw(ctx, Infinity); // the walls stand over the grain, under the letters
         gapWash?.draw(ctx, Infinity); // the gap's pigment on the middle slat — multiply, painted whole
-        engraveText(ctx, "Bits", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 30, track: 0.14 });
+        engraveText(ctx, "ENTROPY, CROSS-ENTROPY AND KL", LAYOUT.head[0], LAYOUT.head[1], { font: FONTS.roman, size: 26, weight: 600, track: 0.12, align: "left" });
+        engraveText(ctx, "How many bits does surprise cost — and what do you pay for a wrong belief?", LAYOUT.head[0], LAYOUT.head[1] + 26, { font: FONTS.roman, size: 17, italic: true, weight: 400, align: "left" });
         for (let i = 0; i < CROPS.length; i++) {
           engraveText(ctx, CROPS[i], XS[i], NAME_Y, { font: FONTS.roman, size: 17, track: 0.12 });
         }
-        // The chalk slats: labels left, live numbers right — both on the board.
-        engraveText(ctx, "unavoidable H(p)", 1406, 234, { font: FONTS.roman, size: 16, track: 0.06 });
-        engraveText(ctx, formatBits(nums.hp), 1814, 237, { font: FONTS.roman, size: 24, align: "right" });
-        engraveText(ctx, "KL gap", 1406, 366, { font: FONTS.roman, size: 16, track: 0.06 });
-        engraveText(ctx, formatBits(nums.gap), 1814, 369, { font: FONTS.roman, size: 24, align: "right" });
-        engraveText(ctx, "paid H(p, q)", 1406, 498, { font: FONTS.roman, size: 16, track: 0.06 });
-        engraveText(ctx, formatBits(nums.hq), 1814, 501, { font: FONTS.roman, size: 24, align: "right" });
-        // Step four's line, live always: perplexity as 2 to the paid power — with wheat-full
-        // truth it is 1/q(wheat), so the collapse reads as arithmetic (probability.md 353–357).
-        engraveText(ctx, `perplexity · 2^${nums.hq.toFixed(2)}`, 1814, 524, { font: FONTS.roman, size: 12, align: "right" });
-        // The slats' foot: the honesty line said on the picture, not hidden (probability.md 359–363).
-        engraveText(ctx, "measured in bits — log base 2; natural logs only rescale by ln 2", 1610, 582, { font: FONTS.roman, size: 12, italic: true, track: 0.03 });
-        engraveText(ctx, "the 0.001 floor keeps every surprise finite", 1610, 600, { font: FONTS.roman, size: 12, italic: true, track: 0.03 });
-        // A slate under each belief sack: its share's surprise, live with the drag.
+        // The chalk slats: labels left-aligned cleanly inside the left edge, live numbers right-aligned.
+        engraveText(ctx, "unavoidable H(p)", 1412, 234, { font: FONTS.roman, size: 16, track: 0.05, align: "left" });
+        engraveText(ctx, formatBits(nums.hp), 1800, 237, { font: FONTS.roman, size: 23, align: "right" });
+        engraveText(ctx, "KL gap", 1412, 366, { font: FONTS.roman, size: 16, track: 0.05, align: "left" });
+        engraveText(ctx, formatBits(nums.gap), 1800, 369, { font: FONTS.roman, size: 23, align: "right" });
+        engraveText(ctx, "paid H(p, q)", 1412, 498, { font: FONTS.roman, size: 16, track: 0.05, align: "left" });
+        engraveText(ctx, formatBits(nums.hq), 1800, 501, { font: FONTS.roman, size: 23, align: "right" });
+        engraveText(ctx, `perplexity · 2^${nums.hq.toFixed(2)}`, 1800, 524, { font: FONTS.roman, size: 12, align: "right" });
+        engraveText(ctx, "measured in bits (log base 2); 0.001 floor keeps surprise finite", 1604, 582, { font: FONTS.roman, size: 12, italic: true, track: 0.02 });
+        // A slate centred neatly below each belief sack on the mezzanine fascia — zero sack overlap.
         for (let i = 0; i < CROPS.length; i++) {
           const q = shareFromY(qHandles[i].value[1], QBAND);
-          engraveText(ctx, slateBits(q), XS[i] + 96, 298, { font: FONTS.roman, size: 13, track: 0.02 });
+          engraveText(ctx, slateBits(q), XS[i], SLATE_BASE_Y - 16, { font: FONTS.roman, size: 13, track: 0.02 });
         }
         engraveText(ctx, "the transfer wheel", LABEL_POS[0], LABEL_POS[1], { font: FONTS.roman, size: 14, track: 0.1 });
-        // The crank grip rides the dial's spring — direct ctx strokes like dial.js's own mark,
-        // drawn whole each frame; no burin work, so no taper trap.
+
+        // ---- Layer 4: Coral explaining callout & tactile sketchHandles
+        coralCallout(
+          ctx,
+          [SLAT_GAP[0] + 4, (SLAT_GAP[1] + SLAT_GAP[3]) / 2],
+          [980, 396],
+          [
+            "KL gap = extra bits paid",
+            nums.gap > 0.02
+              ? `Wrong belief q costs +${formatBits(nums.gap)} extra.`
+              : "Belief q matches truth p (0 extra bits).",
+          ],
+          { size: 14, curve: 14 },
+        );
+
+        for (const pt of pHandles) {
+          sketchHandle(ctx, pt.value[0], pt.value[1], { active: pt.dragging, r: 8.5 });
+        }
+        for (const pt of qHandles) {
+          sketchHandle(ctx, pt.value[0], pt.value[1], { active: pt.dragging, r: 8.5 });
+        }
         const [gx, gy] = wheel.position();
-        const ga = Math.atan2(gy - LAYOUT.wheel[1], gx - LAYOUT.wheel[0]);
-        ctx.save();
-        ctx.strokeStyle = PAL.ink; ctx.fillStyle = PAL.ink; ctx.lineCap = "round";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(gx, gy, 2.5, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(gx + Math.cos(ga) * 14, gy + Math.sin(ga) * 14);
-        ctx.lineTo(gx + Math.cos(ga) * 21, gy + Math.sin(ga) * 21);
-        ctx.stroke();
-        ctx.restore();
+        sketchHandle(ctx, gx, gy, { active: wheel.dragging, r: 10.5 });
+
         return false;
       },
     };

@@ -125,28 +125,30 @@ describe("DerivativesScene", () => {
 
   it("step 2 reports met once the rack is walked all the way in", async () => {
     await render({ step: 1 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const rack = controls()[2];
     pressKey(rack, "End");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("step 5 lands on the broken road at chainage 900 and reports met after sighting left then right", async () => {
     await render({ step: 4 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const live = document.querySelector<HTMLElement>('[data-layer="overlay"] .plate-book')!;
     expect(live.textContent).toContain("900");
     const near = controls()[0];
     pressKey(near, "ArrowLeft");
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     pressKey(near, "ArrowRight");
     pressKey(near, "ArrowRight");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
-  it("places the caption box left-aligned at the scene's bottom band", async () => {
+  it("uses the dedicated footer caption band and mounts the equations legend inside SAFE", async () => {
     await render();
     const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
-    expect(cap.style.textAlign).toBe("left");
+    expect(cap.style.left).toBe("");
+    const legend = document.querySelector<HTMLElement>('[data-layer="legend"]')!;
+    expect(legend.hidden).toBe(false);
   });
 });

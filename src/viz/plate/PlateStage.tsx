@@ -77,7 +77,7 @@ const DATA = "/data/";
 const SKIP_KEYS = "input, textarea, select, [contenteditable=true], dialog";
 
 export default function PlateStage({ mount, label, description = "", steps }: { mount: PlateMount; label: string; description?: string; steps?: readonly LessonStep[] }) {
-  const { step, stepCount, setStep, markReady, report, status } = useLesson();
+  const { step, stepCount, setStep, markReady, report } = useLesson();
   const setLegendSlot = useContext(PlateLegendSlot);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const legendRect = useRef<readonly number[] | null>(null);
@@ -118,31 +118,36 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       const text = live.current.steps?.[live.current.step]?.prompt;
       if (text && sheetRef.current) sheetRef.current.caption(text);
     };
-    // The legend box follows the plate's fit; its contents shrink to the box.
+    // The legend box follows the plate's fit; its contents use unscaled CSS pixels.
     let legendKey = "";
     const placeLegend = () => {
       const el = legendRef.current, r = legendRect.current, L = sheetRef.current?.layout as unknown as { ox: number; oy: number; scale: number } | undefined;
       if (!el || !r || !L) return;
-      const key = `${L.ox}|${L.oy}|${L.scale}|${r.join(",")}|${el.scrollWidth}|${el.scrollHeight}`;
+      const key = `${L.ox}|${L.oy}|${L.scale}|${r.join(",")}`;
       if (key === legendKey) return;
       legendKey = key;
       el.hidden = false;
-      Object.assign(el.style, { left: `${L.ox + r[0] * L.scale}px`, top: `${L.oy + r[1] * L.scale}px`, width: `${r[2]}px`, height: `${r[3]}px` });
-      const inner = el.firstElementChild as HTMLElement | null;
-      const fit = inner ? Math.min(1, r[2] / Math.max(1, inner.scrollWidth), r[3] / Math.max(1, inner.scrollHeight)) : 1;
-      el.style.transform = `scale(${L.scale * fit})`;
-      el.style.width = `${r[2] / fit}px`;
-      el.style.height = `${r[3] / fit}px`;
+      Object.assign(el.style, { left: `${L.ox + r[0] * L.scale}px`, top: `${L.oy + r[1] * L.scale}px`, width: r[2] * L.scale + "px", height: r[3] * L.scale + "px" });
     };
-    // The caption's box follows the plate's fit; without one it keeps its band.
+    // The caption's box follows the plate's fit; without one (or for legacy bottom-border boxes at y >= 940) it keeps the dedicated footer band.
     let capKey = "";
     const placeCaption = () => {
       const el = capRef.current, r = capRect.current, L = sheetRef.current?.layout as unknown as { ox: number; oy: number; scale: number } | undefined;
       if (!el || !r || !L) return;
+      if (r[1] >= 940) return;
       const key = `${L.ox}|${L.oy}|${L.scale}|${r.join(",")}|${capAlign.current}`;
       if (key === capKey) return;
       capKey = key;
-      Object.assign(el.style, { left: `${L.ox + r[0] * L.scale}px`, top: `${L.oy + r[1] * L.scale}px`, width: `${r[2] * L.scale}px`, right: "auto", bottom: "auto", textAlign: capAlign.current });
+      Object.assign(el.style, {
+        left: `${L.ox + r[0] * L.scale}px`,
+        top: `${L.oy + r[1] * L.scale}px`,
+        width: `${r[2] * L.scale}px`,
+        fontSize: `${Math.max(12, Math.min(18, 17 * L.scale))}px`,
+        lineHeight: "1.25",
+        right: "auto",
+        bottom: "auto",
+        textAlign: capAlign.current,
+      });
     };
     let readyOnce = false;
     let frameErrorLogged = false;
@@ -179,7 +184,8 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
       alignY: 0.5,
       mark: false,
       inset: 14,
-      bottom: 56,
+      bottom: 0,
+      portrait: [1920, 1080],
       label,
       back: "",
       build(layout: PlateLayout) { sceneRef.current?.build?.(layout); },
@@ -270,7 +276,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
           markReadyOnce();
         },
         caption: (text) => { if (!scope.disposed) sheet.caption(text); },
-        legend(rect) { legendRect.current = rect; legendKey = ""; sheet.invalidate(); },
+        legend(rect) { legendRect.current = rect; legendKey = ""; placeLegend(); sheet.invalidate(); },
         captionBox(rect, align = "center") {
           capRect.current = rect;
           capAlign.current = align;
@@ -379,20 +385,10 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
     }
   }, [step, steps]);
 
-  // The caption on the plate: the step's challenge; once met, a tick and what the
-  // reader just saw; a note along the way stands for a few seconds, then the
-  // challenge returns.
-  const note = status?.notes[0];
-  const met = !!status?.met;
   useEffect(() => {
-    const sheet = sheetRef.current, prompt = steps?.[step]?.prompt;
-    if (!sheet || !prompt) return;
-    if (met) { sheet.caption(`✓ ${note ?? steps?.[step]?.observe ?? prompt}`); return; }
-    if (!note) { sheet.caption(prompt); return; }
-    sheet.caption(note);
-    const id = window.setTimeout(() => sheetRef.current?.caption(prompt), 5000);
-    return () => window.clearTimeout(id);
-  }, [step, steps, note, met]);
+    const prompt = steps?.[step]?.prompt;
+    if (prompt) sheetRef.current?.caption(prompt);
+  }, [step, steps]);
 
   return (
     <figure ref={figureRef} className="plate-stage" aria-label={label}>
@@ -406,7 +402,7 @@ export default function PlateStage({ mount, label, description = "", steps }: { 
         This lesson needs WebGL 2. The explanation still describes it.
       </div>
       {failed ? <div className="plate-fallback">The explanation still describes it.</div> : null}
-      <figcaption className="sr-only" aria-live="polite">{steps?.[step]?.claim ?? desc}</figcaption>
+      <figcaption className="sr-only" aria-live="polite">{steps?.[step]?.claim ?? steps?.[step]?.observe ?? desc}</figcaption>
     </figure>
   );
 }

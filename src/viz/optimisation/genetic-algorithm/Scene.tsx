@@ -36,8 +36,8 @@ import {
 export { toChartX, toChartY };
 
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as const,
-  head: [960, 88] as const,
+  border: [70, 44, 1850, 1016] as const,
+  head: [120, 84] as const,
   chart: CHART_BOX,
   loom: LOOM_BOX,
   wheel: [WHEEL.cx, WHEEL.cy, WHEEL.r] as const,
@@ -54,7 +54,6 @@ export default function GeneticAlgorithmScene() {
 
   const mount: PlateMount = useMemo(
     () => (host) => {
-      host.captionBox(LAYOUT.captionBox, "left");
       host.legend(LAYOUT.legend);
 
       let auto = false;
@@ -215,10 +214,19 @@ export default function GeneticAlgorithmScene() {
           if (settled !== lastSettled) feed();
 
           frameInk?.draw(ctx, Infinity);
-          engraveText(ctx, "Pedigree Chart", LAYOUT.head[0], LAYOUT.head[1], {
+          engraveText(ctx, "GENETIC ALGORITHMS", LAYOUT.head[0], LAYOUT.head[1], {
             font: FONTS.roman,
-            size: 30,
-            track: 0.14,
+            size: 26,
+            weight: 600,
+            track: 0.12,
+            align: "left",
+          });
+          engraveText(ctx, "Can selection and mutation find good solutions?", LAYOUT.head[0], LAYOUT.head[1] + 24, {
+            font: FONTS.roman,
+            size: 17,
+            italic: true,
+            weight: 400,
+            align: "left",
           });
 
           // Night chart

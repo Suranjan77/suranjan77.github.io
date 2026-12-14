@@ -11,7 +11,7 @@ export const CRANK = {
   teeth: 16,
   from: (-3 * Math.PI) / 4,
   to: (3 * Math.PI) / 4,
-  captionY: 814,
+  captionY: 828,
 } as const;
 
 export const CRANK_CAPTION = "1 · 2 · 5 · 30 scoops";
@@ -22,12 +22,12 @@ export function crankAngle(value: number): number {
   return CRANK.from + (clamped / 3) * (CRANK.to - CRANK.from);
 }
 
-/** World coordinates of the four detent label positions around the gear rim. */
+/** World coordinates of the four detent label positions around the gear rim (outside teeth & ticks). */
 export function detentLabels(): { text: string; x: number; y: number }[] {
-  const labelR = CRANK.r - 4;
+  const labelR = CRANK.r + 14;
   return SCOOP_COUNTS.map((n, i) => {
     const a = crankAngle(i);
-    return { text: String(n), x: CRANK.cx + Math.cos(a) * labelR, y: CRANK.cy + Math.sin(a) * labelR };
+    return { text: String(n), x: CRANK.cx + Math.cos(a) * labelR, y: CRANK.cy + Math.sin(a) * labelR + 5 };
   });
 }
 

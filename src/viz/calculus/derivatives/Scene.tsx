@@ -148,14 +148,14 @@ export default function DerivativesScene() {
       draw: false,
     });
 
-    // The rack dial sits on a wide gentle arc directly along the toothed rack rail (y ≈ 731).
+    // The rack dial sits on a wide gentle arc directly along the toothed rack rail (y ≈ 665).
     const rack = createDial(host.sheet, {
-      centre: [967, 1830],
+      centre: [708, 1765],
       radius: 1100,
       min: 0,
       max: 1,
-      from: -Math.PI / 2 - 0.32,
-      to: -Math.PI / 2 + 0.32,
+      from: -Math.PI / 2 - 0.42,
+      to: -Math.PI / 2 + 0.42,
       step: 0.04,
       grab: 70,
       label: RACK_LABEL,
@@ -288,6 +288,17 @@ export default function DerivativesScene() {
     };
 
     const feed = () => {
+      const p = currentProfile();
+      const sg = sightGrade(p, curX, curH);
+      const tg = trueGrade(p, curX);
+      const notes: string[] = [];
+      if (profileId === "broken" && Math.abs(curX) < 0.08) {
+        notes.push("At chainage 900 the grade jumps from 0 on the left to +1 on the right — no single tangent fits the corner.");
+      } else if (profileId === "pass" && tg !== null && Math.abs(tg) < 0.08) {
+        notes.push(`Near a turning point: true grade is ${tg.toFixed(2)}, crossing zero in the level book.`);
+      } else if (curH <= 0.01 && tg !== null) {
+        notes.push(`At h = ${curH.toFixed(3)}, secant (${sg.toFixed(2)}) and true derivative (${tg.toFixed(2)}) coincide.`);
+      }
       host.report({
         met: checkMet({
           step: host.step,
@@ -295,7 +306,7 @@ export default function DerivativesScene() {
           settled: !near.dragging && !far.dragging && !rack.dragging,
           seen,
         }),
-        notes: [],
+        notes,
       });
       const words = describeBook(profileId, traced, curX);
       if (bookLive.textContent !== words) bookLive.textContent = words;
@@ -390,7 +401,7 @@ export default function DerivativesScene() {
     recutGround();
     recutSwitch();
     recutDynamic();
-    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
     host.ready();
 
     return {
@@ -438,11 +449,20 @@ export default function DerivativesScene() {
         bookInk.draw(ctx, Infinity);
         switchInk.draw(ctx, Infinity);
 
-        // Running head.
-        engraveText(ctx, "Grade", LAYOUT.head[0], LAYOUT.head[1], {
+        // Header: Lesson Title + Guiding Question.
+        engraveText(ctx, "DERIVATIVES AS SLOPES", LAYOUT.head[0], LAYOUT.head[1], {
           font: FONTS.roman,
-          size: 30,
-          track: 0.14,
+          size: 28,
+          weight: 600,
+          track: 0.12,
+          align: "left",
+        });
+        engraveText(ctx, "How fast is a function changing, right here?", LAYOUT.head[0], LAYOUT.head[1] + 28, {
+          font: FONTS.roman,
+          size: 18,
+          italic: true,
+          weight: 400,
+          align: "left",
         });
 
         // Survey sheet chainage numbers every 200 units plus chainage 900.

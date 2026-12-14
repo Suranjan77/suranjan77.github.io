@@ -93,16 +93,16 @@ describe("GradientsScene", () => {
   it("step one reports only once the pin has risen east and north", async () => {
     await render();
     // At the shoulder, unwalked: no.
-    expect(report).toHaveBeenCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ met: false }));
     const pin = sliders()[0];
     // One fine press is 4% of the range ≈ 0.176 math units — under C2's WALK of 0.2.
     turn(pin, "ArrowRight");
     turn(pin, "ArrowUp");
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     // The second press on each axis carries it past 0.2 — met.
     turn(pin, "ArrowRight");
     turn(pin, "ArrowUp");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("the arm swings in 2° steps, and the brackets swing it too", async () => {
@@ -132,17 +132,12 @@ describe("GradientsScene", () => {
     expect(arm.getAttribute("aria-valuenow")).toBe("0");
   });
 
-  it("the caption sits under the strips, at the scene's place", async () => {
+  it("uses the dedicated footer caption band and mounts the equations legend inside SAFE", async () => {
     await render();
     const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
-    const pin = sliders()[0]; // its proxy sits exactly at step one's start on the sheet
-    const s = 710 / 2.9;      // the frame's scale: world (680 − s, 505 + 0.8·s) ↔ cap (140, 1000)
-    // Both are placed from the world through one fit; the offsets cancel in the
-    // differences. World dx is 140 − (680 − s), dy is 1000 − (505 + 0.8·s).
-    const scale = (parseFloat(cap.style.left) - parseFloat(pin.style.left)) / (140 - (680 - s));
-    expect(parseFloat(cap.style.top) - parseFloat(pin.style.top)).toBeCloseTo((1000 - (505 + 0.8 * s)) * scale, 3);
-    expect(parseFloat(cap.style.width)).toBeCloseTo(1080 * scale, 3);
-    expect(cap.style.textAlign).toBe("left");
+    expect(cap.style.left).toBe("");
+    const legend = document.querySelector<HTMLElement>('[data-layer="legend"]')!;
+    expect(legend.hidden).toBe(false);
   });
 
   it("the strips speak the two partials from their own place under the map", async () => {

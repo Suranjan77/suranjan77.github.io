@@ -13,11 +13,11 @@ const loading = () => <OrbitLoader />;
 
 const scenes: Record<string, ComponentType> = {
   "distributions-and-sampling": dynamic(() => import("./probability/distributions-and-sampling/Scene"), { ssr: false, loading }),
-  "bayes-rule": dynamic(() => import("./probability/bayes-rule/Scene"), { ssr: false, loading }),
+  "bayes-rule": dynamic(() => import("./probability/bayes-rule/Explorer"), { ssr: false, loading }),
   "lln-and-clt": dynamic(() => import("./probability/lln-and-clt/Scene"), { ssr: false, loading }),
   "entropy-cross-entropy-kl": dynamic(() => import("./probability/entropy-cross-entropy-kl/Scene"), { ssr: false, loading }),
   "maximum-likelihood": dynamic(() => import("./probability/maximum-likelihood/Scene"), { ssr: false, loading }),
-  "vectors-and-dot-product": dynamic(() => import("./linear-algebra/vectors-and-dot-product/Scene"), { ssr: false, loading }),
+  "vectors-and-dot-product": dynamic(() => import("./linear-algebra/vectors-and-dot-product/Explorer"), { ssr: false, loading }),
   "norms-and-projections": dynamic(() => import("./linear-algebra/norms-and-projections/Scene"), { ssr: false, loading }),
   "matrices-as-transformations": dynamic(() => import("./linear-algebra/matrices-as-transformations/Scene"), { ssr: false, loading }),
   "eigenvectors": dynamic(() => import("./linear-algebra/eigenvectors/Scene"), { ssr: false, loading }),

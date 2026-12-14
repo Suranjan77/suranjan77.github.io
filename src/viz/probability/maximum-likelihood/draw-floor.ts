@@ -70,7 +70,7 @@ export function sackMouth(cx: number, by: number): [number, number][] {
 
 /** Where the sack waits until called in — the design's (1770, 880) has no room (it lies inside
  *  the map inset); the same right-hand corner under the map's foot, grounded on a patch. */
-export const WAIT_AT: readonly [number, number] = [1770, 1024];
+export const WAIT_AT: readonly [number, number] = [1710, 982];
 /** Where it stands when called in — xForMu(4.6), integer-exact, on the band's top line. */
 export const CALLED_X = 1490;
 

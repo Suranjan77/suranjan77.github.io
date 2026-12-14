@@ -145,9 +145,9 @@ describe("TokenisationBpeScene", () => {
     expect(container.querySelector(".plate-status")?.textContent).toContain("0 merges cast; 44 sorts");
   });
 
-  it("places the caption box cleanly at the bottom of the bench", async () => {
+  it("leaves the caption in the footer band", async () => {
     await render();
     const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
-    expect(cap.style.textAlign).toBe("left");
+    expect(cap.style.left).toBe("");
   });
 });

@@ -3,21 +3,21 @@ import { queryAtAngle, rankByDot, rankBySimilarity } from "./model";
 import { formatDot } from "./draw-strip";
 
 export const LEDGER = {
-  x0: 1240,
-  y0: 620,
-  x1: 1840,
-  y1: 950,
-  headerY: 646,
-  firstRowY: 676,
-  rowH: 25,
-  footY: 940,
+  x0: 1030,
+  y0: 183,
+  x1: 1740,
+  y1: 800,
+  headerY: 232,
+  firstRowY: 289,
+  rowH: 49,
+  footY: 782,
 };
 
 export const TOGGLE = {
-  reach: [1370, 982] as const,
-  direction: [1550, 982] as const,
-  halfW: 78,
-  halfH: 15,
+  reach: [1215, 892] as const,
+  direction: [1545, 892] as const,
+  halfW: 126,
+  halfH: 33,
 };
 
 export function ledgerRows(
@@ -46,7 +46,7 @@ export function drawLedgerFrame(ink: B.Ink, mode: "reach" | "direction"): void {
   );
 
   // Header rule
-  B.stroke(ink, [[LEDGER.x0 + 12, 656], [LEDGER.x1 - 12, 656]], 1.1);
+  B.stroke(ink, [[LEDGER.x0 + 12, LEDGER.headerY + 10], [LEDGER.x1 - 12, LEDGER.headerY + 10]], 1.1);
 
   // Row rules: heavy rule under leader (row 0), fine rules under rows 1–9
   for (let i = 0; i < 10; i++) {
@@ -73,10 +73,10 @@ export function drawLedgerText(
   rows: readonly { word: string; score: number }[],
   mode: "reach" | "direction",
 ): void {
-  const header = mode === "reach" ? "BY REACH" : "BY DIRECTION";
-  engraveText(ctx, header, 1540, 644, {
+  const header = mode === "reach" ? "DOT PRODUCT" : "COSINE SIMILARITY";
+  engraveText(ctx, header, (LEDGER.x0 + LEDGER.x1) / 2, LEDGER.headerY, {
     font: FONTS.roman,
-    size: 14,
+    size: 24,
     track: 0.16,
     weight: 600,
     align: "center",
@@ -86,36 +86,36 @@ export function drawLedgerText(
     const row = rows[i];
     const y = LEDGER.firstRowY + i * LEDGER.rowH;
     const weight = i === 0 ? 700 : 400;
-    engraveText(ctx, row.word, 1264, y, {
+    engraveText(ctx, row.word, LEDGER.x0 + 24, y, {
       font: FONTS.roman,
-      size: 16,
+      size: 29,
       weight,
       align: "left",
     });
-    engraveText(ctx, formatDot(row.score), 1816, y, {
+    engraveText(ctx, formatDot(row.score), LEDGER.x1 - 24, y, {
       font: FONTS.roman,
-      size: 16,
+      size: 29,
       weight,
       align: "right",
     });
   }
 
-  engraveText(ctx, "toy words", 1816, LEDGER.footY, {
+  engraveText(ctx, "toy words", LEDGER.x1 - 24, LEDGER.footY, {
     font: FONTS.roman,
-    size: 13,
+    size: 22,
     italic: true,
     align: "right",
   });
 
   engraveText(ctx, "by reach", TOGGLE.reach[0], TOGGLE.reach[1] + 5, {
     font: FONTS.roman,
-    size: 15,
+    size: 28,
     weight: mode === "reach" ? 700 : 400,
     align: "center",
   });
   engraveText(ctx, "by direction", TOGGLE.direction[0], TOGGLE.direction[1] + 5, {
     font: FONTS.roman,
-    size: 15,
+    size: 28,
     weight: mode === "direction" ? 700 : 400,
     align: "center",
   });

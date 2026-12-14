@@ -161,15 +161,11 @@ describe("EntropyScene", () => {
     expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
   });
 
-  it("the caption sits under the chalk slats, right-aligned at the scene's place", async () => {
+  it("leaves the caption in the footer band and mounts the legend", async () => {
     await render();
     const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
-    const wheat = sliders()[0]; // its proxy sits at the init place (300, 746.57)
-    // Both are placed from the world through one fit; the offsets cancel in the
-    // differences. World dx is 1380 − 300, dy is 1000 − 746.57.
-    const scale = (parseFloat(cap.style.left) - parseFloat(wheat.style.left)) / (1380 - 300);
-    expect(parseFloat(cap.style.top) - parseFloat(wheat.style.top)).toBeCloseTo((1000 - 746.57) * scale, 3);
-    expect(parseFloat(cap.style.width)).toBeCloseTo(460 * scale, 3);
-    expect(cap.style.textAlign).toBe("right");
+    const legend = document.querySelector<HTMLElement>('[data-layer="legend"]')!;
+    expect(cap.style.left).toBe("");
+    expect(legend.hidden).toBe(false);
   });
 });

@@ -229,6 +229,10 @@ export default function RegressionScene() {
       Math.hypot(arrowTip.value[0] - arrowTip.target[0], arrowTip.value[1] - arrowTip.target[1]) < 1e-2;
 
     const feed = () => {
+      const note =
+        host.step >= 3
+          ? shelfReadout(SHELF_BASKETS, classifier, showRings).spoken
+          : `SSE = ${squaredError(rounds, line).toFixed(2)} · slope ${line.slope.toFixed(2)}`;
       host.report({
         met: checkMet({
           step: host.step,
@@ -236,7 +240,7 @@ export default function RegressionScene() {
           settled: isSettled(),
           seen,
         }),
-        notes: [],
+        notes: [note],
       });
       announce();
     };
@@ -367,7 +371,7 @@ export default function RegressionScene() {
     rebuildBench();
     rebuildShelf();
     placeButtons();
-    host.captionBox(LAYOUT.captionBox, "left");
+    host.legend(LAYOUT.legend);
     host.ready();
 
     return {
@@ -385,10 +389,19 @@ export default function RegressionScene() {
         if (benchInk) benchInk.draw(ctx, Infinity);
         if (shelfInk) shelfInk.draw(ctx, Infinity);
 
-        engraveText(ctx, "The fit", LAYOUT.head[0], LAYOUT.head[1], {
+        engraveText(ctx, "LINEAR AND LOGISTIC REGRESSION", LAYOUT.head[0], LAYOUT.head[1], {
           font: FONTS.roman,
-          size: 30,
-          track: 0.14,
+          size: 26,
+          weight: 600,
+          track: 0.12,
+          align: "left",
+        });
+        engraveText(ctx, "How do you fit a line to numbers — or a boundary to classes?", LAYOUT.head[0], LAYOUT.head[1] + 24, {
+          font: FONTS.roman,
+          size: 17,
+          italic: true,
+          weight: 400,
+          align: "left",
         });
         drawBenchLabels(ctx);
         drawPanLabels(ctx, rounds, line);

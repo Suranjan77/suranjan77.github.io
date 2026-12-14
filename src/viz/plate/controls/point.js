@@ -7,7 +7,7 @@
 // opts: bounds (required, [x0, y0, x1, y1]), label (required), valueText?, init (default: the centre
 // of bounds), grab = 70 (world units), k = 90, damping = 1 (the spring, as in path.js),
 // draw = true (false: the lesson draws its own mark).
-import { PAL } from '../engine/plate.js';
+import { sketchHandle } from '../engine/sketch.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -94,15 +94,7 @@ export function createPoint(sheet, opts = {}) {
     // held (path.js's draw, at the value)
     draw(ctx) {
       if (!drawMark) return;
-      const [x, y] = cur, held = dragging ? 1 : 0, r = 15;
-      ctx.save(); ctx.translate(x, y); ctx.strokeStyle = PAL.ink; ctx.fillStyle = PAL.ink; ctx.lineCap = 'round';
-      ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.lineWidth = 0.7; ctx.beginPath(); ctx.arc(0, 0, r - 4, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
-      const t0 = r + 3, t1 = r + 9 + held * 7;
-      ctx.lineWidth = 1.3;
-      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * t0, Math.sin(a) * t0); ctx.lineTo(Math.cos(a) * t1, Math.sin(a) * t1); ctx.stroke(); }
-      ctx.restore();
+      sketchHandle(ctx, cur[0], cur[1], { active: dragging, r: 11 });
     },
     dispose() { offFrame(); proxy.removeEventListener('keydown', onKeyDown); },
   };

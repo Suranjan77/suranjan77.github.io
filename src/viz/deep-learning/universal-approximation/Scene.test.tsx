@@ -110,51 +110,51 @@ describe("UniversalApproximationScene", () => {
 
   it("step 1: starts unmet and opens when the single kink slides into the main turn", async () => {
     await render({ step: 0 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const kink = activeControls()[0];
     for (let i = 0; i < 4; i++) pressKey(kink, "ArrowRight", true);
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("step 2: pressing the add-a-hinge crank three times adds three slats and opens the gate", async () => {
     await render({ step: 1 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const crank = activeControls()[1];
     pressKey(crank, "Enter");
     pressKey(crank, "Enter");
     pressKey(crank, "Enter");
     const sliders = activeControls().filter((el) => el.getAttribute("role") === "slider");
     expect(sliders).toHaveLength(4);
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("step 3: dragging a kink under the wave trough opens the gate", async () => {
     await render({ step: 2 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     // Second kink starts at -2.25; shifting right moves it into [-1.75, -1.05]
     const secondKink = activeControls()[1];
     pressKey(secondKink, "ArrowRight", true);
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("step 4: pulling the 200-steps lever lowers the largest gap and opens the gate", async () => {
     await render({ step: 3 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const lever = activeControls().find((el) => el.getAttribute("aria-label")?.includes("200-steps"))!;
     pressKey(lever, "Enter");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
   });
 
   it("step 5: cranking hinges and pulling the lever on the step target opens the gate", async () => {
     await render({ step: 4 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     const crank = activeControls().find((el) => el.getAttribute("aria-label")?.includes("add a hinge"))!;
     const lever = activeControls().find((el) => el.getAttribute("aria-label")?.includes("200-steps"))!;
     pressKey(crank, "Enter");
     pressKey(crank, "Enter");
     pressKey(crank, "Enter");
     pressKey(lever, "Enter");
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
     const summary = container.querySelector(".plate-ledger")?.textContent ?? "";
     expect(summary).toContain("7 hinges fitted");
     expect(summary).not.toMatch(/plate|engrav|ink|wash|roundel|station|ruler|mark|burnish|observation/i);

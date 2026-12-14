@@ -44,9 +44,7 @@ describe("draw-wheel", () => {
   it("cuts the whole picture in order: chute, rims, spokes, hub, axle — twelve entries", () => {
     const ink = new B.Ink();
     drawWheel(ink);
-    // Two chute walls, two rim outlines, six spokes, the hub outline and the axle dot (dots
-    // count — add() takes them like any stroke). Nothing else: the brass face is the scene's
-    // Wash, and the grip rides the spring on canvas.
-    expect(ink.count()).toBe(2 + 2 + SPOKES + 1 + 1);
+    // Two chute walls, chute mouth rim, two rim outlines, six spokes, the hub outline and the axle dot.
+    expect(ink.count()).toBe(3 + 2 + SPOKES + 1 + 1);
   });
 });

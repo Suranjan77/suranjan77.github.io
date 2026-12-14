@@ -9,7 +9,7 @@ import { LAYOUT } from "./Scene";
 describe("tokenisation-bpe finish", () => {
   it("connects model, ledger, galley, count bar and step checks end to end", () => {
     const trace = trainBpe(SAMPLE_TEXTS.observatory, MAX_MERGES);
-    expect(START).toHaveLength(2);
+    expect(START).toHaveLength(4);
 
     // Step 1 arrival: 0 merges, 42 loose sorts, full count bar, unmet until inspected.
     const rawTokens = trace.tokensAt(0);

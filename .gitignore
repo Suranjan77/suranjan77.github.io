@@ -48,5 +48,6 @@ next-env.d.ts
 
 *.log
 
-# screenshots from the self-check tools
-sketches/plates/reports/shots/
+# scratch verification outputs (keep tracked quiz PDFs in _temp/)
+/_temp/*
+!/_temp/*.pdf

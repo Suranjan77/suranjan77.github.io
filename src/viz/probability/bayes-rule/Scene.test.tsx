@@ -117,16 +117,12 @@ describe("BayesScene", () => {
     expect(wheel.getAttribute("aria-valuenow")).toBe("0.01"); // "back at 1%"
   });
 
-  it("the caption sits under the town plan, at the scene's place", async () => {
+  it("leaves the caption in the footer band and mounts the legend", async () => {
     await render();
     const cap = document.querySelector<HTMLElement>('[data-layer="cap"]')!;
-    const sieve = sliders()[1]; // its proxy sits exactly at the hold's point (1595, 545)
-    // Both are placed from the world through one fit. The differences pin the box:
-    // x from 140 to 1595, y from 545 to 995, width 1190.
-    const scale = (parseFloat(sieve.style.left) - parseFloat(cap.style.left)) / 1455;
-    expect(parseFloat(cap.style.top) - parseFloat(sieve.style.top)).toBeCloseTo(450 * scale, 3);
-    expect(parseFloat(cap.style.width)).toBeCloseTo(1190 * scale, 3);
-    expect(cap.style.textAlign).toBe("left");
+    const legend = document.querySelector<HTMLElement>('[data-layer="legend"]')!;
+    expect(cap.style.left).toBe("");
+    expect(legend.hidden).toBe(false);
   });
 
   it("the scene reports the step's check to the lesson", async () => {
@@ -158,15 +154,15 @@ describe("BayesScene", () => {
     // Step three (index 2): the ill-done town holds nine in the cart and nothing more —
     // the well figures only join when the reader shakes, so the gate stays closed.
     await render({ step: 2 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
     // Step four (index 3): the sifted town holds all fifty-nine — settled and full on
     // arrival, so a deep link lands with the gate already open.
     await render({ step: 3 });
-    expect(report).toHaveBeenLastCalledWith({ met: true, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: true }));
     // Step six (index 5): the cart's counts stay where the arrival left them — empty —
     // until the second test is shaken through.
     await render({ step: 5 });
-    expect(report).toHaveBeenLastCalledWith({ met: false, notes: [] });
+    expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ met: false }));
   });
 
   it("turning the wheel to a commoner illness opens step five", async () => {

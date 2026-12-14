@@ -212,7 +212,7 @@ export default function UniversalApproximationScene() {
           settled: isSettled(),
           seen,
         }),
-        notes: [],
+        notes: [`${kinks.length} ${kinks.length === 1 ? "hinge" : "hinges"} · max gap ${curMaxGap.toFixed(2)}`],
       });
       announce();
     };
@@ -385,7 +385,7 @@ export default function UniversalApproximationScene() {
       return busy;
     });
 
-    host.captionBox(LAYOUT.captionBox, "center");
+    host.legend(LAYOUT.legend);
     host.ready();
 
     return {
@@ -402,10 +402,19 @@ export default function UniversalApproximationScene() {
         railInk.draw(ctx, Infinity);
 
         // Running head
-        engraveText(ctx, "Universal approximation", LAYOUT.head[0], LAYOUT.head[1], {
+        engraveText(ctx, "UNIVERSAL APPROXIMATION", LAYOUT.head[0], LAYOUT.head[1], {
           font: FONTS.roman,
-          size: 30,
-          track: 0.14,
+          size: 26,
+          weight: 600,
+          track: 0.12,
+          align: "left",
+        });
+        engraveText(ctx, "How can simple hinges build any curve?", LAYOUT.head[0], LAYOUT.head[1] + 24, {
+          font: FONTS.roman,
+          size: 17,
+          italic: true,
+          weight: 400,
+          align: "left",
         });
 
         // Hinge ledger lettering (left margin)

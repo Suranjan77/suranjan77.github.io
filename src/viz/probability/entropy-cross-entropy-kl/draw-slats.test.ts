@@ -46,8 +46,8 @@ describe("the slats", () => {
   it("the gap fill shuts under 2 px and caps at the brim — exact rects", () => {
     expect(gapFill(SLAT_GAP, 0)).toBeNull();
     expect(gapFill(SLAT_GAP, 0.037)).toBeNull(); // the opening state: shut
-    expect(gapFill(SLAT_GAP, 2 / GAP_PX_PER_BIT)).toEqual([[1398, 412], [1822, 412], [1822, 414], [1398, 414]]);
-    expect(gapFill(SLAT_GAP, 1)).toEqual([[1398, 390], [1822, 390], [1822, 414], [1398, 414]]);
+    expect(gapFill(SLAT_GAP, 2 / GAP_PX_PER_BIT)).toEqual([[1398, 412], [1809, 412], [1809, 414], [1398, 414]]);
+    expect(gapFill(SLAT_GAP, 1)).toEqual([[1398, 390], [1809, 390], [1809, 414], [1398, 414]]);
     const capped = gapFill(SLAT_GAP, 10)!;       // above capacity: the brim of the zone
     expect(capped).toHaveLength(4);
     expect(capped[0][1]).toBe(306);              // 414 − 108 — and the number carries the truth

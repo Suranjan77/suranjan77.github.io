@@ -88,7 +88,7 @@ describe("DistributionsScene frame", () => {
   const sliders = () => [...document.querySelectorAll<HTMLElement>('[data-layer="overlay"] [role="slider"]')];
 
   it("pins the design's layout constants", () => {
-    expect(LAYOUT.gate).toEqual({ x: 430, y: 258, r: 90, throatY: 255 });
+    expect(LAYOUT.gate).toEqual({ x: 430, y: 262, r: 85, throatY: 258 });
     expect(LAYOUT.floor.x1 - LAYOUT.floor.x0).toBe(40 * LAYOUT.floor.binW);
     expect(LAYOUT.inset[2]).toBeLessThan(LAYOUT.border[2]);
   });

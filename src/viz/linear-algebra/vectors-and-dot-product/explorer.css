@@ -1,0 +1,103 @@
+html:has(.vector-page) .site-header, html:has(.vector-page) .site-footer { display:none }
+.vector-page {
+  --graphite:#382e27;
+  --vermilion:#97391f;
+  --teal:#235d60;
+  --rule:#54443465;
+  max-width: 1240px;
+  margin:auto;
+  padding: 12px clamp(16px,4vw,54px) 56px;
+  color:var(--graphite);
+  font: 18px/1.45 var(--face-book);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum","tnum";
+}
+.vector-page button:focus-visible,.vector-page input:focus-visible,.vector-page summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px }
+.vector-nav, .vector-toolbar, .vector-cos, .vector-ranks li { display:flex; justify-content:space-between; align-items:center }
+.vector-nav { font: 550 16px/1.2 var(--face-roman); min-height:44px }
+.vector-nav a:hover,.vector-reference a { text-decoration: underline; text-underline-offset:4px }
+.vector-page h1 { font: 520 clamp(32px,3.6vw,52px)/1.1 var(--face-roman); letter-spacing:-.035em; margin: 12px 0 16px }
+.vector-toolbar { border-bottom: 3px double var(--graphite); font: 550 17px/1.25 var(--face-roman) }
+.vector-toolbar button { min-height:48px; padding: 0 12px; color:#57483c }
+.vector-toolbar button:last-child:not([aria-pressed]) { padding-right:0 }
+.vector-toolbar [role=group] button[aria-pressed=true] { color:var(--vermilion); box-shadow:inset 0 -4px var(--vermilion); background:linear-gradient(transparent 60%, #efbd4c45 60%) }
+.vector-toolbar button:hover,.vector-presets button:hover { color:var(--vermilion); background:#efbd4c35 }
+.vector-spread { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(370px,1fr); align-items:center; margin:24px 0; }
+.vector-spread figure { margin:0; padding-right:clamp(12px,2vw,36px); min-width:0; text-align:center; container-type:inline-size }
+.vector-invite { display:flex; align-items:center; justify-content:center; gap:10px; font: 500 18px/1.4 var(--face-book); margin-bottom:12px }
+.vector-invite span { display:inline-block; width:17px; height:17px; border:1.5px solid; border-radius:50%; background:#dc6a4c; box-shadow:inset 0 0 0 3px #fff3da }
+.vector-diagram { display:block; width:100%; cursor:crosshair; touch-action:none; user-select:none; font: 21px var(--face-book); fill:var(--graphite); overflow:visible }
+.vector-grip { cursor:grab }
+.vector-diagram:active, .vector-diagram:active .vector-grip { cursor:grabbing }
+.vector-spread figcaption { min-height:30px; font-size:18px; margin-top:6px }
+.vector-red { color:var(--vermilion); font-weight:600 }
+.vector-working { border-left:1px solid var(--rule); padding:6px 0 6px clamp(20px,2.6vw,42px); min-width:0 }
+.vector-working h2 { text-wrap:balance; font: 550 clamp(24px,2.05vw,28px)/1.18 var(--face-roman); letter-spacing:-.02em }
+.vector-working p { font-size:17px; margin:10px 0 0; min-height:2.9em }
+.vector-formula { display:flex; justify-content:space-between; align-items:end; gap:4px; margin:18px 0 10px; padding:14px 0; border-block:1px solid var(--rule); font-size:24px }
+.vector-formula span { text-align:center }
+.vector-formula small { display:block; font-size:15px; line-height:1.15; margin-bottom:6px }
+.vector-formula b { font: 550 clamp(23px,2.1vw,32px)/1.2 var(--face-roman) }
+.vector-formula span:first-child { color:var(--vermilion) }
+.vector-formula span:last-child b { background:linear-gradient(transparent 54%, #efbe4777 54% 93%,transparent 93%) }
+.vector-control { min-height:46px; display:grid; grid-template-columns: 6.5em minmax(0,1fr) 3.6em; align-items:center; gap:8px; font-size:17px }
+.vector-control span:last-child { text-align:right; font-weight:600 }
+.vector-control input { width:100%; height:44px; min-width:0; cursor:pointer; margin:0; accent-color:var(--teal) }
+.vector-cos { border-top:1px solid var(--rule); margin-top:10px; padding-top:14px; font: 550 18px var(--face-roman); color:var(--teal) }
+.vector-cos strong { font-size:24px }
+.vector-ranks { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:12px }
+.vector-ranks h3 { font: 550 17px var(--face-roman); border-bottom:1px solid; padding-bottom:6px }
+.vector-ranks li { font-size:16px; padding:2px 5px; border-bottom:1px solid #54443420 }
+.vector-ranks li:first-child { font-weight:650; background:#efbe4759 }
+.vector-presets { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:14px 0; border-block:1px solid var(--rule) }
+.vector-presets strong { font-style:italic; margin-right:4px }
+.vector-presets button { font-size:16px; padding:6px 14px; border:1px solid var(--rule); min-height:44px }
+.vector-reference { padding:0 0 4px; border-bottom:1px solid var(--rule) }
+.vector-reference summary { font: 500 18px var(--face-roman); padding:14px 0 }
+.vector-reference p,.vector-reference a { display:block; margin:8px 0 16px; max-width:68ch }
+.vector-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:clamp(32px,5vw,72px); align-items:start; padding-bottom:10px }
+.vector-columns > button { justify-self:start; align-self:center }
+.vector-columns .vector-note { font-size:16px; color:#624f40 }
+.vector-reference .plate-legend-maths { grid-template-columns:minmax(0,1fr); gap:10px; margin:4px 0 12px }
+.vector-reference .plate-legend-maths > div { overflow:auto; padding:6px 0 }
+@container (width < 520px) {
+  .vector-diagram { font-size:30px }
+  .vector-minor { display:none }
+}
+@media(max-width:850px) {
+  .vector-columns { grid-template-columns:minmax(0,1fr) }
+  .vector-page { max-width:650px; padding-top:6px }
+  .vector-spread { grid-template-columns:100%; margin:16px 0 }
+  .vector-spread figure { padding:0 0 10px }
+  .vector-working { border:0; padding:12px 0 0; border-top:1px solid var(--rule) }
+  .vector-working p { min-height:0 }
+  .vector-working h2 { font-size:22px }
+  .vector-formula { margin:10px 0 4px; padding:10px 0 }
+  .vector-presets { gap:6px }
+  .vector-presets button { padding:4px 8px }
+  .vector-toolbar button { padding:0 8px; font-size:16px }
+  .vector-control { font-size:16px }
+  .vector-invite { font-size:16px }
+  .vector-formula small { font-size:14px }
+  .vector-page h1 { font-size:clamp(23px,6.4vw,34px); margin:6px 0 }
+}
+@media(max-width:370px) {
+  .vector-toolbar button { padding:0 5px; font-size:15px }
+  .vector-formula b { font-size:20px }
+  .vector-formula small { font-size:13px }
+}
+
+.vector-pinned { display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; padding:10px 0; font-size:16px; border-top:1px dashed #6f5442 }
+.vector-pinned button { text-decoration:underline; text-underline-offset:3px; margin-left:auto; min-height:44px }
+.vector-page .vector-ranks li { font-feature-settings:"tnum","lnum" }
+@media(max-width:500px) {
+  .vector-toolbar button { font-size:15px; padding:0 6px }
+  .vector-ranks { gap:12px }
+  .vector-ranks li { font-size:15px; padding:4px 1px }
+  .vector-invite { margin-bottom:16px }
+}
+@media(max-width:380px) {
+  .vector-toolbar button { font-size:14px; padding:0 4px }
+  .vector-toolbar { flex-wrap:wrap }
+  .vector-ranks li { font-size:14px }
+}

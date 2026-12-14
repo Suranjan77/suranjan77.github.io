@@ -11,40 +11,59 @@ import { useMemo } from "react";
 import { findLesson } from "@/content/curriculum";
 import PlateStage, { type PlateHost, type PlateMount } from "@/viz/plate/PlateStage";
 import { createHold } from "@/viz/plate/controls/index.js";
-import { B, Wash, borderInk, engraveText, FONTS } from "@/viz/plate/engine/index.js";
+import {
+  B,
+  FONTS,
+  SKETCH,
+  Wash,
+  borderInk,
+  constructCross,
+  constructGrid,
+  constructLine,
+  coralArrow,
+  coralCallout,
+  coralLine,
+  engraveText,
+  offsetBlock,
+  sketchHandle,
+  titleHighlight,
+} from "@/viz/plate/engine/index.js";
 import { START, checkMet, type Seen } from "./checks";
 import {
   DEFAULT_SEED,
   PILE_N,
+  WINDOW,
   distributions,
   drawGrains,
   pileCounts,
   type DistributionId,
 } from "./model";
-import { drawURule, labelURule } from "./draw-u-rule";
+import { RULE, drawURule, labelURule, yForU } from "./draw-u-rule";
 import { drawGate, drawHopper, labelGateReadout } from "./draw-hopper-gate";
-import { drawGrainPaths, drawRampBoard, labelRampBoard } from "./draw-ramp-board";
+import { BOARD, drawGrainPaths, drawRampBoard, labelRampBoard, uToBoard, xToBoard } from "./draw-ramp-board";
 import {
+  FLOOR,
   buildDensityWash,
+  densityCurvePoints,
   drawDensityCurve,
   drawFloor,
   drawPile,
   labelFloor,
   scalePeak,
+  xToFloor,
 } from "./draw-floor-bins";
 import { drawInset, labelInset } from "./draw-inset";
 
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as const,
-  head: [960, 100] as const,
-  rule: { x: 215, yTop: 150, yBot: 760 } as const,
-  hopper: [300, 120, 560, 260] as const,
-  gate: { x: 430, y: 258, r: 90, throatY: 255 } as const,
+  border: [70, 44, 1850, 1016] as const,
+  head: [120, 90] as const,
+  rule: { x: 215, yTop: 160, yBot: 760 } as const,
+  hopper: [300, 140, 560, 265] as const,
+  gate: { x: 430, y: 262, r: 85, throatY: 258 } as const,
   board: [560, 330, 1500, 700] as const,
-  floor: { x0: 560, x1: 1500, y: 950, binW: 23.5, maxPileH: 220 } as const,
-  inset: [1560, 150, 1834, 420] as const,
-  captionBox: [560, 1000, 940, 34] as const,
-  legend: [1560, 500, 270, 220] as const,
+  floor: { x0: 560, x1: 1500, y: 942, binW: 23.5, maxPileH: 220 } as const,
+  inset: [1550, 150, 1815, 420] as const,
+  legend: [1545, 480, 270, 240] as const,
 } as const;
 
 /** Rate in hold-units per second: 0 → 1 (2,000 grains) takes 2.5 s; 1,000 grains in 1.25 s. */
@@ -260,7 +279,6 @@ export default function DistributionsScene() {
       cutDensity();
       cutInset();
 
-      host.captionBox(LAYOUT.captionBox, "left");
       host.legend(LAYOUT.legend);
       host.ready();
 
@@ -285,11 +303,81 @@ export default function DistributionsScene() {
         },
         draw(ctx: CanvasRenderingContext2D) {
           if (!border) return false;
+          const dist = distributions[board];
+          const fPeak = peakByBoard[board];
+
+          // ---- Layer 1: Off-register chalky colour blocks (strictly UNDER graphite)
+          titleHighlight(ctx, LAYOUT.head[0], LAYOUT.head[1], "DISTRIBUTIONS", { size: 26, track: 0.12 });
+
+          const rampPts: [number, number][] = [];
+          for (let i = 0; i <= 48; i++) {
+            const x = WINDOW[0] + ((WINDOW[1] - WINDOW[0]) * i) / 48;
+            rampPts.push([xToBoard(x), uToBoard(dist.cdf(x))]);
+          }
+          offsetBlock(
+            ctx,
+            [...rampPts, [BOARD.x1, BOARD.y1], [BOARD.x0, BOARD.y1]],
+            SKETCH.ochre,
+            { dx: 6, dy: 5, alpha: 0.22, seed: 3 },
+          );
+
+          if (showDensity) {
+            const dPts = densityCurvePoints(dist, fPeak);
+            offsetBlock(
+              ctx,
+              [...dPts, [FLOOR.x1, FLOOR.y], [FLOOR.x0, FLOOR.y]],
+              SKETCH.mustard,
+              { dx: 6, dy: 5, alpha: 0.28, seed: 5 },
+            );
+          }
+
+          // ---- Layer 2: Light construction graphite (#a8998a, overshooting guides)
+          constructGrid(
+            ctx,
+            [BOARD.x0, BOARD.y0, BOARD.x1, BOARD.y1],
+            (BOARD.x1 - BOARD.x0) / 8,
+            (BOARD.y1 - BOARD.y0) / 4,
+            { alpha: 0.28, overshoot: 8 },
+          );
+          constructGrid(
+            ctx,
+            [FLOOR.x0, FLOOR.y - FLOOR.maxPileH, FLOOR.x1, FLOOR.y],
+            (FLOOR.x1 - FLOOR.x0) / 8,
+            FLOOR.maxPileH / 4,
+            { alpha: 0.24, overshoot: 8 },
+          );
+          for (const uTick of [0, 0.5, 1]) {
+            constructLine(ctx, [RULE.x, yForU(uTick)], [BOARD.x0, uToBoard(uTick)], {
+              overshoot: 8,
+              dashed: true,
+              alpha: 0.45,
+            });
+          }
+          for (const xTick of [-2, 0, 2]) {
+            constructLine(ctx, [xToBoard(xTick), BOARD.y1], [xToFloor(xTick), FLOOR.y], {
+              overshoot: 6,
+              dashed: true,
+              alpha: 0.42,
+            });
+          }
+          constructCross(ctx, xToBoard(0), uToBoard(0.5), { size: 9 });
+          constructCross(ctx, xToFloor(0), FLOOR.y, { size: 9 });
+
+          // ---- Layer 3: Plotted dark graphite, wash, and lettering
           border.draw(ctx, Infinity);
-          engraveText(ctx, "Sampling", LAYOUT.head[0], LAYOUT.head[1], {
+          engraveText(ctx, "DISTRIBUTIONS AND SAMPLING", LAYOUT.head[0], LAYOUT.head[1], {
             font: FONTS.roman,
-            size: 30,
-            track: 0.14,
+            size: 26,
+            weight: 600,
+            track: 0.12,
+            align: "left",
+          });
+          engraveText(ctx, "What does it mean to draw a number from a distribution?", LAYOUT.head[0], LAYOUT.head[1] + 26, {
+            font: FONTS.roman,
+            size: 18,
+            italic: true,
+            weight: 400,
+            align: "left",
           });
           ruleInk?.draw(ctx, Infinity);
           labelURule(ctx);
@@ -308,6 +396,43 @@ export default function DistributionsScene() {
             insetInk?.draw(ctx, Infinity);
             labelInset(ctx);
           }
+
+          // ---- Layer 4: Coral explaining marks & tactile handle
+          if (showDensity) {
+            coralLine(ctx, densityCurvePoints(dist, fPeak), { w: 2.5 });
+          }
+
+          const uRef = board === "exponential" ? 0.55 : 0.65;
+          const xRef = Math.max(WINDOW[0] + 0.1, Math.min(WINDOW[1] - 0.1, dist.quantile(uRef)));
+          const qx = xToBoard(xRef);
+          const qy = uToBoard(uRef);
+          coralLine(
+            ctx,
+            [
+              [RULE.x, yForU(uRef)],
+              [BOARD.x0, qy],
+              [qx, qy],
+            ],
+            { w: 1.9, dashed: true },
+          );
+          coralArrow(ctx, [qx, qy], [xToFloor(xRef), FLOOR.y - 6], { w: 2.0, head: 7 });
+          ctx.save();
+          ctx.fillStyle = SKETCH.coral;
+          ctx.beginPath();
+          ctx.arc(qx, qy, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          coralCallout(
+            ctx,
+            [qx, qy],
+            [585, 178],
+            ["Steep CDF slope -> dense landings", "Equal steps in u crowd into narrow x bins."],
+            { curve: -14 },
+          );
+
+          sketchHandle(ctx, LAYOUT.gate.x, LAYOUT.gate.y, { active: gate.dragging, r: 12 });
+
           return false;
         },
       };

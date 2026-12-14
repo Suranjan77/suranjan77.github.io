@@ -22,15 +22,15 @@ describe("genetic-algorithm lesson text", () => {
     }
   });
 
-  it("pins the two challenges and preserves both step titles", () => {
+  it("pins the four challenges and preserves the opening step titles", () => {
     expect(lesson.steps!.map((s) => s.title)).toEqual([
       "Selection pulls toward deep basins",
       "Too little vs too much mutation",
+      "Crossover recombines good coordinates",
+      "The exploration–exploitation balance",
     ]);
-    expect(lesson.steps!.map((s) => s.prompt)).toEqual([
-      "Crank twelve seasons and follow the ringed four.",
-      "Turn σ to 0.02 and run eight seasons; then turn σ to 0.85 and run eight.",
-    ]);
+    expect(lesson.steps![0].prompt).toBe("Crank twelve seasons and follow the ringed four.");
+    expect(lesson.steps![1].prompt).toBe("Turn σ to 0.02 and run eight seasons; then turn σ to 0.85 and run eight.");
   });
 
   it("preserves the opening question and mathematical assumption", () => {

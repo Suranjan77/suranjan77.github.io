@@ -1,9 +1,15 @@
 # Noise to Meaning
 
-An atlas of the maths behind AI. It covers probability, linear algebra and
-calculus, then the models built on them: classical machine learning, deep
-learning, diffusion models and large language models. Every lesson asks one
-question and answers it with something you can drag, slide and break.
+An interactive visual companion to the mathematics and algorithms behind AI.
+Open a visualization alongside a book, lecture, paper or code example. Explore
+a parameter, compare outcomes and inspect the relationship behind the formula.
+The atlas covers 46 visualizations across probability, linear algebra, calculus,
+classical ML, deep learning, diffusion, language models and optimisation.
+
+Each visualization is intended for independent use. Suggested paths and worked
+examples are optional. The site is evolving towards this design. See the
+[product vision](docs/VISION.md), [development plan](docs/PLAN.md), [46 topic designs](docs/PLAN.md#lesson-inventory)
+and [visualization design guide](docs/PLATE-SPEC.md).
 
 The site is a static export served by GitHub Pages. It has no analytics,
 accounts or cookies.

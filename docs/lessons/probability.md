@@ -1,460 +1,131 @@
-# Probability — the granary and the mill
+# Probability
 
-Five lessons in one world: a working mill and granary yard. Every subject in this topic
-is something that moves, pours, sifts or weighs — grain is the honest material for
-probability, because randomness is what grain actually does.
+Make the denominator, source of randomness and unit of observation visible. Use a common seed when comparing settings. Label expected counts separately from observed counts.
 
-- World canvas: 1920 × 1080 landscape (1080 × 1920 on narrow screens), contain-fitted by
-  the sheet. All coordinates below are world coordinates.
-- Lettering on the plate only through `engraveText` / `writeScript` / `fitLines`; the
-  running head is the scene's call; captions go through `host.captionBox`.
-- Reader-facing words follow the §11 table — the internal names below (plate, hachure,
-  state, pull) never appear on the canvas.
-- Each design keeps the lesson object's steps, claims and assumptions
-  (`src/content/curriculum/lessons/probability.ts`); only the picture and the controls
-  are new.
-- Controls are the kit's primitives (`src/viz/plate/controls/`): `createDial`,
-  `createHold`, `createChoice`, `createPathHandle`, `createPoint`. A control whose handle
-  is part of the picture passes `draw: false` and is drawn by the scene.
+[All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
----
+## `distributions-and-sampling`
 
-## bayes-rule — The sieve and the cart
+**Distributions and sampling**
 
-**Subject.** A town plan of a thousand households and a great shaking sieve. The sieve
-is the test: its mesh is fine enough to let the ill through nine times in ten, but it is
-not fine enough to stop every healthy householder — some of them tumble through too.
-Everything that passes lands in the iron cart. The cart is the positives.
+**Study question.** How does a uniform random draw become a sample from a chosen density? A histogram alone hides the journey of one draw.
 
-**Moment.** The cart is mostly healthy people: fifty well householders against nine
-ill ones, all counted by eye, none computed.
+**First view and interaction.** Place a movable horizontal thread at u = 0.75 on a cumulative curve. Follow it to the curve and down to x. Let the visitor stretch a band of u values and see the resulting interval under the density. Switch between uniform, triangular and two separated intervals with the same draws. Add seeded batches only on request.
 
-**Composition.** (world 1920 × 1080)
+**Mathematical contract.** Use the generalised inverse `inf{x : F(x) ≥ u}` for 0 < u < 1. For F(x) = x² on [0,1], u = 0.25 gives x = 0.5. Plot bin mass divided by width for density. Distinguish sample variation from the exact shaded probability. Connect the same operation to token sampling.
 
-- Town plan slab, left two thirds: a stone-cut plan from (140, 170) to (1220, 845),
-  a 40 × 25 grid of household lots, each 27 units. Ill lots are cross-hatched by `B.*`
-  (the cross-hatch reads as a shuttered door); healthy lots carry one shallow hatch
-  stroke each. Lane lines between blocks are cut as fine burin lines at (560, 170)–(560, 845)
-  and (980, 170)–(980, 845) so the grid reads as a town, not graph paper. The plan is
-  bordered by `borderInk`; its title is engraved above at (680, 140), small caps:
-  *A thousand households*.
-- Prevalence wheel, top right: `createDial` centre (1470, 265), radius 95, drawn as a
-  cast-iron wheel with spoke notches; the rim is engraved with the rate it stands for.
-  Dial maps 0.005…0.40 to the wheel's turn, `valueText` engraves the rate as a plain
-  fraction ("2 in 100 households are ill"). `draw: false` — the scene draws the wheel.
-- Sieve, right centre: a tilted riddle spanning (1400, 470)–(1790, 620), mesh drawn as
-  a woven lattice by `Wash` stipple; households that pass fall from its lower lip.
-  `createHold` at (1595, 545), r = 130, `draw: false`; the scene draws the sieve and
-  shakes it while the hold is down. Rate: a full shake ≈ 4 s.
-- Cart, bottom right: an iron cart on wheels, body (1440, 700)–(1770, 905). Passing
-  households drop in as little hatched figures; the ill settle at the bottom of the cart
-  first (drawn cross-hatched), the healthy stack above them.
-- Tally board, right of the cart foot: a planked board (1395, 930)–(1800, 1005) engraved
-  with the running count — *ill 9 · well 50 · in the cart 59*. This board replaces the
-  old prior/posterior bars; nothing here is a bar chart.
-- Second (small) plan inset for the last step: (150, 890)–(700, 1015), the same 59
-  households re-laid as a shallow row of 59 lots, used when the positives are tested again.
-- Running head: *Bayes' rule* in `FONTS.roman` small caps; the step's prompt sits in
-  `host.captionBox` at (140, 995)–(1330, 1045), under the town plan. The second-sieve
-  inset appears only in the last step, where the cart's story moves onto the small plan.
+**Visual test.** Slide a fixed quarter of the uniform axis from [0, ¼] to [¾, 1] on the triangular example. Align the two shaded footprints with their endpoints on the CDF. The same mass fills half the x axis at the left and only about 0.134 at the right. Use limiting endpoints for bands. At a gap, leave the missing density visibly empty even when a band spans it.
 
-**Control.**
+**First build.** Start with SVG curves derived from closed-form CDFs. For the gap example use equal mixtures on [0,1] and [2,3]. Use the same uniform stream for the selected point and bins. Add Canvas marks for large batches only if needed.
 
-- Gesture: hold the sieve to shake it — households run onto the mesh and the sifted
-  fraction falls into the cart while held; release to stop. Turn the prevalence wheel to
-  re-lay the town at a new rate. In the last step the hold re-shakes the small plan's
-  second sieve.
-- Keyboard: Tab reaches the wheel, then the sieve; arrow keys turn the wheel in its step,
-  hold Space/Enter on the sieve to shake. The ← → page keys still move steps.
-- Screen reader: the wheel is a slider ("how common the sickness is, 1 in 100 households
-  to 40 in 100"); the sieve is a button-like hold ("shake the sieve to run the test over
-  the town"); the tally board text is live so the count is announced as it grows.
-- Step changes reset the shake; the wheel keeps its value across steps (the story needs
-  it to).
+**Small screens and input.** Place “Slide this probability band” by the active control. Keep the mapped interval under the band with shared x ticks. Stack the two aligned x axes. A percentile input moves the thread. Announce u, x and interval mass.
 
-**Steps.** (each is a starting state + a challenge; the moment is never played for them)
+**Verification and fresh case.** Check mass sums to one and a CDF plateau skips its gap. With F(x) = x², ask where the upper half of draws go. They land above √0.5, despite that interval occupying less than half the width.
 
-1. *The population* — state: town at 1 in 100 ill; ten cross-hatched lots, wheel set at
-   the bottom of its travel. Challenge: "Count the ill: how rare is it?" What changes:
-   nothing until the wheel is turned. Check: the ten shuttered lots are findable by eye;
-   the wheel reads 1 in 100.
-2. *The test finds the ill* — state: as above, sieve still. Challenge: "Shake the sieve
-   and find the ill house the mesh let stay." What changes: holding the sieve sifts the
-   town; 9 of the 10 ill fall into the cart, one ill lot keeps its place on the plan
-   (the false negative, visible as the one unshaken shutter). Check: the cart holds 9
-   figures, all cross-hatched.
-3. *False alarms* — state: 9 ill in the cart, town not yet fully sifted. Challenge:
-   "Keep shaking. Compare the healthy figures in the cart with the ill ones." What
-   changes: the sift completes; ~50 healthy households tumble through, the cart's stack
-   now mostly plain-hatched; the tally board climbs to *ill 9 · well 50*. Check: the
-   healthy outnumber the ill in the cart more than five to one, by eye.
-4. *The posterior* — state: sift complete. Challenge: "Read the chance that a household
-   in the cart is ill." What changes: the ill are drawn to the cart's floor, the tally
-   board engraves *9 of 59 — about 1 in 7*. Counted, not computed. Check: the reader can
-   state 9 of 59 from the board alone.
-5. *A commoner illness* — state: cart full at prevalence 1%. Challenge: "Turn the wheel
-   up until the sickness is common, and watch what happens to the cart." What changes:
-   turning the wheel past ~1 in 5 re-lays the town (200 ill lots), the cart empties and
-   refills as the shake runs again; 180 of 220 in the cart are ill; the board reads
-   *about 4 in 5*. Check: the reader stops the step with the wheel at 1 in 5 or more.
-6. *Test again* — state: back at 1% prevalence, the 59 cart households re-laid on the
-   small inset plan. Challenge: "Shake the small sieve. How many who test positive twice
-   are ill?" What changes: the second shake sifts the 59 (errors independent of the
-   first): ~8 ill and ~3 well remain; the board reads *8 of 11 — the first answer became
-   the second question*. Check: 8 of 11 is legible on the board.
+## `bayes-rule`
 
-**Honesty.** Exact where it counts: every figure is a seeded expected count
-(`town(prevalence, n = 1000, seed)`, `sift(households, sensitivity = 0.9,
-specificity = 0.95, seed)`, so `posterior(0.01, 0.9, 0.95) ≈ 0.1538` = 9/59), rounded
-to whole households so the groups add up — the rounding moves the posterior by a few
-percent at most. Sensitivity and specificity are treated as known exactly; real tests
-carry uncertainty. The second test's errors are independent of the first given the state
-of health; real repeat tests are correlated, which would make a second positive worth
-less. The picture says "counted", and it is.
+**Bayes' rule** · Related maths · [Distributions and sampling](probability.md#distributions-and-sampling)
 
-**Anti-generic check.** The stock pictures for Bayes are a 2×2 confusion grid and a bar
-of priors. This is neither: the counts live as households on a town plan, the test is a
-physical sieve you shake, and the posterior is a stack of people in a cart with a carved
-tally board — you read a proportion by looking into a cart, not by dividing cells or
-reading a bar's height. No cell, no bar, no 2×2 anywhere on the plate.
+### Pilot bayes
 
----
+**Study question.** Why can a test that detects 90% of affected cases leave only a 15% chance of the condition after a positive? Someone reading a classifier evaluation may confuse sensitivity with precision. Assume familiarity with percentages and fractions. The same nine true positives belong to two different reference groups. Let the reader switch which group surrounds those nine.
 
-## distributions-and-sampling — The hopper and the ramp board
+#### Review of the first prototype · 13 December 2026
 
-**Subject.** A mill's grain chute. Evenly spaced grains are held in a vertical u-rule
-(the supply of uniform draws), released by a hopper gate, run across a carved ramp board
-(the cumulative distribution F) and dropped from the board's underside into bins on the
-mill floor, where they pile up. Swap the board and the same grain makes a different
-distribution.
+**Revise before moving on.** Keep the worked example, patterned marks, exact table, adjustable prevalence, pin, reset and shareable states. The model computes the right result. The composition gives the largest space to the population after it has stopped explaining the result.
 
-**Moment.** Where the board is steep, the heap is tall — the crowd of landings *is* the
-density, built one grain at a time.
+- At entry the fraction reads 9/58.5. The missing 49.5 appears after filtering or in the working. The earlier brief already required both contributions on entry. This is an implementation miss.
+- At 1366 × 768, “Keep positives” leaves 941.5 of 1,000 slots faint. A separate strip shows the mix. The percentage stays fixed, the invitation still asks for the filter and the reader must match the two views by pattern. The old plan prescribed fixed slots without testing whether they help explain the sum.
+- At 390 × 844 with the 1% mix pinned and prevalence at 10%, both strips fit, but the population starts below the viewport. The old mobile ordering separated the source counts from their effect. A repeat compounds the problem by fitting just 58.5 tested observations into 1,000 slots.
+- The old review prompt supplied the false positives and total. That could reward someone who could repeat the arithmetic without knowing which group to count.
 
-**Composition.** (world 1920 × 1080)
+#### Next prototype · change the frame around the same nine
 
-- U-rule, upper left: a vertical graduated staff from (215, 150) to (215, 760), engraved
-  0 at the bottom and 1 at the top, with notches at every 0.1. Grains rest in it as
-  evenly spaced dots on the staff line; this is the hopper's supply, `draw: false`
-  handles are the grains themselves (they are `Wash` stipple dots, not control art).
-- Hopper and gate, top centre: a funnel mouth over the rule's foot at (300, 120)–(560, 260),
-  with a slide gate drawn across its throat at (430, 255). The gate *is* the hold
-  control: `createHold` at (430, 258), r = 90, `draw: false`; the scene slides the gate
-  while held and grains pour from the throat.
-- Ramp board, centre: a thick carved board spanning (560, 330)–(1500, 700). Its upper
-  surface is the curve F(x) cut in relief: for the uniform-then-exponential-then-mixture
-  story the board itself is replaced between steps (see Control). Grains run along the
-  surface at their u-height (a grain entering at height u travels to x = F⁻¹(u) on the
-  board's shoulder) and drop from the board's underside lip at that x.
-- Floor and bins, bottom: bin walls cut as shallow chases in the floor flagging along
-  y = 950, from x = 560 to x = 1500, each bin 23.5 units wide (40 bins over the window
-  −4…4). Piles grow upward from y = 950 as stippled columns; at step 3 the true density
-  p(x) is laid over the piles as an engraved curve and the area under it is shaded with
-  `Wash`.
-- Fig. 3 inset, upper right: (1560, 150)–(1850, 420) — a small cut panel showing five
-  equally spaced drops from a flat u-line meeting a steep and a flat stretch of curve,
-  with unequal landing gaps on a little axis below. Engraved, appears at step 6 only.
-- Caption: `host.captionBox((560, 1010), 'left')`; running head *Sampling* in small caps.
-- The window −4…4 is labelled on the floor edge at (560, 985) and (1500, 985).
+**First build.** Draw two horizontal paper strips with a shared origin and one common count scale. Each has a labelled positive portion at the left and a pale negative remainder. Bring the positive portions together end to end immediately below, using fine construction lines from their cut edges. A bracket spans all positives. Use matching hatch and text at both ends of each connection. The nine affected positives are the hinge of the drawing. Keep them fixed when switching reference groups.
 
-**Control.**
+| Source for 1,000 synthetic observations | Positive portion | Negative remainder |
+| --- | --- | --- |
+| 10 affected | 10 × 90% = 9 | 1 |
+| 990 unaffected | 990 × 5% = 49.5 | 940.5 |
 
-- Gesture: hold the gate to pour (n climbs while held, to 2,000 seeds); the board swap
-  happens between steps, not by the reader's hand.
-- Keyboard: Tab reaches the gate; hold Space/Enter to pour. ← → move steps.
-- Screen reader: the gate announces "hold to pour grain; n draws: 0 to 2,000"; the bins'
-  counts are not announced per-bin (too many), the caption carries the claim.
-- The u-rule grains are decoration of state, not controls; the only live handle is the gate.
+**Scale matters.** At phone width nine units on a scale of 1,000 take only a few pixels. Keep the population overview compact. Magnify the cut pieces together on a labelled detail scale so 49.5 takes 5.5 times the length of 9. Draw the one missed case on this same detail scale when comparing against all ten affected. Use external labels for thin pieces. Never enlarge one class independently, impose a minimum data width or ask someone to count tiny cells. If a detail must rescale between examples, label its total and preserve the numeric comparison.
 
-**Steps.**
+**First view and interaction.** Start with “Among positives” selected. Show the two multiplications, joined pieces and `9 / (9 + 49.5) = 9 / 58.5 ≈ 15.38%` together. Read the picture in one sentence, “Even 5% of 990 contributes more positives than 90% of 10.” Place “Compare the same 9 cases” beside a labelled two-position control. Generate the wording from the current counts and their ordering. No introductory overlay.
 
-1. *The rule* — state: grains evenly spaced on the u-rule, none fallen. Challenge:
-   "Look at the grains: every height is as likely as any other." Check: spacing is
-   visibly even along 0…1; the floor is empty.
-2. *Falling* — state: as above. Challenge: "Hold the gate and watch where the grains
-   crowd as they fall." What changes: grains cross to the board, drop, stack; n climbs
-   toward 2,000; landings crowd under the board's steepest stretch. Check: the reader
-   holds the step long enough for ≥ 1,000 grains (n readout engraved under the gate).
-3. *The pile* — state: n = 2,000. Challenge: "Compare the pile with the density curve."
-   What changes: p(x) is engraved over the piles, piles shaded. Check: columns track the
-   curve — tall under the steep shoulder, short under the flat.
-4. *Exponential* — state: new board cut in (steep at the left, flattening right).
-   Challenge: "Find where the steep part of the new board sends the grains." What
-   changes: same pour, crowd shifts to the left, pile thins rightward. Check: the reader
-   names the steep end before piling.
-5. *Two humps* — state: mixture board (two climbs, flat stretch between). Challenge:
-   "Find the flat stretch of the board, and the gap it leaves." Check: a visible thin
-   gap in the pile under the flat stretch.
-6. *Steep is dense* — state: Fig. 3 inset appears. Challenge: "Read the panel: equal
-   drops, unequal landings." Check: the reader connects equal u-gaps to unequal x-gaps
-   and says the crowd of landings is the density.
+**First action.** Switch to “Among affected”. The bracket now spans the nine detected cases and one missed case, `9 / (9 + 1) = 90%`. Set the detail scale from the larger of the two totals before switching. Keep the nine in place and change the adjoining piece, label and question together. Switch back to see the 49.5 false positives rejoin. Make the distinction readable in still frames and with reduced motion. The toggle changes the question being asked. It never reruns the test.
 
-**Honesty.** Exact: every grain is a seeded inverse-CDF draw (same seed, same pile) and
-the curve is the distribution's own p(x), never fitted. The window is bounded (−4…4):
-tails are clipped from the picture but included in the CDF. The two-hump inverse CDF is
-found numerically by bisection — an approximation to the picture's smoothness, invisible
-at bin width. The pile wobbles about the truth by sampling error; that wobble is the
-lesson, not a defect.
+**Explore.** Put prevalence beside the source counts. Offer precise keyboard and touch access near zero. Keep sensitivity and false-positive rate fixed and visible. Moving to 10% makes the affected group ten times larger, while the unaffected group shrinks from 990 to 900. Trace `90 / (90 + 45) = 2/3` against the pinned original. Sensitivity stays at 90%. Pin the inputs and counts as well as the percentage. Compare like questions, identify any changed rates and allow unpin and reset. Label equal-width share bars as proportions if used.
 
-**Anti-generic check.** The stock picture for sampling is a row of dice with a bar
-histogram beside it, or a "probability distribution" bell with a dartboard. This is
-neither: the mechanism is a chute — uniform supply, a carved transfer curve, gravity —
-so the density emerges as physical height of grain rather than being drawn first and
-sampled second. Nothing here is a dartboard, and the histogram is a pile you watched
-build.
+**Small screens and input.** On a laptop put the joined detail beside its source cuts and attach the fraction directly to the bracket. On a phone stack compact source lines, bracket, fraction and controls. Keep this group together when pinning. Move full population texture, derivation, embed and advanced controls out of its way. Use native controls and a text equivalent of the selected comparison. Prototype against a two-way table that switches its highlighted row and column around the same cell. The drawing should make the exchanged piece easier to identify. If the table communicates that more clearly, revise the drawing before illustration. Keep the table with totals for precise inspection. Choose the renderer after testing both sketches.
 
----
+#### Mathematical and review checks
 
-## lln-and-clt — The weighbridge and the chalk wall
+**Mathematical contract.** Use expected counts throughout. A fractional count is an average over repetitions. For prevalence `p`, sensitivity `s` and false-positive rate `f` in [0, 1], the two positive contributions are `1000ps` and `1000(1−p)f`. Precision is `ps / (ps + (1−p)f)`. Sensitivity is the input `s`. When there are no affected cases the expected count ratio among affected is undefined even though the model has a sensitivity setting. When there are no positives, show an empty bracket and undefined precision. Avoid division by zero, stale percentages and rounded-away nonzero contributions.
 
-**Subject.** The mill's weighbridge. Each sack is filled from the bin with n scoops and
-its weight is chalked on the wall as a tally stroke. The crank sets n; the grain in the
-bin can be swapped — lumpy, two kinds mixed, level, or a single spike. Whatever the
-grain, the chalk wall becomes the same bell.
+**Limits.** At `s = f > 0` precision equals prevalence. At `f = 0` with true positives it is 100%. At `p = 0` and `f > 0` it is 0%. Test empty groups, all affected, all positive, and very small nonzero counts with both reference groups. At equal contributions use equal lengths and neutral wording.
 
-**Moment.** Whatever the grain, the chalk tally becomes the same bell — and at n = 30 it
-is five and a half times narrower than the parent, exactly √n.
+**Optional repeat.** Keep advanced settings separate. In the repeat view state the assumption of independent outcomes given true class and unchanged rates beside the result. Trace `1,000 → 58.5 first positives → 8.1 + 2.475 = 10.575 double positives`. Label `P(affected | +,+) ≈ 76.60%`. Use the first positives as the new source, with an explicit scale change. Disable an impossible repeat and provide a return to one test.
 
-**Composition.** (world 1920 × 1080)
+**Visual test.** Before accepting the switch, cover both percentages. A reviewer should still see a single missed case leave and 49.5 false positives take its place. If only the bracket caption changes, the switch has failed.
 
-- Parent band, top: the bin's grain shown as a hatched band under its density curve,
-  (200, 130)–(1150, 400); the parent's μ and σ are engraved at its right edge
-  (*mean 0.19, spread 0.18* at the exponential). The bin's mouth feeds a scoop wheel at
-  (1180, 300).
-- Weighbridge, centre left: a plank bridge on a stone fulcrum at (420, 620)–(1180, 780),
-  beam and counterweight drawn; a sack sits on the platform. Each sack's weight is
-  conveyed up a chalk chute to the wall.
-- Crank, right of the bridge: `createDial` centre (1330, 700), radius 85, drawn as a
-  crank handle on a gear; it sets scoops per sack, values 1, 2, 5, 30 as detent notches
-  (step snapped to the four values), engraved *1 · 2 · 5 · 30 scoops*. `draw: false`;
-  the scene draws the crank turning.
-- Chalk wall, right half: plaster wall (1430, 130)–(1870, 830). Sack weights are chalked
-  as tally strokes in 48 columns; at steps 3 and 5 the normal curve N(μ, σ²/n) is drawn
-  over the tally in red chalk and the tally shaded, `σ/√n` engraved beneath at step 5.
-  1,500 sacks per setting, seeded.
-- Grain swap, bottom left: four grain scoops laid on a shelf at (220, 880)–(760, 990) —
-  exponential (lumpy, poured to one side), two-kinds mixed, level, spike. This is
-  `createChoice` at (490, 935), r = 240, options laid at each scoop's position,
-  `draw: false`; the scene draws the scoops and swaps the bin's grain when one is
-  picked. Live from step 6 only; earlier steps grey it (drawn chalked-out).
-- Caption: `host.captionBox((1180, 1010), 'right')` under the wall; running head
-  *Averages*.
+**Visual acceptance.** Capture entry, reference switch, pinned change, empty group and repeat at 1366 × 768 and 390 × 844. Verify reflow at 320 CSS px and zoom. With the final percentage covered, trace the two sources, identify what joins the nine and reconstruct the denominator in either state. At default laptop and phone sizes the active control, exchanged piece and fraction must be readable together without scrolling. Verify the two contributions remain identifiable without colour or motion.
 
-**Control.**
+**Verification and fresh case.** In a facilitated review after exploration, ask “In another population 2% are affected. The test is unchanged. What would a positive mean there, and why?” Take a prediction before showing the result. If already explored, choose another unseen value. Reviewer key at 2% is `18 / (18 + 49) ≈ 26.87%`. Listen for an explanation of where the 49 came from and why 90% answers another question. Transfer to classifier precision by asking which predictions form its denominator. Keep this prompt outside the website.
 
-- Gesture: turn the crank to set scoops per sack; from step 6, pick a grain scoop.
-- Keyboard: Tab reaches the crank then the scoops; arrow keys turn the crank through its
-  four detents; ←/→ also pick scoops when the shelf has focus. Bracket keys `[` `]`
-  cycle grains as a shortcut while step 6 is open (kept from the lesson object).
-- Screen reader: the crank is a slider ("scoops per sack: 1, 2, 5 or 30"); the shelf is a
-  radiogroup of grain names; the wall announces "1,500 sacks chalked; spread about 0.03".
-- Steps 1–5 change n only through the crank; the grain is fixed at the exponential until
-  step 6.
+**Engineering evidence, 13 December 2026.** Standalone Canvas prototype in the working tree. The model and browser checks reproduce 9/58.5 at entry, 90/135 in the fresh case, 100% with perfect specificity when the positive group is nonempty, and an undefined result when it is empty. The independent repeat gives 8.1/10.575. The static route passes its JavaScript budget. The Bayes browser tests cover keyboard, emulated touch at 320 CSS px, a real iframe, reduced motion, reset, pin and reload, and all six legacy entry links. The verifier captured all six links at 1366 × 768, 1920 × 1080 and 390 × 844 in `_temp/verify/bayes-<size>/`. A separate reflow check at 683 CSS px and 2× pixel density exposed the table and formula without page-wide overflow. Visual inspection led to moving the gathered strip beside the fraction and leaving untested repeat slots blank.
 
-**Steps.**
+**Learning evidence pending.** No independent learner sessions have taken place. The table and strip were compared during developer review. Discoverability, transfer reasoning and assistive-technology use still need direct observation. The collection-wide browser run stopped after repeated timeouts on the home and atlas routes while waiting for static-export prefetch requests.
 
-1. *The parent* — state: exponential parent hatched above an empty wall. Challenge:
-   "Look how lopsided the parent is." Check: the cliff-left, tail-right shape is
-   unmistakable; μ ≈ 0.19, σ ≈ 0.18 legible.
-2. *n = 1* — state: crank at 1. Challenge: "Compare the pile with the parent." What
-   changes: 1,500 sacks of one scoop each chalk their weight; the tally wears the
-   parent's own shape. Check: the reader sees the cliff returned.
-3. *n = 2* — state: crank at 2. Challenge: "Find the corner that disappeared." What
-   changes: the cliff becomes a rounded rise, the peak moves inward. Check: the corner's
-   absence is visible against memory of step 2.
-4. *n = 5* — state: crank at 5. Challenge: "Check the tally against the bell." What
-   changes: N(μ, σ²/5) drawn in red chalk over the tally. Check: the tally follows the
-   curve, a slight right lean left.
-5. *n = 30* — state: crank at 30. Challenge: "Read how much narrower the tally is."
-   What changes: narrow bell; σ/√30 ≈ 0.033 engraved; a small ruler compares the parent's
-   spread with the tally's, about 5½× narrower. Check: the reader states the √n narrowing.
-6. *Any parent* — state: shelf of grains live. Challenge: "Find a grain that does not
-   make a bell." What changes: each grain at n = 30 still chalks a bell centred on its
-   own mean — two humps included; the spike's bell is only very narrow. Check: the reader
-   tries at least two grains and names the one thing that changed: the width, as σ/√n.
+## `lln-and-clt`
 
-**Honesty.** Exact: each grain is the mean of n seeded draws; the red curve is
-N(μ, σ²/n) computed from the distribution, not fitted. Parents live on [0, 1] as 32-bin
-histograms uniform within a bin, so every parent has finite mean and variance (the CLT
-needs it). The 1,500-sack tally wiggles by sampling noise; the step's claim says so
-rather than hiding it.
+**Expectation, the LLN and the CLT** · Related maths · [Distributions and sampling](probability.md#distributions-and-sampling)
 
-**Anti-generic check.** The stock picture for CLT is a stack of dice histograms marching
-toward a bell, usually six little dice icons in a row. This is a weighbridge: weights are
-physical sacks chalked on a plaster wall, the mechanism is scoops-per-sack turning a
-crank, and the bell appears as tally strokes — no dice, no row of mini-histograms, and
-the parent never sits next to its own sample as a pair of charts.
+**Study question.** Why does one running average stabilise while repeated averages form a bell? Overlaying both on one axis confuses sample size with repetition count.
 
----
+**First view and interaction.** Open on a skewed exponential sample. Select a row of observations to see its balance point. Extend every row by the same number of draws or add independent rows of the current size. Each row deposits just its mean on a separate axis. A switch standardises that axis. Keep the parent distribution visible.
 
-## entropy-cross-entropy-kl — The granary floor and the questions
+**Mathematical contract.** Use IID exponential draws with rate 1, mean and variance 1. Show E[X̄] = 1, SD(X̄) = 1/√n and Z = √n(X̄−1). Separate the law of large numbers from the finite-variance central limit theorem. Include a Cauchy example with no population mean. Connect to uncertainty in minibatch estimates.
 
-**Subject.** Sacks of five crops stand in a row on the granary floor: the truth p —
-which crop a sample actually is. Above them, on a mezzanine along the back wall, a
-second row of five sacks holds q: what you believe before you look. Identifying a
-sample by yes/no questions divides the floor with low stone walls; the wall layout is
-your questions. Partition the floor for the wrong harvest, and the extra wall-climbing
-you do is the KL divergence, counted in bits.
+**Visual test.** Highlight one row and ring its single deposited mean. Add rows and watch that ring stay put. Extend every row from 16 to 64 with its original prefix intact and show the theoretical one-SD span halve on the same raw axis. Keep a short trail of the selected row’s means beside it. A single trail can move away from 1 even as the ensemble narrows.
 
-**Moment.** The gap between the two chalk slats — unavoidable surprise and the price of
-being wrong, side by side, and the gap shutters to zero only when the two rows match.
+**First build.** Generate a repeatable matrix of observations indexed by replicate and draw. Begin with 64 rows of 16 draws. Cache row prefix sums. Freeze histogram bounds across matched comparisons and count overflow explicitly.
 
-**Composition.** (world 1920 × 1080)
+**Small screens and input.** Place “Add draws to each row” by the active control. Keep one row linked to one mean and label both sample size and row count. Pin the selected row and replace tiny observations with a numeric list. For Cauchy draws remove the theoretical mean, SD and standardisation controls. Use a separate ‘Add rows’ button.
 
-- Granary floor, lower two thirds: a swept-earth plan from (160, 460) to (1240, 940).
-  Five crop sacks stand along it at x = 300, 500, 700, 900, 1100 (wheat, barley, oats,
-  rye, beans), each sack's fill level its share of p; crop names engraved on the floor
-  in front of each sack. Sack fill is stipple height (`Wash`), the sack mouth an
-  ellipse in `B` outline.
-- Question walls: low stone walls rising between sacks per q's yes/no questions —
-  walls drawn as coursed rubble, their courses hatched; the wall that separates a group
-  q believes in heavily from one it doubts is cut heavier. Wall courses appear from
-  step 3 on.
-- Mezzanine row, top: a plank gallery (200, 120)–(1240, 330) carrying the five q sacks
-  at the same x positions, same scale. Each sack's −log₂ q engraved on a small slate
-  leaning against it (*1 bit*, *2 bits*, *10 bits*…).
-- Chalk slats, right wall: three plaster slats (1380, 160)–(1840, 560) engraved
-  *unavoidable* H(p), *paid* H(p, q), and between them the KL gap slat, shaded with
-  `Wash`, its height the gap in bits. Numbers live beside each slat.
-- Transfer wheel, right of the mezzanine: `createDial` centre (1500, 760), radius 80,
-  a brass wheel with a feed-chute drawn beneath it; value 0…1, at 1 the wheel pours p's
-  shares into q (the q sacks animate to p) and springs back to 0. `draw: false`.
-- Caption: `host.captionBox((1380, 1010), 'right')`; running head *Bits*.
+**Verification and fresh case.** At n = 16 the theoretical standard deviation is 0.25. Check seeded summaries against direct sums. Ask what doubling only the number of rows changes. The empirical histogram stabilises while the theoretical width stays fixed.
 
-**Control.**
+## `entropy-cross-entropy-kl`
 
-- Gesture: drag a sack's grain up or down to set its share — the other four sacks in
-  that row flow to keep the row summing to one (grain conservation is drawn: the moving
-  grain visibly transfers). Turn the transfer wheel to copy the truth row into the
-  belief row.
-- Keyboard: Tab walks the ten sacks (p row then q row), then the wheel; arrow keys raise
-  or lower the focused sack; the wheel is turned with arrows like any dial. ← → move steps.
-- Screen reader: each sack is a vertical slider named for its crop ("barley, truth: 20
-  per cent"); the wheel announces "pour the truth into the belief".
-- Sack handles use `createPoint` with x locked (vertical drag only), one per sack,
-  `draw: false` — the sacks are the handles' pictures.
+**Entropy, cross-entropy and KL** · Related maths · [Distributions and sampling](probability.md#distributions-and-sampling)
 
-**Steps.**
+**Study question.** How many extra bits does a wrong prediction cost? A pair of probability bars hides how frequently each surprise is paid.
 
-1. *Surprise is measured in bits* — state: q set by hand to a lopsided guess; slates
-   show −log₂ q under each sack. Challenge: "Drag the belief sacks and read what a
-   wrong guess costs." What changes: an outcome q gave ½ costs 1 bit, ¼ costs 2,
-   1/1024 costs 10 — confident wrong guesses are expensive. Check: the reader can quote
-   the slate under a sack they moved.
-2. *Entropy is the unavoidable part* — state: truth p adjustable. Challenge: "Drag the
-   truth toward level, then toward one crop." What changes: uniform over five crops
-   gives log₂ 5 ≈ 2.32 bits on the *unavoidable* slat; one certain crop gives zero.
-   Check: both extremes reached and read.
-3. *KL is the price of being wrong* — state: walls appear. Challenge: "Pour the truth
-   into the belief with the wheel, then nudge one belief sack away." What changes: the
-   gap slat shuts to zero at match and reopens on the nudge; walls re-courses to q's
-   grouping. Check: the reader swaps which row leads (nudge p while q follows nothing)
-   and sees the gap change — it is not a distance.
-4. *This is the training loss* — state: p dragged to one crop only (the "mat" sack of
-   the lesson object, here the wheat sack filled to the brim). Challenge: "With the
-   truth certain, read what you pay." What changes: cross-entropy is just −log₂ q(wheat)
-   — the slate under the sack; perplexity engraved as 2 to that power on the *paid*
-   slat. Check: the reader sees cross-entropy collapse to one slate's number.
+**First view and interaction.** Give each possible symbol a strip of width p and height −log₂ q. Edit the model distribution on a separate ruler with linked dividers that preserve total mass. Lay the true-model rectangles behind them. Select a symbol to read its expected cost. Reveal the difference of total areas after the comparison.
 
-**Honesty.** Measured in bits (log base 2); deep-learning libraries use natural logs,
-which only rescales by ln 2 — said on the slat's foot, not hidden. The model never
-assigns exactly zero: a probability floor of 0.001 keeps every surprise finite, so the
-slates never read "∞". The wall picture is a picture of partition cost, exact at the
-bit counts; the rubble is illustration, the numbers are the content.
+**Mathematical contract.** Compute H(p,q) = H(p) + D_KL(p‖q) in bits per symbol. Individual differences may be negative. Zero true mass contributes zero. Positive p with zero q produces infinite cross-entropy. Keep any rendering cap separate from the arithmetic. Link to next-token loss and the conversion to nats.
 
-**Anti-generic check.** The stock pictures for this lesson are two stacked bar charts
-labelled H(p) and H(p, q), or a Venn diagram of two distributions. This is neither: the
-distributions are sacks of visible grain you can drag, the KL gap is a physical
-difference between two slats plus extra wall-climbing on the floor, and the training
-loss is a single slate's engraving. No bars of probability, no circles.
+**Visual test.** Mark the areas gained and saved against the matched model with opposite hatch directions. For p = (½,½), move q from equal shares to (¾,¼). Slide the saved patch over the extra cost at the same scale. The uncovered area is about 0.208 bits per symbol. Keep widths fixed while editing q so moving the prediction cannot silently change who pays.
 
----
+**First build.** Start with three classes, p = (0.5,0.25,0.25) and q uniform. Use SVG rectangles with common bits-per-symbol height units. Moving a divider trades mass only between its neighbours. Keep the data distribution locked unless specifically editing p.
 
-## maximum-likelihood — The sieve rack
+**Small screens and input.** Place “Move this model divider” by the active control. Keep the affected pair of cost rectangles together on the original width scale. Stack labelled strips over a numeric probability editor. Provide a ‘Match p’ action and retain the original q for comparison.
 
-**Subject.** A timber rack across the yard holds one hanging sieve at a time: the
-carriage's place along the rail is μ, the mesh on the rack's board is σ. Below, the
-day's data lie as heaps of grain on the floor axis. Under the hanging sieve, a stem
-rises from every heap to the sieve's belly — its length is that heap's chance under the
-sieve — and the scale at the rack's foot weighs their product. Slide the carriage and
-change the mesh, and the scale tells you how likely this day's heaps are.
+**Verification and fresh case.** With p = (½,½), q = (¾,¼), expect 1 bit entropy and about 1.208 bits cross-entropy. Reverse the arguments and ask why the cost changes. The weighting distribution changes too.
 
-**Moment.** One mesh makes this heap far more likely than its neighbours — the scale
-tips, and no other setting on the rack comes close.
+## `maximum-likelihood`
 
-**Composition.** (world 1920 × 1080)
+**Maximum likelihood** · Related maths · [Bayes' rule](probability.md#bayes-rule), [Entropy, cross-entropy and KL](probability.md#entropy-cross-entropy-kl)
 
-- Floor axis and heaps, bottom: a ruled floor axis (200, 900)–(1700, 930) engraved
-  −4…6. Data heaps are stippled mounds on the axis at the seeded sample's values; the
-  optional stray sack (the outlier at 4.6) waits at (1770, 880) off the axis until
-  called in.
-- Rack, upper two thirds: a racking frame (240, 150)–(1660, 480). Its rail runs at
-  y = 300; a carriage rides it at x = μ, carrying the hanging sieve (a bowl of mesh
-  drawn as woven lattice, `Wash` stipple at the mesh's fineness). The rack's side board
-  (1380, 160)–(1660, 290) holds the spare meshes — five sieves of coarsening mesh —
-  and the active one is the one hung.
-- Stems: from each heap's crown a slender rod rises to the sieve's belly; rod length ∝
-  the density at that point. A heap in the sieve's tail gets a stub of a stem; the
-  product of stems is what the scale weighs.
-- Scale, right of the rack foot: a balance at (1720, 560)–(1880, 760); its beam tilts
-  with the log-likelihood (engraved as the sum of log stems, since a physical product
-  would overflow — the beam says *more likely* / *less likely* and the number in nats
-  is engraved on its face).
-- Furrow map, lower right inset: (1290, 700)–(1880, 990) — the loss surface ploughed
-  as a field, furrows as contour lines every 0.5 nats, axes μ (left–right) and σ
-  (bottom–top), the maximum-likelihood point marked with a carved star. A point handle
-  on the map drives both carriage and mesh.
-- Downhill pump: a bellows at (1230, 640), `createHold` — each full press rolls the
-  estimate one gradient step down the furrows.
-- Data choice, bottom left: a lever plate (240, 980)–(620, 1040), `createChoice`,
-  options *the day's heaps* / *the heaps and the stray sack*.
-- Caption: `host.captionBox((700, 1010), 'left')`; running head *Likelihood*.
+**Study question.** Which parameters best explain fixed data? Dragging only a fitted curve obscures why one poorly explained observation can matter so much.
 
-**Control.**
+**First view and interaction.** Start with three observations at −1, 0 and 1. Slide a Gaussian along the number line and stretch its width. Each observation has a vertical thread to its density and a linked log-density contribution. Select one to inspect the sum. Pin the fit before adding an outlier.
 
-- Gesture: slide the carriage along the rail (μ); turn the mesh wheel — `createDial`
-  centre (1560, 225), radius 60 selecting among the rack's five meshes (σ); drag the
-  star on the furrow map to set both at once; pump the bellows to step downhill; work
-  the lever to add or remove the outlier.
-- Keyboard: Tab order — carriage, mesh wheel, map point, bellows, lever; arrows slide
-  and turn; Space/Enter on the bellows presses one step; ← → move steps.
-- Screen reader: the carriage is a slider ("where the sieve hangs, −4 to 6"); the wheel
-  a slider ("mesh fineness, five meshes"); the map point a 2D handle ("centre and
-  spread at once"); the lever a radiogroup ("which data to weigh").
-- Carriage and map point are the same state seen twice; both `draw: false`, the scene
-  draws carriage, star and bellows.
+**Mathematical contract.** Use independent Gaussian observations with σ > 0. Sum `−log σ − log(2π)/2 − (x−μ)²/(2σ²)` in natural units. Compare with the sample mean and variance using divisor n. Density can exceed one. Identical observations give no finite positive-width maximiser. Connect to regression under Gaussian noise.
 
-**Steps.**
+**Visual test.** Pin μ = 0 and σ = 1. Widen to σ = 2 with the original three points, then repeat with a fourth at 5. Align each change in log density about zero and join the signed lengths. The distant point now gains enough to outweigh three losses. Keep its contribution visible even when its density thread is shorter than one pixel.
 
-1. *Each heap votes* — state: carriage mid-rail, correct mesh hung. Challenge: "Slide
-   the carriage and watch the stems." What changes: stems lengthen and shorten with the
-   sieve's belly; the scale's beam follows the product. Check: the reader sees one stub
-   stem in the tail drag the whole scale down — a single point can sink the day.
-2. *Spread is a trade-off* — state: as above. Challenge: "Change the mesh in and out."
-   What changes: too coarse a mesh and every stem is thin; too fine and the outer heaps'
-   stems vanish; the best mesh balances them — the data's own spread. Check: both
-   failures performed once each.
-3. *A landscape of parameters* — state: furrow map live. Challenge: "Drag the star, or
-   pump the bellows downhill." What changes: gradient steps roll the star to the carved
-   one; adding more heaps (the lever's second option also adds ten honest heaps) narrows
-   the furrow valley. Check: the star rests on the carve.
-4. *Outliers pull* — state: the stray sack available. Challenge: "Weigh the day's heaps
-   and the stray sack." What changes: the centre slides toward 4.6 and the mesh
-   coarsens to cover it; one bad heap moves a trusting estimate a long way. Check: the
-   reader names which way each parameter moved and why.
+**First build.** Cache count, mean and sum of squared deviations. Begin with the single-observation log terms, then add the analytic optimum overlay. Show the likelihood surface only as an optional check for readers studying optimisation.
 
-**Honesty.** Exact arithmetic, ideal world: the data come from one Gaussian (except the
-optional outlier), so the model is correctly specified and the star is the true
-maximum. σ̂ divides by n, not n − 1 — maximum likelihood is slightly biased towards
-small spreads, and the plate's number says so at the map's foot. The loss is in nats
-(natural logs), as in most training code. The scale weighs log-sums, not the raw
-product, which no balance could hold; the beam direction is exact.
+**Small screens and input.** Place “Widen the curve” by the active control. Keep the selected observation’s signed change beside the total change. Use two labelled sliders above the contribution list. Replace the optional parameter surface with a slice through the current μ or σ.
 
-**Anti-generic check.** The stock picture is a scatter of dots with a fitted bell curve
-drawn through them and a wireframe 3D loss surface beside it. This is a sieve rack: the
-parameters are a hanging position and a physical mesh, per-point likelihoods are stems
-you watch rise and fall, and the product is weighed on a balance. The loss surface is a
-ploughed field with furrows, not a wireframe; and the fit is never drawn as a smooth
-curve laid over dots — the stems are the fit.
-
-<!-- END -->
+**Verification and fresh case.** Expect μ = 0 and σ² = 2/3 initially. Check that moving either parameter away reduces the optimum value. Ask what happens after duplicating every observation. The optimum is unchanged and the log likelihood doubles.

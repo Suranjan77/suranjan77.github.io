@@ -10,6 +10,8 @@ export interface StepStart {
 export const START: readonly StepStart[] = [
   { tStart: 0.1, strikes: 0, dripRunning: false },
   { tStart: 0.1, strikes: 0, dripRunning: false },
+  { tStart: 1.6, strikes: 0, dripRunning: false },
+  { tStart: 0.8, strikes: 10, dripRunning: false },
 ];
 
 export const COLD_T_MAX = 0.15;
@@ -52,6 +54,12 @@ export function checkMet(i: CheckInputs): boolean {
       const hotCrossings = trace.proposals.filter((p) => p.crossedRidge && p.temp > 0.5).length;
       const coldCrossings = trace.proposals.filter((p) => p.crossedRidge && p.temp <= 0.3).length;
       return hotCrossings >= 2 && coldCrossings === 0 && trace.xs[SA_STEPS] >= DEEP_SETTLE_X;
+    }
+    case 2: {
+      return i.settled && i.seen.hammered && i.controls.tStart >= 1.2 && strikes >= 10;
+    }
+    case 3: {
+      return i.settled && strikes >= 10;
     }
     default:
       return false;

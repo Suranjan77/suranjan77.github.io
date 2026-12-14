@@ -2,19 +2,20 @@ import type { Vec2 } from "@/viz/kit/math/vec";
 
 /** Frozen 1920 × 1080 world layout for `regression` — The bench of tree rounds. */
 export const LAYOUT = {
-  border: [70, 44, 1850, 1014] as const,
-  head: [960, 86] as const,
+  border: [70, 44, 1850, 1016] as const,
+  head: [120, 84] as const,
   bench: [100, 140, 1180, 620] as const,
   benchTitle: [640, 115] as const,
   benchOrigin: [170, 570] as const,
   benchScale: 80, // equal-unit scale on both girth (x) and age (y)
   benchRange: { xMin: 0, xMax: 12, yMin: 0, yMax: 5 } as const,
   knobX: [0.6, 11.4] as const,
-  pan: [1260, 140, 1830, 380] as const,
+  pan: [1260, 140, 1820, 380] as const,
   btnLinearStep: [1280, 336, 1545, 372] as const,
-  btnLeastSquares: [1565, 336, 1810, 372] as const,
-  inset: [1260, 420, 1830, 620] as const,
-  shelf: [100, 680, 1830, 1000] as const,
+  btnLeastSquares: [1565, 336, 1805, 372] as const,
+  inset: [1260, 398, 1820, 560] as const,
+  legend: [1260, 574, 560, 94] as const,
+  shelf: [100, 680, 1820, 985] as const,
   shelfPlot: [150, 704, 1370, 976] as const,
   shelfOrigin: [760, 840] as const,
   shelfScale: 115, // equal-unit scale so the brass weight arrow is perpendicular to p = 1/2

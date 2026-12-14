@@ -7,6 +7,7 @@ import { findLesson, getLesson, getTrack, lessonPath, liveLessons, trackPath, ty
 import { dependents } from "@/content/curriculum/graph";
 import LessonCodex from "@/features/lesson/LessonCodex";
 import LessonHud from "@/features/lesson/LessonHud";
+import { LessonScene } from "@/viz/registry";
 import PlateLesson from "@/features/lesson/PlateLesson";
 import { plateLenses, plateMaths } from "@/features/lesson/PlateLenses";
 import LessonStage from "@/features/lesson/LessonStage";
@@ -66,7 +67,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
     educationalLevel: "Higher education",
     timeRequired: `PT${lesson.minutes}M`,
     isPartOf: {
-      "@type": "Course",
+      "@type": lesson.slug === "vectors-and-dot-product" || lesson.slug === "bayes-rule" ? "CollectionPage" : "Course",
       name: track.title,
       url: getAbsoluteUrl(trackPath(lesson.track)),
     },
@@ -97,7 +98,49 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
     // Lessons not yet engraved keep the old dark design for their page only (site.css, the night scope).
     <article data-track={lesson.track} data-night={plate ? undefined : ""} className={hud ? "" : "mx-auto max-w-page px-4 pt-10 sm:px-6"}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      {plate ? (
+      {lesson.slug === "vectors-and-dot-product" ? (
+        <section className="vector-page">
+          <nav className="vector-nav site-chrome" aria-label="Visualization">
+            <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <CopyButton label="Copy view" />
+          </nav>
+          <h1>Vectors and the dot product</h1>
+          <LessonScene slug={lesson.slug} />
+          <details className="vector-reference">
+            <summary>Equations &amp; assumptions</summary>
+            <div className="vector-columns">
+              <div>
+                <p>{lesson.summary}</p>
+                {lesson.assumptions?.map((text) => <p key={text}>{text}</p>)}
+              </div>
+              {plateMaths(lesson)}
+            </div>
+          </details>
+          <details className="vector-reference">
+            <summary>How AI uses these scores</summary>
+            <div className="vector-columns">
+              <p>{lesson.inAI}</p>
+              <div>{lesson.references?.map((item) => <a key={item.href} href={item.href}>{item.label} ↗</a>)}</div>
+            </div>
+          </details>
+        </section>
+      ) : lesson.slug === "bayes-rule" ? (
+        <section className="bayes-page">
+          <nav className="bayes-nav site-chrome" aria-label="Visualization">
+            <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <CopyButton label="Copy view" />
+          </nav>
+          <h1>{lesson.title}</h1>
+          <LessonScene slug={lesson.slug} />
+          <details className="bayes-reference">
+            <summary>Further reading</summary>
+            <ul>
+              {prerequisites.map(item => <li key={item.slug}><a href={lessonPath(item)}>{item.title}</a></li>)}
+              {lesson.references?.map(item => <li key={item.href}><a href={item.href}>{item.label}</a></li>)}
+            </ul>
+          </details>
+        </section>
+      ) : plate ? (
         <PlateLesson
           slug={lesson.slug}
           title={lesson.title}

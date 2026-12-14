@@ -18,7 +18,8 @@ describe("vectors-and-dot-product finish", () => {
     expect(p0.dot).toBeCloseTo(3.12, 2);
 
     const p2 = analysePair(polar(START[2].angleDeg, START[2].len), ROD);
-    expect(p2.dot).toBeLessThan(0);
+    expect(p2.dot).toBeGreaterThan(0);
+    expect(analysePair(polar(115, START[2].len), ROD).dot).toBeLessThan(0);
 
     const p3One = analysePair(polar(START[3].angleDeg, START[3].len), ROD);
     const p3Two = analysePair(polar(START[3].angleDeg, START[3].len * 2), ROD);

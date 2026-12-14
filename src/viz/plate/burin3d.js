@@ -30,7 +30,7 @@
 import * as THREE from 'three';
 export { THREE };
 
-const INK = new THREE.Color('#1c1510');
+const INK = new THREE.Color('#382e27');
 
 const COMMON = /* glsl */`
 uniform vec3 uLightV; uniform float uDpr; uniform vec4 uClip; uniform float uShadowOn; uniform sampler2D uShadowMap; uniform mat4 uShadowVP;
@@ -95,9 +95,8 @@ void main(){
   // the wash: transparent pigment under the ink, granulating into the paper, pooled darker toward the rim
   vec3 base=vec3(1.0);
   if(uWashA>0.0){
-    float gran=0.78+0.22*vnoise(vec3(gl_FragCoord.xy*0.45,1.0)) - 0.1*vnoise(vObj*2.0+9.0);
-    float rim=1.0+0.35*pow(1.0-abs(dot(N,normalize(-vViewPos))),3.0);
-    base=mix(vec3(1.0), uWash, clamp(uWashA*gran*rim,0.0,1.0));
+    float gran=0.84+0.16*vnoise(vec3(gl_FragCoord.xy*0.45,1.0));
+    base=mix(vec3(1.0), uWash, clamp(uWashA*gran,0.0,0.48));
   }
   gl_FragColor=vec4(mix(base,uInk,cov),1.0);
 }`;

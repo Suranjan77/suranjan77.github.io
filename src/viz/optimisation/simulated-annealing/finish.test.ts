@@ -9,7 +9,7 @@ describe("simulated-annealing finish", () => {
   });
 
   it("joins START, double-well depths, and both step checks end to end", () => {
-    expect(START).toHaveLength(2);
+    expect(START).toHaveLength(4);
     expect(energy(SA_DEEP_X)).toBeLessThan(energy(SA_START_X));
 
     const cold = runAnnealingDetailed(20, 0.1, SA_COOLING, SA_SEED);

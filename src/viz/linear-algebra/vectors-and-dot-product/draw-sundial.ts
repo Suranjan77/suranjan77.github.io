@@ -2,11 +2,11 @@ import { B, FONTS, engraveText } from "@/viz/plate/engine/index.js";
 import { DEG } from "./model";
 
 export const DIAL = {
-  cx: 620,
-  cy: 560,
-  r: 330,
-  scale: 142.5,
-  cosAt: [920, 260] as const,
+  cx: 530,
+  cy: 455,
+  r: 270,
+  scale: 118,
+  cosAt: [530, 951] as const,
 };
 
 export function tipOf(angleDeg: number, len: number): [number, number] {
@@ -79,20 +79,21 @@ export function drawDialLabels(
   len: number,
   cosVal: number,
 ): void {
-  engraveText(ctx, "b", 916, 554, { font: FONTS.roman, size: 22, italic: true, weight: 600, align: "left" });
+  const [bx, by] = tipOf(0, 2);
+  engraveText(ctx, "b", bx + 62, by - 6, { font: FONTS.roman, size: 28, italic: true, weight: 600, align: "left" });
 
   const [ax, ay] = tipOf(angleDeg, len);
   const dx = ax - DIAL.cx;
   const dy = ay - DIAL.cy;
   const dist = Math.hypot(dx, dy) || 1;
-  const lx = ax + (dx / dist) * 24;
-  const ly = ay + (dy / dist) * 24 + 6;
-  engraveText(ctx, "a", lx, ly, { font: FONTS.roman, size: 22, italic: true, weight: 600, align: "center" });
+  const lx = ax + (dx / dist) * 37;
+  const ly = ay + (dy / dist) * 37 + 6;
+  engraveText(ctx, "a", lx, ly, { font: FONTS.roman, size: 28, italic: true, weight: 600, align: "center" });
 
   const cosText = Number.isFinite(cosVal) ? `cos θ = ${cosVal.toFixed(2)}` : "cos θ = —";
   engraveText(ctx, cosText, DIAL.cosAt[0], DIAL.cosAt[1], {
     font: FONTS.roman,
-    size: 20,
+    size: 28,
     italic: true,
     weight: 500,
     align: "center",

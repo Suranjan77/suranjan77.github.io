@@ -5,8 +5,9 @@ import * as B from './burin.js';
 const { clamp, RNG, noise2, sstep } = B;
 
 export const PAL = {
-  paper: '#f1e8d2', plateTone: '#e8ddc2', ink: '#1c1510', inkSoft: '#3a2c20', foxing: '#9a6a34',
-  bevelDark: 'rgba(96,70,40,0.42)', bevelLight: 'rgba(255,251,240,0.95)',
+  paper: '#f3eadb', plateTone: '#efe5d2', ink: '#382e27', inkSoft: '#6a5b4e',
+  construct: '#a8998a', coral: '#dc6a4c', mustard: '#f1c04f', foxing: '#b89f7d',
+  bevelDark: 'rgba(110,92,72,0.18)', bevelLight: 'rgba(255,252,245,0.7)',
 };
 export const FONTS = { roman: 'Bodoni Moda', script: 'Pinyon Script' };
 
@@ -23,11 +24,9 @@ export function paperTexture(W = 1920, H = 1080, seed = 53) {
     const i = (y * W + x) * 4; d[i] = v; d[i + 1] = v - 1.5; d[i + 2] = v - 6; d[i + 3] = 255;
   }
   g.putImageData(im, 0, 0);
-  // fibres
-  g.globalAlpha = 0.06; g.strokeStyle = '#6b5030'; g.lineWidth = 0.6;
-  for (let k = 0; k < 900; k++) { const x = R() * W, y = R() * H, a = R() * 6.28, l = 3 + R() * 9; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.6) * l * 0.6, y + Math.sin(a + 0.6) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  // foxing: small rust spots, mostly toward the edges
-  for (let k = 0; k < 70; k++) { let x = R() * W, y = R() * H; if (R() < 0.7) { if (R() < 0.5) x = R() < 0.5 ? R() * 120 : W - R() * 120; else y = R() < 0.5 ? R() * 90 : H - R() * 90; } const r = 1 + R() * 5; g.globalAlpha = 0.05 + R() * 0.1; g.fillStyle = PAL.foxing; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  // subtle paper fibres only — clean warm sketchbook canvas (no antique rust foxing)
+  g.globalAlpha = 0.045; g.strokeStyle = '#7a654b'; g.lineWidth = 0.55;
+  for (let k = 0; k < 520; k++) { const x = R() * W, y = R() * H, a = R() * 6.28, l = 3 + R() * 8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.6) * l * 0.6, y + Math.sin(a + 0.6) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   g.globalAlpha = 1;
   paperCache = { W, H, c };
   return c;
@@ -50,46 +49,47 @@ export function drawSheet(ctx, { W = 1920, H = 1080, plate = [70, 44, 1850, 1036
     ctx.restore(); return;
   }
   ctx.drawImage(paperTexture(W, H), 0, 0, W, H);
-  // plate tone: the thin film of ink the printer leaves when wiping the plate
-  ctx.globalAlpha = 0.55 * tone; ctx.fillStyle = PAL.plateTone; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  // subtle warm sheet ground (clean sketchbook canvas, no heavy antique bevel)
+  ctx.globalAlpha = 0.22 * tone; ctx.fillStyle = PAL.plateTone; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  // the bevel: top and left walls turn from the light, bottom and right catch it
-  const b = 5;
-  ctx.fillStyle = PAL.bevelDark;
-  ctx.beginPath(); ctx.moveTo(x0 - b, y0 - b); ctx.lineTo(x1 + b, y0 - b); ctx.lineTo(x1, y0); ctx.lineTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x0 - b, y1 + b); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PAL.bevelLight;
-  ctx.beginPath(); ctx.moveTo(x1 + b, y0 - b); ctx.lineTo(x1 + b, y1 + b); ctx.lineTo(x0 - b, y1 + b); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(90,64,36,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(x0 - b, y0 - b, x1 - x0 + 2 * b, y1 - y0 + 2 * b);
   ctx.restore();
 }
 
-// ruled border: a heavy line and a hairline, cut as ink so it can be engraved in time
-export function borderInk(ink, [x0, y0, x1, y1], { gap = 9 } = {}) {
-  B.outline(ink, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], { w: 2.4, vary: 0.15, grain: 0.04, step: 4 });
-  B.outline(ink, [[x0 + gap, y0 + gap], [x1 - gap, y0 + gap], [x1 - gap, y1 - gap], [x0 + gap, y1 - gap]], { w: 0.8, vary: 0.1, grain: 0.04, step: 4 });
+// drafted sheet border: crisp outer rule + fine inner construction hairline
+export function borderInk(ink, [x0, y0, x1, y1], { gap = 8 } = {}) {
+  B.outline(ink, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], { w: 1.8, vary: 0.06, grain: 0.02, step: 6 });
+  B.outline(ink, [[x0 + gap, y0 + gap], [x1 - gap, y0 + gap], [x1 - gap, y1 - gap], [x0 + gap, y1 - gap]], { w: 0.65, vary: 0.05, grain: 0.02, step: 6 });
 }
 
 // ---------- engraved lettering ----------
 // Roman capitals are cut glyph by glyph (each glyph wipes in from the left, as the burin travels);
 // script is written in one continuous stroke from left to right with a soft wet edge.
+// Bodoni Moda VF lacks the U+2212 minus glyph; normalize it to ASCII hyphen-minus so negative numbers never vanish.
+const normEngrave = (s) => String(s).replace(/\u2212/g, '-');
+const fontStack = (font) => `"${font}", "EB Garamond", Georgia, serif`;
+const FALLBACK_GLYPH_RE = /^[-+=×\u2212\u2211\u2207\u2202\u2248\u2264\u2265\u2260\u221E\u2225\u2032\u0391-\u03C9\u2070-\u209F]$/;
+const glyphFont = (ch, font, size, weight, italic) =>
+  `${italic ? 'italic ' : ''}${weight} ${size}px ${FALLBACK_GLYPH_RE.test(ch) ? '"EB Garamond", Georgia, serif' : fontStack(font)}`;
 export function measure(ctx, str, { size = 40, font = FONTS.roman, weight = 500, italic = false, track = 0 } = {}) {
-  ctx.save(); ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px "${font}"`;
-  const chars = [...str], ws = chars.map(ch => ctx.measureText(ch).width), tw = ws.reduce((a, b) => a + b, 0) + track * size * Math.max(0, chars.length - 1);
+  ctx.save();
+  const chars = [...normEngrave(str)];
+  const ws = chars.map(ch => {
+    ctx.font = glyphFont(ch, font, size, weight, italic);
+    return ctx.measureText(ch).width;
+  });
+  const tw = ws.reduce((a, b) => a + b, 0) + track * size * Math.max(0, chars.length - 1);
   ctx.restore(); return { chars, ws, tw };
 }
 export function engraveText(ctx, str, x, y, o = {}) {
   const { size = 40, font = FONTS.roman, weight = 500, italic = false, track = 0, align = 'center', color = PAL.ink, p = 1, alpha = 1 } = o;
   if (p <= 0 || !str) return;
   const { chars, ws, tw } = measure(ctx, str, o);
-  ctx.save(); ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px "${font}"`; ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = alpha;
+  ctx.save(); ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = alpha;
   let cx = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
-  const N = chars.length, shown = p * (N + 2);
+  const N = chars.length;
   for (let i = 0; i < N; i++) {
-    const f = clamp(shown - i * 1.0 - 0.5, 0, 1.5) / 1.5;
-    if (f > 0) {
-      if (f < 1) { ctx.save(); ctx.beginPath(); ctx.rect(cx - 2, y - size * 1.2, (ws[i] + 4) * f, size * 1.6); ctx.clip(); ctx.fillText(chars[i], cx, y); ctx.restore(); }
-      else ctx.fillText(chars[i], cx, y);
-    }
+    ctx.font = glyphFont(chars[i], font, size, weight, italic);
+    ctx.fillText(chars[i], cx, y);
     cx += ws[i] + track * size;
   }
   ctx.restore();
@@ -97,17 +97,12 @@ export function engraveText(ctx, str, x, y, o = {}) {
 export function writeScript(ctx, str, x, y, o = {}) {
   const { size = 40, font = FONTS.script, color = PAL.ink, align = 'center', p = 1, alpha = 1, weight = 400 } = o;
   if (p <= 0 || !str) return;
-  ctx.save(); ctx.font = `${weight} ${size}px "${font}"`; ctx.textBaseline = 'alphabetic';
-  const tw = ctx.measureText(str).width, x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
-  const edge = x0 - size * 0.3 + (tw + size * 0.6) * clamp(p);
+  const text = normEngrave(str);
+  ctx.save(); ctx.font = `${weight} ${size}px ${fontStack(font)}`; ctx.textBaseline = 'alphabetic';
+  const tw = ctx.measureText(text).width, x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
   ctx.globalAlpha = alpha;
-  if (p < 1) {
-    const g = ctx.createLinearGradient(edge - size * 0.9, 0, edge, 0); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.beginPath(); ctx.rect(x0 - size, y - size * 1.5, edge - x0 + size, size * 2.2); ctx.clip(); ctx.fillStyle = g;
-    // solid part
-    ctx.save(); ctx.beginPath(); ctx.rect(x0 - size, y - size * 1.5, Math.max(0, edge - size * 0.9 - x0 + size), size * 2.2); ctx.clip(); ctx.fillStyle = color; ctx.fillText(str, x0, y); ctx.restore();
-    ctx.fillText(str, x0, y);
-  } else { ctx.fillStyle = color; ctx.fillText(str, x0, y); }
+  ctx.fillStyle = color;
+  ctx.fillText(text, x0, y);
   ctx.restore();
 }
 // fit a string into a width: shrink to minSize, then wrap into two lines

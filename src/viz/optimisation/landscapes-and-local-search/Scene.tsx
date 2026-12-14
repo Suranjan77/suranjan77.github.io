@@ -24,8 +24,8 @@ import { LEVER_BOX, drawModeLever, drawModeLeverText } from "./draw-lever";
 export { toSurveyX, toSurveyY };
 
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as const,
-  head: [960, 88] as const,
+  border: [70, 44, 1850, 1016] as const,
+  head: [120, 84] as const,
   survey: SURVEY_BOX,
   ledger: LEDGER_BOX,
   expeditionsRail: [1450, 690, 1770, 690] as const,
@@ -41,7 +41,6 @@ export default function LocalSearchScene() {
 
   const mount: PlateMount = useMemo(
     () => (host) => {
-      host.captionBox(LAYOUT.captionBox, "left");
       host.legend(LAYOUT.legend);
 
       let auto = false;
@@ -212,10 +211,19 @@ export default function LocalSearchScene() {
           if (settled !== lastSettled) feed();
 
           frameInk?.draw(ctx, Infinity);
-          engraveText(ctx, "Local Search", LAYOUT.head[0], LAYOUT.head[1], {
+          engraveText(ctx, "LANDSCAPES AND LOCAL SEARCH", LAYOUT.head[0], LAYOUT.head[1], {
             font: FONTS.roman,
-            size: 30,
-            track: 0.14,
+            size: 26,
+            weight: 600,
+            track: 0.12,
+            align: "left",
+          });
+          engraveText(ctx, "How do you search when you cannot see the slope?", LAYOUT.head[0], LAYOUT.head[1] + 24, {
+            font: FONTS.roman,
+            size: 17,
+            italic: true,
+            weight: 400,
+            align: "left",
           });
 
           surveyInk?.draw(ctx, Infinity);

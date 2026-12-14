@@ -13,6 +13,8 @@ export interface StepStart {
 export const START: readonly StepStart[] = [
   { merges: 0, sample: "observatory" }, // 1. Start from characters
   { merges: 0, sample: "observatory" }, // 2. Fuse frequent pairs
+  { merges: 6, sample: "neural" },      // 3. Subwords generalise to new words
+  { merges: 6, sample: "numbers" },     // 4. Digits and spelling fracture
 ];
 
 export interface CheckInputs {
@@ -32,6 +34,12 @@ export function checkMet(i: CheckInputs): boolean {
     case 1:
       // The reader has pulled the merge crank upward through frequent pairs.
       return i.settled && i.controls.merges >= 4;
+    case 2:
+      // Inspect how subwords compose on a different prose line.
+      return i.settled && i.controls.sample === "neural" && i.controls.merges >= 4;
+    case 3:
+      // Inspect how multi-digit arithmetic splits unevenly.
+      return i.settled && i.controls.sample === "numbers" && i.controls.merges >= 4;
     default:
       return false;
   }

@@ -32,11 +32,12 @@ import { drawPegLabels, drawPegs, SAMPLE_PEGS } from "./draw-pegs";
 
 /** Frozen 1920 × 1080 world coordinates for every figure on the composing bench. */
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
-  head: [960, 96] as readonly [number, number],
+  border: [70, 44, 1850, 1016] as readonly [number, number, number, number],
+  head: [120, 84] as readonly [number, number],
   countBar: { x0: 140, x1: 1780, y: 214, height: 22 } satisfies CountBarRect,
   galley: { x0: 140, x1: 1780, y: 300, height: 64 } satisfies GalleyRect,
-  ledger: [140, 560, 900, 950] as LedgerRect,
+  ledger: [140, 520, 900, 855] as LedgerRect,
+  legend: [140, 872, 760, 108] as readonly [number, number, number, number],
   crank: {
     pivot: [1280, 695],
     radius: 136,
@@ -324,7 +325,7 @@ export default function TokenisationBpeScene() {
         return false;
       });
 
-      host.captionBox(LAYOUT.captionBox, "left");
+      host.legend(LAYOUT.legend);
       host.ready();
 
       return {
@@ -342,11 +343,19 @@ export default function TokenisationBpeScene() {
           dynamicInk.draw(ctx, Infinity);
 
           // Engraved lettering on canvas.
-          engraveText(ctx, "Tokenisation with BPE", LAYOUT.head[0], LAYOUT.head[1], {
+          engraveText(ctx, "TOKENISATION WITH BPE", LAYOUT.head[0], LAYOUT.head[1], {
             font: FONTS.roman,
-            size: 30,
-            track: 0.14,
-            align: "center",
+            size: 26,
+            weight: 600,
+            track: 0.12,
+            align: "left",
+          });
+          engraveText(ctx, "What does a language model actually read?", LAYOUT.head[0], LAYOUT.head[1] + 24, {
+            font: FONTS.roman,
+            size: 17,
+            italic: true,
+            weight: 400,
+            align: "left",
           });
 
           const rawLen = SAMPLE_TEXTS[currentSample].length;

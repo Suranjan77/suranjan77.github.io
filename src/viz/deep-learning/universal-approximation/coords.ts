@@ -9,8 +9,8 @@ export const KINK_X_RANGE: readonly [number, number] = [-2.85, 2.85];
 export const Y_RANGE: readonly [number, number] = [-2.1, 2.1];
 
 export const LAYOUT = {
-  border: [70, 44, 1850, 1036] as readonly [number, number, number, number],
-  head: [960, 96] as readonly [number, number],
+  border: [70, 44, 1850, 1016] as readonly [number, number, number, number],
+  head: [120, 84] as readonly [number, number],
   ledger: [105, 145, 395, 880] as readonly [number, number, number, number],
   field: [430, 145, 1470, 685] as readonly [number, number, number, number],
   plotX: [465, 1435] as readonly [number, number],
@@ -25,6 +25,7 @@ export const LAYOUT = {
   crank: { at: [980, 814] as readonly [number, number], r: 44 },
   lever: { at: [1310, 814] as readonly [number, number], r: 46 },
   gaps: [1505, 145, 1815, 880] as readonly [number, number, number, number],
+  legend: [430, 895, 1040, 88] as readonly [number, number, number, number],
   captionBox: [430, 912, 1040, 76] as readonly [number, number, number, number],
 } as const;
 

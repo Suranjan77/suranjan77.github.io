@@ -1,5 +1,5 @@
-// A tiny static server for the sketches (ES modules do not load from file://).
-// Usage: node tools/serve.mjs [port]   then open http://localhost:8123/sketches/plates/
+// A tiny static server for static pages in this repo (ES modules do not load from file://).
+// Usage: node tools/serve.mjs [port]   then open http://localhost:8123/<page>
 // Serves the repository root, read-only, on localhost only.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -28,5 +28,5 @@ export function serve(port = 0) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const s = await serve(+(process.argv[2] || 8123));
-  console.log(`serving ${ROOT} at http://localhost:${s.address().port}/sketches/plates/`);
+  console.log(`serving ${ROOT} at http://localhost:${s.address().port}/`);
 }

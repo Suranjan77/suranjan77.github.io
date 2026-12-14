@@ -53,6 +53,8 @@ export function drawWheel(ink: B.Ink): void {
   const [left, right] = chuteWalls();
   B.stroke(ink, left, 1.5);
   B.stroke(ink, right, 1.5);
+  // Ground the chute mouth onto a horizontal catch-trough rim so it never terminates mid-air.
+  B.stroke(ink, [[left[1][0] - 10, CHUTE_MOUTH_Y], [right[1][0] + 10, CHUTE_MOUTH_Y]], 1.6);
   B.outline(ink, circle(cx, cy, RIM_OUTER), { w: 1.8, run: 0 });
   B.outline(ink, circle(cx, cy, RIM_INNER), { w: 1.4, run: 0 });
   for (let i = 0; i < SPOKES; i++) {

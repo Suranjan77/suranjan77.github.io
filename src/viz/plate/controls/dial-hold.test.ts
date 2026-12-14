@@ -6,6 +6,14 @@ import { fakeSheet, key } from "./test-utils";
 afterEach(() => { document.body.replaceChildren(); });
 
 describe("createDial", () => {
+  it("keeps the hit target on the drawn mathematical angle", () => {
+    const dial = createDial(fakeSheet(), { ...opts, from: 0, max: 360, counterclockwise: true, init: 90 });
+    expect(dial.hit(500, 300)).toBeCloseTo(0);
+    dial.press(500, 300);
+    dial.move(300, 500);
+    expect(dial.target).toBeCloseTo(180);
+  });
+
   // A half dial over the top: from the left (angle π) through the top (3π/2) to the right (2π).
   const opts = { centre: [500, 500] as [number, number], radius: 200, min: 0, max: 10, from: Math.PI, to: 2 * Math.PI, label: "Prevalence" };
 
