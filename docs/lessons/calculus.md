@@ -113,6 +113,8 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **First build.** Implement a single evaluation returning the true value, first-order prediction, second-order prediction and residual for one x and h. Render a vertical connector for each error. Begin with x = 1 and h = 0.5 and retain the same scales during comparison.
 
+**Design decision from Vectors.** Pin the expansion centre and both predictions at one endpoint before changing the step. Tie each gap to its own endpoint. When two estimates coincide, use one tick with two names. Recentring changes every derivative, so discard the old prediction overlay or label its old centre explicitly. Test a step that reverses the predicted sign of improvement.
+
 **Small screens and input.** Place “Move the endpoint” by the active control. Anchor all three ticks and the signed gap to the same proposed step. Give the endpoint a signed numeric control and a ‘Re-centre here’ action. Stack the three readings, retaining the common x.
 
 **Verification and fresh case.** At x = 0 and h = 2 both approximations give −6 while the true value is 2. Ask whether zero second derivative guarantees linearity nearby. Halving h cuts the cubic residual eightfold.
