@@ -126,6 +126,8 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **First build.** Start with three classes, p = (0.5,0.25,0.25) and q uniform. Use SVG rectangles with common bits-per-symbol height units. Moving a divider trades mass only between its neighbours. Keep the data distribution locked unless specifically editing p.
 
+**Design decision from SVD.** Keep a signed difference layer separate from the total cost. The same overall KL can hide very different losses on rare symbols. Select a thin strip by name and magnify its width with a labelled ratio outside the area sum. At q = 0 with positive p, replace the finite top edge with an open continuation and label infinity.
+
 **Small screens and input.** Place “Move this model divider” by the active control. Keep the affected pair of cost rectangles together on the original width scale. Stack labelled strips over a numeric probability editor. Provide a ‘Match p’ action and retain the original q for comparison.
 
 **Verification and fresh case.** With p = (½,½), q = (¾,¼), expect 1 bit entropy and about 1.208 bits cross-entropy. Reverse the arguments and ask why the cost changes. The weighting distribution changes too.
