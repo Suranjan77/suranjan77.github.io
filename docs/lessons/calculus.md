@@ -18,6 +18,8 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **First build.** Draw two SVG measurement triangles on demand, with h = ±0.5 initially. Keep a short table at powers of ten. Calculate by direct subtraction and compare against an analytic simplification to expose numerical cancellation.
 
+**Design decision from Gradients.** Use a magnifier with the run set to one only in the comparison inset. Keep the actual signed h in the main drawing. If floating-point addition makes x+h equal x, stop the measured secant and show why the reading failed. Leave the analytic limit available separately. A displayed zero difference cannot establish a zero derivative.
+
 **Small screens and input.** Place “Bring the jaws closer” by the active control. Keep both signed slopes on one unit run. Place the triangle below the curve with signed h presets and a left/right switch. Give x its own stepper and announce both differences.
 
 **Verification and fresh case.** For x² at x = 2 the secant slope is 4+h. At zero for |x| the two sides give −1 and 1. Ask whether a symmetric difference returning zero at the corner proves differentiability. It conceals the disagreement.
