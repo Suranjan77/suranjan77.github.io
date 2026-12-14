@@ -90,6 +90,8 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 
 **First build.** Start at 25° with diag(2,−1). Use a signed readout along v and a contrasting orthogonal segment. Check the residual relative to the matrix scale, report approximate alignment separately and let users snap to a known exact example.
 
+**Design decision from Gradients.** Draw a signed perpendicular ruler through the projected tip. Turn through an eigenline in small increments. Show which side the image misses on, including misses smaller than a pixel. Exact snap and a manually chosen near-alignment must have different wording. Keep reversal and collapse distinct even though both have zero perpendicular miss.
+
 **Small screens and input.** Place “Turn the diameter” by the active control. Keep the origin, signed image and perpendicular miss in the same crop. Use an angle input over 180° with a signed scale. If Av vanishes, display ‘Mapped to zero’ and prevent normalisation.
 
 **Verification and fresh case.** With diag(2,−1), the vertical eigenvalue is −1. A quarter-turn has no real eigenline. Ask how many lines survive 3I. Every direction does, so a fixed two-marker answer would be misleading.
