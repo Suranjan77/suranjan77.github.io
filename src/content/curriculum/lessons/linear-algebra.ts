@@ -297,7 +297,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
       "An SVD writes a matrix as a sum of rank-one layers. Keeping the largest singular values minimises squared reconstruction error for a given rank limit.",
     interaction:
       "Drag the slider through six steps. The first three play Vᵀ, Σ and U on a marked circle: it turns until the heavy diameter v₁ lies on the x axis, stretches along the axes by σ₁ and σ₂, and turns into place as A's ellipse. From the fourth step the picture is rebuilt as A_k, the rank-k approximation; press ↶ or ↷ (or [ and ]) to choose k.",
-    technique: "webgl",
+    technique: "svg",
     prerequisites: ["eigenvectors", "norms-and-projections"],
     status: "live",
     phase: 2,
