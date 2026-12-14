@@ -47,4 +47,28 @@ describe("urlStore", () => {
     expect(spy).toHaveBeenCalledTimes(3);
     expect(window.location.search).toBe("?x=2&y=0.5");
   });
+
+  it("commits a button edit made after pointerup before the next navigation", () => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, "", "/atlas/calculus/gradients");
+    replaceUrl((url) => url.searchParams.set("angle", "180"));
+    window.dispatchEvent(new Event("pointerup"));
+    const button = document.createElement("button");
+    document.body.append(button);
+    button.onclick = () => replaceUrl((url) => url.searchParams.set("overlay", "1"));
+    button.click();
+    button.remove();
+    expect(window.location.search).toBe("?angle=180&overlay=1");
+  });
+
+  it("never rewrites the homepage with a previous lesson's trailing edit", () => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, "", "/atlas/calculus/gradients");
+    replaceUrl((url) => url.searchParams.set("x", "1"));
+    flushUrl();
+    replaceUrl((url) => url.searchParams.set("x", "2"));
+    window.history.pushState(null, "", "/");
+    vi.advanceTimersByTime(100);
+    expect(window.location.pathname + window.location.search).toBe("/");
+  });
 });
