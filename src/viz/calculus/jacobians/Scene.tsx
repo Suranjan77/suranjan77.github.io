@@ -115,7 +115,7 @@ export default function JacobiansScene() {
             </span>
           </div>
 
-          <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-hairline/60 bg-paper/55 px-2.5 py-1 backdrop-blur-md">
+          <div className="pointer-events-auto absolute bottom-3 left-1/2 flex w-max max-w-full -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-hairline/60 bg-paper/55 px-2.5 py-1 backdrop-blur-md">
             {mapIds.map((id) => (
               <button
                 key={id}
