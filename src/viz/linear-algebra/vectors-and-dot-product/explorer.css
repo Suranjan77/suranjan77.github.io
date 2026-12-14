@@ -101,3 +101,7 @@ html:has(.vector-page) .site-header, html:has(.vector-page) .site-footer { displ
   .vector-toolbar { flex-wrap:wrap }
   .vector-ranks li { font-size:14px }
 }
+
+.vector-baseline { border-left: 2px dashed #6f5442; padding-left: 12px; font-variant-numeric: tabular-nums }
+.vector-baseline span { margin-right: 12px }
+.vector-baseline small { display:block; font-size:15px }

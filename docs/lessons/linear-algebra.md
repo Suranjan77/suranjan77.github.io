@@ -32,6 +32,8 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 - **Evidence.** Scoped model and curriculum tests, TypeScript, lint, static export and budget. Browser checks in `e2e/vectors.spec.ts` cover six entry links, pointer dragging, keyboard control, reset, saved comparisons, equations, touch and a narrow reduced-motion embed. Reproduce full-page screenshots with `tools/verify-plate.mjs` at 1366×768 and 390×844. The responsive page scrolls vertically and exposes formulas on demand. Earlier fixed footer and frame checks apply to the old host only.
 - **Open.** Independent learner evidence is pending. During review use a fresh query, ask which word leads under each score and record the reason without prompting.
 
+**Comparison refinement.** Keep the pinned product directly under the current factors. Changing only b now leaves two identical shadow readings beside different multipliers. A pinned drawing alone cannot identify which factor changed when arrows overlap.
+
 **Owner review.** The direction was received positively. The expanded explanations now pair prose with live working in two columns and stack on phones. Keep this as a reference for readable explanations. Preserve the comparison, copy and reset behaviours when revisiting the pilot.
 
 ## `norms-and-projections`

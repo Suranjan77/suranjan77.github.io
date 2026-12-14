@@ -35,6 +35,11 @@ function Working({state,change,pinned}: {state:Experiment;change:Change;pinned:E
       <span>×</span><span><small>Length of b</small><b>{fmt(state.base)}</b></span>
       <span>≈</span><span><small>Dot product</small><b>{fmt(dot)}</b></span>
     </div>
+    {pinned && <div className="vector-baseline">
+      <span>Copy</span> {fmt(projection(pinned).shadow)} × {fmt(pinned.base)} ≈ {fmt(projection(pinned).dot)}
+      {state.base !== pinned.base && pinned.length === state.length && pinned.angle === state.angle &&
+        <small>Only the length of b changed. The signed shadow stays fixed.</small>}
+    </div>}
     <div className="vector-controls">
       <Slider label={state.length ? "Angle θ" : "Direction setting"} value={state.angle} min={0} max={180} unit="°" onChange={angle=>change({angle})} />
       <Slider label="Length of a" value={state.length} min={0} max={2.5} onChange={length=>change({length})} />
@@ -92,7 +97,7 @@ export default function Explorer() {
     url.search = writeExperiment(next,url.search);
     if (reference) url.searchParams.set("compare",writeExperiment(reference,""));
     else url.searchParams.delete("compare");
-    window.history.replaceState(null,"",url);
+    window.history.replaceState(window.history.state,"",url);
   }
   function switchView() {
     const next = other.current;

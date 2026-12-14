@@ -17,7 +17,12 @@ test("keyboard exploration, comparison, reload, undo and reset", async ({ page }
   const score = page.locator(".vector-formula b").last();
   await expect(score).toHaveText("3.12");
   await page.getByRole("button",{name:"Pin copy"}).click();
+  const base = page.getByRole("slider", {name:"Length of b"});
+  await base.press("Home");
+  await expect(page.locator(".vector-baseline")).toContainText("Only the length of b changed");
+  await expect(score).toHaveText("0.78");
   await length.press("End");
+  await base.fill("2");
   await expect(score).toHaveText("4.33");
   await expect(cosine).toHaveText("0.87");
   await page.reload();
