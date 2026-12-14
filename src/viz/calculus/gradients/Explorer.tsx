@@ -58,7 +58,7 @@ export default function Explorer() {
   return (
     <div data-scene-ready="true">
       <p className="grad-question">
-        Why does the gradient point uphill if its components were measured along the axes?
+        Which way is steepest? Turn the cut and follow the gradient’s shadow.
       </p>
 
       <div className="grad-toolbar">
@@ -95,6 +95,19 @@ export default function Explorer() {
       <div className="grad-spread">
         <div className="grad-visuals">
           <ContourMap inputs={inputs} ev={ev} onChange={change} />
+          <div className="grad-projection">
+            <div className="grad-control-head"><strong>Gradient projected onto u</strong><b>{formatSigned(ev.directionalSlope)}</b></div>
+            <svg viewBox="0 0 320 158" aria-label="Gradient projected onto the direction of the cut" role="img">
+              <path d="M22 148H298 M22 143v10 M160 143v10 M298 143v10" stroke="#665549"/>
+              {!zeroGrad && <g transform="translate(160 148) scale(138 -138)">
+                <path d="M-1 0 A1 1 0 0 0 1 0" stroke="#ab9880" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" fill="none"/>
+                <path d={`M0 0 L${ev.directionalSlope/ev.gradNorm} ${Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))} V0`} fill="none" stroke="#873c28" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+                <path d={`M0 0 H${ev.directionalSlope/ev.gradNorm}`} stroke="#315b50" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
+              </g>}
+            </svg>
+            <div className="grad-control-head"><span>{formatSigned(-ev.gradNorm)}</span><span>0</span><span>{formatSigned(ev.gradNorm)}</span></div>
+            <small>{zeroGrad ? "No preferred direction here." : "The red radius has length ‖∇f‖. Its green shadow is longest uphill when u aligns with ∇f."}</small>
+          </div>
           <ProfileAndJoin inputs={inputs} ev={ev} />
         </div>
 
@@ -105,17 +118,17 @@ export default function Explorer() {
               <span>
                 <small>East rise · uₓ</small>
                 <b className="grad-red">
-                  {formatNum(ev.fx)} × {formatNum(ev.ux)} = {formatSigned(ev.eastContribution)}
+                  {formatNum(ev.fx)} × {formatNum(ev.ux, 4)} ≈ {formatSigned(ev.eastContribution)}
                 </b>
               </span>
               <span className="grad-op">+</span>
               <span>
                 <small>North rise · uᵧ</small>
                 <b className="grad-green">
-                  {formatNum(ev.fy)} × {formatNum(ev.uy)} = {formatSigned(ev.northContribution)}
+                  {formatNum(ev.fy)} × {formatNum(ev.uy, 4)} ≈ {formatSigned(ev.northContribution)}
                 </b>
               </span>
-              <span className="grad-op">=</span>
+              <span className="grad-op">≈</span>
               <span>
                 <small>Slice slope Dᵤf</small>
                 <strong className="grad-result">{formatSigned(ev.directionalSlope)}</strong>
@@ -129,7 +142,7 @@ export default function Explorer() {
               <label htmlFor="grad-angle">
                 <strong>Turn the cut</strong> (direction u)
               </label>
-              <span className="grad-angle-val">{formatNum(inputs.angle, 1)}°</span>
+              <span className="grad-angle-val">{formatNum(inputs.angle, 2)}°</span>
             </div>
             <input
               id="grad-angle"
@@ -137,9 +150,9 @@ export default function Explorer() {
               type="range"
               min={0}
               max={360}
-              step={1}
-              value={inputs.angle}
-              aria-valuetext={`${formatNum(inputs.angle, 1)} degrees`}
+              step={0.01}
+              value={Number(inputs.angle.toFixed(2))}
+              aria-valuetext={`${formatNum(inputs.angle, 2)} degrees`}
               onChange={(e) => change({ angle: e.currentTarget.valueAsNumber })}
             />
             <div className="grad-presets" role="group" aria-label="Compare cut directions">

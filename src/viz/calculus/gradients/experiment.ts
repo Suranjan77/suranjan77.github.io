@@ -23,7 +23,7 @@ export type GradientEvaluation = {
   secondDerivative: number;
 };
 
-export const DOMAIN = { min: -2.5, max: 2.5 } as const;
+export const DOMAIN = { min: -3.8, max: 3.8 } as const;
 export const PIN_LIMIT = 2.2;
 export const SLICE_HALF_SPAN = 1.2;
 
@@ -43,7 +43,7 @@ export function clampPin(v: number): number {
 export function normalizeAngle(deg: number): number {
   if (!Number.isFinite(deg)) return 0;
   const wrapped = ((deg % 360) + 360) % 360;
-  const rounded = Math.round(wrapped * 100) / 100;
+  const rounded = Math.round(wrapped * 1e12) / 1e12;
   return rounded >= 360 ? 0 : rounded;
 }
 
@@ -79,7 +79,8 @@ export function evaluate(inputs: GradientInputs): GradientEvaluation {
   const [ux, uy] = unitDirection(inputs.angle);
   const eastContribution = fx * ux;
   const northContribution = fy * uy;
-  const directionalSlope = eastContribution + northContribution;
+  const sum = eastContribution + northContribution;
+  const directionalSlope = Math.abs(sum) < 1e-13 ? 0 : sum;
   const steepestAngle = gradNorm < 1e-12 ? null : normalizeAngle((Math.atan2(fy, fx) * 180) / Math.PI);
   // Pick the contour-tangent direction rotated -90° from ∇f (so at (1,1) on bowl, ∇f=(2,4) → (4,-2)/√20 = (2,-1)/√5).
   const levelAngle = gradNorm < 1e-12 ? null : normalizeAngle((Math.atan2(-fx, fy) * 180) / Math.PI);
@@ -192,14 +193,16 @@ function curvesForLevel(surface: SurfaceId, c: number): ContourCurve[] {
 }
 
 export function formatSigned(value: number, digits = 2): string {
-  const clean = Math.abs(value) < 5e-4 ? 0 : value;
+  const clean = Math.abs(value) < 1e-13 ? 0 : value;
+  if (clean && Math.abs(clean) < 0.005) return (clean < 0 ? "−" : "+") + Math.abs(clean).toPrecision(2);
   const abs = Math.abs(clean).toFixed(digits).replace(/\.?0+$/, "");
   if (clean === 0) return "0";
   return clean < 0 ? `−${abs}` : `+${abs}`;
 }
 
 export function formatNum(value: number, digits = 2): string {
-  const clean = Math.abs(value) < 5e-4 ? 0 : value;
+  const clean = Math.abs(value) < 1e-13 ? 0 : value;
+  if (clean && Math.abs(clean) < 0.005) return clean.toPrecision(2).replace("-", "−");
   const abs = Math.abs(clean).toFixed(digits).replace(/\.?0+$/, "");
   return clean < 0 ? `−${abs}` : abs;
 }
@@ -212,14 +215,14 @@ export function describeSlice(inputs: GradientInputs, ev: GradientEvaluation): s
     return "At (0, 0) the gradient is (0, 0): every first derivative vanishes, yet east/west curves upward and north/south curves downward — a saddle, not a minimum.";
   }
 
-  if (Math.abs(ev.directionalSlope) < 0.02) {
+  if (ev.directionalSlope === 0) {
     const curveNote =
       ev.secondDerivative > 0.05
         ? "even though the slice still curves upward."
         : ev.secondDerivative < -0.05
           ? "even though the slice curves downward."
           : "along this level direction.";
-    if (Math.abs(ev.eastContribution) > 0.05 && Math.abs(ev.northContribution) > 0.05) {
+    if (Math.abs(ev.eastContribution) > 1e-13 && Math.abs(ev.northContribution) > 1e-13) {
       return `The east (${formatSigned(ev.eastContribution)}) and north (${formatSigned(ev.northContribution)}) contributions cancel to zero, ${curveNote}`;
     }
     return `This cut is flat at the pin (slope 0), ${curveNote}`;
@@ -227,10 +230,10 @@ export function describeSlice(inputs: GradientInputs, ev: GradientEvaluation): s
 
   if (ev.steepestAngle !== null) {
     const diff = Math.abs(((inputs.angle - ev.steepestAngle + 540) % 360) - 180);
-    if (diff < 1) {
+    if (diff < 1e-10) {
       return `Aligned with ∇f = (${formatNum(ev.fx)}, ${formatNum(ev.fy)}): both projected rises add together to reach the maximum slope ${formatNum(ev.gradNorm)}.`;
     }
-    if (Math.abs(diff - 180) < 1) {
+    if (Math.abs(diff - 180) < 1e-10) {
       return `Opposite ∇f: this is the steepest descent direction, with slope ${formatSigned(ev.directionalSlope)}.`;
     }
   }
@@ -253,9 +256,9 @@ export function readInputs(search: string): GradientInputs {
 
   let base: GradientInputs = { ...defaultInputs };
   if (step === "2") {
-    base = { surface: "bowl", x: 1, y: 1, angle: 63.43, showGradient: true };
+    base = { surface: "bowl", x: 1, y: 1, angle: normalizeAngle(Math.atan2(4, 2) * 180 / Math.PI), showGradient: true };
   } else if (step === "3") {
-    base = { surface: "bowl", x: 1, y: 1, angle: 333.43, showGradient: true };
+    base = { surface: "bowl", x: 1, y: 1, angle: normalizeAngle(Math.atan2(-2, 4) * 180 / Math.PI), showGradient: true };
   } else if (step === "4") {
     base = { surface: "bowl", x: 1, y: 1, angle: 30, showGradient: true };
   } else if (step === "5") {

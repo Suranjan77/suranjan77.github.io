@@ -59,7 +59,7 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
   const c1y = toSvgY(inputs.y + SLICE_HALF_SPAN * ev.uy);
 
   // Draggable cut handle at +0.95 along u
-  const handleDist = 0.95;
+  const handleDist = 1.05;
   const hx = toSvgX(inputs.x + handleDist * ev.ux);
   const hy = toSvgY(inputs.y + handleDist * ev.uy);
 
@@ -118,7 +118,7 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
     }
   }
 
-  const ticks = [-2, -1, 0, 1, 2];
+  const ticks = [-3, -2, -1, 0, 1, 2, 3];
 
   return (
     <div className="grad-map-wrap">
@@ -126,7 +126,7 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
         <span>
           <strong>Contour map</strong> · {inputs.surface === "bowl" ? "f(x, y) = x² + 2y²" : "f(x, y) = x² − y²"}
         </span>
-        <span className="grad-muted">Isotropic 1:1 scale · drag pin or ring</span>
+        <span className="grad-muted">Drag the pin or turn the coral ring</span>
       </div>
       <svg
         ref={svgRef}
@@ -260,7 +260,7 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
             onPointerDown={(e) => onPointerDown("cut", e)}
             onClick={(e) => e.stopPropagation()}
           >
-            <circle cx={hx} cy={hy} r="18" fill="transparent" />
+            <circle cx={hx} cy={hy} r="24" fill="transparent" />
             <circle cx={hx} cy={hy} r="8" fill="#fffaf0" stroke="#382e27" strokeWidth="1.6" />
             <circle cx={hx} cy={hy} r="4" fill="#dc6a4c" />
           </g>
@@ -271,7 +271,7 @@ export default function ContourMap({ inputs, ev, onChange }: Props) {
             onPointerDown={(e) => onPointerDown("pin", e)}
             onClick={(e) => e.stopPropagation()}
           >
-            <circle cx={px} cy={py} r="18" fill="transparent" />
+            <circle cx={px} cy={py} r="24" fill="transparent" />
             <circle cx={px} cy={py} r="7" fill="#382e27" stroke="#fffaf0" strokeWidth="2" />
             <circle cx={px} cy={py} r="2.5" fill="#dc6a4c" />
           </g>

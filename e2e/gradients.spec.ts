@@ -66,3 +66,18 @@ test("works inside a real iframe", async ({ page }) => {
   await expect(frame.locator(".grad-reading")).toContainText("flat at the pin");
   await expect(frame.getByRole("button", { name: "Copy view" })).toBeHidden();
 });
+
+test("keeps near-level cuts signed and the ring inside the map", async ({page}) => {
+  await page.goto(route + "?angle=333.6");
+  const reading = page.locator(".grad-reading");
+  await expect(reading).toContainText("+0.01");
+  await expect(reading).not.toContainText("cancel to zero");
+  await page.getByRole("button",{name:"Level (0)"}).click();
+  await page.reload();
+  await expect(reading).toContainText("cancel to zero");
+  await page.locator("#grad-angle").press("ArrowRight");
+  await expect(reading).not.toContainText("cancel to zero");
+  await page.goto(route + "?x=2.2&y=2.2&angle=90");
+  const ring = page.locator(".grad-handle").first();
+  await ring.click({trial:true});
+});

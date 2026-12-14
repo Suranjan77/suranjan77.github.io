@@ -30,7 +30,8 @@ for (const path of [...new Set([...paths, ...quiz])]) {
   test(`${path} renders without errors and fits a phone`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(path, { waitUntil: "networkidle" });
+    await page.goto(path, { waitUntil: "load" });
+    if (lessons.includes(path)) await expect(page.locator("[data-scene-ready]")).toBeAttached();
     await expect(page.locator("h1").first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, "horizontal overflow at 390px").toBeLessThanOrEqual(0);
@@ -52,7 +53,7 @@ for (const path of lessons) {
   });
 
   // Standalone experiments exercise their legacy entry URLs and keyboard controls in focused specs.
-  const standalone = ["/atlas/linear-algebra/vectors-and-dot-product", "/atlas/probability/bayes-rule"];
+  const standalone = ["/atlas/linear-algebra/vectors-and-dot-product", "/atlas/probability/bayes-rule", "/atlas/calculus/gradients"];
   if (!standalone.includes(path)) test(`${path} moves between steps from the keyboard and keeps the step in the URL`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });

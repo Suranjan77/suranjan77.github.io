@@ -33,11 +33,8 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
   const pts = sampleProfile(inputs, 73, SLICE_HALF_SPAN);
 
   // Profile vertical scale: centered on ev.height so the pin stays vertically anchored.
-  let maxDev = 3.5;
-  for (const pt of pts) {
-    maxDev = Math.max(maxDev, Math.abs(pt.z - ev.height));
-  }
-  const zHalf = Math.ceil(maxDev * 1.15);
+  // One scale for every cut through this pin. Bound the linear and quadratic terms.
+  const zHalf = Math.ceil(ev.gradNorm * SLICE_HALF_SPAN + 2 * SLICE_HALF_SPAN ** 2);
   const zMin = ev.height - zHalf;
   const zMax = ev.height + zHalf;
 

@@ -214,3 +214,30 @@ html:has(.grad-page) .site-footer { display: none; }
   .grad-spread { gap: 12px; }
   .grad-map-svg { max-width: 245px; }
 }
+
+.grad-visuals,.grad-working {display:contents}
+.grad-spread {grid-template-areas:"map projection" "map turn" "profile reading" "pin pin";gap:12px 24px}
+.grad-map-wrap {grid-area:map}
+.grad-map-svg {max-width:365px}
+.grad-projection {grid-area:projection}
+.grad-projection svg {max-width:260px;margin:auto;display:block;width:100%}
+.grad-projection small {display:block;font-size:15px}
+.grad-control-card {grid-area:turn;margin:0}
+.grad-profile-wrap {grid-area:profile}
+.grad-reading {grid-area:reading;margin:0}
+.grad-pin-card {grid-area:pin;display:flex;gap:10px 24px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.grad-coords {max-width:260px}
+.grad-partials {border:0;padding:0}
+.grad-map-svg text {pointer-events:none;font-size:16px}
+.grad-page .grad-presets button {padding:4px 8px}
+@media(max-width:820px){
+ .grad-spread {grid-template-areas:"map" "turn" "projection" "profile" "reading" "pin";gap:8px}
+ .grad-map-svg {max-width:290px}
+ .grad-toolbar {padding:4px 0}
+ .grad-map-wrap,.grad-control-card {padding:5px 8px}
+ .grad-projection svg {max-width:220px}
+ .grad-profile-svg text {font-size:17px}
+ .grad-profile-svg .grad-svg-meta {font-size:14px}
+ .grad-map-wrap .grad-panel-head strong {display:none}
+ .grad-map-wrap .grad-panel-head span:first-child {display:none}
+}
