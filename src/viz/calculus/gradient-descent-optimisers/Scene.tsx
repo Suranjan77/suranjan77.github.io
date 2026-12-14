@@ -79,7 +79,8 @@ export default function OptimisersScene() {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = (now - last) / 1000;
+      // A frame may have begun before the effect recorded its start time.
+      const dt = Math.max(0, now - last) / 1000;
       last = now;
       setProgress((p) => {
         const next = p + dt * 0.4;
