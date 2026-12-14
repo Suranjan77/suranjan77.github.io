@@ -18,6 +18,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Begin with the tiny corpus ‘low low lower’. Maintain a symbol sequence and ordered list of learned merges. Compute the candidate counts from the current sequence. Train the most frequent pair at each pass. Label any other manual choice as an intervention. Apply replacements once per pass and store snapshots to support undo.
 
+**Design decision from Bayes.** Keep an inspection bracket over all candidate seams and a second bracket over the subset actually consumed. Overlapping pairs can belong to the first set twice through a shared symbol, yet that symbol can be used only once. Anchor both brackets to code-point offsets across line wraps. A trained rule shown on new text must keep its rank even when local pair frequencies change.
+
 **Small screens and input.** Place “Merge this pair” by the active control. Keep the counted and consumed seams on the same text fragment. Wrap tokens without inserting separators. Make each pair a named button and offer a text transcript of the merge history. Reconstruct the exact input on reset.
 
 **Verification and fresh case.** In aaaa the pair aa is counted three times but merges twice. Test spaces and repeated symbols. Ask whether an unseen pair can be merged just because it is frequent at inference. It needs an existing rule.
