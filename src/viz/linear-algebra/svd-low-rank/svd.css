@@ -1,0 +1,8 @@
+.svd .lab-diagram {display:block;width:100%;max-width:420px;margin:0 auto}
+.svd .lab-row input[type=range] {width:auto;flex:1}
+.svd .lab-row {justify-content:center}
+.svd .svd-meter {height:18px;background:#fff9ee88;position:relative;border:1px solid #917b65;margin-block:14px}
+.svd-meter div {height:100%;background:repeating-linear-gradient(45deg,#25594e 0 1px,#bdd1bd 1px 5px)}
+.svd-meter i {position:absolute;top:-6px;bottom:-6px;border-left:3px solid var(--rust)}
+.svd p {margin:4px 0}
+@media(max-width:810px){.svd .lab-diagram {max-width:315px}.svd .lab-grid {gap:6px}}

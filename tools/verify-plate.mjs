@@ -70,7 +70,8 @@ for (const target of targets) {
 
   const bayes = slug === "bayes-rule";
   const gradients = slug === "gradients";
-  const standalone = bayes || gradients || slug === "vectors-and-dot-product";
+  const lab = slug === "svd-low-rank";
+  const standalone = lab || bayes || gradients || slug === "vectors-and-dot-product";
   const totalSteps = gradients ? 5 : standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
   const stepList = opts.steps
     ? String(opts.steps).split(",").map(Number).filter((n) => n >= 1 && n <= totalSteps)
@@ -96,10 +97,10 @@ for (const target of targets) {
       const figCap = document.querySelector("figure figcaption")?.textContent ?? "";
       const visibleText = [capEl?.textContent ?? "", figCap, document.querySelector(".plate-steps")?.textContent ?? ""].join(" | ");
       return {
-        diagram: box(bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
-        controls: box(bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
-        formula: box(bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
-        references: box(bayes ? ".bayes-reference summary" : gradients ? ".grad-reference summary" : ".vector-reference summary"),
+        diagram: box(lab ? ".lab-diagram" : bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
+        controls: box(lab ? ".lab-controls" : bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
+        formula: box(lab ? ".lab-reading" : bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
+        references: box(lab ? ".grad-reference summary" : bayes ? ".bayes-reference summary" : gradients ? ".grad-reference summary" : ".vector-reference summary"),
         filter: box(".bayes-frame-switch button"),
         scrollOverflowY: document.documentElement.scrollHeight - window.innerHeight,
         scrollOverflowX: document.documentElement.scrollWidth - window.innerWidth,

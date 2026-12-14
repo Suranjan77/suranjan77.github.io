@@ -1,0 +1,26 @@
+.lab { font-variant-numeric:tabular-nums lining-nums; --rust:#933e28; --pine:#25594e }
+.lab-tools,.lab-controls,.lab-row {display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.lab-tools {border-block:3px double var(--grad-rule);border-bottom-width:1px;padding:8px 0; margin-bottom:14px}
+.lab-tools button:last-child {margin-left:auto}
+.lab-grid {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:16px 32px;align-items:start;margin-bottom:18px}
+.lab-grid>* {min-width:0}
+.lab h2 {font:600 21px/1.2 var(--face-roman);margin:0 0 8px}
+.lab small,.lab figcaption {font-size:15px;line-height:1.32}
+.lab input[type=range] {accent-color:var(--pine);cursor:pointer;min-height:42px;width:100%;min-width:0}
+.lab input[type=number] {background:#fff9ee90;border:1px solid #938372;padding:4px;width:5em;min-height:44px}
+.lab-reading {padding:10px 0;border-block:1px solid var(--grad-rule);margin:10px 0}
+.lab b {color:var(--pine)}
+.lab strong {color:var(--rust)}
+.lab .lab-primary {background:var(--pine);color:#fffaf0}
+.lab .lab-primary:hover {background:#193d36}
+.lab table {width:100%;text-align:left;font-size:15px}
+.lab td,.lab th {padding:5px;border-bottom:1px solid #bbaa94}
+.lab details {overflow-wrap:anywhere}
+.lab-scroll {overflow-x:auto}
+@media(max-width:810px){
+ .lab-grid {grid-template-columns:minmax(0,1fr)}
+ .lab-tools,.lab-controls {gap:5px}
+ .lab button {padding:5px 8px}
+ .lab h2 {font-size:19px}
+ .lab small,.lab figcaption {font-size:14px}
+}

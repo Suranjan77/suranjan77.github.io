@@ -1,6 +1,6 @@
 # Linear algebra
 
-Keep coordinates, lengths and directions comparable between states. Use equal axis scales. Offer a numeric counterpart to every geometric gesture. The vector pilot is implemented. The other entries are proposals.
+Keep coordinates, lengths and directions comparable between states. Use equal axis scales. Offer a numeric counterpart to every geometric gesture. Vectors and SVD have standalone prototypes.
 
 [All 46 designs](../PLAN.md#lesson-inventory) · [Shared build and review rules](../PLAN.md#how-to-use-a-topic-plan)
 
@@ -109,3 +109,5 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 **Small screens and input.** Place “Add one layer” by the active control. Keep the signed pixel correction and added storage next to the rank control. Make the wipe secondary. Offer original, reconstruction and residual as toggles plus previous and next rank. State the signed residual colour scale.
 
 **Verification and fresh case.** For diag(4,3), rank one retains 16/25 of energy and leaves error norm 3. Full rank reconstructs exactly within tolerance. Ask which of spectra (5,1) and (4,3) retains more at rank one. Compare 25/26 with 16/25.
+
+**Pilot implementation.** The existing Jacobi solver factors three deterministic 32 × 32 matrices locally. The facade has structured detail, checks can finish early and seeded grain spreads energy across many layers. Keep the signed layer separate from the residual. A layer can make an individual pixel worse while reducing total squared error. Only the ink is quantised. The two factors cost 65 numbers per layer including the strength, even for a zero contribution. Recheck layers 0, 15, 16 and 32 and try a pixel under the original-image reveal.

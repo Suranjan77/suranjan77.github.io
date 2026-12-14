@@ -208,7 +208,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     summary:
       "An eigenvector keeps its direction under a matrix; its eigenvalue is the stretch factor. Repeatedly applying the matrix pulls every vector towards the dominant eigenvector: power iteration.",
     interaction:
-      "Drag the slider through six steps. Between the first two, a heavy probe needle swings from 0° to 45° round the circle, and the wedge beside it closes. At the last step press ↷ (or ]) to apply A once more and watch the needle settle.",
+      "Add one layer, pick a pixel and compare the two singular-vector strips against the reconstruction and storage cost.",
     technique: "webgl",
     prerequisites: ["matrices-as-transformations"],
     status: "live",
@@ -294,7 +294,7 @@ export const linearAlgebraLessons: readonly Lesson[] = [
     title: "SVD and low rank",
     question: "How much of a matrix can you throw away?",
     summary:
-      "Every matrix is a rotation, a stretch along perpendicular axes and another rotation. Keep only the largest stretches and you get the best low-rank approximation.",
+      "An SVD writes a matrix as a sum of rank-one layers. Keeping the largest singular values minimises squared reconstruction error for a given rank limit.",
     interaction:
       "Drag the slider through six steps. The first three play Vᵀ, Σ and U on a marked circle: it turns until the heavy diameter v₁ lies on the x axis, stretches along the axes by σ₁ and σ₂, and turns into place as A's ellipse. From the fourth step the picture is rebuilt as A_k, the rank-k approximation; press ↶ or ↷ (or [ and ]) to choose k.",
     technique: "webgl",
