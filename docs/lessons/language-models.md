@@ -140,6 +140,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Use five named tokens and a fixed seed. Keep logit order separate from display order. Use the same descending order on both ribbons with the same draw and context. Reuse one draw while editing parameters. If context is advanced, store the prior logits, draw and selected token for exact replay.
 
+**Design decision from Self-attention.** Pin the draw to the unit interval while changing the allowed set. Keep excluded tokens selectable in the ranked list and show their former mass beside the renormalised strip. If a boundary lands exactly on the draw, identify the owner using the half-open rule. Switching to greedy selection should retire the draw marker until stochastic sampling resumes.
+
 **Small screens and input.** Place “Move the cutoff” by the active control. Keep both boundaries and the fixed draw aligned. Provide a numeric draw in [0,1), a resample button and a sorted probability list with excluded tokens marked. Keep the chosen token visible.
 
 **Verification and fresh case.** For (0.5,0.3,0.2) and p = 0.75, keep two tokens with probabilities 0.625 and 0.375. For a fresh draw of 0.7, ask whether changing the same cutoff changes its token. It stays in the second interval.
