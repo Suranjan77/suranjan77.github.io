@@ -98,6 +98,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **First build.** Use a dozen points, two features and depth capped at three for the drawing. Store node membership by row ID. Recompute candidate scores only within the selected node. On undo restore the previous tree and the highlighted query path.
 
+**Design decision from Bayes.** Leave a small outline of the parent rectangle when focussing a child. Preserve row IDs across the spatial cut and the impurity trays. On the next split, use the child count as the local denominator. Show its fraction of the whole tree separately. Check a small pure leaf whose disappearance barely affects total error.
+
 **Small screens and input.** Place “Slide the cut” by the active control. Keep both child areas inside a single parent outline. Use an axis switch and candidate-step buttons. Replace the branching diagram with a tappable path of inequalities and the current leaf counts.
 
 **Verification and fresh case.** Splitting two A and two B into pure halves gains 0.5. Ask why a perfectly balanced XOR data set frustrates a greedy positive-gain rule. Every first axis split can have zero gain even though a second split solves it.
