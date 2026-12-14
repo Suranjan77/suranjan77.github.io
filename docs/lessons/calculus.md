@@ -73,6 +73,8 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **First build.** Use a short ordered list of primitive operations. Cache forward values, propagate sensitivities in reverse order and sum at reused nodes. Expose a read-only trace beside the branching SVG so the same numbers can be checked against autodiff code.
 
+**Design decision from Self-attention.** Mark every use of x with the same source ID. Fold the two reverse paths into one signed input accumulation. Muting one path removes only its contribution in a clearly labelled partial sum. Keep a thin marker at the complete derivative. Compare at the cancellation point where the output sensitivity vanishes but neither path is inactive.
+
 **Small screens and input.** Place “Nudge x” by the active control. Join both path amounts at the same x marker and keep the finite remainder beside them. Lay out one branch per row, keeping x and y visible. Provide a button for each path and a numeric Δx. No timed traversal is required.
 
 **Verification and fresh case.** At x = −1.5 the path derivatives −3 and 3 cancel. Ask what a step of −0.2 does there. The first-order terms cancel again, yet y rises by 0.04. Test both modes against the analytic result.
