@@ -133,6 +133,8 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **First build.** Use one pure update per method with an immutable state record. Begin at (1,1), momentum β = 0.9 and Adam β₁ = 0.9, β₂ = 0.999, ε = 10⁻⁸. Show update count and loss separately. Do not infer speed from animation duration.
 
+**Design decision from Self-attention.** Separate a preview from a committed update. Changing one memory term recomputes the proposed displacement without advancing time, redrawing minibatch noise or altering the previous point. Store each complete snapshot before advancing. Rewind to iteration zero under reduced motion and verify the first frame never reads a negative index or a future gradient.
+
 **Small screens and input.** Place “Clear history on one copy” by the active control. Show the two next steps at the shared point before either path continues. Show one selected state breakdown and compact trails. Buttons for single update, bounded batch and rewind replay deterministic inputs.
 
 **Verification and fresh case.** From (1,1) plain descent with η = 0.1 flips y without shrinking it. Adam’s first corrected step is nearly equal in magnitude per nonzero coordinate. Ask which methods can move at zero current gradient after a nonzero history. Momentum and Adam can.
