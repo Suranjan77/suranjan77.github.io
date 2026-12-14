@@ -38,6 +38,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Keep one explicit array of activations and a matching reverse trace. Start with the numeric case below. Compare an analytic derivative with perturbations of 0.01 and 0.001. Show the preactivation before and after perturbation to flag a crossed kink.
 
+**Design decision from Gradients.** Place the finite perturbation and tangent prediction on the same loss scale. When the perturbation straddles the ReLU kink, mark both activation states and the crossing. Offer a one-sided check. A discrepancy at the kink can follow from the derivative convention even when the reverse trace is correct.
+
 **Small screens and input.** Place “Nudge this weight” by the active control. Keep both return amounts beside their sum even with the forward graph collapsed. Offer forward and backward views of the selected path. A numeric perturbation and a ‘Restore weights’ button sit beside the loss.
 
 **Verification and fresh case.** At x = w = 1 with targets (0,0), loss is 2.5 and dL/dw = 5. Compare with central differences away from zero. Ask why increasing w locally has no effect for negative preactivation. The hidden output stays zero.
