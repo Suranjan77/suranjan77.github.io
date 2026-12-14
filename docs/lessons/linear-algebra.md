@@ -70,6 +70,8 @@ Open `/atlas/linear-algebra/vectors-and-dot-product` directly. The live entry is
 
 **First build.** Build the SVG picture from immutable vertices and a matrix, always transforming the originals. Begin at the identity. Keep both composition orders in a single coordinate system. A flip uses a labelled corner to make orientation visible even for a symmetric shape.
 
+**Design decision from Self-attention.** Give each basis handle a distinct notch. Tap one vertex to show the two scaled column vectors and their joined tip before moving the handle. If the columns collapse together, expose separate column selectors so either can be recovered without dragging an obscured endpoint. Keep the original vertex coefficients visible when changing composition order.
+
 **Small screens and input.** Place “Drag this basis tip” by the active control. Keep the selected corner and its two scaled arrows together. Pair the active arrow with two numeric entries. Switch source and image on the same viewport. Give order changes explicit labels such as ‘Rotate then shear’.
 
 **Verification and fresh case.** Shear (x,y) → (x+y,y) preserves area. Reflection flips orientation. For (1,0), rotate 90° then shear to get (1,1). Reversing gives (0,1). Ask why matching determinants cannot establish equal maps.
