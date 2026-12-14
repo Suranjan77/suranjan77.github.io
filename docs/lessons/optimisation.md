@@ -18,6 +18,8 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **First build.** Build the one-dimensional trap first, then a small fixed two-dimensional table. Store a query log separate from the hidden objective. A diagnostic reveal must never change the proposals or the charged evaluation count.
 
+**Design decision from Bayes.** Mark measured cells, legal candidates and accepted moves independently. A cell can be known but no longer reachable from the current position. Open a diagnostic view of the whole objective and then close it. The proposal list, best measured cost and number of paid evaluations must be identical. Keep a compact budget counter next to each probe.
+
 **Small screens and input.** Place “Probe a neighbour” by the active control. Keep the incumbent, unmeasured choices and evaluation count together. Use an accessible grid with directional buttons and a list of measured values. Keep budget and incumbent visible while revealing the terrain.
 
 **Verification and fresh case.** On a one-row case [0,4,2,3], starting at cost 2 stops after checking both neighbours without moving. For [0,5,4,2,3] ask whether moves of up to two cells suffice from cost 2. Every reachable alternative is worse. Compare strategies under equal evaluation budgets.
