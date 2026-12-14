@@ -58,6 +58,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Start with a 7×7 binary glyph, a 3×3 kernel and unit stride. Compute the full 5×5 valid output. Keep patch coordinates, products and sum in one operation. Link the same source cells to every output they influence.
 
+**Design decision from SVD.** Let the reader lift one product from the stencil onto a signed sum ruler at the chosen output pixel. Preserve its row and column through a stride change. If a previous window is no longer sampled, leave an outline labelled skipped. A zero response and an unsampled position need different marks.
+
 **Small screens and input.** Place “Slide the stencil” by the active control. Place the signed sum against the selected patch before the full output grid. Use a focusable cell grid with arrow movement and a tap-to-select output. Put the product table beneath the image and speak row, column and sum.
 
 **Verification and fresh case.** A vertical-edge kernel with columns −1,0,1 repeated on three rows returns 3 on three identical rows [0,0,1]. Ask what happens when only the centre column turns to ones. The response stays 3 because those weights are zero.
