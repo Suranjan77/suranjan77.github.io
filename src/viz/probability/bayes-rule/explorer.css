@@ -117,7 +117,7 @@ html:has(.bayes-page) .site-footer { display: none; }
 .bayes-svg-count { font-size: 14px; font-weight: 700; font-family: var(--face-book); }
 .bayes-svg-red { fill: #873c28; }
 .bayes-svg-green { fill: #315b50; }
-.bayes-svg-bracket { fill: #382e27; font-size: 14px; font-weight: 600; font-family: var(--face-book); }
+.bayes-total {font-size:15px; font-weight:600; text-align:center; overflow-wrap:anywhere}
 .bayes-svg-empty { fill: #584839; font-size: 14px; font-family: var(--face-book); }
 
 .bayes-piece-key {
@@ -249,7 +249,7 @@ html:has(.bayes-page) .site-footer { display: none; }
 .bayes-locator { font:700 20px var(--face-book); fill:#873c28; stroke:#fffaf0; stroke-width:5; paint-order:stroke }
 .bayes-pinned-head { align-items:baseline; margin-bottom:5px }
 @media(max-width:600px){
- .bayes-svg-count,.bayes-svg-bracket {font-size:19px}
+ .bayes-svg-count {font-size:19px}
  .bayes-svg-meta,.bayes-svg-small {display:none}
  .bayes-pinned {margin:4px 0;padding:6px 8px}
  .bayes-pinned-head {font-size:14px;gap:2px 8px}

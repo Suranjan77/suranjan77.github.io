@@ -9,7 +9,7 @@ type Props = {
 };
 
 const VB_W = 560;
-const VB_H = 228;
+const VB_H = 189;
 const X0 = 12;
 const W = 536;
 
@@ -43,7 +43,7 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
   // Place piece count labels inside if wide enough, otherwise externally with a fine leader.
   const tpInside = tpDetW >= Math.max(60, tpLabel.length * 14);
   const secondInside = secondDetW >= Math.max(60, secondLabel.length * 14);
-  const bracketMid = X0 + Math.max(activeDetW / 2, 18);
+  const bracketMid = X0 + activeDetW / 2;
 
   return (
     <div className="bayes-diagram" role="img" aria-label={
@@ -238,18 +238,10 @@ export default function FrameDiagram({ inputs, tally, frame }: Props) {
           </g>
         )}
 
-        {/* Bracket summary label */}
-        <text
-          x={activeDetW > 0 ? Math.min(Math.max(bracketMid, 125), VB_W - 125) : X0 + W / 2}
-          y={bracketY + 26}
-          textAnchor="middle"
-          className="bayes-svg-bracket"
-        >
-          {frame === "positives"
-            ? `All positives: ${tpLabel} + ${secondLabel} = ${totalLabel}`
-            : `All affected: ${tpLabel} + ${secondLabel} = ${totalLabel}`}
-        </text>
       </svg>
+      <div className="bayes-total">
+        {frame === "positives" ? "All positives" : "All affected"} · {tpLabel} + {secondLabel} = {totalLabel}
+      </div>
 
       <div className="bayes-piece-key">
         <span>
