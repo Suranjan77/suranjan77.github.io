@@ -38,6 +38,8 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **First build.** Use eight-bit masks and a population of eight. Keep parent IDs, cut, mutation draws and survivor decisions for each generation. Let the user reproduce an offspring from this record before adding multi-generation runs.
 
+**Design decision from SVD.** Register the inherited and mutated child at the same bit positions. Lift a changed bit to show its signed contribution to the objective before deciding survival. Keep a link to both parents when a bit has the same value in each. A mutation can improve a score without changing which offspring survives.
+
 **Small screens and input.** Place “Slide the cut” by the active control. Align both parents over the child at the same bit positions. Use labelled bit buttons, a cut index, two selectable parents and a compact ancestry history. Rewind restores the random stream.
 
 **Verification and fresh case.** Cross 1100 and 0011 after bit two to obtain 1111 and 0000. Verify zero mutation and full mutation. Ask whether crossover can recover a missing allele at a position shared by all parents. Only variation or new entrants can restore it.
