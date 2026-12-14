@@ -106,6 +106,8 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **First build.** Generate a repeatable matrix of observations indexed by replicate and draw. Begin with 64 rows of 16 draws. Cache row prefix sums. Freeze histogram bounds across matched comparisons and count overflow explicitly.
 
+**Design decision from Self-attention.** Use two independent edits with a shared record of draws. Mark which entries were added and leave all retained observations in place. A row-count edit may change the histogram height scale, so compare relative frequencies in fixed bins with a common theoretical width marker. Keep raw and standardised units visibly distinct on replay.
+
 **Small screens and input.** Place “Add draws to each row” by the active control. Keep one row linked to one mean and label both sample size and row count. Pin the selected row and replace tiny observations with a numeric list. For Cauchy draws remove the theoretical mean, SD and standardisation controls. Use a separate ‘Add rows’ button.
 
 **Verification and fresh case.** At n = 16 the theoretical standard deviation is 0.25. Check seeded summaries against direct sums. Ask what happens if the same 1,024 draws are regrouped as 16 rows of 64. The grand mean is unchanged, theoretical row-mean SD halves and the histogram has fewer observations.
