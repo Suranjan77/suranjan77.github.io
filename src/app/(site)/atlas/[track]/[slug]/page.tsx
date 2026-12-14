@@ -67,7 +67,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
     educationalLevel: "Higher education",
     timeRequired: `PT${lesson.minutes}M`,
     isPartOf: {
-      "@type": lesson.slug === "vectors-and-dot-product" || lesson.slug === "bayes-rule" || lesson.slug === "gradients" || lesson.slug === "svd-low-rank" ? "CollectionPage" : "Course",
+      "@type": lesson.slug === "vectors-and-dot-product" || lesson.slug === "bayes-rule" || lesson.slug === "gradients" || lesson.slug === "svd-low-rank" || lesson.slug === "self-attention" ? "CollectionPage" : "Course",
       name: track.title,
       url: getAbsoluteUrl(trackPath(lesson.track)),
     },
@@ -140,7 +140,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
             </ul>
           </details>
         </section>
-      ) : lesson.slug === "gradients" || lesson.slug === "svd-low-rank" ? (
+      ) : lesson.slug === "gradients" || lesson.slug === "svd-low-rank" || lesson.slug === "self-attention" ? (
         <section className="grad-page">
           <nav className="grad-nav site-chrome" aria-label="Visualization">
             <a href={trackPath(lesson.track)}>← {track.title}</a>

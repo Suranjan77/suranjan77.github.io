@@ -70,9 +70,9 @@ for (const target of targets) {
 
   const bayes = slug === "bayes-rule";
   const gradients = slug === "gradients";
-  const lab = slug === "svd-low-rank";
+  const lab = slug === "svd-low-rank" || slug === "self-attention";
   const standalone = lab || bayes || gradients || slug === "vectors-and-dot-product";
-  const totalSteps = gradients ? 5 : standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
+  const totalSteps = slug === "self-attention" ? 2 : gradients ? 5 : standalone ? 6 : await page.evaluate(() => document.querySelectorAll(".plate-step-pip").length || 1);
   const stepList = opts.steps
     ? String(opts.steps).split(",").map(Number).filter((n) => n >= 1 && n <= totalSteps)
     : Array.from({ length: totalSteps }, (_, i) => i + 1);

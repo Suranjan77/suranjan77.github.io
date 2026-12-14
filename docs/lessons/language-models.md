@@ -60,6 +60,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **Verification and fresh case.** For two equal allowed logits and values (2,0),(0,2), expect (1,1). Mask the second and obtain (2,0). Ask whether moving a masked future value changes this output. Its weight remains zero.
 
+**Pilot implementation.** Four synthetic tokens have independent query, key and value arrays. Start with the second query under the causal mask. Numbered handles stay selectable when their weight is zero. Hollow handles can move without adding a step. The diamond ends the sum of coloured steps. The dashed copy stores the output and all four weights. Compare the selected contribution before and after an edit, including a reload. The 3:1 example restores the initial inputs except for one key coordinate, adding √2 ln 3 to its x component. It is a preset, so compare it to the default before interpreting the difference. If value points coincide, use the numbered selectors and sliders.
+
 ## `multi-head-positional`
 
 **Multi-head attention and positional encoding** · Related maths · [Self-attention](language-models.md#self-attention)

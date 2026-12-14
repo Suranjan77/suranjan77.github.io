@@ -1,0 +1,10 @@
+.att-strip {display:flex;min-height:34px;color:#fffaf0;text-align:center}
+.att-strip span {overflow:hidden;line-height:34px;font-size:15px}
+.att .lab-diagram {display:block;max-width:425px;margin:auto;width:100%;font:16px var(--face-book)}
+.att-handle {cursor:grab;touch-action:none}
+.att-axis {display:grid;grid-template-columns:62px minmax(0,1fr) 52px;gap:8px;align-items:center}
+.att-axis b {text-align:right}
+.att-value {margin-bottom:12px}
+.att .lab-row {margin-top:12px}
+.att .lab-controls button {padding-inline:8px}
+@media(max-width:810px){.att .lab-diagram {max-width:300px}.att .lab-grid {gap:6px}.att .lab-controls button {padding-inline:5px}}

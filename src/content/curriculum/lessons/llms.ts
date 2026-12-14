@@ -98,7 +98,7 @@ export const llmLessons: readonly Lesson[] = [
     question: "How does each word decide which other words matter?",
     summary:
       "Each token forms a query, compares it with every token's key by dot product, scales and softmaxes the scores, and takes the weighted average of their values.",
-    interaction: "Click any word in the amphitheatre to aim its Q·Kᵀ softmax spotlight and toggle the causal mask.",
+    interaction: "Choose a query. Move one value and compare its effect with changing the key or masking future tokens.",
     technique: "webgl",
     prerequisites: ["embeddings", "matrices-as-transformations"],
     status: "live",
