@@ -58,6 +58,8 @@ Make the information available to the algorithm explicit. Keep the best observed
 
 **First build.** Begin with four particles and two coordinates. Store each particle’s velocity, best, position and both random vectors. Draw the pre-boundary proposal and accepted position separately when clamping occurs. Evaluate every particle before updating the shared record.
 
+**Design decision from Gradients.** Keep an unclipped velocity construction beside the bounded search space. If a proposal crosses a boundary, show the proposed tip, the accepted position and the velocity carried into the next generation as separate marks. Muting inertia should reuse the random factors and the same snapshot of both bests, even when another particle would improve the record.
+
 **Small screens and input.** Place “Mute inertia” by the active control. Keep both proposed tips beside the fixed target. Show one particle’s vector table with contribution toggles and next-generation button. Keep the rest as a faint position summary with a selectable list.
 
 **Verification and fresh case.** With both bests equal to x, only ωv remains. Verify that global best cost never increases. With inertia zero and two attraction terms of 0.8 toward a target one unit away, ask whether overshoot remains possible. The step still goes 0.6 past the target.
