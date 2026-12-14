@@ -80,6 +80,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Use two heads and four positions. Compute rotated queries and keys from the original vectors each time. Keep absolute position offset independent of sequence length. Preserve all selected row logits and weights for a before/after comparison.
 
+**Design decision from Self-attention.** Let the reader carry one query and key pair between heads. Lock content and mask while adjusting positions, then lock positions while switching projection matrices. A common shift should rotate each head’s geometry without changing any within-head weight. Keep the heads’ separate denominators visible before concatenating their outputs.
+
 **Small screens and input.** Place “Shift every position” by the active control. Keep the two relative angles visible even when editing one head. Use shared position steppers, a head selector and a pinned comparison row. Offer exact coordinate tables for both rotations.
 
 **Verification and fresh case.** For identical unit vectors with frequency π/2, one-position separation gives dot zero. A common shift preserves it. At the original frequency ask which separation restores the original aligned dot product of 1. Four positions give a full turn. Use the isolated pair for this comparison.
