@@ -5,8 +5,8 @@ const lesson = getLesson("bayes-rule");
 
 describe("Bayes' rule curriculum", () => {
   it("describes the standalone count experiment", () => {
-    expect(lesson.technique).toBe("canvas");
-    expect(lesson.interaction).toMatch(/Keep the positives.*pin.*fixed test rates/);
+    expect(lesson.technique).toBe("svg");
+    expect(lesson.interaction).toMatch(/Switch between positive results and affected observations.*Pin.*fixed test rates/);
     expect(lesson.inAI).toContain("Precision");
     expect(lesson.assumptions?.join(" ")).toMatch(/synthetic.*independent given the true class/);
   });
