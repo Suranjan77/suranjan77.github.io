@@ -86,7 +86,7 @@ for (const target of targets) {
     const pngPath = path.join(outDir, `${slug}-s${s}.png`);
     await page.screenshot({ path: pngPath, fullPage: standalone });
 
-    const audit = await page.evaluate(({ bayes, gradients }) => {
+    const audit = await page.evaluate(({ bayes, gradients, lab }) => {
       const box = (sel) => {
         const el = document.querySelector(sel);
         if (!el || el.hasAttribute("hidden")) return null;
@@ -111,7 +111,7 @@ for (const target of targets) {
         legend: box(".plate-legend"),
         visibleText,
       };
-    }, { bayes, gradients });
+    }, { bayes, gradients, lab });
 
     const issues = [];
     if (!standalone && audit.scrollOverflowY > 2) issues.push(`vertical overflow ${audit.scrollOverflowY}px`);
