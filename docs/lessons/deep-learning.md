@@ -138,6 +138,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Use two equally weighted target clusters near −2 and 2. Plot fixed bins and a separate smooth discriminator trace. Validate each player’s gradient numerically on a fixed batch. Reject an update that produces non-finite values and retain the previous snapshot.
 
+**Design decision from Self-attention.** Give each player its own active control. During a generator preview, mark the discriminator score before and after the proposed move on one frozen curve. During a discriminator preview, keep generated points stationary and move only the curve. Require coverage markers for both modes even if the score chart is cropped away.
+
 **Small screens and input.** Place “Update the discriminator” by the active control. Pin the empty region against the score curve and name the frozen player. Use a player selector and update button. Offer numeric cluster centres and a count table for each region. Replay identical batches on reset.
 
 **Verification and fresh case.** Where the two densities agree and are positive, optimal D is ½. Ask what an optimal discriminator would report where the generated density is triple the positive data density. Its real-class probability is ¼, even if generated points there look plausible.
