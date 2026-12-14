@@ -101,8 +101,8 @@ export const probabilityLessons: readonly Lesson[] = [
     summary:
       "Bayes' rule turns a prior and a likelihood into a posterior. Filter a population to positive results and compare the affected and unaffected contributions to the denominator.",
     interaction:
-      "Keep the positives, pin a comparison and change prevalence at fixed test rates. The count table shows the exact working. Test rates and a repeat test are optional.",
-    technique: "canvas",
+      "Switch between positive results and affected observations. Pin a comparison and change prevalence at fixed test rates.",
+    technique: "svg",
     prerequisites: ["distributions-and-sampling"],
     status: "live",
     phase: 2,
