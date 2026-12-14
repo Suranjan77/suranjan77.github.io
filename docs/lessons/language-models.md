@@ -100,6 +100,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Use three tokens with four features, two attention heads and a small fixed MLP. Cache a forward trace for each branch. Show the MLP input explicitly so visitors can see that attention has already mixed information across positions.
 
+**Design decision from SVD.** Treat each residual addition as a signed correction to the selected feature row. Compare the two intermediate sums before inspecting the final row. A change to attention also changes the MLP input, so a bypass must recompute all downstream rows. Store the original forward trace for comparison. Never reuse a stale second correction.
+
 **Small screens and input.** Place “Change the last token” by the active control. Show the selected earlier row before and after each branch beside the mask switch. Stack input, change and result for one row. A token list reports which rows changed. Branch toggles preserve identical inputs.
 
 **Verification and fresh case.** Zero both branch outputs and expect Y = X. Test a constant row with positive ε. With the causal mask on, change the first token instead. Ask which rows can change. Every row can attend to the first, though particular weights can cancel its effect.
