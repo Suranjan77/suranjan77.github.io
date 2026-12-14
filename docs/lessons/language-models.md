@@ -160,6 +160,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Use three replies with a strictly positive reference such as (0.5,0.3,0.2). Measure KL in nats and β in reward units per nat. Show the objective in reward units. Show the exact reweighted solution beside a manual policy and mark zero-probability terms by continuity. At β = 0 show the reward-maximising set.
 
+**Design decision from Vectors.** Pin both the reference policy and a candidate policy before changing β. Keep expected reward and unscaled KL alongside their weighted difference. Turning β alone can reorder the candidates without changing either distribution. Give the exact optimum a separate marker and require an explicit action to replace the manual policy with it.
+
 **Small screens and input.** Place “Move mass to this reply” by the active control. Keep the gain and weighted penalty on one signed axis. Offer probability steppers preserving total mass, a β input and restore-reference action. Provide a per-response contribution table.
 
 **Verification and fresh case.** Equal rewards recover the reference at positive β. Adding a constant leaves the optimum unchanged. Ask why raising predicted reward can worsen the held-out preference. An imperfect reward model can favour a spurious feature.
