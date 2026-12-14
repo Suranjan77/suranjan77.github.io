@@ -146,6 +146,8 @@ Make the denominator, source of randomness and unit of observation visible. Use 
 
 **First build.** Cache count, mean and sum of squared deviations. Begin with the single-observation log terms, then add the analytic optimum overlay. Show the likelihood surface only as an optional check for readers studying optimisation.
 
+**Design decision from Vectors.** Give each observation two aligned log contributions, pinned and current. When adding an outlier, evaluate both parameter settings on the expanded data before showing a difference. A sum over three observations beside one over four confounds fit with sample size. Mark the extra observation and allow removing it without losing the reference parameters.
+
 **Small screens and input.** Place “Widen the curve” by the active control. Keep the selected observation’s signed change beside the total change. Use two labelled sliders above the contribution list. Replace the optional parameter surface with a slice through the current μ or σ.
 
 **Verification and fresh case.** Expect μ = 0 and σ² = 2/3 initially. Check that moving either parameter away reduces the optimum value. Ask what happens after duplicating every observation. The optimum is unchanged and the log likelihood doubles.
