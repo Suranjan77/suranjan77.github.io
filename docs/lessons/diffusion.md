@@ -58,6 +58,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **First build.** Start with clean values ±1, eight transitions and 16 forks. For A₀ = 1 and positive noise increments, the conditional mean coefficients on x₀ and xₜ are √Aₛ βₜ/(1−Aₜ) and √αₜ(1−Aₛ)/(1−Aₜ). Index random draws by branch and time for deterministic replay.
 
+**Design decision from Self-attention.** Give the component choice and Gaussian displacement separate replay controls. Hold the first draw fixed while moving the second and connect each predecessor to its component centre. At the final step remove only the displacement control. Changing the chosen component can still change the clean endpoint even when the conditional variance within each component vanishes.
+
 **Small screens and input.** Place “Fork this point” by the active control. Keep the chosen component, its spread and one predecessor beside their shared start. Replace a dense branch tree with a selectable list of predecessor values and one highlighted path. Label time indices explicitly.
 
 **Verification and fresh case.** At s = 0 the within-component variance is zero, though component choice can remain uncertain. Check empirical predecessor moments against the mixture. Ask why repeatedly taking means changes diversity. It removes conditional randomness.
