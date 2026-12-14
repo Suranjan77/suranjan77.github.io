@@ -55,7 +55,7 @@ Let a visitor choose where to measure, what direction to perturb and how far to 
 
 **Revision.** The directed cut now has a signed projection ruler with one fixed radius per pin. Its upper semicircle folds the two possible sides of the cut together because both have the same cosine. The map reserves a margin for outward cuts, the profile keeps one vertical scale per pin and presets retain direction precision through reload. Use the cases above for review.
 
-**Release check.** The legacy entries still open examples. The shared smoke test currently expects a body-level arrow key to advance Gradients to a second course step. Verify focused keyboard rotation and URL restoration in the standalone suite and register this route with the other standalone exceptions. Keep direct legacy-link coverage. Do not introduce public step navigation to satisfy the obsolete assertion.
+**Release check.** The legacy entries still open examples. Standalone smoke coverage now checks focused keyboard rotation, saved URLs and all five examples. Keep the body-level step shortcut confined to framed topics.
 
 ## `chain-rule-computational-graphs`
 

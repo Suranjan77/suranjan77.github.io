@@ -58,7 +58,7 @@ export default function Explorer() {
   return (
     <div data-scene-ready="true">
       <p className="grad-question">
-        Which way is steepest? Turn the cut and follow the gradient’s shadow.
+        Which way is steepest? Follow the gradient’s shadow as you rotate the cut.
       </p>
 
       <div className="grad-toolbar">
@@ -101,12 +101,14 @@ export default function Explorer() {
               <path d="M22 148H298 M22 143v10 M160 143v10 M298 143v10" stroke="#665549"/>
               {!zeroGrad && <g transform="translate(160 148) scale(138 -138)">
                 <path d="M-1 0 A1 1 0 0 0 1 0" stroke="#ab9880" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" fill="none"/>
-                <path d={`M0 0 L${ev.directionalSlope/ev.gradNorm} ${Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))} V0`} fill="none" stroke="#873c28" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+                <path d={`M0 0 L${ev.directionalSlope/ev.gradNorm} ${Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))}`} fill="none" stroke="#873c28" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
+                <path d={`M${ev.directionalSlope/ev.gradNorm} 0 V${Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))}`} stroke="#665549" strokeDasharray="3 3" vectorEffect="non-scaling-stroke"/>
+                <circle cx={ev.directionalSlope/ev.gradNorm} cy={Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))} r=".033" fill="#873c28"/>
                 <path d={`M0 0 H${ev.directionalSlope/ev.gradNorm}`} stroke="#315b50" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
               </g>}
             </svg>
             <div className="grad-control-head"><span>{formatSigned(-ev.gradNorm)}</span><span>0</span><span>{formatSigned(ev.gradNorm)}</span></div>
-            <small>{zeroGrad ? "No preferred direction here." : "The red radius has length ‖∇f‖. Its green shadow is longest uphill when u aligns with ∇f."}</small>
+            <small>{zeroGrad ? "No preferred direction here." : "The radius is ‖∇f‖. Its shadow reaches the right end only when the cut points along ∇f."}</small>
           </div>
           <ProfileAndJoin inputs={inputs} ev={ev} />
         </div>

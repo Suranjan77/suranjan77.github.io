@@ -96,6 +96,18 @@ describe("gradients model and visual-test mathematics", () => {
 });
 
 describe("Gradients state in shared URLs", () => {
+  it("preserves exact level through a link and the signs of its neighbours", () => {
+    const params = new URLSearchParams();
+    writeInputs(params, { ...defaultInputs, angle: evaluate(defaultInputs).levelAngle! });
+    expect(evaluate(readInputs(params.toString())).directionalSlope).toBe(0);
+    for (const angle of [333.4, 333.6]) {
+      const state = { ...defaultInputs, angle };
+      const result = evaluate(state);
+      expect(Math.sign(result.directionalSlope)).toBe(angle < 333.43 ? -1 : 1);
+      expect(describeSlice(state, result)).not.toContain("cancel to zero");
+    }
+  });
+
   it("reads defaults and legacy step links", () => {
     expect(readInputs("")).toEqual(defaultInputs);
     expect(readInputs("?step=2").showGradient).toBe(true);

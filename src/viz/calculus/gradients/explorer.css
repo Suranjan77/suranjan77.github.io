@@ -241,3 +241,12 @@ html:has(.grad-page) .site-footer { display: none; }
  .grad-map-wrap .grad-panel-head strong {display:none}
  .grad-map-wrap .grad-panel-head span:first-child {display:none}
 }
+
+@media(max-width:820px){
+ .grad-profile-svg .grad-svg-meta {font-size:16px}
+ .grad-sum-formula {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .grad-sum-formula .grad-op {display:none}
+ .grad-sum-formula span:last-child {grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}
+ .grad-sum-formula small {font-size:14px}
+ .grad-sum-formula .grad-red,.grad-sum-formula .grad-green {font-size:14px}
+}

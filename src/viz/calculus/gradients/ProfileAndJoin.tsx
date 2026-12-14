@@ -76,7 +76,7 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
     <div className="grad-profile-wrap">
       <div className="grad-panel-head">
         <span>
-          <strong>Height profile</strong> f(p + t·u) &amp; <strong>projected component sum</strong>
+          <strong>Height along the cut</strong> · signed steps
         </span>
         <span className="grad-muted">Slope at t = 0: {formatSigned(ev.directionalSlope)}</span>
       </div>
@@ -156,7 +156,7 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
         {/* Right panel: Detachable signed component join */}
         <rect x={JOIN_X} y={JOIN_Y} width={JOIN_W} height={JOIN_H} fill="#fffaf0" stroke="#a59483" strokeWidth="1.1" />
         <text x={JOIN_X} y={17} className="grad-svg-meta">
-          Signed component join (scale ±{formatNum(joinMax, 1)})
+          Steps · ±{formatNum(joinMax, 1)}
         </text>
 
         {/* Zero baseline */}
@@ -176,7 +176,7 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
           strokeWidth="1.4"
         />
         <text x={col1X + barW / 2} y={JOIN_Y + JOIN_H + 17} textAnchor="middle" className="grad-svg-tick">
-          East·uₓ
+          East
         </text>
 
         {/* Column 2: North projected rise (∂f/∂y · u_y) */}
@@ -190,10 +190,10 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
           strokeWidth="1.4"
         />
         <text x={col2X + barW / 2} y={JOIN_Y + JOIN_H + 17} textAnchor="middle" className="grad-svg-tick">
-          North·uᵧ
+          North
         </text>
 
-        {/* Column 3: Joined end-to-end (starts at 0 → eastY → sumY) */}
+        {/* Column 3: Sum end-to-end (starts at 0 → eastY → sumY) */}
         <rect
           x={col3X}
           y={Math.min(joinZeroY, eastY)}
@@ -232,7 +232,7 @@ export default function ProfileAndJoin({ inputs, ev }: Props) {
         />
         <circle cx={col3X + barW + 6} cy={sumY} r="3.5" fill="#382e27" />
         <text x={col3X + barW / 2} y={JOIN_Y + JOIN_H + 17} textAnchor="middle" className="grad-svg-tick">
-          Joined
+          Sum
         </text>
       </svg>
     </div>
