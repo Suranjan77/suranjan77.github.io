@@ -98,6 +98,8 @@ Use two linked examples. A small original line drawing makes corruption recognis
 
 **First build.** Cache each training tuple by seed and time. Start with one scalar w per noise level to avoid implying that a single scalar fits all times. Separate a frozen-batch gradient from a newly sampled estimate. Keep ε standard normal at every time. Varying time changes how much xₜ reveals about ε. At fixed time average gradients across that time’s batch only.
 
+**Design decision from SVD.** Separate one residual square from the mean over the batch. Pin the chosen tuple, move the predictor and keep its square linked to its row. The selected loss can fall as the batch average rises. Use signed gradient contributions for the parameter update because equal residual areas can push in opposite directions.
+
 **Small screens and input.** Place “Adjust the predictor” by the active control. Keep the selected target, signed residual and its area together. Use fields for w and time. Keep ‘New draw’ distinct from ‘Update w’. Put the batch table below the chosen example.
 
 **Verification and fresh case.** For xₜ = 2, ε = 1, w = 0 the loss is 1 and derivative −4. At xₜ = 1 give +1 three times the weight of −1. Ask which prediction minimises squared loss. The weighted mean is ½ even though the most frequent target is +1.
