@@ -98,6 +98,8 @@ Expose intermediate values in intentionally small networks. State which weights 
 
 **First build.** Start with one three-feature row and an editable diagonal branch. Use γ = 1, β = 0 and ε = 10⁻⁵. Store both branch inputs and sums. Add a short repeated stack only after one block can be inspected fully.
 
+**Design decision from Bayes.** Bracket exactly the features contributing to the selected mean and variance. Move the bracket from branch input to post-addition sum while keeping the raw bypass visible. Selecting another feature changes the highlighted numerator only. A constant row should collapse to the learned offsets without any division-by-zero warning when ε is positive.
+
 **Small screens and input.** Place “Move normalisation across the join” by the active control. Keep the bypass value and selected output on the same row. Use one row per feature and an editable branch multiplier. Put mean and variance beneath the operation that computed them.
 
 **Verification and fresh case.** For x = (1,2,3), mean is 2 and variance 2/3. With F = 0, pre-norm preserves x while post-norm gives LN(x). Ask about a constant input. With ε > 0 the normalised output reduces to β.
