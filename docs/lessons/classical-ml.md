@@ -58,6 +58,8 @@ Keep data identity stable across fits. Distinguish training rows, evaluation row
 
 **First build.** Use 12 points with editable coordinates and stable IDs. Recompute the sorted list on each move. Draw the exact kth distance circle in metric coordinates. In original units a rescaled metric may appear elliptical. Cache the optional sampled background separately.
 
+**Design decision from Bayes.** Show who enters and who leaves using two adjacent slots at the cut. If several distances tie, expand just that group into an ordered list, anchored to one distance tick. Moving k through a tie changes membership without moving the radius. Colouring a disk alone would incorrectly count everyone on the boundary.
+
 **Small screens and input.** Place “Move the query” by the active control. Keep the two ticks straddling the cut and the votes beside the crosshair. Use a movable crosshair with arrow keys, k stepper and a labelled neighbour list. A tap on a point reads distance and membership.
 
 **Verification and fresh case.** With ordered labels A,B,B,A,A the result switches A → B → A at k = 1,3,5. Ask whether a distant added point can change k = 3 with the metric frozen. It cannot enter the selected set.
