@@ -80,8 +80,8 @@ export const calculusLessons: readonly Lesson[] = [
     summary:
       "A partial derivative is the slope along one axis with the others held still. Stack them into a vector and you get the gradient: it points uphill, its length is the steepness and it is perpendicular to the contour lines.",
     interaction:
-      "Walk the brass pin across the hachured survey map and swing its sighting arm. Watch the compass needle point uphill, the two axis strips cut through the pin below, the climb ledger on the right, and the magnified inset squaring the right angle.",
-    technique: "webgl",
+      "Move the pin and rotate the cut. Compare the projected gradient with the tangent slope, then switch from the bowl to the saddle.",
+    technique: "svg",
     prerequisites: ["derivatives", "vectors-and-dot-product"],
     status: "live",
     phase: 3,
