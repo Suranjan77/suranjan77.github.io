@@ -38,6 +38,8 @@ Show the token sequence, selected position and active operation together. Use sm
 
 **First build.** Use six explicit rows of three numbers, including a pair with coincident projections. Begin with an orthographic SVG projection. Preserve full coordinates for distances and make omission of the hidden axis visible before enabling camera rotation.
 
+**Design decision from Gradients.** Keep the original vector and the omitted coordinate beside the projection. When two points coincide on screen, give each a selectable row. Rotate to expose their separation without changing the chosen neighbour or full-space score. A zero-length vector should remove its cosine ranking explicitly while keeping the dot product available.
+
 **Small screens and input.** Place “Switch the viewing plane” by the active control. Pin both original rows and their score beneath the coincident marks. Use selectable coordinate planes and a table of vector values, with orbit an enhancement. Offer a neighbour picker for coincident points.
 
 **Verification and fresh case.** Vectors (1,0,1) and (1,0,−1) coincide in the xy view yet have cosine zero. Double the second vector and ask which comparisons change. The xy projections separate while cosine stays zero and the dot product stays zero.
