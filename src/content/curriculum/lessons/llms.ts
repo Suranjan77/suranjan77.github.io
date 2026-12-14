@@ -99,7 +99,7 @@ export const llmLessons: readonly Lesson[] = [
     summary:
       "Each token forms a query, compares it with every token's key by dot product, scales and softmaxes the scores, and takes the weighted average of their values.",
     interaction: "Choose a query. Move one value and compare its effect with changing the key or masking future tokens.",
-    technique: "webgl",
+    technique: "svg",
     prerequisites: ["embeddings", "matrices-as-transformations"],
     status: "live",
     phase: 6,
