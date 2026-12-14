@@ -69,7 +69,7 @@ export default function Explorer() {
             onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);pick(e)}}
             onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))pick(e)}}/>
         </svg>
-        <figcaption>{!mode ? "Original left of gold line · reconstruction right" : mode===1 ? "Last layer only · green adds ink, rust removes it" : "Original minus reconstruction · green needs more ink, rust less"}. Pick a pixel to cross its two strips.</figcaption>
+        <figcaption>{!mode ? "Original left of gold line · reconstruction right" : mode===1 ? "Last layer only · green adds ink, rust removes it" : "Original minus reconstruction · green needs more ink, rust less"}. Pick a pixel. The left and top strips multiply at the crosshair.</figcaption>
         {!mode && <label className="lab-row">Reveal original<input aria-label="Reveal original" type="range" min="0" max={size} value={wipe} onChange={e=>set({wipe:+e.target.value})}/></label>}
       </figure>
       <section>
@@ -77,11 +77,12 @@ export default function Explorer() {
           <button disabled={!rank} onClick={()=>set({rank:rank-1})}>Remove</button>
           <button className="lab-primary" disabled={rank===size} onClick={()=>set({rank:rank+1})}>Add one layer</button>
           <b>{rank} / 32</b>
+          <small>{cost.factored} of {cost.full} numbers</small>
         </div>
         <input type="range" aria-label="Layers kept" min="0" max={size} value={rank} onChange={e=>set({rank:+e.target.value})}/>
         <div className="lab-row">
-          <label>Row <input type="number" min="1" max="32" value={row} onChange={e=>set({row:Math.min(32, Math.max(1, Math.round(+e.target.value)))})}/></label>
-          <label>Column <input type="number" min="1" max="32" value={col} onChange={e=>set({col:Math.min(32, Math.max(1, Math.round(+e.target.value)))})}/></label>
+          <label>Row <input type="number" min="1" max="32" value={row} onFocus={e=>e.target.select()} onChange={e=>set({row:Math.min(32, Math.max(1, Math.round(+e.target.value)))})}/></label>
+          <label>Column <input type="number" min="1" max="32" value={col} onFocus={e=>e.target.select()} onChange={e=>set({col:Math.min(32, Math.max(1, Math.round(+e.target.value)))})}/></label>
         </div>
         <div className="lab-reading" role="status">
           <h2>{rank ? "What layer "+rank+" adds here" : "No layers yet"}</h2>
@@ -93,7 +94,7 @@ export default function Explorer() {
         <div className="svd-meter" aria-hidden="true">
           <div style={{width:100*rank/32+"%"}}/><i style={{left:100*cost.full/(65*32)+"%"}}/>
         </div>
-        <p>{rank} × (32 + 1 + 32) · original {cost.full}</p>
+        <p>{rank} × (32 + 1 + 32) · red tick = {cost.full} original</p>
         <p>{Math.abs(cost.full-cost.factored)} {cost.full>=cost.factored?"fewer":"extra"} numbers at equal precision.</p>
         <label className="lab-row">Storage budget<input aria-label="Storage budget" type="range" min="0" max="2080" step="65" value={cost.factored} onChange={e=>set({rank:+e.target.value/65})}/></label>
       </section>

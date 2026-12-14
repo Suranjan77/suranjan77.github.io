@@ -11,3 +11,16 @@ test("compare the storage crossing and restore the chosen pixel",async ({page})=
   await page.getByRole("slider",{name:"Layers kept"}).press("Home");
   await expect(page.locator(".lab-reading")).toContainText("No layers yet");
 });
+
+test("legacy ranks are inspectable in a narrow embed", async ({browser})=>{
+  const page=await browser.newPage({viewport:{width:320,height:780},hasTouch:true});
+  for(const [i,k] of [1,2,3,1,6,16].entries()){
+    await page.goto("/atlas/linear-algebra/svd-low-rank?embed=1&step="+(i+1));
+    await expect(page.getByRole("slider",{name:"Layers kept"})).toHaveValue(String(k));
+    await expect(page.getByRole("button",{name:"Copy view"})).toBeHidden();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await page.locator(".lab-diagram").tap();
+  await expect(page.getByRole("spinbutton",{name:"Row"})).not.toHaveValue("9");
+  await page.close();
+});
