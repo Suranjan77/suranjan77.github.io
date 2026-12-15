@@ -230,7 +230,7 @@ test("Calmer Thopa is a choice on the About page that lasts for the tab without 
   expect(await page.evaluate(() => localStorage.getItem("noise-to-meaning.pip.v1"))).toBeNull();
 });
 
-for (const [lesson, name] of [["linear-algebra/vectors-and-dot-product","projection"],["classical-ml/k-nearest-neighbours","neighbours"],["calculus/gradients","descent"]] as const) {
+for (const [lesson, name] of [["linear-algebra/vectors-and-dot-product","projection"],["classical-ml/k-nearest-neighbours","neighbours"],["calculus/gradients","descent"],["calculus/gradient-descent-optimisers","optimiser"],["linear-algebra/eigenvectors","eigenline"],["optimisation/simulated-annealing","cooling"],["llms/self-attention","attention"]] as const) {
   test(`Thopa acts out ${name} on the real ${lesson.split("/")[1]} figure without changing it`, async ({page}) => {
     await enter(page,`/atlas/${lesson}`);
     await page.clock.fastForward(1000);

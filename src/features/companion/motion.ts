@@ -1298,10 +1298,166 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     });
   }
 
+  const ends = (svg: SVGSVGElement, line: SVGLineElement): [Point, Point] =>
+    [onScreen(svg,line.x1.baseVal.value,line.y1.baseVal.value), onScreen(svg,line.x2.baseVal.value,line.y2.baseVal.value)];
+  const pathEnds = (svg: SVGSVGElement, path: SVGPathElement): [Point, Point] => {
+    const a = path.getPointAtLength(0), b = path.getPointAtLength(path.getTotalLength());
+    return [onScreen(svg,a.x,a.y), onScreen(svg,b.x,b.y)];
+  };
+  /** Up to n evenly spaced picks from a list, always keeping the first and last. */
+  const thin = <T,>(list: T[], n: number) => list.length <= n ? list : Array.from({length:n},(_,i) => list[Math.round(i*(list.length-1)/(n-1))]);
+
+  /** Optimisers: hop along the chosen trail one update at a time, then take the proposed next step. */
+  function optimiser() {
+    const svg = document.querySelector<SVGSVGElement>('svg[aria-label^="Three optimiser trails"]');
+    const trail = svg?.querySelector<SVGPolylineElement>('g[stroke-width="3"] polyline');
+    if (!svg || !trail) return false;
+    const stops = thin([...trail.points].map(p => onScreen(svg,p.x,p.y)),7).filter(visibleSpot);
+    const next = svg.querySelector<SVGPathElement>('path[stroke-width="3.5"]');
+    if (stops.length < 2) return false;
+    return scene("optimiser",async () => {
+      await go.travel(stops[0]);
+      look(stops[1]);
+      await go.hold("study",800);
+      // Each hop is one update. Steep walls make the plain trail zigzag; momentum swings wide.
+      for (let i=1;i<stops.length;i++) {
+        await go.jump(stops[i],1.1+i*.05);
+        look(stops[Math.min(i+1,stops.length-1)]);
+        await go.hold("land",360);
+      }
+      if (next) {
+        const [, tip] = pathEnds(svg,next);
+        if (visibleSpot(tip)) {
+          look(tip);
+          await go.hold("curious",700);
+          await go.jump(tip,1.2);
+          await go.hold("wobble",500);
+        }
+      }
+      cues.express("glee",800);
+      await go.hold("adjust",800);
+    });
+  }
+
+  /** Eigenvectors: stand on v, let the matrix carry him to Av, and see whether he is still on his own line. */
+  function eigenline() {
+    const svg = document.querySelector<SVGSVGElement>('svg[aria-label^="Unit circle and draggable diameter"]');
+    const line = svg?.querySelector<SVGPathElement>('path[stroke-width="1.5"]');
+    const image = svg?.querySelector<SVGPathElement>('path[stroke-width="3"][marker-end]');
+    const miss = svg?.querySelector<SVGPathElement>('path[stroke-width="2.5"]');
+    // The draggable end of v is the last ringed dot (the origin dot can share its size when Av collapses).
+    const handle = svg ? [...svg.querySelectorAll<SVGCircleElement>('circle[r="7"][stroke-width="2"]')].at(-1) : undefined;
+    if (!svg || !line || !image || !handle) return false;
+    const v = onScreen(svg,handle.cx.baseVal.value,handle.cy.baseVal.value);
+    const [origin, av] = pathEnds(svg,image);
+    const [foot2] = miss ? pathEnds(svg,miss) : [av];
+    const off = distance(foot2,av);
+    if (![v,origin,av].every(visibleSpot)) return false;
+    return scene("eigenline",async () => {
+      await go.travel(origin);
+      look(v);
+      await go.hold("curious",600);
+      await go.walk(v,1.8);
+      look(av);
+      await go.hold("study",800);
+      // The matrix moves him. An eigenvector only stretches, so he would land back on his own line.
+      pose("warp");
+      await go.jump(av,1.6);
+      if (off < size*.2) {
+        cues.express("love",1000);
+        await go.hold("stretch",1200);
+        await go.hold("delight",900);
+        return;
+      }
+      look(foot2);
+      await go.hold("startle",700);
+      // Knocked off the line: he walks the perpendicular miss back to it.
+      await go.walk(foot2,2);
+      cues.express("trip",800);
+      await go.hold("adjust",900);
+    });
+  }
+
+  /**
+   * Annealing: hot hops wander up and down the cost profile, shorter and slower as he cools,
+   * until he settles on the best point found.
+   */
+  function cooling() {
+    const svg = document.querySelector<SVGSVGElement>('svg[aria-label^="Energy profile"]');
+    const dots = svg ? [...svg.querySelectorAll<SVGCircleElement>('circle[r="3"]')] : [];
+    const current = svg?.querySelector<SVGCircleElement>('circle[r="5.2"]');
+    const best = svg?.querySelector<SVGRectElement>('rect[stroke-width="2"]');
+    if (!svg || dots.length < 4 || !current || !best) return false;
+    const points = dots.map(d => onScreen(svg,d.cx.baseVal.value,d.cy.baseVal.value));
+    const goal = onScreen(svg,best.x.baseVal.value+7,best.y.baseVal.value+7);
+    const start = onScreen(svg,current.cx.baseVal.value,current.cy.baseVal.value);
+    if (![start,goal,...points].every(visibleSpot)) return false;
+    const index = (p: Point) => points.reduce((k,q,i) => distance(q,p) < distance(points[k],p) ? i : k,0);
+    let at = index(start);
+    const end = index(goal);
+    return scene("cooling",async () => {
+      await go.travel(points[at]);
+      await go.hold("wobble",700);
+      // Hot: any neighbour, uphill included. Cooling: drift toward the best, each hop slower.
+      for (let heat=1; heat>.2; heat*=.72) {
+        const towards = end > at ? 1 : end < at ? -1 : Math.random() < .5 ? 1 : -1;
+        // Hot enough, he will take an uphill hop away from the best; cooler, he mostly heads for it.
+        const step = Math.random() < heat*.6 ? -towards : towards;
+        at = Math.max(0,Math.min(points.length-1,at+step*(heat > .5 ? 2 : 1)));
+        look(points[at]);
+        await go.jump(points[at],1+(1-heat)*.8);
+        await go.hold(heat > .5 ? "wobble" : "land",300+(1-heat)*500);
+      }
+      while (at!==end) {
+        at += end > at ? 1 : -1;
+        await go.jump(points[at],1.9);
+      }
+      await go.hold("study",700);
+      cues.express("glee",900);
+      await go.hold("delight",1000);
+    });
+  }
+
+  /** Self-attention: walk the weighted sum one value at a time to the output, then lean on the heaviest word. */
+  function weightedSum() {
+    const svg = document.querySelector<SVGSVGElement>("svg.lab-diagram");
+    const steps = svg ? [...svg.querySelectorAll<SVGLineElement>('line[stroke-linecap="round"]')] : [];
+    const strip = document.querySelector(".att-strip");
+    if (!svg || !steps.length || !strip) return false;
+    const legs = steps.map(l => ends(svg,l)).filter(([a,b]) => distance(a,b) > 4);
+    const weights = [...strip.querySelectorAll("span")].map(s => s.getBoundingClientRect().width);
+    const heavy = weights.indexOf(Math.max(...weights));
+    const handles = [...svg.querySelectorAll<SVGGElement>(".att-handle")];
+    const word = handles[heavy]?.getBoundingClientRect();
+    if (!legs.length || !legs.flat().every(visibleSpot)) return false;
+    return scene("attention",async () => {
+      await go.travel(legs[0][0]);
+      look(legs[0][1]);
+      await go.hold("curious",600);
+      // Each coloured leg is one value scaled by its weight; the walk ends at the output.
+      for (const [, b] of legs) {
+        actor.dataset.walking = "";
+        await go.walk(b,1.7);
+        delete actor.dataset.walking;
+        await go.hold("land",300);
+      }
+      if (word) {
+        look(centre(word));
+        await go.hold("study",900);
+        cues.express("love",900);
+      }
+      await go.hold("adjust",800);
+    });
+  }
+
   const lessonScene: Record<string, () => boolean> = {
     "vectors-and-dot-product": projection,
     "k-nearest-neighbours": neighbours,
     "gradients": descent,
+    "gradient-descent-optimisers": optimiser,
+    "eigenvectors": eigenline,
+    "simulated-annealing": cooling,
+    "self-attention": weightedSum,
   };
 
   /** The timer's last seconds make him sweat. Read from the visible timer only. */

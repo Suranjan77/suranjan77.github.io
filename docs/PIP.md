@@ -85,6 +85,10 @@ Some lessons have a scene acted on the lesson's real figure, chosen on a lively 
 | vectors-and-dot-product | He walks up a to its tip, drops straight down the dashed line onto the ruler, then paces the shadow back to the origin. The shadow is the projection. |
 | k-nearest-neighbours | From the query he hops to the counted neighbours in rank order, looking back at the query each time, then returns for the vote. |
 | gradients | He walks the directed cut u through the pin. The sign of the directional slope decides the joke. Uphill is a slog, so he turns back. Downhill he rushes and overshoots. A level cut is a tightrope along the contour. |
+| gradient-descent-optimisers | He hops along the selected optimiser's trail, one hop per update, so plain descent zigzags and momentum swings wide. Then he takes the proposed next step. |
+| eigenvectors | He walks out along v and lets the matrix carry him to Av. On an eigenvector he lands on his own line, just stretched, and is delighted. Otherwise he is knocked off it and walks the perpendicular miss back. |
+| simulated-annealing | Hot hops wander up and down the cost profile, uphill included. Each hop is slower and more likely to head for the best point, until he settles on it. |
+| self-attention | He walks the weighted sum leg by leg, one value scaled by its weight at a time, from the origin to the output. Then he looks to the word with the most attention. |
 | Quiz lobby | Mount Delulu: a confident march to Peak delulu, a slide into the Flop era, a slow climb up the Glow-up arc. |
 
 Scenes are written as short async scripts in motion.ts (`scene`, `go.travel`, `go.ride`, `go.hold` and so on). Any interruption abandons the script without a trace.
