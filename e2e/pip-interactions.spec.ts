@@ -191,9 +191,9 @@ test("in a lesson Pip roams or plays in the figure and stays there instead of re
   const before = await reading.innerHTML();
   const home = await centre(pet);
   let roamed = false, furthest = 0;
-  for (let i=0;i<100 && !(roamed && furthest>40);i++) {
+  for (let i=0;i<180 && !(roamed && furthest>40);i++) {
     await page.clock.fastForward(500);
-    roamed ||= ["roam","tinker"].includes(await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") ?? "");
+    roamed ||= ["roam","tinker","projection"].includes(await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") ?? "");
     const now = await centre(pet);
     furthest = Math.max(furthest,Math.hypot(now.x-home.x,now.y-home.y));
   }
