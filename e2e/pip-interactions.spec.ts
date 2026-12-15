@@ -229,3 +229,21 @@ test("Calmer Thopa is a choice on the About page that lasts for the tab without 
   await expect(page.getByLabel(/Calmer Thopa/)).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem("noise-to-meaning.pip.v1"))).toBeNull();
 });
+
+for (const [lesson, name] of [["linear-algebra/vectors-and-dot-product","projection"],["classical-ml/k-nearest-neighbours","neighbours"],["calculus/gradients","descent"]] as const) {
+  test(`Thopa acts out ${name} on the real ${lesson.split("/")[1]} figure without changing it`, async ({page}) => {
+    await enter(page,`/atlas/${lesson}`);
+    await page.clock.fastForward(1000);
+    const article = page.locator("article").first();
+    const before = await article.innerHTML();
+    let seen = false;
+    for (let i=0;i<240 && !seen;i++) {
+      await page.clock.fastForward(500);
+      seen = await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") === name;
+    }
+    expect(seen).toBe(true);
+    for (let i=0;i<40 && await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") === name;i++) await page.clock.fastForward(500);
+    expect(await article.innerHTML()).toBe(before);
+    expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
+  });
+}

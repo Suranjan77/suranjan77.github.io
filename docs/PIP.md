@@ -74,6 +74,19 @@ His kit includes a toss, scales, compass, stack, pendulum, scanner, pulse, scatt
 - Reactions use local page state. Optional browser memory keeps visit counts, the last lesson, saved outfit and nap preference. No remote model, conversation history or recording of the reader’s work is needed. Keep the quiz separate.
 - Review at laptop and phone sizes. Leave the page untouched through a loop, interrupt a trick, use the underlying controls, then try sleep, keyboard operation and reduced motion. Confirm that readings, focus and scroll position stay under the reader’s control. Whether the timing feels funny and helpful to an unfamiliar learner still needs observation.
 
+## Lesson scenes
+
+Some lessons have a scene acted on the lesson's real figure, chosen on a lively beat. Each reads the figure as drawn and never changes it.
+
+| Lesson | Scene |
+| --- | --- |
+| vectors-and-dot-product | He walks up a to its tip, drops straight down the dashed line onto the ruler, then paces the shadow back to the origin. The shadow is the projection. |
+| k-nearest-neighbours | From the query he hops to the counted neighbours in rank order, looking back at the query each time, then returns for the vote. |
+| gradients | He walks the directed cut u through the pin. The sign of the directional slope decides the joke. Uphill is a slog, so he turns back. Downhill he rushes and overshoots. A level cut is a tightrope along the contour. |
+| Quiz lobby | Mount Delulu: a confident march to Peak delulu, a slide into the Flop era, a slow climb up the Glow-up arc. |
+
+Scenes are written as short async scripts in motion.ts (`scene`, `go.travel`, `go.ride`, `go.hold` and so on). Any interruption abandons the script without a trace.
+
 ## Lesson field guide
 
 Each entry pairs a gesture and a real target with a cue and a possible joke. These are writing references. Pip chooses what fits the moment and can stay silent. Keep this list in step with [fieldNotes.ts](../src/features/companion/fieldNotes.ts) and the [live reactions](../src/features/companion/moments.ts).

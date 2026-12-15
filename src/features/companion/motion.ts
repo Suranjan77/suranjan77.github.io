@@ -60,6 +60,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   // Where Pip stands, relative to the block under his feet, so he rides along when the page scrolls.
   let perch: { el: Element; dx: number; dy: number } | null = null;
   let lastPerch: Element | null = null;
+  // Scripts: a scene is an async function of steps. stop() bumps the epoch, so an interrupted
+  // script simply never resumes.
+  let script = 0;
   // The quiz phase, and how many beats since the last climb of the lobby poster's curve.
   let phase: QuizPhase | undefined;
   let climbIn = 0;
@@ -183,6 +186,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   }
 
   function stop() {
+    script++;
     delete root.dataset.ambient;
     delete root.dataset.scene;
     cancelAnimationFrame(frame);
@@ -1122,6 +1126,35 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     },next);
   }
 
+  function step(run: (done: () => void) => void) {
+    const id = script;
+    return new Promise<void>(resolve => run(() => { if (id === script) resolve(); }));
+  }
+  const go = {
+    travel: (to: Point, portal = false) => step(done => travel(to,done,portal)),
+    jump: (to: Point, pace = 1.3) => step(done => jump(to,done,false,pace)),
+    walk: (to: Point, pace = 1.6) => step(done => walk(limit(to),done,false,pace)),
+    hold: (next: Action, ms: number) => step(done => { pose(next); wait(ms,done); }),
+    ride: (at: (f: number) => Point, f0: number, f1: number, ms: number, shape: (t: number) => number, wobble = 0) =>
+      step(done => ride(at,f0,f1,ms,shape,done,wobble)),
+    drop: (floor: number) => step(done => drop(floor,0,-60,done,false,false)),
+  };
+  const smooth = (t: number) => .5-Math.cos(Math.PI*t)/2;
+  /** Run a scripted scene, then step off to somewhere that covers nothing. */
+  function scene(name: string, play: () => Promise<void>) {
+    const home = foot;
+    root.dataset.ambient = "visit";
+    root.dataset.scene = name;
+    void play().then(() => retreat(home));
+    return true;
+  }
+  const onScreen = (svg: SVGGraphicsElement, x: number, y: number): Point => {
+    const m = svg.getScreenCTM();
+    const p = m ? new DOMPoint(x,y).matrixTransform(m) : { x:0, y:0 };
+    return { x:p.x, y:p.y };
+  };
+  const visibleSpot = (p: Point) => p.x > size*.5 && p.x < innerWidth-size*.5 && p.y > size && p.y < innerHeight-8;
+
   /**
    * The quiz lobby poster's Dunning–Kruger curve, acted out with the joke on Thopa: a confident march to
    * Peak delulu, a slide into the Flop era, a slow honest climb up the Glow-up arc to Main character.
@@ -1130,54 +1163,146 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     const curve = document.querySelector<SVGPathElement>('[aria-labelledby="mount-delulu-title"] path[stroke-width="10"]');
     if (!curve || media.matches || !ink) return false;
     const at = pathOnScreen(curve);
-    const ends = [at(0),at(1)];
-    if (!ends.every(p => p.y > size && p.y < innerHeight-4 && p.x > 0 && p.x < innerWidth)) return false;
-    // Find the peak and the valley from the drawn curve itself.
+    if (![at(0),at(1)].every(visibleSpot)) return false;
     const samples = Array.from({length:81},(_,i) => ({f:i/80,p:at(i/80)}));
     const peak = samples.slice(0,45).reduce((a,b) => b.p.y < a.p.y ? b : a);
     const valley = samples.filter(s => s.f > peak.f).reduce((a,b) => b.p.y > a.p.y ? b : a);
-    const home = foot;
-    root.dataset.ambient = "visit";
-    root.dataset.scene = "delulu";
-    travel(at(0),() => {
+    return scene("delulu",async () => {
+      await go.travel(at(0));
       // Peak delulu: confident strides, a little showing off at the top.
       actor.dataset.walking = "";
       pose("walk");
-      ride(at,0,peak.f,1700,t => t,() => {
-        delete actor.dataset.walking;
-        pose("juggle");
-        cues.express("glee",1300);
-        wait(1500,() => {
-          pose("wobble");
-          wait(520,() => {
-            // Flop era: gravity has notes.
-            pose("slide");
-            bleeding = true;
-            ride(at,peak.f,valley.f,950,t => t*t,() => {
-              bleeding = false;
-              pose("startle");
-              cues.express("trip",1300);
-              wait(1100,() => {
-                pose("adjust");
-                wait(700,() => {
-                  // Glow-up arc: slow, steady, earned.
-                  actor.dataset.walking = "";
-                  actor.style.setProperty("--stride","520ms");
-                  pose("balance");
-                  ride(at,valley.f,1,3600,t => .5-Math.cos(Math.PI*t)/2,() => {
-                    delete actor.dataset.walking;
-                    pose("adjust");
-                    wait(900,() => { pose("delight"); cues.express("love",900); wait(1100,() => retreat(home)); });
-                  },3);
-                });
-              });
-            });
-          });
-        });
-      });
+      await go.ride(at,0,peak.f,1700,t => t);
+      delete actor.dataset.walking;
+      cues.express("glee",1300);
+      await go.hold("juggle",1500);
+      await go.hold("wobble",520);
+      // Flop era: gravity has notes.
+      pose("slide");
+      bleeding = true;
+      await go.ride(at,peak.f,valley.f,950,t => t*t);
+      bleeding = false;
+      cues.express("trip",1300);
+      await go.hold("startle",1100);
+      await go.hold("adjust",700);
+      // Glow-up arc: slow, steady, earned.
+      actor.dataset.walking = "";
+      actor.style.setProperty("--stride","520ms");
+      pose("balance");
+      await go.ride(at,valley.f,1,3600,smooth,3);
+      delete actor.dataset.walking;
+      await go.hold("adjust",900);
+      cues.express("love",900);
+      await go.hold("delight",1100);
     });
-    return true;
   }
+
+  /** Vectors: walk up a, drop straight down the dashed line, then pace the shadow back to the origin. */
+  function projection() {
+    const svg = document.querySelector<SVGSVGElement>("svg.vector-diagram");
+    const a = svg?.querySelector<SVGPathElement>('path[stroke-width="5"]');
+    const shadow = svg?.querySelector<SVGPathElement>('path[stroke-width="9"]');
+    if (!a || !shadow) return false;
+    const along = pathOnScreen(a), ruler = pathOnScreen(shadow);
+    const tail = along(0), tip = along(1), origin = ruler(0), foot2 = ruler(1);
+    if (![tail,tip,origin,foot2].every(visibleSpot) || distance(tail,tip) < size*1.2 || distance(origin,foot2) < size*.6) return false;
+    return scene("projection",async () => {
+      await go.travel(tail);
+      look(tip);
+      await go.hold("curious",600);
+      actor.dataset.walking = "";
+      pose("balance");
+      await go.ride(along,0,1,2300,smooth,2);
+      delete actor.dataset.walking;
+      look(foot2);
+      await go.hold("peek",900);
+      // Straight down, as the light falls: the shadow is where a lands on b's line.
+      pose("fall");
+      await go.drop(foot2.y);
+      look(origin);
+      await go.hold("study",800);
+      await go.walk(origin,1.9);
+      cues.express("glee",900);
+      await go.hold("adjust",900);
+    });
+  }
+
+  /** k-nearest neighbours: from the query, visit the counted points in rank order, then come back to vote. */
+  function neighbours() {
+    const svg = document.querySelector<SVGSVGElement>('svg[aria-label*="ordered neighbours"]');
+    const links = svg ? [...svg.querySelectorAll<SVGLineElement>("g[clip-path] line")].filter(l => l.getAttribute("stroke") === "#74695a") : [];
+    if (!svg || !links.length) return false;
+    const query = onScreen(svg,links[0].x1.baseVal.value,links[0].y1.baseVal.value);
+    const points = links.map(l => onScreen(svg,l.x2.baseVal.value,l.y2.baseVal.value));
+    if (![query,...points].every(visibleSpot)) return false;
+    return scene("neighbours",async () => {
+      await go.travel(query);
+      look(points[0]);
+      await go.hold("curious",700);
+      for (const point of points) {
+        await go.jump(point,1.15);
+        look(query);
+        await go.hold("land",420);
+      }
+      await go.hold("study",600);
+      await go.jump(query,1.3);
+      cues.express("glee",900);
+      await go.hold("delight",1000);
+    });
+  }
+
+  /**
+   * Gradients: walk the directed cut u through the pin. The sign of the directional slope in the reading
+   * decides the comedy: uphill is a slog and he turns back; downhill he rushes and overshoots; level is a tightrope.
+   */
+  function descent() {
+    const map = document.querySelector<SVGSVGElement>("svg.grad-map-svg");
+    const cut = map?.querySelector<SVGLineElement>('line[stroke-width="2.2"]');
+    const handle = map?.querySelectorAll<SVGCircleElement>('.grad-handle circle[r="7"]')[0];
+    const reading = document.querySelector(".grad-result")?.textContent?.replace("−","-") ?? "";
+    const slope = parseFloat(reading.replace(/[^\d.+-]/g,""));
+    if (!map || !cut || !handle || !Number.isFinite(slope)) return false;
+    const pin = onScreen(map,handle.cx.baseVal.value,handle.cy.baseVal.value);
+    const c0 = onScreen(map,cut.x1.baseVal.value,cut.y1.baseVal.value), c1 = onScreen(map,cut.x2.baseVal.value,cut.y2.baseVal.value);
+    const reach = Math.hypot(c1.x-c0.x,c1.y-c0.y)/2;
+    const u = { x:(c1.x-c0.x)/(2*reach), y:(c1.y-c0.y)/(2*reach) };
+    const at = (k: number) => limit({ x:pin.x+u.x*reach*k, y:pin.y+u.y*reach*k });
+    if (reach < size*.6 || !visibleSpot(pin)) return false;
+    return scene("descent",async () => {
+      await go.travel(pin);
+      look(at(1));
+      await go.hold("study",900);
+      if (Math.abs(slope) < .05) {
+        // A level cut follows the contour: no climb, no fall, just balance.
+        actor.dataset.walking = "";
+        pose("balance");
+        await go.walk(at(.8),2.4);
+        delete actor.dataset.walking;
+        await go.hold("adjust",900);
+        return;
+      }
+      const uphill = slope > 0 ? 1 : -1;
+      // Uphill is hard work.
+      await go.walk(at(.45*uphill),2.8);
+      cues.express("trip",800);
+      await go.hold("startle",700);
+      look(at(-uphill));
+      await go.hold("curious",500);
+      // Downhill: much nicer. Rather too nice.
+      bleeding = true;
+      await go.walk(at(-1.1*uphill),.7);
+      bleeding = false;
+      await go.hold("wobble",500);
+      await go.walk(at(-.7*uphill),1.6);
+      await go.hold("adjust",900);
+    });
+  }
+
+  const lessonScene: Record<string, () => boolean> = {
+    "vectors-and-dot-product": projection,
+    "k-nearest-neighbours": neighbours,
+    "gradients": descent,
+  };
 
   /** The timer's last seconds make him sweat. Read from the visible timer only. */
   function nervous() {
@@ -1332,6 +1457,8 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     const step = ++beat%3;
     // Now and then he splits in two and the halves go their own ways.
     if (step!==0 && vigour > .7 && Math.random() < .14 && split()) return;
+    // A lesson's own scene, acted on its real figure, is the best use of a lively beat.
+    if (slug && lessonScene[slug] && step===1 && vigour > .5 && Math.random() < .6 && lessonScene[slug]()) return;
     // Living things mostly pause. Sometimes a beat is only a glance at something nearby.
     if (Math.random() < (slug ? .2 : .35)) {
       const sight = scenery(lastSubject,pointer);
