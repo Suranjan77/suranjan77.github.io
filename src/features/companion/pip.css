@@ -96,23 +96,24 @@ body:has(.pip-rover[data-quiz=false] .pip-body:not([data-action=sleep])) .bk-sam
   /* The site's short transition override mustn't interpolate the initial position. */
   .pip-rover, .pip-rover *, .pip-target, .pip-aside { transition-property: none !important; }
 }
-.pip-rover[data-portal]::before, .pip-rover[data-portal]::after {
-  content: "";
-  position: absolute;
-  width: calc(var(--size) * 1.18);
-  height: calc(var(--size) * .28);
-  transform: translate(-50%, -50%) scale(var(--aperture)) rotate(-5deg);
+/* A doorway stands upright in the paper, its bottom on Pip's floor. --side is the way he walks through it. */
+.pip-door {
+  position: fixed;
+  z-index: 26;
+  pointer-events: none;
+  width: calc(var(--size) * .46);
+  height: calc(var(--size) * 1.12);
+  transform: translate(-50%, -100%) scale(calc(.25 + .75 * var(--open)), var(--open)) skewY(calc(var(--side) * -4deg));
+  transform-origin: 50% 100%;
   border-radius: 50%;
-  background: radial-gradient(ellipse, #102f30 25%, #34776c 62%, #fff2c8 66%);
+  background: radial-gradient(ellipse 60% 50% at calc(50% + var(--side) * 12%) 52%, #0b2526 30%, #1f5a55 62%, #4c9384 80%, #fff2c8 86%);
   border: 1.5px solid #123e3c;
   outline: 1px dashed #b25730;
   outline-offset: 4px;
+  box-shadow: calc(var(--side) * 3px) 0 0 #28695b55;
+  opacity: min(1, calc(var(--open) * 3));
 }
-.pip-rover[data-portal]::after {
-  clip-path: inset(55% 0 0);
-  background: none;
-  border-bottom: 3px solid #28695b;
-}
+@media print { .pip-door { display: none; } }
 .pip-body[data-action=rewind] {
   filter: drop-shadow(-6px 0 0 #458f8980) drop-shadow(7px 0 0 #c8703e66);
 }

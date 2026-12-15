@@ -122,24 +122,16 @@ export default function Inkling({ mood, accessory, treat, act }: {
             <path d="M97 73q18 4 21-12" />
             <path d="M114 64c-8-8-2-11 0-8 2-14 16-2 7 7Z" fill="#489788" strokeWidth="3" />
           </g>
-          <g className="pip-spring">
-            <path d="M54 29C54 15 36 17 42 9S62 7 57 12" stroke="#163c3e" strokeWidth="5" />
-            <circle cx="57" cy="12" r="5" fill="#f5b74f" strokeWidth="2.7" />
-            <circle cx="56" cy="10.5" r="1.7" fill="#fff3bd" stroke="none" />
-          </g>
-          <path d="M56 104C23 104 11 85 14 62Q17 39 39 29Q54 23 46 16C55 15 63 18 72 23C94 34 106 45 106 65C106 90 86 105 56 104Z"
+          <path d="M58 105C25 105 13 87 15 63Q16 39 33 22Q44 13 41 3C53 5 63 11 72 20C94 34 105 47 105 67C105 92 87 106 58 105Z"
             fill={`url(#${id})`} stroke="#102e34" strokeWidth="3.6" />
           <path d="M16 72Q34 104 77 93Q95 91 103 74Q90 108 46 101Q23 97 16 72Z" fill={`url(#${id}h)`} stroke="none" />
-          <path d="M21 49q2-6 9-11m10-5 5-2" stroke="#c5ecda" strokeWidth="3.1" />
+          <path d="M20 47q3-10 11-18m7-8 3-4" stroke="#c5ecda" strokeWidth="3.1" />
           <path d="M97 80q-4 5-8 7" stroke="#70ae9b" strokeWidth="2" />
           <Expression />
           {accessory === "Scarf" ? <g strokeWidth="2.7">
             <path d="M24 88q31 17 70 0l-4 9-12 4 16 6-6 8-18-13Q38 106 24 88Z" fill="#d6633e" />
             <path d="M37 96q18 6 41 1m5 9 4 3" stroke="#ffbd6d" strokeWidth="2.4"/>
-          </g> : <g className="pip-bow" fill="#e46140" strokeWidth="2.7">
-            <path d="M58 96Q40 84 43 98l2 6 14-5m4-4q17-15 15-2l-1 9-14-4Z" />
-            <circle cx="61" cy="97" r="4.3" fill="#ffb453" />
-          </g>}
+          </g> : null}
           {accessory === "Crown" && <path d="M65 22l4-19 7 12 12-9-1 14 14-5-10 18Z" fill="#efbd52" strokeWidth="2.7" />}
           {mood === "snack" && <g className="pip-treat">
             <circle cx="96" cy="89" r="15" strokeWidth="2.6" fill="#edbd64" />

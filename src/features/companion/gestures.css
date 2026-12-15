@@ -18,7 +18,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .pip-body[data-action=divide] .pip-original { animation: pip-split-left 2s ease-in-out both; }
   .pip-body[data-action=divide] .pip-twin { animation: pip-split-right 2s ease-in-out both; }
-  .pip-body[data-action=divide] .pip-spring { animation: pip-boing .5s .3s 3; }
   .pip-body[data-action=shutters] .pip-shutters > g { transform-box: fill-box; transform-origin: 50% 0; animation: pip-shut 1.65s ease both; }
   .pip-body[data-action=shutters] .pip-shutters > g + g { animation-delay: .19s; }
   .pip-body[data-action=shutters] .pip-glasses { animation: pip-readjust 900ms 1s ease-out; }

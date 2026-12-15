@@ -9,7 +9,6 @@
   .pip-rover[data-alive]:not([data-tucked]) .pip-body:is([data-action=idle],[data-action=balance]):not([data-walking]) {
     & .pip-original { animation: pip-breathe 3.2s ease-in-out infinite; }
     & .pip-eyes { animation: pip-blinks 6.1s linear infinite; }
-    & .pip-spring { animation: pip-listen 3.2s ease-in-out infinite; }
     & .pip-brows { animation: pip-ponder 5.3s ease-in-out infinite; }
     & .pip-foot-front { animation: pip-tap 4.3s ease-in-out infinite; }
     & .pip-arm-front { animation: pip-mind-the-gap 3.7s ease-in-out infinite; }
@@ -49,11 +48,6 @@
 @keyframes pip-blinks {
   0%,21%,24%,77%,80%,82%,85%,100% { transform: scaleY(1); }
   22.5%,78.5%,83.5% { transform: scaleY(.045); }
-}
-@keyframes pip-listen {
-  20%,78% { transform: rotate(-10deg); }
-  40% { transform: rotate(13deg); }
-  51% { transform: rotate(-4deg); }
 }
 @keyframes pip-ponder { 43%,62% { transform: translateY(-4px) rotate(6deg); } }
 @keyframes pip-tap { 0%,44%,54%,64%,100% { transform: none; } 49%,59% { transform: rotate(-26deg); } }

@@ -7,8 +7,6 @@
 .pip-glasses { transform-origin: 60px 59px; }
 .pip-eyes { transform-origin: 60px 59px; }
 .pip-brows { transform-origin: 60px 34px; }
-.pip-bow { transform-origin: 61px 97px; }
-.pip-spring { transform-origin: 53px 26px; }
 .pip-mouth { transform-origin: 61px 81px; }
 .pip-upright { transform-box: fill-box; transform-origin: center; scale: var(--facing, 1) 1; }
 .pip-gasp, .pip-lids, .pip-hmm, .pip-glint, .pip-closed-eyes, .pip-juggle-props, .pip-notes, .pip-sparkles { opacity: 0; }
@@ -35,7 +33,6 @@
 .pip-body[data-action="swing"] .pip-arm-front { transform: rotate(-32deg); }
 .pip-hooks, .pip-body[data-action="swing"] :is(.pip-shadow,.pip-foot) { opacity: 0; }
 .pip-body[data-action="swing"] .pip-hooks { opacity: 1; }
-.pip-body[data-action="swing"] .pip-spring { transform: scaleY(1.35); }
 .pip-body[data-action="swing"] .pip-glasses { transform: translateY(-8px) rotate(-6deg); }
 .pip-body[data-action="swing"] .pip-torso { transform: scale(.95,1.04); }
 .pip-body[data-action="ball"] .pip-torso { transform: scaleY(var(--squash, 1)) rotate(var(--lean, 0deg)); }
@@ -108,9 +105,6 @@
   .pip-body[data-action="adjust"] .pip-glasses { animation: pip-readjust 940ms ease-out; }
   .pip-body[data-action="adjust"] .pip-arm-front { animation: pip-nudge 940ms ease-in-out; }
   .pip-body[data-action="swing"] .pip-glasses { animation: pip-dangle .66s ease-in-out infinite alternate; }
-  .pip-body[data-action="swing"] .pip-bow { animation: pip-spin-bow 1s .35s ease-in-out; }
-  .pip-body:is([data-action="land"],[data-action="held"],[data-action="ball"],[data-action="slide"],[data-action="delight"]) .pip-spring { animation: pip-boing .6s ease-in-out 2; }
-  .pip-body:is([data-action="leap"],[data-action="fall"]) .pip-bow { animation: pip-spin-bow .6s ease-in-out; }
   .pip-art:not([data-mood="idle"],[data-mood="sleep"]) .pip-mouth { animation: pip-chat 320ms ease-in-out 3; }
   .pip-body[data-action="splat"] .pip-torso { transition: none; }
 
@@ -161,9 +155,7 @@
 
 @keyframes pip-shine { 24%, 50% { opacity: .9; } 90% { transform: translateX(12px); opacity: 0; } }
 @keyframes pip-chat { 34% { transform: scale(.82,.41); } 62% { transform: scale(1.08,1.18); } }
-@keyframes pip-boing { 24% { transform: rotate(-24deg) scaleY(.75); } 67% { transform: rotate(17deg) scaleY(1.22); } }
 @keyframes pip-dangle { to { transform: translate(-2px,-4px) rotate(7deg); } }
-@keyframes pip-spin-bow { 15% { transform: rotate(-26deg); } 80% { transform: rotate(379deg); } 100% { transform: rotate(360deg); } }
 @keyframes pip-readjust { 22% { transform: translateY(7px) rotate(9deg); } 55% { transform: translateY(-5px) rotate(-4deg); } 73% { transform: translateY(2px); } }
 @keyframes pip-nudge { 0%, 100% { transform: none; } 35%, 65% { transform: rotate(-82deg) scale(1.14); } }
 

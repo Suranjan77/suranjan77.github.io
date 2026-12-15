@@ -43,3 +43,59 @@ export function scenery(previous: Element | null, pointer: Point | null) {
   }
   return choices[Math.floor(Math.random()*choices.length)];
 }
+
+function painted(el: Element, part: "fill" | "stroke") {
+  const style = getComputedStyle(el);
+  const paint = style[part];
+  return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > .15 &&
+    !!paint && paint !== "none" && !/rgba\([^)]*,\s*0\)|transparent/.test(paint);
+}
+
+/** Read the marks of the lesson's own figure: dots to kick, level lines to walk, boxes to hop. Read only. */
+export function sceneMarks(size: number) {
+  const circles: Element[] = [];
+  const lines: Rail[] = [];
+  const boxes: DOMRect[] = [];
+  for (const svg of document.querySelectorAll("article :is([data-scene-ready],figure,.nb-visual) svg")) {
+    const frame = svg.getBoundingClientRect();
+    if (!inView(frame) || svg.closest(".pip-slot")) continue;
+    for (const el of svg.querySelectorAll("circle,line,rect")) {
+      if (el.closest("defs,clipPath,mask,pattern,marker,symbol")) continue;
+      const r = el.getBoundingClientRect();
+      if (!inView(r) || r.top < size || r.bottom > innerHeight-10 || r.left < 8 || r.right > innerWidth-8) continue;
+      if (el instanceof SVGCircleElement) {
+        if (r.width >= 7 && r.width <= 60 && (painted(el,"fill") || painted(el,"stroke"))) circles.push(el);
+      } else if (el instanceof SVGLineElement) {
+        const m = el.getScreenCTM();
+        if (!m || !painted(el,"stroke")) continue;
+        let a: Point = new DOMPoint(el.x1.baseVal.value,el.y1.baseVal.value).matrixTransform(m);
+        let b: Point = new DOMPoint(el.x2.baseVal.value,el.y2.baseVal.value).matrixTransform(m);
+        if (a.x > b.x) [a,b] = [b,a];
+        const run = b.x-a.x;
+        if (run < size*2 || Math.abs(b.y-a.y) > run*.55 || Math.min(a.y,b.y) < size+6) continue;
+        lines.push({ a:{x:a.x,y:a.y}, b:{x:b.x,y:b.y}, floor:frame.bottom-3 });
+      } else if (el instanceof SVGRectElement) {
+        if (r.width >= 12 && r.width <= size*1.8 && r.height >= 8 && r.height < frame.height*.9 && painted(el,"fill")) boxes.push(r);
+      }
+    }
+  }
+  return { circles, lines, boxes };
+}
+
+/** A run of neighbouring boxes, left to right, close enough to hop between like stepping stones. */
+export function steppingStones(boxes: DOMRect[], size: number) {
+  const sorted = boxes.slice().sort((a,b) => a.left-b.left);
+  let best: DOMRect[] = [];
+  for (let i=0; i<sorted.length; i++) {
+    const run = [sorted[i]];
+    for (let j=i+1; j<sorted.length && run.length<6; j++) {
+      const last = run[run.length-1], next = sorted[j];
+      const gap = next.left-last.right;
+      if (next.left - last.left < size*.45) continue;
+      if (gap > size*1.6 || Math.abs(next.top-last.top) > size*1.6) break;
+      run.push(next);
+    }
+    if (run.length > best.length) best = run;
+  }
+  return best;
+}

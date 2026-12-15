@@ -1,4 +1,4 @@
-import { residual, scenery, titleStage } from "./stage";
+import { residual, scenery, sceneMarks, steppingStones, titleStage } from "./stage";
 import { beside, between, centre, clamp, distance, gaze, incline, inView, ledges, lerp, nearestBall, onRail, prediction, railSpot, safeRest, surfaces, type Point, type Rail, type Surface } from "./world";
 import { attend, thumbPosition, viewfinder } from "./attention";
 import { lessonAt, signature, type Act } from "./fieldNotes";
@@ -135,7 +135,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     delete actor.dataset.walking;
     for (const prop of ["translate","scale","rotate","clip-path","--yaw","--pitch"]) actor.style.removeProperty(prop);
     for (const prop of ["--aperture","--altitude","--shadow"]) root.style.removeProperty(prop);
-    delete root.dataset.portal;
+    door?.remove();
     delete root.dataset.perch;
     delete root.dataset.tucked;
   }
@@ -208,9 +208,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     wait(290,next);
   }
 
-  function jump(to: Point, next: () => void, spin = false) {
+  function jump(to: Point, next: () => void, spin = false, pace = 1) {
     const from = foot, end = limit(to);
-    const duration = clamp(300+distance(from,end)*.65,360,820);
+    const duration = clamp(300+distance(from,end)*.65,360,820)*pace;
     const height = Math.min(Math.max(0,Math.min(from.y,end.y)-size),18+duration*duration*.00015);
     facing = end.x < from.x ? -1 : 1;
     pose("leap");
@@ -229,16 +229,16 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     });
   }
 
-  function walk(to: Point, next: () => void, balancing = false) {
+  function walk(to: Point, next: () => void, balancing = false, pace = 1) {
     const from = foot;
     facing = to.x < from.x ? -1 : 1;
-    const duration = clamp(distance(from,to)/size*(balancing ? 840 : 620),360,3500);
-    actor.style.setProperty("--stride",balancing ? "490ms" : "370ms");
+    const duration = clamp(distance(from,to)/size*(balancing ? 840 : 620)*pace,360,3500*pace);
+    actor.style.setProperty("--stride",Math.round((balancing ? 490 : 370)*Math.sqrt(pace))+"ms");
     actor.dataset.walking = "";
     pose(balancing ? "balance" : "walk");
     look(to);
     animate(duration,t => {
-      const p=between(from,to,t);
+      const p=between(from,to,pace>1 ? .5-Math.cos(Math.PI*t)/2 : t);
       if (balancing && rail) place(onRail(rail,p.x), incline(rail)+3*Math.sin(t*turn*2));
       else place(p);
     },() => { delete actor.dataset.walking; next(); });
@@ -284,25 +284,77 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     });
   }
 
+  // A doorway in the paper beside him. He walks in sideways and steps out of another one.
+  let door: HTMLElement | undefined;
+  function doorway(p: Point, open: number, side: number) {
+    if (!door) {
+      door = document.createElement("div");
+      door.className = "pip-door";
+      door.setAttribute("aria-hidden","true");
+    }
+    if (!door.isConnected) document.body.append(door);
+    door.style.left = p.x.toFixed(1)+"px";
+    door.style.top = p.y.toFixed(1)+"px";
+    door.style.setProperty("--open",open.toFixed(3));
+    door.style.setProperty("--side",String(side));
+    door.style.setProperty("--size",size+"px");
+  }
+
   function warp(to: Point, done: () => void) {
     const origin = foot, destination = limit(to);
+    const gap = size*.62, edge = size*.3;
+    const inside = (x: number) => x > edge && x < innerWidth-edge;
+    let dir = destination.x < origin.x-2 ? -1 : destination.x > origin.x+2 ? 1 : facing;
+    if (!inside(origin.x+dir*gap)) dir = -dir;
+    let out = dir;
+    if (!inside(destination.x-out*gap)) out = -out;
+    const entry = { x:origin.x+dir*gap, y:origin.y };
+    const exit = { x:destination.x-out*gap, y:destination.y };
+    const inner = { x:entry.x+dir*size*.58, y:origin.y };
+    const emerge = { x:exit.x-out*size*.58, y:destination.y };
+    // The share of the body past the doorway's plane, measured from the leading or trailing edge.
+    const hide = (door: Point, side: number, front: boolean) => clamp(.5+(front ? -1 : 1)*(door.x-foot.x)*side/size,-.3,1.05);
+    const clip = (front: number, back: number) => { actor.style.clipPath = `inset(-30% ${(front*100).toFixed(1)}% -30% ${(back*100).toFixed(1)}%)`; };
     pose("warp");
     trail.length = 0;
-    root.dataset.portal = "open";
-    animate(1520,t => {
-      const entering = t < .5;
-      const phase = entering ? t*2 : (1-t)*2;
-      const depth = clamp((phase-.18)/.66,0,1);
-      const aperture = Math.min(1,phase*5,(1-phase)*6);
-      root.style.setProperty("--aperture",String(aperture));
-      place(entering ? origin : destination);
-      actor.style.clipPath = "inset(-25% -25% "+depth*110+"%)";
-      actor.style.translate = "0 "+depth*35+"%";
-      actor.style.scale = String(1-depth*.65);
-      actor.style.rotate = "y "+depth*(entering ? 78 : -78)+"deg";
+    facing = dir;
+    place(origin);
+    look(entry);
+    animate(2300,t => {
+      if (t < .14) {
+        doorway(entry,ease(t/.14),dir);
+        place(origin);
+        clip(-.3,-.3);
+      } else if (t < .47) {
+        doorway(entry,1,dir);
+        actor.dataset.walking = "";
+        place(between(origin,inner,(t-.14)/.33));
+        clip(hide(entry,dir,true),-.3);
+      } else if (t < .55) {
+        delete actor.dataset.walking;
+        doorway(entry,1-ease((t-.47)/.08),dir);
+        clip(1.05,-.3);
+      } else if (t < .63) {
+        facing = out;
+        place(emerge);
+        doorway(exit,ease((t-.55)/.08),-out);
+        clip(-.3,1.05);
+      } else if (t < .92) {
+        doorway(exit,1,-out);
+        actor.dataset.walking = "";
+        place(between(emerge,destination,(t-.63)/.29));
+        look({x:destination.x+out*size,y:destination.y-size*.4});
+        clip(-.3,hide(exit,out,false));
+      } else {
+        delete actor.dataset.walking;
+        place(destination);
+        clip(-.3,-.3);
+        doorway(exit,1-ease((t-.92)/.08),-out);
+      }
     },() => {
-      delete root.dataset.portal;
-      for (const prop of ["translate","scale","rotate","clip-path"]) actor.style.removeProperty(prop);
+      door?.remove();
+      delete actor.dataset.walking;
+      actor.style.removeProperty("clip-path");
       land(done);
     });
   }
@@ -634,9 +686,20 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   /** Walk along a level surface, hop anywhere else. A portal now and then for variety. */
   function travel(to: Point, next: () => void, portal = false) {
     const end = limit(to);
-    if (portal) return warp(end,next);
-    if (Math.abs(end.y-foot.y) < 8 && Math.abs(end.x-foot.x) < innerWidth*.55) return walk(end,next);
-    jump(end,next,distance(end,foot) > innerWidth*.45);
+    // Eyes first, then a beat to decide, then the body follows.
+    facing = end.x < foot.x ? -1 : 1;
+    place(foot,tilt);
+    pose("curious");
+    look(end);
+    // Far trips, or a change of level, go through a portal in the paper.
+    const far = distance(end,foot) > innerWidth*.38 || Math.abs(end.y-foot.y) > size*2.6;
+    wait(650+Math.random()*450,() => {
+      if (portal || (far && !media.matches)) return warp(end,next);
+      if (Math.abs(end.y-foot.y) < 8 && Math.abs(end.x-foot.x) < innerWidth*.55) return walk(end,next,false,1.6);
+      // A crouch to gather himself before the hop.
+      pose("land");
+      wait(240,() => jump(end,next,false,1.45));
+    });
   }
 
   function settle(surface: Surface, bounce = true) {
@@ -662,35 +725,125 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     if (!options.length) return false;
     // Favour somewhere new but not across the whole screen every time.
     options.sort((a,b) => distance(a.spots[0],foot)-distance(b.spots[0],foot));
-    const { s, spots } = pick(options.slice(0,Math.max(3,Math.ceil(options.length/2))));
+    // Usually somewhere close by. Now and then anywhere on screen, which means a portal.
+    const { s, spots } = pick(Math.random() < .6 ? options.slice(0,Math.min(options.length,3)) : options);
     const to = pick(spots.filter(p => distance(p,foot) > size*1.3));
     root.dataset.ambient = "visit";
     root.dataset.scene = "roam";
-    look(to);
     travel(to,() => {
       if (!s.el.isConnected) return reset();
       settle(s);
       const box = s.el.getBoundingClientRect();
       const middle = centre(box);
       const far = spots.filter(p => distance(p,foot) > size*1.4).sort((a,b) => distance(b,foot)-distance(a,foot))[0];
-      const finish = () => { settle(s,false); pose("adjust"); wait(700,() => { delete root.dataset.ambient; delete root.dataset.scene; rest(); }); };
+      const finish = () => { settle(s,false); pose("adjust"); wait(1100,() => { delete root.dataset.ambient; delete root.dataset.scene; rest(); }); };
       const roll = Math.random();
       if (far && roll < .4) {
         // Pace the length of the block, peering down at it.
         pose("curious");
         look({x:middle.x,y:box.top+Math.min(box.height,140)/2});
-        wait(380,() => walk(far,finish));
+        wait(900,() => walk(far,() => { pose("study"); wait(1200,finish); },false,1.9));
       } else if (roll < .7) {
         pose("peek");
         facing = middle.x < foot.x ? -1 : 1;
         place(foot);
         look({x:middle.x,y:box.top+Math.min(box.height,160)*.6});
-        wait(1300,() => { pose("study"); wait(900,finish); });
+        wait(2400,() => { pose("study"); wait(1500,finish); });
       } else {
-        pose(pick(["dance","juggle","stretch","delight"] as Action[]));
-        wait(1700,finish);
+        pose("curious");
+        look(middle);
+        wait(1100,() => { pose(pick(["juggle","stretch","delight","adjust"] as Action[])); wait(2000,finish); });
       }
     });
+    return true;
+  }
+
+  /** After a game inside a figure, find somewhere to stand that covers nothing. */
+  function retreat(home: Point) {
+    lens.clear();
+    cues.hush();
+    if (safeRest(foot,size)) return wait(300,reset);
+    const spots = surfaces().flatMap(s => [s.a,between(s.a,s.b,.5),s.b].map(limit)).filter(p => safeRest(p,size));
+    const to = spots.sort((a,b) => distance(a,foot)-distance(b,foot))[0] ?? home;
+    wait(450,() => { pose("land"); wait(220,() => jump(to,reset,false,1.4)); });
+  }
+
+  /** Play with the lesson's own figure. Every mark stays as the reader left it; only overlays move. */
+  function tinker() {
+    if (!slug || media.matches || !ink) return false;
+    const { circles, lines, boxes } = sceneMarks(size);
+    const stones = steppingStones(boxes,size);
+    const games: (() => void)[] = [];
+    const home = foot;
+    const done = () => { pose("delight"); cues.express("glee",800); wait(1000,() => retreat(home)); };
+
+    if (circles.length) games.push(() => {
+      // Spot a dot, wander over, then turn it into a ball for a round of keepy-uppy.
+      const dot = circles.sort((a,b) => distance(centre(a.getBoundingClientRect()),foot)-distance(centre(b.getBoundingClientRect()),foot))[Math.floor(Math.random()*Math.min(3,circles.length))];
+      const c = centre(dot.getBoundingClientRect());
+      const side = c.x > innerWidth/2 ? -1 : 1;
+      const stand = limit({ x:c.x+side*size*.85, y:c.y+size*.35 });
+      lens.mark(dot);
+      travel(stand,() => {
+        if (!dot.isConnected) return retreat(home);
+        facing = c.x < foot.x ? -1 : 1;
+        place(foot);
+        pose("curious");
+        look(c);
+        wait(800,() => playBall(dot,() => { lens.clear(); done(); }));
+      });
+    });
+
+    if (lines.length) games.push(() => {
+      // A level line in the figure becomes a tightrope, with one wobble in the middle.
+      const line = pick(lines);
+      const leftFirst = distance(line.a,foot) < distance(line.b,foot);
+      const inset = Math.min(size*.45,(line.b.x-line.a.x)*.2);
+      const start = onRail(line,leftFirst ? line.a.x+inset : line.b.x-inset);
+      const end = onRail(line,leftFirst ? line.b.x-inset : line.a.x+inset);
+      travel(start,() => {
+        facing = end.x < foot.x ? -1 : 1;
+        pose("balance");
+        place(start,incline(line));
+        look(end);
+        wait(500,() => {
+          actor.dataset.walking = "";
+          actor.style.setProperty("--stride","560ms");
+          const duration = clamp(distance(start,end)/size*1150,1600,5200);
+          animate(duration,t => {
+            const u = .5-Math.cos(Math.PI*t)/2;
+            const wobble = 19*Math.sin(t*44)*Math.exp(-Math.pow((t-.52)*9,2));
+            place(between(start,end,u),incline(line)+4*Math.sin(t*turn*3)+wobble);
+            if (Math.abs(t-.52) < .08 && action !== "wobble") pose("wobble");
+            else if (Math.abs(t-.52) >= .08 && action === "wobble") pose("balance");
+            look(Math.abs(t-.52) < .08 ? {x:foot.x,y:foot.y+size} : end);
+          },() => { delete actor.dataset.walking; done(); });
+        });
+      });
+    });
+
+    if (stones.length >= 2) games.push(() => {
+      // Bars or cells in a row become stepping stones. He lands on each top in turn.
+      const order = distance(centre(stones[0]),foot) <= distance(centre(stones[stones.length-1]),foot) ? stones : stones.slice().reverse();
+      const hop = (i: number) => {
+        if (i >= order.length) return done();
+        const box = order[i];
+        const to = limit({ x:box.left+box.width/2, y:box.top });
+        jump(to,() => {
+          pose("land");
+          look(i+1 < order.length ? centre(order[i+1]) : centre(box));
+          wait(i ? 330 : 520,() => hop(i+1));
+        },false,i ? 1.15 : 1.4);
+      };
+      pose("curious");
+      look(centre(order[0]));
+      wait(800,() => { pose("land"); wait(220,() => hop(0)); });
+    });
+
+    if (!games.length) return false;
+    root.dataset.ambient = "visit";
+    root.dataset.scene = "tinker";
+    pick(games)();
     return true;
   }
 
@@ -716,7 +869,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       // Settle near what he just studied rather than retreating to the margin.
       if (safeRest(foot,size)) return reset();
       const near = beside(target.getBoundingClientRect(),size,foot);
-      jump(near && distance(near,foot) > size*.3 ? near : home,reset,!near);
+      wait(500,() => jump(near && distance(near,foot) > size*.3 ? near : home,reset,false,1.4));
     };
     const arrival = () => {
       if (!target.isConnected || !inView(target.getBoundingClientRect())) return reset();
@@ -730,12 +883,12 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         wait(3000,back);
       } else if (target.matches("h1,h2,h3,summary")) {
         pose("steady");
-        wait(1840,back);
+        wait(2600,back);
       } else if (target.matches("input[type=range]")) {
         const slider = target as HTMLInputElement;
         const fraction = (slider.valueAsNumber-Number(slider.min))/(Number(slider.max)-Number(slider.min)||1);
         const thumb = thumbPosition(slider,clamp(fraction,0,1));
-        walk(limit({x:thumb.x,y:foot.y}),() => { pose("study"); look(thumb); wait(760,back); });
+        walk(limit({x:thumb.x,y:foot.y}),() => { pose("study"); look(thumb); wait(1600,back); },false,1.6);
       } else perform(item.act,back);
     };
     travel(perch,arrival,excursions%4===3);
@@ -762,8 +915,16 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       if (title) { beat++; return borrowPeriod(title,foot,reset); }
     }
     if (!safeRest(foot,size) && !onLine) return;
+    // Living things mostly pause. Sometimes a beat is only a glance at something nearby.
+    if (Math.random() < (slug ? .2 : .35)) {
+      const sight = scenery(lastSubject,pointer);
+      if (sight) look(centre(sight.getBoundingClientRect()));
+      return;
+    }
     // Two beats in three take him somewhere: a visit to something on the page or a roam to a new perch.
     const step = ++beat%3;
+    // In a lesson the figure is the best playground: about half the moving beats are spent in it.
+    if (slug && step!==0 && Math.random() < .55 && tinker()) return;
     if (step===1) {
       excursions++;
       if (explore() || wander()) return;
