@@ -3,13 +3,64 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 async function enter(page: Page, url = "/") {
   const zero = Date.parse("2026-12-14T12:00:00Z");
   await page.clock.install({time:new Date(zero)});
+  await page.clock.pauseAt(new Date(zero + 60000));
   await page.goto(url);
   const pet = page.locator(".pip-body");
   await pet.waitFor();
   if (url.startsWith("/atlas/")) await page.locator("[data-scene-ready]").waitFor();
-  await page.clock.pauseAt(new Date(zero + 60000));
   return pet;
 }
+
+test("Pip spontaneously cycles through all five tricks inside a phone lesson margin", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const pet = await enter(page,"/atlas/llms/self-attention");
+  const rover = page.locator(".pip-rover");
+  await expect(rover).toHaveAttribute("data-alive","");
+  const bounds = await pet.boundingBox();
+  const output = await page.locator(".lab-reading").textContent();
+  const url = page.url();
+  const moves = new Set<string>();
+  const idle = await pet.evaluate(el => el.getAnimations({subtree:true}).map(a => (a as CSSAnimation).animationName));
+  expect(idle).toContain("pip-breathe");
+  for (let i=0;i<85;i++) {
+    await page.clock.fastForward(1000);
+    if (!await rover.getAttribute("data-ambient")) continue;
+    await expect(rover).toHaveAttribute("data-ambient","pocket");
+    moves.add((await pet.getAttribute("data-action"))!);
+    expect(await pet.boundingBox()).toEqual(bounds);
+    await expect(page.locator(".pip-speech,.pip-glass,.pip-target,.pip-effects path")).toHaveCount(0);
+  }
+  expect([...moves]).toEqual(expect.arrayContaining(["swing","leap","splat","divide","ball","perform"]));
+  expect(await page.locator(".lab-reading").textContent()).toBe(output);
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(()=>document.activeElement===document.body && scrollY===0)).toBe(true);
+});
+
+test("the spontaneous loop yields to a drag, sleep and reduced motion", async ({page}) => {
+  const pet = await enter(page);
+  const rover = page.locator(".pip-rover");
+  await page.clock.fastForward(5600);
+  await expect(rover).toHaveAttribute("data-ambient","plot");
+  const slider = page.getByRole("slider",{name:"Tilt the line"});
+  const pos = await centre(slider);
+  await page.mouse.move(pos.x,pos.y);
+  await page.mouse.down();
+  await expect(rover).not.toHaveAttribute("data-ambient",/.+/);
+  await page.clock.fastForward(30000);
+  await expect(rover).not.toHaveAttribute("data-ambient",/.+/);
+  await expect(page.locator(".pip-ball,.pip-spill")).toHaveCount(0);
+  await page.mouse.up();
+  await pet.press("Escape");
+  await page.clock.fastForward(60000);
+  await expect(pet).toHaveAttribute("data-action","sleep");
+  await expect(rover).not.toHaveAttribute("data-alive","");
+  await pet.press("Enter");
+  await expect(rover).toHaveAttribute("data-alive","");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.clock.fastForward(60000);
+  await expect(pet).toHaveAttribute("data-action","idle");
+  expect(await pet.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+});
 
 async function ask(page: Page, text: string) {
   const input = page.getByLabel("Reply to Pip");

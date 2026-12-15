@@ -2,6 +2,7 @@ import { beside, between, centre, clamp, distance, gaze, incline, inView, ledges
 import { attend, thumbPosition, viewfinder } from "./attention";
 import { fieldNotes, lessonAt, signature, type Act } from "./fieldNotes";
 import { inkEffects } from "./ink";
+import { impulses, repertoire } from "./impulse";
 import { moment, type Gesture } from "./moments";
 import { canInspect, inspect, liveReply, localJoke, locate, subjectAt, type Observation } from "./observe";
 import { pickGlyph, pickMusing } from "./thoughts";
@@ -31,7 +32,7 @@ const ease = (t: number) => t*t*(3-2*t);
 const turn = Math.PI * 2;
 type Grip = { id: number; start: Point; last: Point; offset: Point; velocity: Point; time: number; moved: boolean };
 
-/** One cancellable sequence at a time. Resting poses have no timer or animation loop. */
+/** One cancellable sequence at a time. CSS handles the movement between tricks. */
 export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement, quiz: boolean, path: string, cues: Cues) {
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   const events = new AbortController();
@@ -121,6 +122,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   }
 
   function stop() {
+    delete root.dataset.ambient;
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     onLine = replaying = bleeding = false;
@@ -392,7 +394,10 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         look(pointer ?? {x:p.x+sign*24,y:p.y+size*1.4});
         if (t>.32 && t<.7 && Math.sin(49*t)>.94) ink?.drip({x:p.x+size*.84*Math.sin(tilt*Math.PI/180),y:p.y+size*.94},size);
       },() => {
-        if (track && rail) balance(rail,landing.x);
+        if (track && rail) {
+          if (root.dataset.ambient) stop();
+          balance(rail,landing.x);
+        }
         else {
           bleeding = true;
           drop(innerHeight-12,0,0,reset,true);
@@ -474,6 +479,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       bleeding = false;
       pose("startle");
       look(from);
+      if (root.dataset.ambient) return wait(480,() => jump(from,rest,true));
       wait(510,() => {
         cues.comment("Oh. I’m plotting myself.","trip",1550);
         wait(1150,() => { cues.hush(); jump(from,rest,true); });
@@ -486,7 +492,8 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     const from = foot;
     const end = track ? railSpot(track,size,.28) :
       limit({x:clamp(foot.x,size*1.22,innerWidth-size*1.22),y:Math.max(foot.y,size*3.9)});
-    const height = Math.max(0,Math.min(innerHeight*.54,size*3.1,end.y-size));
+    const ceiling = root.dataset.ambient ? document.querySelector(".bk-frontis svg")?.getBoundingClientRect().top ?? 0 : 0;
+    const height = Math.max(0,Math.min(innerHeight*.54,size*3.1,end.y-size-ceiling));
     const top = { x:end.x, y:end.y-height };
     pose("leap");
     bleeding = true;
@@ -503,6 +510,47 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   function mime(gesture: Gesture, act?: Act) {
     pose(gesture,act);
     wait(2040,rest);
+  }
+
+  const acrobatics = repertoire("ball","swing","splat","leak","divide");
+  const fidget = repertoire("juggle","dance","stretch","adjust","curious","steady","shutters","delight");
+  const gadget = repertoire("orbit","signal","toss","pulse","spring","scan","scatter","pendulum");
+  const crossing = repertoire("warp","walk");
+  let beat = 0;
+  function improvise() {
+    if (blocked() || root.dataset.tucked !== undefined || actor.dataset.walking !== undefined ||
+        (action !== "idle" && action !== "balance") || actor.matches(":focus-visible")) return;
+    const plot = onLine && prediction();
+    if (!plot && !safeRest(foot,size)) return;
+    const big = beat++ % 2 === 0;
+    // Only the homepage plot is a playground. Elsewhere the entire act is clipped
+    // to Pip's existing footprint. No target, popover, sound or change of focus.
+    root.dataset.ambient = "pocket";
+    const clearLine = plot && Math.abs(incline(plot)) < 16;
+    if (clearLine && beat%6===4) {
+      root.dataset.ambient = "plot";
+      const destination = railSpot(plot,size,foot.x<(plot.a.x+plot.b.x)/2 ? .74 : .23);
+      if (crossing()==="warp") return warp(destination,rest);
+      rail = plot;
+      return walk(destination,rest,true);
+    }
+    if (!big && beat%4===2) return perform(beat%8===2 ? signature(path) : gadget());
+    const move = big ? acrobatics() : fidget();
+    if (clearLine && big) {
+      root.dataset.ambient = "plot";
+      if (move === "swing") return hang();
+      if (move === "ball") return playBall();
+      if (move === "leak") return leak();
+      if (move === "splat") return launchSplat();
+    }
+    pose(move === "leak" ? "leap" : move);
+    wait(move==="swing" ? 2680 : move==="adjust" ? 970 : 2040,rest);
+  }
+
+  function interrupt() {
+    if (!root.dataset.ambient || disposed) return;
+    if (root.dataset.ambient === "plot") reset();
+    else rest();
   }
 
   function playful() {
@@ -882,7 +930,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   actor.addEventListener("click",e => { if (!e.detail) pat(true); },opts);
   actor.addEventListener("pointerenter",() => {
     const time = performance.now();
-    if (!quiz && !blocked() && !media.matches && calm() && !onLine && time-lastGreeting>7000) {
+    if (!quiz && !root.dataset.ambient && !blocked() && !media.matches && calm() && !onLine && time-lastGreeting>7000) {
       lastGreeting = time;
       pose("adjust");
       wait(960,rest);
@@ -907,10 +955,12 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     perform("weigh");
   },opts);
   reset();
+  const routine = quiz ? undefined : impulses(root,events.signal,media,!!slug,improvise,interrupt);
 
   return {
     sleep(value: boolean) {
       sleeping = value;
+      routine?.sleep(value);
       chatting = false;
       reset();
     },

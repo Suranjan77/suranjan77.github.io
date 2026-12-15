@@ -3,6 +3,7 @@ import type { Act } from "./fieldNotes";
 import Instruments from "./Instruments";
 import "./actor.css";
 import "./gestures.css";
+import "./alive.css";
 
 export type Mood = "wave" | "trip" | "slip" | "snack" | "love" | "sleep" | "think" | "idle" | "glee" | "curious";
 export type Accessory = "Plain" | "Scarf" | "Crown";
@@ -83,6 +84,17 @@ export default function Inkling({ mood, accessory, treat, act }: {
         </pattern>
       </defs>
       <ellipse className="pip-shadow" cx="60" cy="115" rx="38" ry="4" fill="#442c1b" />
+      <g className="pip-pocket">
+        <path className="pip-perch" d="M15 9h90" stroke="#235958" strokeWidth="4" />
+        <g className="pip-marble">
+          <circle r="10" fill="#cf6139" stroke="#652c21" strokeWidth="2" />
+          <path d="M-6-2q1-3 5-4" stroke="#fff5ce" strokeWidth="3" />
+        </g>
+        <g className="pip-spots" fill="#18605a">
+          <ellipse cx="61" cy="110" rx="43" ry="8" />
+          {[15,32,84,108].map((x,i) => <circle key={x} cx={x} cy={108-i%2*6} r={i%2?4:6} />)}
+        </g>
+      </g>
       <g className="pip-original">
       <g className="pip-actor" id={id+"ink"} stroke="#232127" strokeWidth="4">
         <g className="pip-foot pip-foot-back">
