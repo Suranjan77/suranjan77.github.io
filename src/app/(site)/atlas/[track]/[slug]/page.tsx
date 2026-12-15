@@ -1,3 +1,4 @@
+import Pip from "@/features/companion/Pip";
 import "katex/dist/katex.min.css";
 import "@/viz/kit/notebook.css";
 import type { Metadata } from "next";
@@ -74,6 +75,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
         <section className="vector-page">
           <nav className="vector-nav site-chrome" aria-label="Visualization">
             <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <Pip lesson />
             <CopyButton label="Copy view" />
           </nav>
           <h1>Vectors and the dot product</h1>
@@ -100,6 +102,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
         <section className="bayes-page">
           <nav className="bayes-nav site-chrome" aria-label="Visualization">
             <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <Pip lesson />
             <CopyButton label="Copy view" />
           </nav>
           <h1>{lesson.title}</h1>
@@ -119,6 +122,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
         <section className="grad-page">
           <nav className="grad-nav site-chrome" aria-label="Visualization">
             <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <Pip lesson />
             <CopyButton label="Copy view" />
           </nav>
           <h1>{lesson.title}</h1>
@@ -145,6 +149,7 @@ export default async function LessonPage({ params }: { params: Promise<{ track: 
         <section className="nb-page" data-examples={lesson.steps?.length}>
           <nav className="nb-nav site-chrome" aria-label="Visualization">
             <a href={trackPath(lesson.track)}>← {track.title}</a>
+            <Pip lesson />
             <CopyButton label="Copy view" />
           </nav>
           <h1>{lesson.title}</h1>

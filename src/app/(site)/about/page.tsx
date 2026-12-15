@@ -1,3 +1,4 @@
+import PipPreferences from "@/features/companion/PipPreferences";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Fleuron from "@/components/book/Fleuron";
@@ -31,6 +32,7 @@ const sections = [
     id: "privacy",
     title: "Privacy",
     body: [
+      "Pip is an optional notebook pet. The timer counts how long this page is visible and resets when you leave. If you enable Memory, Pip saves lesson visit counts, the last lesson, help choices, outfit and nap preference in this browser. These stay on the device until you choose Forget everything below Meet Pip or clear site data. Anyone sharing the browser can see them. The student quiz never uses this memory.",
       "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. The address bar records settings so you can share a particular view. Text entered in the tokenisation example stays after the # in the address. Anyone you send that link to can read it.",
     ],
   },
@@ -76,6 +78,14 @@ export default function AboutPage() {
             </section>
           ))}
 
+          <section id="pip" aria-labelledby="pip-title">
+            <h2 id="pip-title" className="bk-h3">Meet Pip</h2>
+            <p>Pip is a drop of ink with a head for maths and two unreliable feet. Tap a coral dot on the homepage to play catch. Tilt the line, lift Pip to the top edge of the page, or ask for “hang upside down”, “ink trail”, “splat” or “twins”.</p>
+            <p>Drop Pip on a control, graph or link to inspect it. You can also tap those glasses and choose Inspect, then select an item with a tap or with Tab and Enter. After changing something, try “what changed?” or give Pip a pat for a passing thought. “Rewind” only rewinds Pip. Your experiment stays put.</p>
+            <p>Focus Pip and press Enter to talk. Escape closes a reply or cancels an inspection. Press Escape on Pip to put him to sleep and give him a pat to wake him up. Reduced motion replaces the acrobatics with still poses.</p>
+            <p>Pip uses handwritten replies and the readings on the page. It all works in your browser. Pip never sends or saves your words.</p>
+            <PipPreferences />
+          </section>
           <section id="credits" aria-labelledby="credits-title">
             <h2 id="credits-title" className="bk-h3">
               Source and credits
@@ -111,7 +121,7 @@ export default function AboutPage() {
             Contents
           </h2>
           <ol>
-            {[{ id: "preface-title", title: "What this is" }, ...sections, { id: "credits", title: "Source and credits" }].map((s) => (
+            {[{ id: "preface-title", title: "What this is" }, ...sections, { id: "pip", title: "Meet Pip" }, { id: "credits", title: "Source and credits" }].map((s) => (
               <li key={s.id}>
                 <a href={`#${s.id}`} className="bk-link" style={{ textDecorationThickness: "0.6px" }}>
                   {s.title}

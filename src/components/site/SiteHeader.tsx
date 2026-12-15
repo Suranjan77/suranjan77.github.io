@@ -1,3 +1,4 @@
+import Pip from "@/features/companion/Pip";
 import Link from "next/link";
 import { orderedTracks, trackPath } from "@/content/curriculum";
 import { plateRange } from "@/content/curriculum/plates";
@@ -44,6 +45,7 @@ export default function SiteHeader() {
           <NavLink href="/about">About</NavLink>
         </nav>
         <div className="bk-head-end">
+          <Pip />
           <CommandPalette />
         </div>
       </div>

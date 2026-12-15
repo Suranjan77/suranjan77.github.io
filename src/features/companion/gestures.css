@@ -1,0 +1,91 @@
+/* All five gestures stay inside the pet's footprint. The resting drawing is still. */
+.pip-twin, .pip-shutters { display: none; }
+.pip-original, .pip-twin { transform-origin: 60px 114px; }
+.pip-body[data-action=divide] .pip-original { transform: translateX(-30px) scale(.55); }
+.pip-body[data-action=divide] .pip-twin { display: block; transform: translateX(30px) scale(-.55,.55); }
+.pip-body[data-action=shutters] .pip-shutters { display: block; }
+.pip-body[data-action=shutters] .pip-arm-back { transform: rotate(95deg); }
+.pip-body[data-action=shutters] .pip-arm-front { transform: rotate(-52deg); }
+.pip-body[data-action=steady] .pip-arm-back { transform: rotate(43deg); }
+.pip-body[data-action=steady] .pip-arm-front { transform: rotate(22deg); }
+.pip-body[data-action=steady] .pip-foot-front { transform: rotate(-66deg); }
+.pip-body[data-action=compress] .pip-original { transform: scale(1.04,.66); }
+.pip-body:is([data-action=compress],[data-action=steady],[data-action=topple]) .pip-smile { opacity: 0; }
+.pip-body:is([data-action=compress],[data-action=steady],[data-action=topple]) .pip-gasp { opacity: 1; }
+.pip-body[data-action=compress] .pip-arm-front { transform: rotate(-34deg); }
+.pip-body[data-action=compress] .pip-arm-back { transform: rotate(76deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pip-body[data-action=divide] .pip-original { animation: pip-split-left 2s ease-in-out both; }
+  .pip-body[data-action=divide] .pip-twin { animation: pip-split-right 2s ease-in-out both; }
+  .pip-body[data-action=divide] .pip-spring { animation: pip-boing .5s .3s 3; }
+  .pip-body[data-action=shutters] .pip-shutters > g { transform-box: fill-box; transform-origin: 50% 0; animation: pip-shut 1.65s ease both; }
+  .pip-body[data-action=shutters] .pip-shutters > g + g { animation-delay: .19s; }
+  .pip-body[data-action=shutters] .pip-glasses { animation: pip-readjust 900ms 1s ease-out; }
+  .pip-body[data-action=shutters] .pip-original { animation: pip-duck 1.95s ease; }
+  .pip-body[data-action=compress] .pip-original { animation: pip-shrink 1.95s ease both; }
+  .pip-body[data-action=compress] .pip-glasses { animation: pip-fumble 1.9s ease-in-out; }
+  .pip-body[data-action=steady] .pip-original { animation: pip-level 1.95s ease-out; }
+  .pip-body[data-action=steady] .pip-arm-front { animation: pip-catch-front 450ms ease-in-out 4 alternate; }
+  .pip-body[data-action=topple] .pip-original { animation: pip-heavy 1.95s ease-in-out; }
+  .pip-body[data-action=topple] .pip-kit { animation: pip-spill-layers 1.95s ease-in both; }
+}
+@keyframes pip-split-left {
+  0%, 100% { transform: none; }
+  10%, 85% { transform: scale(1.06,.68); }
+  24% { transform: translate(-30px,-20px) rotate(-12deg) scale(.54,.62); }
+  36%, 65% { transform: translateX(-30px) scale(.55); }
+  52% { transform: translate(-30px,-16px) rotate(9deg) scale(.55); }
+  78% { transform: translate(-15px,-25px) rotate(21deg) scale(.62); }
+  92% { transform: scale(.88,1.07); }
+}
+@keyframes pip-split-right {
+  0%, 10%, 86%, 100% { opacity: 0; transform: scale(0); }
+  19%, 80% { opacity: 1; }
+  24% { transform: translate(30px,-20px) rotate(12deg) scale(-.54,.62); }
+  36%, 49%, 69% { transform: translateX(30px) scale(-.55,.55); }
+  58% { transform: translate(30px,-16px) rotate(-9deg) scale(-.55,.55); }
+  78% { transform: translate(15px,-25px) rotate(-21deg) scale(-.62,.62); }
+}
+@keyframes pip-shut {
+  0%, 100% { transform: scaleY(0); }
+  12%, 50%, 82% { transform: scaleY(1); }
+  61% { transform: scaleY(.42); }
+}
+@keyframes pip-duck {
+  26%, 69% { transform: rotate(-7deg) scale(1,.93); }
+  47% { transform: rotate(6deg) scale(.96,1.04); }
+}
+@keyframes pip-shrink {
+  0%, 100% { transform: none; }
+  12% { transform: scale(1.08,.55); }
+  38%, 61% { transform: scale(.32,.28); }
+  71% { transform: scale(.57,.19); }
+  81% { transform: translateY(-5px) scale(.89,1.08); }
+  91% { transform: scale(1.03,.89); }
+}
+@keyframes pip-level {
+  12% { transform: rotate(21deg); }
+  27% { transform: rotate(-18deg); }
+  40% { transform: rotate(10deg); }
+  51% { transform: rotate(-6deg); }
+  60% { transform: rotate(2deg); }
+  69%, 85% { transform: none; }
+  90% { transform: rotate(8deg); }
+}
+@keyframes pip-heavy {
+  0%, 15%, 100% { transform: none; }
+  30% { transform: scale(1,.92); }
+  49% { transform: scale(1,.83) rotate(-5deg); }
+  66% { transform: scale(1,.64) rotate(6deg); }
+  76% { transform: scale(1.03,.4) rotate(11deg); }
+  89% { transform: scale(.87,1.07); }
+}
+@keyframes pip-spill-layers {
+  0%, 9%, 100% { opacity: 0; transform: scale(.22); }
+  20%, 35% { opacity: 1; transform: translateY(2px); }
+  56% { transform: translateY(12px) rotate(-8deg); }
+  69% { transform: translateY(26px) rotate(10deg); }
+  78% { opacity: 1; transform: translate(8px,39px) rotate(21deg); }
+  93%, 100% { opacity: 0; transform: translate(49px,82px) rotate(79deg) scale(.3); }
+}

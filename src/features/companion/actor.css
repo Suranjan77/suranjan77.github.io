@@ -1,0 +1,313 @@
+.pip-shadow { opacity: .13; }
+.pip-torso { transform-origin: 60px 101px; }
+.pip-arm-back { transform-origin: 23px 74px; }
+.pip-arm-front { transform-origin: 97px 73px; }
+.pip-foot-back { transform-origin: 43px 97px; }
+.pip-foot-front { transform-origin: 73px 97px; }
+.pip-glasses { transform-origin: 60px 59px; }
+.pip-eyes { transform-origin: 60px 59px; }
+.pip-brows { transform-origin: 60px 34px; }
+.pip-bow { transform-origin: 61px 97px; }
+.pip-spring { transform-origin: 53px 26px; }
+.pip-mouth { transform-origin: 61px 81px; }
+.pip-upright { transform-box: fill-box; transform-origin: center; scale: var(--facing, 1) 1; }
+.pip-gasp, .pip-lids, .pip-hmm, .pip-glint, .pip-closed-eyes, .pip-juggle-props, .pip-notes, .pip-sparkles { opacity: 0; }
+.pip-pupil { transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px)); }
+
+.pip-art:is([data-mood="sleep"], [data-mood="love"], [data-mood="snack"], [data-mood="glee"]) .pip-eyes,
+.pip-body:is([data-action="sleep"], [data-action="land"], [data-action="dance"], [data-action="stretch"]) .pip-eyes { opacity: 0; }
+.pip-art:is([data-mood="love"], [data-mood="snack"], [data-mood="glee"]) .pip-closed-eyes,
+.pip-body:is([data-action="land"], [data-action="dance"], [data-action="stretch"]) .pip-closed-eyes { opacity: 1; }
+.pip-art[data-mood="sleep"] .pip-lids { opacity: 1; }
+.pip-art:is([data-mood="trip"], [data-mood="sleep"],[data-mood="think"]) .pip-smile,
+.pip-body:is([data-action="sleep"], [data-action="fall"], [data-action="slide"], [data-action="held"], [data-action="startle"], [data-action="wobble"],[data-action="swing"],[data-action="study"]) .pip-smile { opacity: 0; }
+.pip-art[data-mood="trip"] .pip-gasp,
+.pip-body:is([data-action="fall"], [data-action="slide"], [data-action="held"], [data-action="startle"], [data-action="swing"]) .pip-gasp { opacity: 1; }
+.pip-art:is([data-mood="think"],[data-mood="sleep"]) .pip-hmm,
+.pip-body:is([data-action="wobble"],[data-action="study"]) .pip-hmm { opacity: 1; }
+.pip-art[data-mood="love"] .pip-blush { stroke-width: 8; }
+.pip-body[data-action="study"] .pip-brows { transform: rotate(11deg) translateY(-4px); }
+.pip-body[data-action="study"] .pip-arm-front { transform: rotate(116deg) scale(1.3); }
+.pip-body[data-action="study"] .pip-torso { transform: rotate(9deg); }
+.pip-body[data-action="study"] .pip-glasses { transform: translateY(3px) rotate(4deg); }
+.pip-body[data-action="adjust"] .pip-arm-front { transform: rotate(-75deg); }
+.pip-body[data-action="swing"] .pip-arm-back { transform: rotate(87deg); }
+.pip-body[data-action="swing"] .pip-arm-front { transform: rotate(-32deg); }
+.pip-hooks, .pip-body[data-action="swing"] :is(.pip-shadow,.pip-foot) { opacity: 0; }
+.pip-body[data-action="swing"] .pip-hooks { opacity: 1; }
+.pip-body[data-action="swing"] .pip-spring { transform: scaleY(1.35); }
+.pip-body[data-action="swing"] .pip-glasses { transform: translateY(-8px) rotate(-6deg); }
+.pip-body[data-action="swing"] .pip-torso { transform: scale(.95,1.04); }
+.pip-body[data-action="ball"] .pip-torso { transform: scaleY(var(--squash, 1)) rotate(var(--lean, 0deg)); }
+.pip-body[data-action="ball"] .pip-arm-front { transform: rotate(-25deg); }
+.pip-body[data-action="ball"] .pip-foot-front { transform: rotate(var(--kick, 0deg)); }
+.pip-body[data-action="ball"] .pip-pupil { transform: translate(var(--gaze-x), var(--gaze-y)); }
+.pip-body[data-action="splat"] .pip-actor {
+  transform-origin: 60px 115px;
+  transform: scale(var(--spread,1),var(--rise,1));
+  opacity: var(--solid,1);
+}
+.pip-body[data-action="splat"] .pip-shadow { opacity: 0; }
+
+.pip-art[data-mood="sleep"] .pip-torso,
+.pip-body[data-action="sleep"] .pip-torso { transform: rotate(-5deg) scaleY(.86); }
+.pip-art[data-mood="think"] .pip-torso { transform: rotate(6deg); }
+.pip-art[data-mood="curious"] .pip-torso,
+.pip-body[data-action="curious"] .pip-torso { transform: rotate(9deg) translateY(-1px); }
+.pip-art[data-mood="curious"] .pip-brows,
+.pip-body[data-action="curious"] .pip-brows { transform: translateY(-2px) rotate(6deg); }
+.pip-art[data-mood="slip"] .pip-glasses { transform: translate(-1px, 7px) rotate(10deg); }
+
+.pip-body:is([data-action="fall"], [data-action="leap"], [data-action="held"], [data-action="peek"]) .pip-shadow { opacity: 0; }
+.pip-body:is([data-action="balance"], [data-action="wobble"]) .pip-arm-back { transform: rotate(31deg); }
+.pip-body:is([data-action="balance"], [data-action="wobble"]) .pip-arm-front { transform: rotate(37deg); }
+.pip-body:is([data-action="balance"], [data-action="wobble"]) .pip-brows { transform: rotate(-9deg); }
+.pip-body[data-action="slide"] .pip-torso { transform: translate(-4px, 0) scale(.99, .91); }
+.pip-body[data-action="slide"] .pip-foot-front { transform: translateX(10px) rotate(-19deg); }
+.pip-body[data-action="slide"] .pip-arm-back { transform: rotate(48deg); }
+.pip-body[data-action="slide"] .pip-arm-front { transform: rotate(-20deg); }
+
+.pip-body:is([data-action="leap"], [data-action="fall"], [data-action="held"]) .pip-torso { transform: scale(.96, 1.04); }
+.pip-body:is([data-action="leap"], [data-action="fall"], [data-action="held"]) .pip-arm-back { transform: rotate(58deg) scale(1.2); }
+.pip-body:is([data-action="leap"], [data-action="fall"], [data-action="held"]) .pip-arm-front { transform: rotate(-27deg) scale(1.25); }
+.pip-body:is([data-action="leap"], [data-action="fall"]) .pip-foot-back { transform: translate(-2px, -2px) rotate(33deg); }
+.pip-body:is([data-action="leap"], [data-action="fall"]) .pip-foot-front { transform: translate(5px, -3px) rotate(-45deg); }
+.pip-body[data-action="held"] .pip-foot-back { transform: rotate(11deg); }
+.pip-body[data-action="held"] .pip-foot-front { transform: rotate(-13deg); }
+.pip-body:is([data-action="slide"], [data-action="fall"], [data-action="held"], [data-action="startle"]) .pip-brows { transform: translateY(-3px); }
+.pip-body:is([data-action="slide"], [data-action="fall"], [data-action="startle"]) .pip-glasses { transform: translate(4px, -5px) rotate(19deg); }
+
+.pip-body[data-action="land"] .pip-torso { transform: translateY(3px) scale(1.06, .84); }
+.pip-body[data-action="land"] .pip-arm-back { transform: rotate(31deg); }
+.pip-body[data-action="land"] .pip-arm-front { transform: rotate(-23deg); }
+.pip-body[data-action="land"] .pip-glasses { transform: translate(-3px, 5px) rotate(-12deg); }
+.pip-body[data-action="peek"] .pip-arm-front { transform: rotate(-29deg) scale(1.2); }
+.pip-body[data-action="peek"] .pip-brows { transform: rotate(8deg); }
+.pip-body[data-action="delight"] .pip-arm-back { transform: rotate(44deg); }
+.pip-body[data-action="delight"] .pip-arm-front { transform: rotate(-23deg) scale(1.2); }
+.pip-body[data-action="doodle"] .pip-torso { transform: rotate(12deg) translateY(3px) scale(1.02, .94); }
+.pip-body[data-action="doodle"] .pip-arm-front { transform: rotate(42deg); }
+.pip-body[data-action="stretch"] .pip-torso { transform: scale(.91, 1.13) translateY(-4px); }
+.pip-body[data-action="stretch"] .pip-arm-back { transform: rotate(64deg) scale(1.15); }
+.pip-body[data-action="stretch"] .pip-arm-front { transform: rotate(-42deg) scale(1.15); }
+.pip-body[data-action="startle"] .pip-torso { transform: translateY(-7px) scale(.94, 1.08); }
+.pip-body[data-action="startle"] .pip-arm-back { transform: rotate(62deg); }
+.pip-body[data-action="startle"] .pip-arm-front { transform: rotate(-40deg); }
+
+.pip-body[data-action="juggle"] .pip-juggle-props { opacity: 1; }
+.pip-body[data-action="dance"] .pip-notes { opacity: 1; }
+.pip-body:is([data-action="dance"], [data-action="delight"]) .pip-sparkles,
+.pip-art[data-mood="glee"] .pip-sparkles { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pip-torso, .pip-arm, .pip-foot, .pip-glasses, .pip-brows { transition: transform 150ms ease-out; }
+  .pip-shadow { transition: opacity 150ms ease-out; }
+  .pip-pupil { transition: transform 80ms ease-out; }
+  .pip-body:is([data-action="study"],[data-action="adjust"],[data-action="peek"]) .pip-eyes { animation: pip-blink .96s linear; }
+  .pip-body:is([data-action="study"],[data-action="adjust"],[data-action="delight"]) .pip-glint { animation: pip-shine 840ms ease-out; }
+  .pip-body[data-action="adjust"] .pip-glasses { animation: pip-readjust 940ms ease-out; }
+  .pip-body[data-action="adjust"] .pip-arm-front { animation: pip-nudge 940ms ease-in-out; }
+  .pip-body[data-action="swing"] .pip-glasses { animation: pip-dangle .66s ease-in-out infinite alternate; }
+  .pip-body[data-action="swing"] .pip-bow { animation: pip-spin-bow 1s .35s ease-in-out; }
+  .pip-body:is([data-action="land"],[data-action="held"],[data-action="ball"],[data-action="slide"],[data-action="delight"]) .pip-spring { animation: pip-boing .6s ease-in-out 2; }
+  .pip-body:is([data-action="leap"],[data-action="fall"]) .pip-bow { animation: pip-spin-bow .6s ease-in-out; }
+  .pip-art:not([data-mood="idle"],[data-mood="sleep"]) .pip-mouth { animation: pip-chat 320ms ease-in-out 3; }
+  .pip-body[data-action="splat"] .pip-torso { transition: none; }
+
+  .pip-body[data-action="idle"]:hover .pip-art[data-mood="idle"] .pip-arm-front,
+  .pip-art[data-mood="wave"] .pip-arm-front { animation: pip-wave 340ms ease-in-out 3; }
+  .pip-art[data-mood="trip"] .pip-torso { animation: pip-trip 900ms ease-in-out; }
+  .pip-art[data-mood="slip"] .pip-glasses { animation: pip-slip 700ms ease-out; }
+  .pip-art:is([data-mood="love"], [data-mood="snack"], [data-mood="glee"]) .pip-torso,
+  .pip-body[data-action="delight"] .pip-torso { animation: pip-hop 580ms ease-in-out; }
+  .pip-treat { animation: pip-nibble 1s ease-out forwards; }
+  .pip-heart, .pip-badge { animation: pip-pop 520ms ease-out; transform-origin: 91px 22px; }
+
+  .pip-body[data-action="walk"] .pip-torso { animation: pip-step-body var(--stride, 440ms) ease-in-out infinite; }
+  .pip-body[data-action="walk"] .pip-foot { animation: pip-step-foot var(--stride, 440ms) linear infinite; }
+  .pip-body[data-action="walk"] .pip-arm { animation: pip-step-arm var(--stride, 440ms) ease-in-out infinite; }
+  .pip-body[data-action="walk"] :is(.pip-arm-back, .pip-foot-back) { animation-delay: calc(var(--stride, 440ms) * -.5); }
+  .pip-body[data-action="balance"][data-walking] .pip-foot { animation: pip-balance-foot var(--stride, 610ms) linear infinite; }
+  .pip-body[data-action="balance"] .pip-foot-back { animation-delay: calc(var(--stride, 610ms) * -.5); }
+  .pip-body[data-action="wobble"] .pip-arm-back { animation: pip-catch-back 420ms ease-in-out infinite alternate; }
+  .pip-body[data-action="wobble"] .pip-arm-front { animation: pip-catch-front 420ms ease-in-out infinite alternate; }
+  .pip-body[data-action="fall"] .pip-glasses { animation: pip-glasses-lift 320ms ease-out; }
+  .pip-body[data-action="land"] .pip-torso { animation: pip-settle 320ms ease-out both; }
+  .pip-body[data-action="land"] .pip-glasses { animation: pip-glasses-settle 320ms ease-out both; }
+
+  /* New playful animations */
+  .pip-body[data-action="dance"] .pip-torso { animation: pip-dance-body 460ms ease-in-out infinite; }
+  .pip-body[data-action="dance"] .pip-arm-back { animation: pip-dance-arm-l 460ms ease-in-out infinite; }
+  .pip-body[data-action="dance"] .pip-arm-front { animation: pip-dance-arm-r 460ms ease-in-out infinite; }
+  .pip-body[data-action="dance"] .pip-foot-front { animation: pip-dance-foot 460ms ease-in-out infinite; }
+  .pip-body[data-action="dance"] .pip-foot-back { animation: pip-dance-foot 460ms ease-in-out -.23s infinite; }
+  .pip-body[data-action="dance"] .pip-note-1 { animation: pip-note-float 1.1s ease-out infinite; }
+  .pip-body[data-action="dance"] .pip-note-2 { animation: pip-note-float 1.1s ease-out .55s infinite; }
+
+  .pip-body[data-action="juggle"] .pip-arm-back { animation: pip-toss-l 520ms ease-in-out infinite; }
+  .pip-body[data-action="juggle"] .pip-arm-front { animation: pip-toss-r 520ms ease-in-out -.26s infinite; }
+  .pip-body[data-action="juggle"] .pip-prop-1 { animation: pip-orbit-1 1.05s linear infinite; }
+  .pip-body[data-action="juggle"] .pip-prop-2 { animation: pip-orbit-2 1.05s linear infinite; }
+  .pip-body[data-action="juggle"] .pip-prop-3 { animation: pip-orbit-3 1.05s linear infinite; }
+
+  .pip-body[data-action="doodle"] .pip-arm-front { animation: pip-scribble 240ms ease-in-out infinite alternate; }
+  .pip-body[data-action="curious"] .pip-glasses { animation: pip-glasses-glint 900ms ease-in-out infinite alternate; }
+  .pip-body[data-action="stretch"] .pip-torso { animation: pip-stretch-anim 1.3s ease-in-out; }
+  .pip-body[data-action="startle"] .pip-torso { animation: pip-startle-hop 420ms ease-out; }
+
+  .pip-sparkles { transform-origin: 60px 34px; }
+  .pip-body:is([data-action="dance"], [data-action="delight"]) .pip-sparkles { animation: pip-twinkle 520ms ease-out 2 alternate; }
+}
+
+@keyframes pip-shine { 24%, 50% { opacity: .9; } 90% { transform: translateX(12px); opacity: 0; } }
+@keyframes pip-chat { 34% { transform: scale(.82,.41); } 62% { transform: scale(1.08,1.18); } }
+@keyframes pip-boing { 24% { transform: rotate(-24deg) scaleY(.75); } 67% { transform: rotate(17deg) scaleY(1.22); } }
+@keyframes pip-dangle { to { transform: translate(-2px,-4px) rotate(7deg); } }
+@keyframes pip-spin-bow { 15% { transform: rotate(-26deg); } 80% { transform: rotate(379deg); } 100% { transform: rotate(360deg); } }
+@keyframes pip-readjust { 22% { transform: translateY(7px) rotate(9deg); } 55% { transform: translateY(-5px) rotate(-4deg); } 73% { transform: translateY(2px); } }
+@keyframes pip-nudge { 0%, 100% { transform: none; } 35%, 65% { transform: rotate(-82deg) scale(1.14); } }
+
+@keyframes pip-pop {
+  0% { transform: scale(.4); opacity: 0; }
+  60% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pip-blink {
+  0%, 42%, 45%, 47%, 49%, 100% { transform: scaleY(1); }
+  43.5%, 48% { transform: scaleY(.05); }
+}
+
+@keyframes pip-step-foot {
+  /* The contact phase sweeps at constant speed while the foot stays level. */
+  0%, 100% { transform: translateX(12px); }
+  50% { transform: translateX(-12px); }
+  66% { transform: translate(-7px, -6px) rotate(19deg); }
+  82% { transform: translate(5px, -8px) rotate(-16deg); }
+}
+
+@keyframes pip-step-body {
+  0%, 50%, 100% { transform: translateY(1px) scale(1.015, .98); }
+  25%, 75% { transform: translateY(-2px) scale(.985, 1.02); }
+}
+
+@keyframes pip-balance-foot {
+  0%, 100% { transform: translateX(7px); }
+  50% { transform: translateX(-7px); }
+  76% { transform: translateY(-5px) rotate(-8deg); }
+}
+
+@keyframes pip-step-arm {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(21deg); }
+}
+
+@keyframes pip-catch-back { to { transform: rotate(61deg); } }
+@keyframes pip-catch-front { to { transform: rotate(-36deg); } }
+
+@keyframes pip-glasses-lift {
+  0% { transform: translateX(1px) rotate(3deg); }
+  54% { transform: translate(6px, -9px) rotate(23deg); }
+}
+
+@keyframes pip-glasses-settle {
+  0% { transform: translate(-3px, 5px) rotate(-12deg); }
+  43% { transform: translate(1px, -3px) rotate(6deg); }
+  72% { transform: translateY(1px) rotate(-3deg); }
+  100% { transform: none; }
+}
+
+@keyframes pip-glasses-glint {
+  0% { transform: translateY(0) rotate(0deg); }
+  100% { transform: translateY(-2px) rotate(-4deg); }
+}
+
+@keyframes pip-settle {
+  0% { transform: translateY(3px) scale(1.06, .84); }
+  49% { transform: translateY(-1px) scale(.98, 1.04); }
+  100% { transform: none; }
+}
+
+@keyframes pip-wave { 50% { transform: rotate(-26deg) scale(1.22); } }
+@keyframes pip-slip { 0% { transform: none; } 55% { transform: translateY(12px) rotate(15deg); } }
+@keyframes pip-trip {
+  20% { transform: translateY(-5px) rotate(-8deg); }
+  42% { transform: rotate(16deg); }
+  58% { transform: scale(1.06, .84); }
+  76% { transform: rotate(-6deg); }
+}
+@keyframes pip-hop { 30% { transform: scale(1.06, .87); } 62% { transform: translateY(-4px) scale(.98, 1.05); } }
+@keyframes pip-nibble { 65% { transform: translate(-28px, -14px); opacity: 1; } 100% { transform: translate(-28px, -14px); opacity: 0; } }
+
+@keyframes pip-dance-body {
+  0%, 100% { transform: translateY(1px) rotate(-9deg) scale(1.04, .94); }
+  25% { transform: translateY(-6px) rotate(0deg) scale(.97, 1.04); }
+  50% { transform: translateY(1px) rotate(9deg) scale(1.04, .94); }
+  75% { transform: translateY(-6px) rotate(0deg) scale(.97, 1.04); }
+}
+@keyframes pip-dance-arm-l {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(62deg) scale(1.1); }
+}
+@keyframes pip-dance-arm-r {
+  0%, 100% { transform: rotate(-42deg) scale(1.1); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes pip-dance-foot {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-14deg); }
+}
+@keyframes pip-note-float {
+  0% { transform: translateY(6px) scale(.7); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-18px) rotate(12deg) scale(1.1); opacity: 0; }
+}
+
+@keyframes pip-toss-l {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(58deg); }
+}
+@keyframes pip-toss-r {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(-45deg); }
+}
+@keyframes pip-orbit-1 {
+  0% { transform: translate(0, 12px); }
+  33% { transform: translate(28px, -14px); }
+  66% { transform: translate(56px, 12px); }
+  100% { transform: translate(0, 12px); }
+}
+@keyframes pip-orbit-2 {
+  0% { transform: translate(0, -14px); }
+  33% { transform: translate(28px, 12px); }
+  66% { transform: translate(-28px, 12px); }
+  100% { transform: translate(0, -14px); }
+}
+@keyframes pip-orbit-3 {
+  0% { transform: translate(0, 12px); }
+  33% { transform: translate(-56px, 12px); }
+  66% { transform: translate(-28px, -14px); }
+  100% { transform: translate(0, 12px); }
+}
+
+@keyframes pip-scribble {
+  0% { transform: rotate(32deg) translateX(0); }
+  100% { transform: rotate(52deg) translateX(4px); }
+}
+
+@keyframes pip-stretch-anim {
+  0%, 100% { transform: scale(1, 1); }
+  35%, 65% { transform: scale(.89, 1.15) translateY(-5px); }
+  85% { transform: scale(1.05, .93) translateY(2px); }
+}
+
+@keyframes pip-startle-hop {
+  0% { transform: translateY(0) scale(1.05, .9); }
+  40% { transform: translateY(-12px) scale(.92, 1.1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes pip-twinkle {
+  0% { transform: scale(.6) rotate(-15deg); opacity: .5; }
+  100% { transform: scale(1.15) rotate(15deg); opacity: 1; }
+}

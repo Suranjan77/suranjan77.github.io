@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Fleuron from "@/components/book/Fleuron";
 import Frontispiece from "@/components/book/Frontispiece";
-import { featuredLessons, lessonPath, lessons, liveLessons, orderedTracks } from "@/content/curriculum";
+import { featuredLessons, getLesson, lessonPath, lessons, orderedTracks } from "@/content/curriculum";
 import { plateNumber } from "@/content/curriculum/plates";
 import Itinerary from "@/features/atlas/Itinerary";
 import PartCard from "@/features/atlas/PartCard";
@@ -15,8 +15,6 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  const live = liveLessons();
-  const firstPlate = [...live].sort((a, b) => plateNumber(a.slug) - plateNumber(b.slug))[0];
   const featured = [...featuredLessons()]
     .filter((l) => l.status === "live")
     .sort((a, b) => plateNumber(a.slug) - plateNumber(b.slug))
@@ -24,36 +22,18 @@ export default function HomePage() {
 
   return (
     <div className="bk-wrap">
-      <section aria-labelledby="hero-title" className="bk-title-block" style={{ paddingTop: "2.75rem" }}>
-        <span className="bk-label">The maths behind AI, made interactive</span>
-        <h1 id="hero-title" className="bk-h1">
-          From noise to meaning.
-        </h1>
-        <p className="bk-sub">{lessons.length} interactive lessons across {orderedTracks.length} topics</p>
-      </section>
-
-      <div style={{ marginTop: "2rem" }}>
-        <Frontispiece />
-      </div>
-
-      <div className="bk-narrow" style={{ textAlign: "center", marginTop: "2.25rem" }}>
-        <p className="bk-lead">
-          Move a vector, inspect a split in a decision tree or change how a language model samples its next token. Each example opens with controls, a worked calculation and a way back to the original.
-        </p>
-        <div className="flex flex-wrap justify-center gap-5" style={{ marginTop: "1.75rem" }}>
-          <Link href="/atlas" className="bk-btn">
-            Browse all lessons
-          </Link>
-          {firstPlate ? (
-            <Link href={lessonPath(firstPlate)} className="bk-btn">
-              Try {firstPlate.title}
-            </Link>
-          ) : null}
+      <section aria-labelledby="hero-title" className="bk-hero">
+        <div className="bk-narrow">
+          <p className="bk-label">A notebook for the maths behind AI</p>
+          <h1 id="hero-title" className="bk-h1">From noise<br />to <em>meaning.</em></h1>
+          <p className="bk-lead">How does a machine learn from examples? It makes a prediction, measures the error and adjusts. Try it yourself with a single line.</p>
+          <div className="bk-actions">
+            <Link href="/atlas" className="bk-btn">Browse all lessons <span aria-hidden="true">→</span></Link>
+            <Link href={lessonPath(getLesson("regression"))} className="bk-link">Explore regression</Link>
+          </div>
         </div>
-        <p className="bk-label bk-quiet" style={{ marginTop: "1.4rem" }}>
-          {lessons.length} lessons · {orderedTracks.length} topics · free, no sign-up
-        </p>
-      </div>
+        <Frontispiece />
+      </section>
 
       <section className="bk-section" aria-labelledby="parts-title">
         <header className="bk-section-head">
