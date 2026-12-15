@@ -23,6 +23,6 @@ export default function PipPreferences() {
     <button type="button" className="bk-btn" disabled={enabled === null} onClick={toggle}>
       {enabled ? "Forget everything" : "Remember on this device"}
     </button>
-    {failed && <p role="alert">Your browser blocked storage. Pip couldn’t change this setting.</p>}
+    {failed && <p role="alert">Your browser blocked storage. Thopa couldn’t change this setting.</p>}
   </>;
 }

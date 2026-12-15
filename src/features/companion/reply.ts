@@ -361,7 +361,7 @@ export function reply(
     return { text: `You’ve spent ${formatTime(seconds)} with this page visible. I kept one eye on the clock and one on my glasses.`, mood: "think" };
   }
   if (!command || /^(?:(?:hi|hello|hey|hiya|good morning|good afternoon|good evening)(?: there)?|who are you|what are you|how are you)$/.test(command)) {
-    return { text: "I’m Pip. I live in the margins and occasionally fall out of them.", mood: "wave" };
+    return { text: "I’m Thopa. I live in the margins and occasionally fall out of them.", mood: "wave" };
   }
   if (/^(?:thanks|thank you|thx|cheers|ta|much appreciated)(?: pip)?$/.test(command)) {
     return { text: "Anytime. That’s what margins are for.", mood: "love" };
@@ -396,7 +396,7 @@ export function reply(
     return {
       text: "Everything I say is worked out right here in your browser. I never send or save your words. Optional notebook memory stays on this device.",
       mood: "think",
-      link: { title: "Meet Pip & Privacy", href: "/about#pip" },
+      link: { title: "Meet Thopa & Privacy", href: "/about#pip" },
     };
   }
 
@@ -436,7 +436,7 @@ export function reply(
     return {
       text: "My notebook is blank right now — I only remember visits if you turn on local Memory under About.",
       mood: "think",
-      link: { title: "Meet Pip", href: "/about#pip" },
+      link: { title: "Meet Thopa", href: "/about#pip" },
     };
   }
 

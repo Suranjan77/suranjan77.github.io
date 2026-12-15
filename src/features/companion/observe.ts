@@ -153,7 +153,7 @@ function linkNote(el: Element) {
   }
   if (href === "/atlas") return { act: "orbit", text: "The atlas! Follow any point on its map to see the ideas behind it." } as const;
   if (href === "/") return { act: "pendulum", text: "Back to my tightrope. The green line makes predictions. I make adjustments to my balance." } as const;
-  if (href.startsWith("/about") || href === "#pip") return { act: "scan", text: "There’s a section called Meet Pip. That’s where you can switch my local memory on or erase it." } as const;
+  if (href.startsWith("/about") || href === "#pip") return { act: "scan", text: "There’s a section called Meet Thopa. That’s where you can switch my local memory on or erase it." } as const;
   return { act: "scan", text: href.startsWith("#") ? "A shortcut to a section of this notebook." : "A reference for the curious. I’ll leave the page turning to you." } as const;
 }
 

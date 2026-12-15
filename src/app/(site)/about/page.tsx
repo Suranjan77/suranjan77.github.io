@@ -32,7 +32,7 @@ const sections = [
     id: "privacy",
     title: "Privacy",
     body: [
-      "Pip is an optional notebook pet. If you enable Memory, Pip keeps lesson visit counts, the last lesson, any saved outfit and the nap preference in this browser. These stay on the device until you choose Forget everything below Meet Pip or clear site data. Anyone sharing the browser can see them. The student quiz never uses this memory.",
+      "Thopa is an optional notebook pet. If you enable Memory, Thopa keeps lesson visit counts, the last lesson, any saved outfit and the nap preference in this browser. These stay on the device until you choose Forget everything below Meet Thopa or clear site data. Anyone sharing the browser can see them. The student quiz never uses this memory.",
       "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. The address bar records settings so you can share a particular view. Text entered in the tokenisation example stays after the # in the address. Anyone you send that link to can read it.",
     ],
   },
@@ -79,11 +79,11 @@ export default function AboutPage() {
           ))}
 
           <section id="pip" aria-labelledby="pip-title">
-            <h2 id="pip-title" className="bk-h3">Meet Pip</h2>
-            <p>Pip is a drop of ink with a head for maths and two unreliable feet. Give him a moment on the homepage. He’s rehearsing a scientific demonstration, and gravity has a speaking part.</p>
+            <h2 id="pip-title" className="bk-h3">Meet Thopa</h2>
+            <p>Thopa (थोपा, Nepali for “drop”) is a drop of ink with a head for maths and two unreliable feet. Give him a moment on the homepage. He’s rehearsing a scientific demonstration, and gravity has a speaking part.</p>
             <p>Pat his glasses or tap a coral dot to play catch. Lift him to the top edge to see how well those feet can hold on. Drop him on a control, graph or link and he’ll take a closer look. He can point things out, but you make the changes.</p>
-            <p>Focus Pip and press Enter for a pat. Hold him still for a second and release, or press Escape while he has focus, to put him to sleep. Another pat wakes him. He respects your device’s reduced motion setting.</p>
-            <p>Pip reacts to the experiment in your browser. He uses the visible controls and readings. He never sends the page or your words anywhere.</p>
+            <p>Focus Thopa and press Enter for a pat. Hold him still for a second and release, or press Escape while he has focus, to put him to sleep. Another pat wakes him. He respects your device’s reduced motion setting.</p>
+            <p>Thopa reacts to the experiment in your browser. He uses the visible controls and readings. He never sends the page or your words anywhere.</p>
             <PipPreferences />
           </section>
           <section id="credits" aria-labelledby="credits-title">
@@ -121,7 +121,7 @@ export default function AboutPage() {
             Contents
           </h2>
           <ol>
-            {[{ id: "preface-title", title: "What this is" }, ...sections, { id: "pip", title: "Meet Pip" }, { id: "credits", title: "Source and credits" }].map((s) => (
+            {[{ id: "preface-title", title: "What this is" }, ...sections, { id: "pip", title: "Meet Thopa" }, { id: "credits", title: "Source and credits" }].map((s) => (
               <li key={s.id}>
                 <a href={`#${s.id}`} className="bk-link" style={{ textDecorationThickness: "0.6px" }}>
                   {s.title}

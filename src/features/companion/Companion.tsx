@@ -83,7 +83,7 @@ export default function Companion({ path, quiz }: { path: string; quiz?: QuizPha
     {createPortal(<>
       <div className="pip-rover" ref={root} data-quiz={!!quiz}>
         <div className="pip-body" ref={actor} tabIndex={0} role="button"
-          aria-label={memory.quiet ? "Wake Pip" : "Pet Pip. Escape to nap. Drag onto something to inspect it."}
+          aria-label={memory.quiet ? "Wake Thopa" : "Pet Thopa. Escape to nap. Drag onto something to inspect it."}
           aria-keyshortcuts="Enter Space Escape">
           <Inkling mood={memory.quiet ? "sleep" : mood} accessory={memory.accessory} treat="π" act={act} />
         </div>

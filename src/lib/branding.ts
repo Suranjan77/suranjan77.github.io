@@ -15,5 +15,5 @@ export const preview = {
   url: getAbsoluteUrl("/pip-preview.png"),
   width: 1200,
   height: 630,
-  alt: "Noise to Meaning. Pip balances on a fitted line between scattered data points.",
+  alt: "Noise to Meaning. Thopa balances on a fitted line between scattered data points.",
 };
