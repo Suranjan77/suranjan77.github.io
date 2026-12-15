@@ -13,7 +13,7 @@ Pip is a drop of ink with a head for maths and two unreliable feet. He has just 
 
 ## Drawing and physics
 
-His body is a water drop, taller than it is wide, and its pointed tip is the top of his head. There is no hat, antenna or bow tie. Keep the dark teal ink, creamy eyes, warm round spectacles, loose limbs, tiny hooked feet and flecks of colour against the paper. The glasses have weight. They slip on a stumble and survive a splash intact. Ink stretches on takeoff, squashes on contact, drips on the way down and separates on a hard landing. The puddle and droplets pull together again. Any trail fades. Nothing stains a real graph.
+His body is a water drop, taller than it is wide, and its pointed tip is the top of his head. There is no hat, antenna or bow tie. His body follows through: he leans into travel, stretches when moving fast up or down, squashes as he stops, and his glasses trail a beat behind his head. Keep the dark teal ink, creamy eyes, warm round spectacles, loose limbs, tiny hooked feet and flecks of colour against the paper. The glasses have weight. They slip on a stumble and survive a splash intact. Ink stretches on takeoff, squashes on contact, drips on the way down and separates on a hard landing. The puddle and droplets pull together again. Any trail fades. Nothing stains a real graph.
 
 Stage a joke in beats. First show what caught his eye. Give him time to commit to a plan, let one thing go wrong, then hold the embarrassed reaction long enough to read. Follow through with a recovery. A swing pivots at the feet. A ball travels between the hand, boot and head. A rewind follows Pip’s own recent path. The reader’s experiment always stays in the present.
 

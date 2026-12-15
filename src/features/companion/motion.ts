@@ -123,6 +123,48 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     if (y !== gazeY) actor.style.setProperty("--gaze-y",gazeY=y);
   }
 
+  // Secondary motion: damped springs make him lean into travel, stretch when moving fast vertically,
+  // squash as he stops, and let the glasses trail a beat behind the head. Runs only while settling.
+  const spring = { frame:0, at:{ x:0, y:0, t:0 }, vel:{ x:0, y:0 },
+    lean:[0,0], stretch:[0,0], gx:[0,0], gy:[0,0] };
+  function jiggle(p: Point) {
+    if (media.matches) return;
+    const now = performance.now();
+    const dt = (now-spring.at.t)/1000;
+    spring.vel = spring.at.t && dt > .004 && dt < .1 ? { x:(p.x-spring.at.x)/dt, y:(p.y-spring.at.y)/dt } : spring.vel;
+    spring.at = { x:p.x, y:p.y, t:now };
+    if (!spring.frame) spring.frame = requestAnimationFrame(springStep);
+  }
+  function springStep() {
+    if (disposed) return;
+    if (performance.now()-spring.at.t > 70) spring.vel = { x:0, y:0 };
+    const { x:vx, y:vy } = spring.vel;
+    const targets: [number[], number][] = [
+      [spring.lean, clamp(vx/45,-11,11)*facing],
+      [spring.stretch, clamp(Math.abs(vy)/2600,0,.14)],
+      [spring.gx, clamp(-vx/170,-4,4)*facing],
+      [spring.gy, clamp(-vy/220,-4,4)],
+    ];
+    let moving = false;
+    for (const [state,target] of targets) {
+      const force = 170*(target-state[0]) - 12*state[1];
+      state[1] += force/60;
+      state[0] += state[1]/60;
+      if (Math.abs(state[0]-target) > .01 || Math.abs(state[1]) > .05 || target !== 0) moving = true;
+    }
+    if (!moving) {
+      spring.frame = 0;
+      for (const prop of ["--sway","--sx","--sy","--gx","--gy"]) actor.style.removeProperty(prop);
+      return;
+    }
+    actor.style.setProperty("--sway",spring.lean[0].toFixed(2)+"deg");
+    actor.style.setProperty("--sy",(1+spring.stretch[0]).toFixed(3));
+    actor.style.setProperty("--sx",(1-spring.stretch[0]*.6).toFixed(3));
+    actor.style.setProperty("--gx",spring.gx[0].toFixed(2)+"px");
+    actor.style.setProperty("--gy",spring.gy[0].toFixed(2)+"px");
+    spring.frame = requestAnimationFrame(springStep);
+  }
+
   function place(p: Point, angle = 0) {
     const time = performance.now();
     if (!replaying && action !== "warp" && time - lastSample >= 23 &&
@@ -132,6 +174,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       lastSample = time;
     }
     if (bleeding && !media.matches && distance(p,foot) > .08) ink?.drip({ x:p.x, y:p.y-size*.12 },size);
+    if (distance(p,foot) > .05) jiggle(p);
     foot = p;
     tilt = angle;
     root.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0)`;
@@ -1678,6 +1721,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       disposed = true;
       window.clearInterval(sweat);
       window.clearInterval(seatCheck);
+      cancelAnimationFrame(spring.frame);
       stop();
       observer.disconnect();
       events.abort();
