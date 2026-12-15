@@ -138,6 +138,15 @@ body:has(.pip-rover[data-quiz=false] .pip-body:not([data-action=sleep])) .bk-sam
 @keyframes pip-swirl { to { rotate: calc(var(--side, 1) * -360deg); } }
 @keyframes pip-inflow { from { scale: 1.25; opacity: 0; } 25% { opacity: 1; } to { scale: .2; opacity: 0; } }
 @keyframes pip-lens { from { scale: .94; } to { scale: 1.06; } }
+/* Phones: per-frame turbulence and backdrop blur stutter mid-trip, so the warp becomes a tinted ring. */
+@media (pointer: coarse) and (max-width: 760px) {
+  .pip-door::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: radial-gradient(closest-side, #0000 50%, #2d7a6d33 62%, #0000 100%);
+  }
+  .pip-door svg { filter: drop-shadow(0 0 5px #2d7a6daa); }
+}
 @media print { .pip-door, .pip-warp-defs { display: none; } }
 .pip-body[data-action=rewind] {
   filter: drop-shadow(-6px 0 0 #458f8980) drop-shadow(7px 0 0 #c8703e66);
