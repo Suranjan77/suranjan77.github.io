@@ -237,7 +237,7 @@ for (const [lesson, name] of [["linear-algebra/vectors-and-dot-product","project
     const article = page.locator("article").first();
     const before = await article.innerHTML();
     let seen = false;
-    for (let i=0;i<240 && !seen;i++) {
+    for (let i=0;i<480 && !seen;i++) {
       await page.clock.fastForward(500);
       seen = await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") === name;
     }
@@ -247,3 +247,18 @@ for (const [lesson, name] of [["linear-algebra/vectors-and-dot-product","project
     expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
   });
 }
+
+test("Thopa finds props in a figure built from HTML, hopping along the token chips", async ({page}) => {
+  await enter(page,"/atlas/llms/tokenisation-bpe");
+  await page.evaluate(() => { const fig = document.querySelector("[data-scene-ready]")!; scrollTo({top: fig.getBoundingClientRect().top + scrollY - 90, behavior:"instant"}); });
+  const article = page.locator("article").first();
+  const before = await article.innerHTML();
+  let played = false;
+  for (let i=0;i<480 && !played;i++) {
+    await page.clock.fastForward(500);
+    played = await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") === "tinker";
+  }
+  expect(played).toBe(true);
+  for (let i=0;i<40 && await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") === "tinker";i++) await page.clock.fastForward(500);
+  expect(await article.innerHTML()).toBe(before);
+});

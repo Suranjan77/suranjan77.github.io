@@ -56,27 +56,62 @@ export function sceneMarks(size: number) {
   const circles: Element[] = [];
   const lines: Rail[] = [];
   const boxes: DOMRect[] = [];
-  for (const svg of document.querySelectorAll("article :is([data-scene-ready],figure,.nb-visual) svg")) {
-    const frame = svg.getBoundingClientRect();
-    if (!inView(frame) || svg.closest(".pip-slot")) continue;
-    for (const el of svg.querySelectorAll("circle,line,rect")) {
-      if (el.closest("defs,clipPath,mask,pattern,marker,symbol")) continue;
-      const r = el.getBoundingClientRect();
-      if (!inView(r) || r.top < size || r.bottom > innerHeight-10 || r.left < 8 || r.right > innerWidth-8) continue;
-      if (el instanceof SVGCircleElement) {
-        if (r.width >= 7 && r.width <= 60 && (painted(el,"fill") || painted(el,"stroke"))) circles.push(el);
-      } else if (el instanceof SVGLineElement) {
-        const m = el.getScreenCTM();
-        if (!m || !painted(el,"stroke")) continue;
-        let a: Point = new DOMPoint(el.x1.baseVal.value,el.y1.baseVal.value).matrixTransform(m);
-        let b: Point = new DOMPoint(el.x2.baseVal.value,el.y2.baseVal.value).matrixTransform(m);
-        if (a.x > b.x) [a,b] = [b,a];
-        const run = b.x-a.x;
-        if (run < size*2 || Math.abs(b.y-a.y) > run*.55 || Math.min(a.y,b.y) < size+6) continue;
-        lines.push({ a:{x:a.x,y:a.y}, b:{x:b.x,y:b.y}, floor:frame.bottom-3 });
-      } else if (el instanceof SVGRectElement) {
-        if (r.width >= 12 && r.width <= size*1.8 && r.height >= 8 && r.height < frame.height*.9 && painted(el,"fill")) boxes.push(r);
+  const reachable = (r: DOMRect) => inView(r) && r.top >= size && r.bottom <= innerHeight-10 && r.left >= 8 && r.right <= innerWidth-8;
+  const stone = (r: DOMRect, frame: DOMRect, tallest = frame.height*.9) => r.width >= 12 && r.width <= size*1.8 && r.height >= 8 && r.height < tallest;
+  const rail = (a: Point, b: Point, floor: number) => {
+    if (a.x > b.x) [a,b] = [b,a];
+    const run = b.x-a.x;
+    // Judged by its ends: a level line has no height, so its box never counts as in view.
+    if (run < size*2 || Math.abs(b.y-a.y) > run*.55 || Math.min(a.y,b.y) < size+6 || Math.max(a.y,b.y) > innerHeight-10 ||
+      a.x < 8 || b.x > innerWidth-8) return;
+    lines.push({ a:{x:a.x,y:a.y}, b:{x:b.x,y:b.y}, floor });
+  };
+  const toScreen = (el: SVGGraphicsElement, x: number, y: number): Point => {
+    const m = el.getScreenCTM()!;
+    const p = new DOMPoint(x,y).matrixTransform(m);
+    return { x:p.x, y:p.y };
+  };
+  const figures = [...document.querySelectorAll<HTMLElement>("article :is([data-scene-ready],figure,.nb-visual)")]
+    .filter(f => !f.parentElement?.closest("[data-scene-ready],figure,.nb-visual"));
+  for (const figure of figures) {
+    const box = figure.getBoundingClientRect();
+    if (!inView(box) || figure.closest(".pip-slot")) continue;
+    for (const svg of figure.querySelectorAll("svg")) {
+      const frame = svg.getBoundingClientRect();
+      if (!inView(frame)) continue;
+      // A small inline chart in a row of them is a stepping stone in its own right.
+      if (stone(frame,box,size*1.1) && reachable(frame)) { boxes.push(frame); continue; }
+      for (const el of svg.querySelectorAll<SVGGraphicsElement>("circle,line,rect,path")) {
+        if (el.closest("defs,clipPath,mask,pattern,marker,symbol")) continue;
+        const r = el.getBoundingClientRect();
+        if (!el.getScreenCTM() || r.bottom < 0 || r.top > innerHeight) continue;
+        if (el instanceof SVGCircleElement) {
+          if (inView(r) && reachable(r) && r.width >= 7 && r.width <= 60 && (painted(el,"fill") || painted(el,"stroke"))) circles.push(el);
+        } else if (el instanceof SVGLineElement) {
+          if (painted(el,"stroke")) rail(toScreen(el,el.x1.baseVal.value,el.y1.baseVal.value),toScreen(el,el.x2.baseVal.value,el.y2.baseVal.value),frame.bottom-3);
+        } else if (el instanceof SVGPathElement) {
+          // A path that is one straight stroke (a bar, an axis, a rule) is as good as a <line>.
+          const d = el.getAttribute("d") ?? "";
+          if (!painted(el,"stroke") || !/^\s*M[^A-Za-z]+[LlHhVv][^A-Za-z]+$/.test(d)) continue;
+          const length = el.getTotalLength();
+          const a = el.getPointAtLength(0), b = el.getPointAtLength(length);
+          rail(toScreen(el,a.x,a.y),toScreen(el,b.x,b.y),frame.bottom-3);
+        } else if (el instanceof SVGRectElement) {
+          if (inView(r) && reachable(r) && stone(r,frame) && painted(el,"fill")) boxes.push(r);
+          // A framed plot or image: its top edge is a long, level rail.
+          else if (r.width >= size*2.4 && r.height >= size && painted(el,"stroke")) rail({x:r.left+4,y:r.top},{x:r.right-4,y:r.top},frame.bottom-3);
+        }
       }
+    }
+    // HTML figures: token chips, table cells, genome bits. Controls are never stood on.
+    for (const el of figure.querySelectorAll<HTMLElement>("span,div,td,th,li,code,mark")) {
+      if (el.closest("svg,button,a,label,select,input,textarea,[role=slider],[role=button]")) continue;
+      const r = el.getBoundingClientRect();
+      if (!reachable(r) || !stone(r,box,size*1.1)) continue;
+      const style = getComputedStyle(el);
+      const filled = !/^(rgba\([^)]*,\s*0\)|transparent)$/.test(style.backgroundColor);
+      const edged = parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== "none";
+      if (filled || edged || ((el.tagName === "TD" || el.tagName === "TH") && el.textContent?.trim())) boxes.push(r);
     }
   }
   return { circles, lines, boxes };
