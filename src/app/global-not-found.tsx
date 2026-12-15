@@ -1,3 +1,4 @@
+import { icons, paper } from "@/lib/branding";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./(site)/site.css";
@@ -5,11 +6,13 @@ import "@/components/book/book.css";
 import { fontVariables } from "./(site)/fonts";
 import Fleuron, { Rule } from "@/components/book/Fleuron";
 
+export const viewport = { themeColor: paper, colorScheme: "light" };
+
 export const metadata: Metadata = {
   title: "Page not found",
   description: "This page does not exist.",
   robots: { index: false, follow: false },
-  icons: { icon: [{ url: "/mark.svg", type: "image/svg+xml" }] },
+  icons,
 };
 
 /** The 404 page. */

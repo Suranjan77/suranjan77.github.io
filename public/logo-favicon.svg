@@ -1,6 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#F5F2EC"/>
-  <circle cx="32" cy="32" r="22" fill="none" stroke="#BEB6A5" stroke-width="2"/>
-  <circle cx="32" cy="32" r="14" fill="none" stroke="#556B4A" stroke-width="3"/>
-  <circle cx="32" cy="32" r="5" fill="#B0573E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pip · Noise to Meaning</title>
+  <defs>
+    <radialGradient id="ink" cx=".34" cy=".24" r=".76">
+      <stop stop-color="#65b8a4"/>
+      <stop offset=".43" stop-color="#267d73"/>
+      <stop offset="1" stop-color="#104044"/>
+    </radialGradient>
+  </defs>
+  <path d="M55 104C22 104 5 86 6 62Q7 39 33 27Q46 20 36 9C58 9 74 19 84 27Q106 41 106 63C106 90 84 104 55 104Z" fill="url(#ink)" stroke="#fff5d9" stroke-width="11"/>
+  <path d="M55 104C22 104 5 86 6 62Q7 39 33 27Q46 20 36 9C58 9 74 19 84 27Q106 41 106 63C106 90 84 104 55 104Z" fill="url(#ink)" stroke="#102e34" stroke-width="5"/>
+  <path d="M25 40q4-5 12-8" stroke="#bcebd7" stroke-width="5"/>
+  <g transform="rotate(-6 56 59)">
+    <path d="M11 58h90" stroke="#2c211b" stroke-width="10"/>
+    <path d="M11 58h90" stroke="#ffb84c" stroke-width="5"/>
+    <g fill="#fff8dc" stroke="#272121" stroke-width="9">
+      <circle cx="33" cy="58" r="19"/>
+      <circle cx="79" cy="58" r="19"/>
+    </g>
+    <g stroke="#ffbb49" stroke-width="5">
+      <circle cx="33" cy="58" r="19"/>
+      <circle cx="79" cy="58" r="19"/>
+    </g>
+    <g fill="#201c20">
+      <ellipse cx="35" cy="57" rx="10" ry="12"/>
+      <ellipse cx="77" cy="57" rx="10" ry="12"/>
+    </g>
+    <g fill="white">
+      <circle cx="31" cy="52" r="4"/>
+      <circle cx="73" cy="52" r="4"/>
+    </g>
+    <path d="M46 82q10 13 20 0" stroke="#fff5d9" stroke-width="5"/>
+    <path d="M30 82l5 1m42 0 5-1" stroke="#ff986b" stroke-width="5"/>
+  </g>
 </svg>

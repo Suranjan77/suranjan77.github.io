@@ -1,3 +1,4 @@
+import { paper } from "@/lib/branding";
 import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/site";
 
@@ -10,8 +11,11 @@ export default function manifest(): MetadataRoute.Manifest {
     description: siteConfig.shortDescription,
     start_url: "/",
     display: "standalone",
-    background_color: "#0b1020",
-    theme_color: "#0b1020",
-    icons: [{ src: "/mark.svg", sizes: "any", type: "image/svg+xml" }],
+    background_color: paper,
+    theme_color: paper,
+    icons: [
+      { src: "/pip-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/pip-512.png", sizes: "512x512", type: "image/png" },
+    ],
   };
 }

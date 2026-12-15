@@ -8,6 +8,7 @@ import { findLesson, getLesson, getTrack, lessonPath, liveLessons, trackPath, ty
 import { dependents } from "@/content/curriculum/graph";
 import { LessonScene } from "@/viz/registry";
 import { plateMaths } from "@/features/lesson/PlateLenses";
+import { preview } from "@/lib/branding";
 import { getAbsoluteUrl } from "@/lib/site";
 import { Tex } from "@/viz/kit/Tex";
 
@@ -37,6 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ track: st
       title: lesson.title,
       description: lesson.question,
       type: "article",
+      images: [preview],
     },
     other: { "viz-technique": lesson.technique },
   };

@@ -1,3 +1,4 @@
+import { icons, paper, preview } from "@/lib/branding";
 import type { Metadata, Viewport } from "next";
 import "./site.css";
 import "@/components/book/book.css";
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
   category: "education",
   openGraph: {
     type: "website",
+    images: [preview],
     locale: siteConfig.locale,
     siteName: siteConfig.name,
     title: siteConfig.title,
@@ -27,20 +29,17 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    images: [preview],
     title: siteConfig.title,
     description: siteConfig.description,
   },
   robots: { index: true, follow: true },
-  icons: {
-    icon: [{ url: "/mark.svg", type: "image/svg+xml" }],
-    shortcut: "/mark.svg",
-    apple: "/mark.svg",
-  },
+  icons,
   manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f1e8d2",
+  themeColor: paper,
   colorScheme: "light",
 };
 
