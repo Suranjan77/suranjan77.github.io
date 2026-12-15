@@ -54,7 +54,7 @@ His kit includes a toss, scales, compass, stack, pendulum, scanner, pulse, scatt
 
 ## Boundaries and review
 
-- One sequence owns the motion at a time. Idle opportunities come roughly every 1–2 seconds on general pages and 3–5 seconds in lessons. A sequence can run for several seconds. Breathing and small movements fill the gaps.
+- One sequence owns the motion at a time. Idle opportunities come roughly every 1–2 seconds on general pages and 2–3.5 seconds in lessons. Two beats in three take him somewhere: a visit to a heading, control or figure, or a roam to stand on top of a card, figure or rule, where he paces, peers over the edge or shows off. The block dips briefly under his weight. He stays where he lands and rides along with that block as the page scrolls. A sequence can run for several seconds. Breathing and small movements fill the gaps.
 - Pause spontaneous play for sleep, an inactive tab or reduced motion. Respect typing, selection, menus, dialogs and pointer gestures. With reduced motion the reader can still pat or inspect without a moving demonstration.
 - Reactions use local page state. Optional browser memory keeps visit counts, the last lesson, saved outfit and nap preference. No remote model, conversation history or recording of the reader’s work is needed. Keep the quiz separate.
 - Review at laptop and phone sizes. Leave the page untouched through a loop, interrupt a trick, use the underlying controls, then try sleep, keyboard operation and reduced motion. Confirm that readings, focus and scroll position stay under the reader’s control. Whether the timing feels funny and helpful to an unfamiliar learner still needs observation.

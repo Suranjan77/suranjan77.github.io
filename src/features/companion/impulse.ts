@@ -20,7 +20,7 @@ export function impulses(root: HTMLElement, signal: AbortSignal, media: MediaQue
   let asleep = false;
   const pointers = new Set<number>();
   const paused = () => asleep || document.hidden || media.matches || !document.hasFocus();
-  const delay = () => (lesson ? 2800 : 1000) + Math.random()*(lesson ? 2400 : 950);
+  const delay = () => (lesson ? 1700 : 900) + Math.random()*(lesson ? 1800 : 900);
 
   function suspend() {
     delete root.dataset.alive;

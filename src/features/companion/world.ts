@@ -60,9 +60,11 @@ export function visible(rect: DOMRect) {
 }
 
 // Only discover real horizontal surfaces, never individual chart marks or form fields.
+const surfaceSelector = ".bk-card, .bk-entry, .bk-section-head, .bk-body h2, .bk-rule, .nb-spread, article details > summary, article h1, .bk-part-h, .bk-title-block, .bk-frontis figcaption, .bk-frontis svg, article figure, article [data-scene-ready], article .nb-question, .bk-colophon nav, #pip";
+
 export function ledges() {
   const result: Point[] = [];
-  const selector = ".bk-card, .bk-entry, .bk-section-head, .bk-body h2, .bk-rule, .nb-spread, article details > summary, article h1, .bk-part-h, .bk-title-block, .bk-frontis figcaption, .bk-frontis svg, article figure, article [data-scene-ready], article .nb-question, .bk-colophon nav, #pip";
+  const selector = surfaceSelector;
   for (const node of document.querySelectorAll<HTMLElement>(selector)) {
     const r = node.getBoundingClientRect();
     if (!visible(r) || r.width < 110) continue;
@@ -118,4 +120,17 @@ export function nearestBall(from: Point) {
     if (d < best) { nearest = node; best = d; }
   }
   return nearest;
+}
+
+/** The top edge of a real block, between its corners, so Pip can stand on it and walk its length. */
+export type Surface = { el: HTMLElement; a: Point; b: Point };
+export function surfaces(): Surface[] {
+  const result: Surface[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>(surfaceSelector)) {
+    if (el.closest(".pip-slot")) continue;
+    const r = el.getBoundingClientRect();
+    if (!visible(r) || r.width < 110) continue;
+    result.push({ el, a:{ x:r.left+30, y:r.top }, b:{ x:r.right-30, y:r.top } });
+  }
+  return result;
 }

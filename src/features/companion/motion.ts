@@ -1,5 +1,5 @@
 import { residual, scenery, titleStage } from "./stage";
-import { beside, between, centre, clamp, distance, gaze, incline, inView, ledges, lerp, nearestBall, onRail, prediction, railSpot, safeRest, type Point, type Rail } from "./world";
+import { beside, between, centre, clamp, distance, gaze, incline, inView, ledges, lerp, nearestBall, onRail, prediction, railSpot, safeRest, surfaces, type Point, type Rail, type Surface } from "./world";
 import { attend, thumbPosition, viewfinder } from "./attention";
 import { lessonAt, signature, type Act } from "./fieldNotes";
 import { inkEffects } from "./ink";
@@ -56,6 +56,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   let replaying = false;
   let hiddenAt = 0;
   let doodle: HTMLElement | undefined;
+  // Where Pip stands, relative to the block under his feet, so he rides along when the page scrolls.
+  let perch: { el: Element; dx: number; dy: number } | null = null;
+  let lastPerch: Element | null = null;
 
   // Rewind records only Pip's coordinates. No page snapshots or learner input.
   const trail: { p: Point; tilt: number; facing: number; time: number }[] = [];
@@ -86,6 +89,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   }
 
   function pose(next: Action, act?: Act) {
+    if (["leap","walk","fall","warp","held","slide","wobble","rewind","swing"].includes(next)) perch = null;
     action = next;
     actor.dataset.action = next;
     if (actor.dataset.act !== act) {
@@ -190,8 +194,10 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     } else {
       root.dataset.perch = "nest";
       pose(sleeping ? "sleep" : "idle");
-      const home = nest();
-      facing = home.x > innerWidth*.6 ? -1 : 1;
+      // Stay wherever he has wandered to. Only an unsafe spot sends him back to the margin.
+      const stay = !quiz && safeRest(foot,size);
+      const home = stay ? foot : nest();
+      if (!stay) facing = home.x > innerWidth*.6 ? -1 : 1;
       place(home);
     }
   }
@@ -625,6 +631,69 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     }
   }
 
+  /** Walk along a level surface, hop anywhere else. A portal now and then for variety. */
+  function travel(to: Point, next: () => void, portal = false) {
+    const end = limit(to);
+    if (portal) return warp(end,next);
+    if (Math.abs(end.y-foot.y) < 8 && Math.abs(end.x-foot.x) < innerWidth*.55) return walk(end,next);
+    jump(end,next,distance(end,foot) > innerWidth*.45);
+  }
+
+  function settle(surface: Surface, bounce = true) {
+    const r = surface.el.getBoundingClientRect();
+    perch = { el:surface.el, dx:foot.x-r.left, dy:foot.y-r.top };
+    lastPerch = surface.el;
+    // The block gives a little under his weight. A composited nudge, never a style or attribute on the page.
+    if (bounce && !media.matches && surface.el.animate) {
+      try {
+        surface.el.animate([{translate:"0 0"},{translate:"0 3px"},{translate:"0 -1px"},{translate:"0 0"}],
+          {duration:460,easing:"ease-out",composite:"add"});
+      } catch { /* Older engines without additive translate simply skip the bounce. */ }
+    }
+  }
+
+  /** Roam the page: pick a real block, go and stand on it, then pace or peer over its edge. */
+  function wander() {
+    const options = surfaces().filter(s => s.el !== lastPerch).map(s => {
+      const spots = [s.a,between(s.a,s.b,.33),between(s.a,s.b,.66),s.b].map(limit)
+        .filter(p => Math.abs(p.y-s.a.y) < 2 && safeRest(p,size));
+      return { s, spots };
+    }).filter(o => o.spots.length && o.spots.some(p => distance(p,foot) > size*1.3));
+    if (!options.length) return false;
+    // Favour somewhere new but not across the whole screen every time.
+    options.sort((a,b) => distance(a.spots[0],foot)-distance(b.spots[0],foot));
+    const { s, spots } = pick(options.slice(0,Math.max(3,Math.ceil(options.length/2))));
+    const to = pick(spots.filter(p => distance(p,foot) > size*1.3));
+    root.dataset.ambient = "visit";
+    root.dataset.scene = "roam";
+    look(to);
+    travel(to,() => {
+      if (!s.el.isConnected) return reset();
+      settle(s);
+      const box = s.el.getBoundingClientRect();
+      const middle = centre(box);
+      const far = spots.filter(p => distance(p,foot) > size*1.4).sort((a,b) => distance(b,foot)-distance(a,foot))[0];
+      const finish = () => { settle(s,false); pose("adjust"); wait(700,() => { delete root.dataset.ambient; delete root.dataset.scene; rest(); }); };
+      const roll = Math.random();
+      if (far && roll < .4) {
+        // Pace the length of the block, peering down at it.
+        pose("curious");
+        look({x:middle.x,y:box.top+Math.min(box.height,140)/2});
+        wait(380,() => walk(far,finish));
+      } else if (roll < .7) {
+        pose("peek");
+        facing = middle.x < foot.x ? -1 : 1;
+        place(foot);
+        look({x:middle.x,y:box.top+Math.min(box.height,160)*.6});
+        wait(1300,() => { pose("study"); wait(900,finish); });
+      } else {
+        pose(pick(["dance","juggle","stretch","delight"] as Action[]));
+        wait(1700,finish);
+      }
+    });
+    return true;
+  }
+
   function explore() {
     const tip = slug && excursions%3===1 ? locate(path) : undefined;
     const target = tip?.el ?? scenery(lastSubject,pointer);
@@ -644,7 +713,10 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     const back = () => {
       lens.clear();
       cues.hush();
-      jump(home,reset,true);
+      // Settle near what he just studied rather than retreating to the margin.
+      if (safeRest(foot,size)) return reset();
+      const near = beside(target.getBoundingClientRect(),size,foot);
+      jump(near && distance(near,foot) > size*.3 ? near : home,reset,!near);
     };
     const arrival = () => {
       if (!target.isConnected || !inView(target.getBoundingClientRect())) return reset();
@@ -666,8 +738,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         walk(limit({x:thumb.x,y:foot.y}),() => { pose("study"); look(thumb); wait(760,back); });
       } else perform(item.act,back);
     };
-    if (excursions%2) jump(perch,arrival);
-    else warp(perch,arrival);
+    travel(perch,arrival,excursions%4===3);
     return true;
   }
 
@@ -691,13 +762,15 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       if (title) { beat++; return borrowPeriod(title,foot,reset); }
     }
     if (!safeRest(foot,size) && !onLine) return;
-    if (++beat%3===2) {
+    // Two beats in three take him somewhere: a visit to something on the page or a roam to a new perch.
+    const step = ++beat%3;
+    if (step===1) {
       excursions++;
-      if (explore()) return;
-    }
+      if (explore() || wander()) return;
+    } else if (step===2 && (wander() || explore())) return;
     root.dataset.ambient = "pocket";
     if (beat%6===0) return perform(beat%12===0 ? gadget() : signature(path));
-    const move = beat%3===1 || beat%3===2 ? acrobatics() : fidget();
+    const move = beat%2 ? acrobatics() : fidget();
     pose(move === "leak" ? "leap" : move);
     wait(move==="swing" ? 2680 : move==="adjust" ? 970 : 2040,rest);
   }
@@ -995,6 +1068,12 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     const delta = scrollY-scroll;
     scroll = scrollY;
     if (held || !delta) return;
+    if (perch && calm() && !root.dataset.ambient && perch.el.isConnected) {
+      const r = perch.el.getBoundingClientRect();
+      const p = { x:r.left+perch.dx, y:r.top+perch.dy };
+      if (safeRest(p,size)) { place(p); return; }
+    }
+    perch = null;
     cues.hush();
     reset();
     if (Math.abs(delta)>320 && !quiz && !sleeping && !media.matches && !onLine && root.dataset.tucked===undefined) {

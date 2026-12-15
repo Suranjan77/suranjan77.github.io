@@ -184,3 +184,21 @@ test("on short screens the title works even with the plot below the fold", async
   await page.getByRole("link",{name:"Browse all lessons"}).click();
   await expect(page).toHaveURL(/atlas\/?$/);
 });
+
+test("in a lesson Pip roams onto real blocks and stays there instead of returning to the margin", async ({page}) => {
+  const pet = await enter(page,"/atlas/linear-algebra/vectors-and-dot-product");
+  const reading = page.locator("article").first();
+  const before = await reading.innerHTML();
+  const home = await centre(pet);
+  let roamed = false;
+  for (let i=0;i<80 && !roamed;i++) {
+    await page.clock.fastForward(500);
+    roamed = await page.locator(".pip-rover").getAttribute("data-scene") === "roam";
+  }
+  expect(roamed).toBe(true);
+  await page.clock.fastForward(4000);
+  const now = await centre(pet);
+  expect(Math.hypot(now.x-home.x,now.y-home.y)).toBeGreaterThan(40);
+  expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
+  expect(await reading.innerHTML()).toBe(before);
+});
