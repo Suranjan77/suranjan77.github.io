@@ -5,7 +5,7 @@ async function enter(page: Page, url = "/") {
   await page.clock.install({time:new Date(zero)});
   await page.clock.pauseAt(new Date(zero + 60000));
   await page.goto(url);
-  const pet = page.locator(".pip-body");
+  const pet = page.locator(".pip-rover:not(.pip-sibling) .pip-body");
   await pet.waitFor();
   if (url.startsWith("/atlas/")) await page.locator("[data-scene-ready]").waitFor();
   return pet;
@@ -19,7 +19,7 @@ async function centre(target: Locator) {
 async function noOverlap(page: Page) {
   const target = (await page.locator(".pip-target").boundingBox())!;
   expect(target.width).toBeGreaterThan(12);
-  for (const item of [".pip-body",".pip-aside"]) {
+  for (const item of [".pip-rover:not(.pip-sibling) .pip-body",".pip-aside"]) {
     const r = (await page.locator(item).boundingBox())!;
     expect(r.x >= 0 && r.y >= 0 && r.x+r.width <= page.viewportSize()!.width+1 && r.y+r.height <= page.viewportSize()!.height+1).toBe(true);
     expect(r.x+r.width<=target.x || r.x>=target.x+target.width || r.y+r.height<=target.y || r.y>=target.y+target.height).toBe(true);
@@ -29,7 +29,7 @@ async function noOverlap(page: Page) {
 
 test("petting Pip gets a physical reaction, with no chat or menu", async ({page}) => {
   const pet = await enter(page);
-  const rover = page.locator(".pip-rover");
+  const rover = page.locator(".pip-rover:not(.pip-sibling)");
   await pet.click();
   await expect(pet).toHaveAttribute("data-action","delight");
   await expect(page.locator(".pip-speech,.pip-glass,.pip-aside,.pip-rover :is(button,input,textarea)")).toHaveCount(0);
@@ -47,7 +47,7 @@ test("petting Pip gets a physical reaction, with no chat or menu", async ({page}
 
 test("the opening short plays by itself and catches the real line with both feet", async ({page}) => {
   const pet = await enter(page);
-  const rover = page.locator(".pip-rover");
+  const rover = page.locator(".pip-rover:not(.pip-sibling)");
   const before = await page.locator(".bk-frontis").innerHTML();
   await page.clock.fastForward(2100);
   await expect(rover).toHaveAttribute("data-scene","catch");
@@ -67,7 +67,7 @@ test("the short reaches the title, splashes and measures a gap without input", a
   for (let i=0;i<240 && (scenes.size<7 || effects.size<3);i++) {
     await page.clock.fastForward(500);
     const [scene, ...seen] = await page.evaluate(() => {
-      const stage = document.querySelector<HTMLElement>(".pip-rover")!;
+      const stage = document.querySelector<HTMLElement>(".pip-rover:not(.pip-sibling)")!;
       const props = [".pip-spill",".pip-measure"].filter(s=>document.querySelector(s));
       if (stage.dataset.scene==="punctuation" && stage.getBoundingClientRect().x<innerWidth/2 && document.querySelector(".pip-ball")) props.push("title");
       return [stage.dataset.scene || "",...props];
@@ -88,7 +88,7 @@ test("on a phone Pip leaves the margin without changing the lesson", async ({pag
   const seen = new Set<string>();
   for (let i=0;i<60 && seen.size<2;i++) {
     await page.clock.fastForward(1200);
-    const kind = await page.locator(".pip-rover").getAttribute("data-ambient");
+    const kind = await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-ambient");
     if (kind) seen.add(kind);
   }
   expect([...seen].sort()).toEqual(["pocket","visit"]);
@@ -135,14 +135,14 @@ test("carrying Pip leaks ink, the top edge catches him, and the long fall makes 
   await page.mouse.up();
   await page.clock.runFor(1560);
   await expect(pet).toHaveAttribute("data-action","swing");
-  await expect(page.locator(".pip-rover")).toHaveAttribute("data-perch","edge");
+  await expect(page.locator(".pip-rover:not(.pip-sibling)")).toHaveAttribute("data-perch","edge");
   expect((await centre(pet)).y).toBeGreaterThan(20);
   await page.clock.runFor(3670);
   await expect(page.locator(".pip-loose-specs")).toBeVisible();
   expect(await page.locator(".pip-spill > ellipse").count()).toBeGreaterThan(12);
   await page.clock.runFor(3200);
   await expect(page.locator(".pip-spill")).toHaveCount(0);
-  await expect(page.locator(".pip-rover")).toHaveAttribute("data-perch","line");
+  await expect(page.locator(".pip-rover:not(.pip-sibling)")).toHaveAttribute("data-perch","line");
   await expect(page.locator(".pip-loose-specs,.pip-glass,.pip-target")).toHaveCount(0);
 });
 
@@ -178,7 +178,7 @@ test("on short screens the title works even with the plot below the fold", async
   await page.setViewportSize({width:320,height:640});
   await enter(page);
   await page.clock.fastForward(2100);
-  await expect(page.locator(".pip-rover")).toHaveAttribute("data-scene","punctuation");
+  await expect(page.locator(".pip-rover:not(.pip-sibling)")).toHaveAttribute("data-scene","punctuation");
   await page.clock.runFor(5300);
   await expect(page.locator(".pip-ball")).toBeVisible();
   await page.getByRole("link",{name:"Browse all lessons"}).click();
@@ -190,15 +190,32 @@ test("in a lesson Pip roams or plays in the figure and stays there instead of re
   const reading = page.locator("article").first();
   const before = await reading.innerHTML();
   const home = await centre(pet);
-  let roamed = false;
-  for (let i=0;i<80 && !roamed;i++) {
+  let roamed = false, furthest = 0;
+  for (let i=0;i<100 && !(roamed && furthest>40);i++) {
     await page.clock.fastForward(500);
-    roamed = ["roam","tinker"].includes(await page.locator(".pip-rover").getAttribute("data-scene") ?? "");
+    roamed ||= ["roam","tinker"].includes(await page.locator(".pip-rover:not(.pip-sibling)").getAttribute("data-scene") ?? "");
+    const now = await centre(pet);
+    furthest = Math.max(furthest,Math.hypot(now.x-home.x,now.y-home.y));
   }
   expect(roamed).toBe(true);
-  await page.clock.fastForward(4000);
-  const now = await centre(pet);
-  expect(Math.hypot(now.x-home.x,now.y-home.y)).toBeGreaterThan(40);
+  expect(furthest).toBeGreaterThan(40);
   expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
   expect(await reading.innerHTML()).toBe(before);
+});
+
+test("when Thopa splits, the second drop is inert and they merge back into one", async ({page}) => {
+  await page.addInitScript(() => { let n = 0; Math.random = () => .02 + (n++ % 7) / 7 * .1; });
+  await enter(page,"/atlas/linear-algebra/vectors-and-dot-product");
+  let seen = false;
+  for (let i=0;i<120 && !seen;i++) {
+    await page.clock.fastForward(500);
+    seen = await page.locator(".pip-sibling").count() > 0;
+  }
+  expect(seen).toBe(true);
+  const sibling = page.locator(".pip-sibling");
+  await expect(sibling).toHaveAttribute("aria-hidden","true");
+  expect(await sibling.evaluate(el => (el as HTMLElement).inert && !el.querySelector("[tabindex],[role]"))).toBe(true);
+  for (let i=0;i<40 && await sibling.count();i++) await page.clock.fastForward(500);
+  await expect(sibling).toHaveCount(0);
+  expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
 });

@@ -136,6 +136,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     for (const prop of ["translate","scale","rotate","clip-path","--yaw","--pitch"]) actor.style.removeProperty(prop);
     for (const prop of ["--aperture","--altitude","--shadow"]) root.style.removeProperty(prop);
     door?.remove();
+    dropTwin();
     delete root.dataset.perch;
     delete root.dataset.tucked;
   }
@@ -284,6 +285,28 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     });
   }
 
+  /** Spiral arms winding into a dark eye, with motes of ink being pulled in. Drawn once, spun by CSS. */
+  function vortex() {
+    const arms = Array.from({length:5},(_,k) => {
+      const points = Array.from({length:40},(_,i) => {
+        const t = i/39, angle = k*turn/5 + t*turn*1.35, r = 48*(1-t)**1.15+3;
+        return `${(50+r*Math.cos(angle)).toFixed(1)} ${(50+r*Math.sin(angle)).toFixed(1)}`;
+      });
+      const colour = ["#f3e6bf","#4fa18f","#d9894b","#8fd3c1","#2c7a6c"][k];
+      return `<path d="M${points.join("L")}" stroke="${colour}" stroke-width="${(5.5-k*.5).toFixed(1)}" stroke-linecap="round" fill="none" opacity=".85"/>`;
+    }).join("");
+    const motes = Array.from({length:9},(_,i) => {
+      const angle = i*2.39, r = 16+(i*13)%30;
+      return `<circle cx="${(50+r*Math.cos(angle)).toFixed(1)}" cy="${(50+r*Math.sin(angle)).toFixed(1)}" r="${(1+i%3*.6).toFixed(1)}" fill="${i%2 ? "#fff6d6" : "#9fe3d2"}"/>`;
+    }).join("");
+    return `<svg viewBox="0 0 100 100" preserveAspectRatio="none">`+
+      `<defs><radialGradient id="pip-eye"><stop offset="0" stop-color="#010a0b"/><stop offset=".35" stop-color="#062022"/>`+
+      `<stop offset=".75" stop-color="#11433f"/><stop offset="1" stop-color="#1d5d55" stop-opacity="0"/></radialGradient></defs>`+
+      `<circle cx="50" cy="50" r="50" fill="url(#pip-eye)"/>`+
+      `<g class="pip-vortex-arms">${arms}</g><g class="pip-vortex-motes">${motes}</g>`+
+      `<circle cx="50" cy="50" r="9" fill="#010a0b"/></svg>`;
+  }
+
   // A doorway in the paper beside him. He walks in sideways and steps out of another one.
   let door: HTMLElement | undefined;
   function doorway(p: Point, open: number, side: number) {
@@ -291,8 +314,20 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       door = document.createElement("div");
       door.className = "pip-door";
       door.setAttribute("aria-hidden","true");
+      door.innerHTML = vortex();
     }
     if (!door.isConnected) document.body.append(door);
+    // Space around the doorway ripples like wet ink. One shared filter, removed with Thopa.
+    if (!document.getElementById("pip-warp")) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("aria-hidden","true");
+      svg.setAttribute("class","pip-warp-defs");
+      svg.innerHTML = '<filter id="pip-warp" x="-30%" y="-30%" width="160%" height="160%">'+
+        '<feTurbulence type="fractalNoise" baseFrequency=".04 .07" numOctaves="2" seed="4">'+
+        '<animate attributeName="baseFrequency" values=".04 .07;.055 .05;.04 .07" dur="1.6s" repeatCount="indefinite"/></feTurbulence>'+
+        '<feDisplacementMap in="SourceGraphic" scale="11" xChannelSelector="R" yChannelSelector="G"/></filter>';
+      document.body.append(svg);
+    }
     door.style.left = p.x.toFixed(1)+"px";
     door.style.top = p.y.toFixed(1)+"px";
     door.style.setProperty("--open",open.toFixed(3));
@@ -314,6 +349,11 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     const emerge = { x:exit.x-out*size*.58, y:destination.y };
     // The share of the body past the doorway's plane, measured from the leading or trailing edge.
     const hide = (door: Point, side: number, front: boolean) => clamp(.5+(front ? -1 : 1)*(door.x-foot.x)*side/size,-.3,1.05);
+    // Space folds around him: he is pulled thin and turned edge-on as he crosses.
+    const wrap = (pull: number, side: number) => {
+      actor.style.scale = `${(1+.28*pull).toFixed(3)} ${(1-.16*pull).toFixed(3)}`;
+      actor.style.rotate = `y ${(side*62*pull).toFixed(1)}deg`;
+    };
     const clip = (front: number, back: number) => { actor.style.clipPath = `inset(-30% ${(front*100).toFixed(1)}% -30% ${(back*100).toFixed(1)}%)`; };
     pose("warp");
     trail.length = 0;
@@ -329,7 +369,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         doorway(entry,1,dir);
         actor.dataset.walking = "";
         place(between(origin,inner,(t-.14)/.33));
+        const pull = clamp(hide(entry,dir,true),0,1);
         clip(hide(entry,dir,true),-.3);
+        wrap(pull,dir);
       } else if (t < .55) {
         delete actor.dataset.walking;
         doorway(entry,1-ease((t-.47)/.08),dir);
@@ -345,6 +387,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         place(between(emerge,destination,(t-.63)/.29));
         look({x:destination.x+out*size,y:destination.y-size*.4});
         clip(-.3,hide(exit,out,false));
+        wrap(clamp(hide(exit,out,false),0,1),-out);
       } else {
         delete actor.dataset.walking;
         place(destination);
@@ -354,7 +397,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     },() => {
       door?.remove();
       delete actor.dataset.walking;
-      actor.style.removeProperty("clip-path");
+      for (const prop of ["clip-path","scale","rotate"]) actor.style.removeProperty(prop);
       land(done);
     });
   }
@@ -847,6 +890,154 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     return true;
   }
 
+  // A short-lived second Thopa. Purely decorative: inert, hidden from assistive tech, never focusable.
+  type Twin = { root: HTMLElement; body: HTMLElement; foot: Point; facing: number; frame: number; timers: number[] };
+  let twin: Twin | undefined;
+
+  function dropTwin() {
+    if (!twin) return;
+    cancelAnimationFrame(twin.frame);
+    twin.timers.forEach(clearTimeout);
+    twin.root.remove();
+    twin = undefined;
+    if (root.style.getPropertyValue("--size")) {
+      root.style.removeProperty("--size");
+      size = actor.offsetWidth;
+    }
+  }
+
+  function makeTwin(at: Point, small: number) {
+    const copy = root.cloneNode(true) as HTMLElement;
+    const body = copy.querySelector<HTMLElement>(".pip-body")!;
+    for (const attr of ["tabindex","role","aria-label","aria-keyshortcuts","data-act"]) body.removeAttribute(attr);
+    copy.setAttribute("aria-hidden","true");
+    copy.inert = true;
+    copy.classList.add("pip-sibling");
+    body.style.pointerEvents = "none";
+    copy.style.setProperty("--size",small+"px");
+    document.body.append(copy);
+    twin = { root:copy, body, foot:at, facing:-facing, frame:0, timers:[] };
+    twinPlace(at,0);
+    return twin;
+  }
+
+  function twinPlace(p: Point, angle: number) {
+    if (!twin) return;
+    twin.foot = p;
+    twin.root.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0)`;
+    twin.body.style.transform = `rotate(${angle.toFixed(2)}deg) scaleX(${twin.facing})`;
+    twin.body.style.setProperty("--facing",String(twin.facing));
+  }
+
+  function twinLook(target: Point) {
+    if (!twin) return;
+    const small = twin.body.offsetWidth;
+    const eye = gaze(target,twin.foot,small,0,twin.facing);
+    twin.body.style.setProperty("--gaze-x",eye.x.toFixed(1)+"px");
+    twin.body.style.setProperty("--gaze-y",eye.y.toFixed(1)+"px");
+  }
+
+  function twinWait(ms: number, next: () => void) {
+    const self = twin;
+    if (!self) return;
+    self.timers.push(window.setTimeout(() => { if (twin === self && !held && !document.hidden) next(); },ms));
+  }
+
+  function twinHop(to: Point, next: () => void) {
+    const self = twin;
+    if (!self) return;
+    const from = self.foot, end = limit(to);
+    const span = distance(from,end);
+    const duration = clamp(480+span*.95,620,1400);
+    const height = Math.min(Math.max(0,Math.min(from.y,end.y)-self.body.offsetWidth),26+span*.22);
+    self.facing = end.x < from.x ? -1 : 1;
+    self.body.dataset.action = "land";
+    twinLook(end);
+    twinWait(220,() => {
+      self.body.dataset.action = "leap";
+      const start = performance.now();
+      const tick = (time: number) => {
+        if (twin !== self || held || media.matches) return;
+        const t = clamp((time-start)/duration,0,1);
+        const p = between(from,end,.5-Math.cos(Math.PI*t)/2);
+        p.y -= height*4*t*(1-t);
+        twinPlace(p,self.facing*11*Math.sin(turn*t));
+        if (t < 1) self.frame = requestAnimationFrame(tick);
+        else { self.body.dataset.action = "land"; twinWait(260,next); }
+      };
+      self.frame = requestAnimationFrame(tick);
+    });
+  }
+
+  /** Thopa wobbles, splits into two small drops that go their own ways, then they find each other again. */
+  function split() {
+    if (media.matches || quiz || twin || onLine) return false;
+    const full = size, small = Math.round(full*.62);
+    const spots = surfaces().flatMap(s => [s.a,between(s.a,s.b,.5),s.b])
+      .concat([.2,.4,.6,.8].flatMap(f => [{x:small,y:innerHeight*f},{x:innerWidth-small,y:innerHeight*f}]))
+      .map(limit).filter(p => safeRest(p,small) && distance(p,foot) > small*1.6);
+    if (spots.length < 2) return false;
+    // Thopa ends up whole again where he lands, so his own spot must have room for the full drop.
+    const roomy = spots.filter(p => safeRest(p,full));
+    if (!roomy.length) return false;
+    const mine = pick(roomy);
+    const theirs = spots.filter(p => distance(p,mine) > Math.max(small*3,innerWidth*.22))
+      .sort((a,b) => distance(b,mine)-distance(a,mine))[Math.floor(Math.random()*3)] ??
+      spots.sort((a,b) => distance(b,mine)-distance(a,mine))[0];
+    if (!theirs || distance(theirs,mine) < small*1.5) return false;
+
+    root.dataset.ambient = "visit";
+    root.dataset.scene = "split";
+    const origin = foot;
+    pose("wobble");
+    look({x:foot.x,y:foot.y-size});
+    cues.express("trip",600);
+    wait(700,() => {
+      // The drop pinches in two. A few beads of ink fly off the seam.
+      for (let i=0;i<5;i++) ink?.drip({x:origin.x+(i-2)*small*.18,y:origin.y-small*.5},full);
+      root.style.setProperty("--size",small+"px");
+      size = actor.offsetWidth;
+      place({x:origin.x-small*.32,y:origin.y});
+      const sib = makeTwin({x:origin.x+small*.32,y:origin.y},small);
+      pose("land");
+      sib.body.dataset.action = "land";
+      look(sib.foot);
+      twinLook(foot);
+      wait(650,() => {
+        cues.express("glee",500);
+        // Off in different directions, each with its own idea.
+        jump(mine,() => {
+          const act = slug ? signature(path) : gadget();
+          perform(act,() => { pose("curious"); look(twin?.foot ?? theirs); });
+        },false,1.3);
+        twinHop(theirs,() => {
+          const tricks = ["juggle","dance","stretch","delight","curious"] as const;
+          const first = pick([...tricks]), second = pick(tricks.filter(t => t !== first));
+          sib.body.dataset.action = first;
+          twinWait(2100,() => {
+            sib.body.dataset.action = second;
+            twinWait(1500,() => {
+              sib.body.dataset.action = "curious";
+              twinLook(foot);
+              twinWait(700,() => twinHop({x:foot.x+(theirs.x < foot.x ? -1 : 1)*small*.45,y:foot.y},() => {
+                // Back together: one drop again, slightly smug about it.
+                dropTwin();
+                pose("land");
+                place(foot);
+                wait(260,() => {
+                  pose("delight");
+                  cues.express("love",900);
+                  wait(1100,() => { delete root.dataset.ambient; delete root.dataset.scene; rest(); });
+                });
+              }));
+            });
+          });
+        });
+      });
+    });
+    return true;
+  }
+
   function explore() {
     const tip = slug && excursions%3===1 ? locate(path) : undefined;
     const target = tip?.el ?? scenery(lastSubject,pointer);
@@ -915,14 +1106,16 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       if (title) { beat++; return borrowPeriod(title,foot,reset); }
     }
     if (!safeRest(foot,size) && !onLine) return;
+    // Two beats in three take him somewhere: a visit to something on the page or a roam to a new perch.
+    const step = ++beat%3;
+    // Now and then he splits in two and the halves go their own ways.
+    if (step!==0 && Math.random() < .14 && split()) return;
     // Living things mostly pause. Sometimes a beat is only a glance at something nearby.
     if (Math.random() < (slug ? .2 : .35)) {
       const sight = scenery(lastSubject,pointer);
       if (sight) look(centre(sight.getBoundingClientRect()));
       return;
     }
-    // Two beats in three take him somewhere: a visit to something on the page or a roam to a new perch.
-    const step = ++beat%3;
     // In a lesson the figure is the best playground: about half the moving beats are spent in it.
     if (slug && step!==0 && Math.random() < .55 && tinker()) return;
     if (step===1) {
@@ -1305,6 +1498,8 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       observer.disconnect();
       events.abort();
       ink?.destroy();
+      door?.remove();
+      document.getElementById("pip-warp")?.closest("svg")?.remove();
     },
   };
 }
