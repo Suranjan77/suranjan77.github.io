@@ -43,6 +43,7 @@ import { SetPreview } from "./SetPreview";
 import { courseOfSet, findCourse, findSet, loadSet, styleOfSet } from "./sets";
 import { CHOICE_LABELS, asksTwice, type QuestionSet, type QuizImage } from "./types";
 import { FittedPoster } from "./MountDeluluPoster";
+import Pip from "@/features/companion/Pip";
 import { CHOICE_STYLES, ChoiceMark, CountUp, FlameMark, Loading, QrCode, StarMark, TimerRing, WaitingDots, formatCode, formatPoints } from "./ui";
 
 /**
@@ -441,8 +442,16 @@ export default function HostApp() {
     );
   }
 
+  // Thopa reacts to the room as a whole on the projector: the share that got the last answer right.
+  const shown = game.phase === "reveal" ? shownQuestion(game, set) : null;
+  const result = shown ? game.results.find((r) => r.round === game.index) : undefined;
+  const given = result ? result.counts.reduce((sum, n) => sum + n, 0) : 0;
+  const share = shown && result && given ? result.counts[shown.answer] / given : undefined;
+  const stagePhase = game.phase === "final" ? "end" : game.phase;
+
   return (
     <Frame fit={game.phase === "lobby"}>
+      <Pip quiz={stagePhase} room={share} />
       <TopBar set={set} code={room.code} status={status} onEnd={endSession} />
       {game.phase === "lobby" && <Lobby code={room.code} game={game} onStart={next} onRemove={removeStudent} onSwap={swapName} onAllowTyping={allowTyping} />}
       {game.phase === "question" && <QuestionScreen set={set} game={game} now={now} onReveal={revealNow} />}

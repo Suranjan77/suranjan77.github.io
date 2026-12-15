@@ -8,6 +8,7 @@ import { moment, type Gesture } from "./moments";
 import { canInspect, inspect, liveReply, locate, subjectAt, type Observation } from "./observe";
 import { pickGlyph } from "./thoughts";
 import type { Mood } from "./Inkling";
+import type { QuizPhase } from "./Pip";
 
 type Action =
   | "idle" | "walk" | "balance" | "wobble" | "slide" | "fall" | "land" | "leap"
@@ -34,7 +35,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   const events = new AbortController();
   const opts = { signal: events.signal, passive: true };
-  const ink = quiz ? undefined : inkEffects(actor);
+  const ink = inkEffects(actor);
   const lens = viewfinder();
   const slug = lessonAt(path);
   let size = actor.offsetWidth;
@@ -59,6 +60,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   // Where Pip stands, relative to the block under his feet, so he rides along when the page scrolls.
   let perch: { el: Element; dx: number; dy: number } | null = null;
   let lastPerch: Element | null = null;
+  // The quiz phase, and how many beats since the last climb of the lobby poster's curve.
+  let phase: QuizPhase | undefined;
+  let climbIn = 0;
 
   // Rewind records only Pip's coordinates. No page snapshots or learner input.
   const trail: { p: Point; tilt: number; facing: number; time: number }[] = [];
@@ -82,6 +86,19 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     // On dense phone layouts look for a break in the type before using an edge.
     const perch = ledges().find(p => safeRest(p,size));
     if (perch) return perch;
+    // In the quiz, sweep the whole screen for bare background, nearest first. Never cover a control.
+    if (quiz) {
+      const near = foot.x || foot.y ? foot : { x:innerWidth, y:innerHeight };
+      const grid: Point[] = [];
+      for (let y = innerHeight-12; y > size+6; y -= size*.75) {
+        for (let x = edge; x < innerWidth-edge; x += size) grid.push({ x, y });
+      }
+      grid.sort((a,b) => distance(a,near)-distance(b,near));
+      const free = grid.find(p => safeRest(p,size));
+      if (free) return free;
+      root.dataset.tucked = "";
+      return { x:right, y:innerHeight-12 };
+    }
     // If even the margins are occupied, scroll away with the header. A keyboard
     // user can still focus Pip. The next clear margin brings him back.
     if (!quiz && scrollY > 0) root.dataset.tucked = "";
@@ -175,7 +192,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     if (!sleeping && !media.matches && track && foot.x >= track.a.x && foot.x < track.b.x &&
         Math.abs(onRail(track,foot.x).y - foot.y) < 12) return balance(track);
     pose(sleeping ? "sleep" : "idle");
-    const p = quiz || !safeRest(foot,size) ? nest() : foot;
+    const p = !safeRest(foot,size) ? nest() : foot;
     root.dataset.perch = "page";
     place(p);
     if (pointer && !media.matches && !sleeping) look(pointer);
@@ -196,7 +213,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       root.dataset.perch = "nest";
       pose(sleeping ? "sleep" : "idle");
       // Stay wherever he has wandered to. Only an unsafe spot sends him back to the margin.
-      const stay = !quiz && safeRest(foot,size);
+      const stay = safeRest(foot,size);
       const home = stay ? foot : nest();
       if (!stay) facing = home.x > innerWidth*.6 ? -1 : 1;
       place(home);
@@ -813,7 +830,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
 
   /** Play with the lesson's own figure. Every mark stays as the reader left it; only overlays move. */
   function tinker() {
-    if (!slug || media.matches || !ink) return false;
+    if ((!slug && !quiz) || media.matches || !ink) return false;
     const { circles, lines, boxes } = sceneMarks(size);
     const stones = steppingStones(boxes,size);
     const games: (() => void)[] = [];
@@ -971,7 +988,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
 
   /** Thopa wobbles, splits into two small drops that go their own ways, then they find each other again. */
   function split() {
-    if (media.matches || quiz || twin || onLine) return false;
+    if (media.matches || twin || onLine) return false;
     const full = size, small = Math.round(full*.62);
     const spots = surfaces().flatMap(s => [s.a,between(s.a,s.b,.5),s.b])
       .concat([.2,.4,.6,.8].flatMap(f => [{x:small,y:innerHeight*f},{x:innerWidth-small,y:innerHeight*f}]))
@@ -1038,6 +1055,157 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     return true;
   }
 
+  /** Map a fraction along an SVG path to the screen, with feet on top of its stroke. */
+  function pathOnScreen(el: SVGGeometryElement) {
+    const length = el.getTotalLength();
+    const lift = parseFloat(getComputedStyle(el).strokeWidth) || 0;
+    return (f: number): Point => {
+      const m = el.getScreenCTM();
+      const p = el.getPointAtLength(clamp(f,0,1)*length);
+      const s = m ? new DOMPoint(p.x,p.y).matrixTransform(m) : {x:0,y:0};
+      return { x:s.x, y:s.y - (m ? lift*m.a/2 : 0) };
+    };
+  }
+
+  /** Move along a curve from f0 to f1, leaning with its slope. */
+  function ride(at: (f: number) => Point, f0: number, f1: number, duration: number, shape: (t: number) => number, next: () => void, wobble = 0) {
+    animate(duration,t => {
+      const f = lerp(f0,f1,shape(t));
+      const p = at(f), q = at(f+(f1>f0 ? .006 : -.006));
+      const slope = clamp(Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI*(f1>f0 ? 1 : -1),-48,48);
+      facing = f1 > f0 ? 1 : -1;
+      place(p,slope+wobble*Math.sin(t*turn*3));
+      look(at(f+(f1>f0 ? .08 : -.08)));
+    },next);
+  }
+
+  /**
+   * The quiz lobby poster's Dunning–Kruger curve, acted out with the joke on Thopa: a confident march to
+   * Peak delulu, a slide into the Flop era, a slow honest climb up the Glow-up arc to Main character.
+   */
+  function delulu() {
+    const curve = document.querySelector<SVGPathElement>('[aria-labelledby="mount-delulu-title"] path[stroke-width="10"]');
+    if (!curve || media.matches || !ink) return false;
+    const at = pathOnScreen(curve);
+    const ends = [at(0),at(1)];
+    if (!ends.every(p => p.y > size && p.y < innerHeight-4 && p.x > 0 && p.x < innerWidth)) return false;
+    // Find the peak and the valley from the drawn curve itself.
+    const samples = Array.from({length:81},(_,i) => ({f:i/80,p:at(i/80)}));
+    const peak = samples.slice(0,45).reduce((a,b) => b.p.y < a.p.y ? b : a);
+    const valley = samples.filter(s => s.f > peak.f).reduce((a,b) => b.p.y > a.p.y ? b : a);
+    const home = foot;
+    root.dataset.ambient = "visit";
+    root.dataset.scene = "delulu";
+    travel(at(0),() => {
+      // Peak delulu: confident strides, a little showing off at the top.
+      actor.dataset.walking = "";
+      pose("walk");
+      ride(at,0,peak.f,1700,t => t,() => {
+        delete actor.dataset.walking;
+        pose("juggle");
+        cues.express("glee",1300);
+        wait(1500,() => {
+          pose("wobble");
+          wait(520,() => {
+            // Flop era: gravity has notes.
+            pose("slide");
+            bleeding = true;
+            ride(at,peak.f,valley.f,950,t => t*t,() => {
+              bleeding = false;
+              pose("startle");
+              cues.express("trip",1300);
+              wait(1100,() => {
+                pose("adjust");
+                wait(700,() => {
+                  // Glow-up arc: slow, steady, earned.
+                  actor.dataset.walking = "";
+                  actor.style.setProperty("--stride","520ms");
+                  pose("balance");
+                  ride(at,valley.f,1,3600,t => .5-Math.cos(Math.PI*t)/2,() => {
+                    delete actor.dataset.walking;
+                    pose("adjust");
+                    wait(900,() => { pose("delight"); cues.express("love",900); wait(1100,() => retreat(home)); });
+                  },3);
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+    return true;
+  }
+
+  /** The timer's last seconds make him sweat. Read from the visible timer only. */
+  function nervous() {
+    const urgent = document.querySelector(".quiz-pulse") ??
+      [...document.querySelectorAll("[aria-label$='seconds left']")].find(el => Number(el.textContent) <= 5 && Number(el.textContent) > 0);
+    if (!urgent || !calm() || root.dataset.ambient || held || sleeping || media.matches) return;
+    look(centre(urgent.getBoundingClientRect()));
+    pose("startle");
+    cues.express("trip",1600);
+    wait(1700,rest);
+  }
+  let sweat = 0;
+
+  // Quiz screens change under him (tiles appear, bars grow). If his spot now covers something, move.
+  const seatCheck = quiz ? window.setInterval(() => {
+    if (disposed || held || root.dataset.ambient || !calm() || document.hidden) return;
+    if (root.dataset.tucked !== undefined || !safeRest(foot,size)) {
+      delete root.dataset.tucked;
+      const to = nest();
+      if (root.dataset.tucked !== undefined || media.matches) return place(to);
+      root.dataset.ambient = "visit";
+      jump(to,() => { delete root.dataset.ambient; rest(); });
+    }
+  },1200) : 0;
+
+  /** A quiz phase changed. React once, in proportion, and never to any one student. */
+  function stage(next: QuizPhase, room?: number) {
+    const before = phase;
+    phase = next;
+    window.clearInterval(sweat);
+    if (before === next || sleeping || held) return;
+    if (next === "question") {
+      cues.hush();
+      reset();
+      let fretted = false;
+      sweat = window.setInterval(() => {
+        if (fretted || phase !== "question") return;
+        const pulsing = document.querySelector(".quiz-pulse,[aria-label$='seconds left']");
+        if (pulsing && (pulsing.matches(".quiz-pulse") || Number(pulsing.textContent) <= 5)) { fretted = true; nervous(); }
+      },400);
+      return;
+    }
+    if (media.matches) return;
+    if (next === "lobby") { climbIn = 1; return; }
+    if (next === "reveal" && room !== undefined) {
+      wait(900,() => {
+        if (!calm() || root.dataset.ambient) return;
+        stop();
+        if (room >= .7) {
+          // Most of the room got it: a victory lap.
+          jump(foot,() => { pose("dance"); cues.express("glee",1400); wait(1500,rest); },true);
+        } else if (room < .4) {
+          // A hard one. He takes the tumble himself, then straightens his glasses.
+          pose("wobble");
+          wait(450,() => { pose("startle"); cues.express("trip",900); wait(900,() => { pose("adjust"); wait(900,rest); }); });
+        } else {
+          pose("curious");
+          wait(1400,rest);
+        }
+      });
+      return;
+    }
+    if (next === "end") {
+      wait(1200,() => {
+        if (!calm() || root.dataset.ambient) return;
+        stop();
+        jump(foot,() => { pose("dance"); cues.express("glee",1800); wait(1900,() => { if (!split()) rest(); }); },true);
+      });
+    }
+  }
+
   function explore() {
     const tip = slug && excursions%3===1 ? locate(path) : undefined;
     const target = tip?.el ?? scenery(lastSubject,pointer);
@@ -1093,6 +1261,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   function improvise() {
     if (blocked() || root.dataset.ambient || root.dataset.tucked !== undefined || actor.dataset.walking !== undefined ||
         (action !== "idle" && action !== "balance") || actor.matches(":focus-visible")) return;
+    // While a student is choosing, Thopa only watches. A question belongs to the room.
+    if (phase === "question") return;
+    if (phase === "lobby" && --climbIn <= 0 && delulu()) { climbIn = 5; return; }
     const plot = prediction();
     if (plot) {
       if (!onLine) {
@@ -1117,11 +1288,12 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       return;
     }
     // In a lesson the figure is the best playground: about half the moving beats are spent in it.
-    if (slug && step!==0 && Math.random() < .55 && tinker()) return;
+    if ((slug || phase === "lobby" || phase === "end") && step!==0 && Math.random() < .55 && tinker()) return;
+    // Quiz screens have no lesson tips to visit, and a visit could cover the join code. Only roam there.
     if (step===1) {
       excursions++;
-      if (explore() || wander()) return;
-    } else if (step===2 && (wander() || explore())) return;
+      if ((!quiz && explore()) || wander()) return;
+    } else if (step===2 && (wander() || (!quiz && explore()))) return;
     root.dataset.ambient = "pocket";
     if (beat%6===0) return perform(beat%12===0 ? gadget() : signature(path));
     const move = beat%2 ? acrobatics() : fidget();
@@ -1319,7 +1491,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       cues.hush();
 
       held.moved = true;
-      bleeding = !quiz;
+      bleeding = true;
       pose("held");
     }
     const dt = Math.max(12,performance.now()-held.time);
@@ -1349,14 +1521,14 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       else pat();
       return;
     }
-    if (quiz || sleeping) return reset();
+    if (sleeping) return reset();
     const v = performance.now()-time < 95 ? velocity : {x:0,y:0};
     const target = subjectAt(last.x,last.y);
     if (!media.matches && last.y <= 22) {
       bleeding = false;
       return hang({x:clamp(foot.x,size,innerWidth-size),y:5});
     }
-    if (canInspect(target)) {
+    if (!quiz && canInspect(target)) {
       bleeding = false;
       if (!media.matches && target.matches(".bk-sample,.bk-fit-handle,.att-handle,.vector-grip,.grad-handle,.chart-star")) {
         if (target.matches(".bk-sample,.bk-fit-handle")) return playBall(target);
@@ -1395,14 +1567,14 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     attention?.clear();
     cues.hush();
     place(limit(foot));
-    const next = !pats++ || quiz || media.matches ? "delight" : reactions();
+    const next = !pats++ || media.matches ? "delight" : reactions();
     pose(next);
     cues.express(next==="delight" ? "love" : "glee",900);
     wait(next==="delight" ? 900 : 2010,rest);
   }
 
   function cheer() {
-    if (media.matches || quiz || held || sleeping) return;
+    if (media.matches || held || sleeping) return;
 
     cues.hush();
     stop();
@@ -1483,7 +1655,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     perform("weigh");
   },opts);
   reset();
-  const routine = quiz ? undefined : impulses(root,events.signal,media,!!slug,improvise,interrupt);
+  const routine = impulses(root,events.signal,media,!!slug,improvise,interrupt);
 
   return {
     sleep(value: boolean) {
@@ -1492,8 +1664,11 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
 
       reset();
     },
+    stage,
     destroy() {
       disposed = true;
+      window.clearInterval(sweat);
+      window.clearInterval(seatCheck);
       stop();
       observer.disconnect();
       events.abort();

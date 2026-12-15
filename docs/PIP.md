@@ -46,6 +46,19 @@ The plot supplies the geometry. All extra marks are temporary overlays. The orig
 | An experiment changes | Watch the changed control. React to the current state. A range endpoint can earn a double take. Give a reset a little glasses adjustment. |
 | A person starts using the page | Yield to the interaction. Never activate a control, change focus, navigate, scroll for a stunt or edit a value. A visit is transparent to pointer input. |
 
+## In the classroom quiz
+
+Thopa appears on the teacher's projector and on students' phones. On these screens he may only stand on bare page background. He never covers the join code, the QR code, a question, a choice tile, a bar of answers or a button. If no bare spot exists he hides until one appears. He takes no space in the layout, so the lobby still fits one screen.
+
+| Phase | Projector | Phone |
+| --- | --- | --- |
+| Lobby | The full show. Every few beats he climbs Mount Delulu on the poster: a confident march to Peak delulu, a slide into the Flop era, then a slow, steady climb up the Glow-up arc to Main character, where he straightens his glasses. | Small tricks while the class waits. |
+| Question | He watches. In the last five seconds of the timer he sweats. | He keeps still while the student chooses. After answering, he can fidget. |
+| Reveal | One reaction to the room as a whole: a victory lap if most got it right, a stumble of his own if few did. He never reacts to any one student. | Small tricks. |
+| Results | A party: a dance, then he may split in two. | Small tricks. |
+
+The quiz never shows his handwritten asides, keeps no Thopa memory and sends nothing about him to the relay.
+
 ## Scientific instincts
 
 A zero-length vector makes him shrink. At a right angle he steadies himself to look for the missing projection. He weighs the same true positives against a new denominator in Bayes’ rule. He reverses a pendulum when a gradient cut reverses. Zero retained layers squash him flat. A top-heavy stack tips him over when its storage cost overtakes the original. A masked attention source closes his shutters. A change to a value leaves attention weights alone. Splitting, joining and scattering suit tokens, heads, trees and diffusion.

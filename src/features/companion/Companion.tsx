@@ -8,12 +8,14 @@ import { positionSpeech } from "./speech";
 import type { QuizPhase } from "./Pip";
 
 /** An actor and the occasional pencil-sized aside. No dialogue or controls to open. */
-export default function Companion({ path, quiz }: { path: string; quiz?: QuizPhase }) {
+export default function Companion({ path, quiz, room }: { path: string; quiz?: QuizPhase; room?: number }) {
   const root = useRef<HTMLDivElement>(null);
   const actor = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const caption = useRef<HTMLDivElement>(null);
   const visited = useRef(false);
+  const engine = useRef<ReturnType<typeof inhabit> | null>(null);
+  const quizzing = !!quiz;
   const [memory, setMemory] = useState(fresh);
   const [mood, setMood] = useState<Mood>("idle");
   const [act, setAct] = useState<Act>();
@@ -30,30 +32,30 @@ export default function Companion({ path, quiz }: { path: string; quiz?: QuizPha
     function express(mood: Mood, duration = 1400, text = "") {
       clearTimeout(timer);
       setMood(mood);
-      setAside(quiz ? "" : text);
+      setAside(quizzing ? "" : text);
       timer = window.setTimeout(hush,duration);
     }
-    const engine = inhabit(root.current, actor.current, slot.current.parentElement!, !!quiz, path, {
+    const pet = engine.current = inhabit(root.current, actor.current, slot.current.parentElement!, quizzing, path, {
       comment: (text, mood, duration = 3000) => express(mood,duration,text),
       kit: setAct, hush, express,
       nap(quiet) {
         hush();
-        const saved = !quiz && readMemory();
+        const saved = !quizzing && readMemory();
         if (saved) remember({...saved,quiet});
         setMemory(m => ({...m,quiet}));
-        engine.sleep(quiet);
+        pet.sleep(quiet);
         if (!quiet) express("wave");
       },
     });
     function sync(e?: Event) {
-      if (quiz || (e instanceof StorageEvent && e.key && e.key!==memoryKey)) return;
+      if (quizzing || (e instanceof StorageEvent && e.key && e.key!==memoryKey)) return;
       const saved = readMemory();
       const slug = lessonAt(path);
       if (saved && slug && !visited.current) remember(visit(saved,slug));
       visited.current = true;
       if (e || saved?.quiet) {
         hush();
-        engine.sleep(!!saved?.quiet);
+        pet.sleep(!!saved?.quiet);
       }
       if (e || saved) setMemory(saved || fresh());
     }
@@ -62,11 +64,17 @@ export default function Companion({ path, quiz }: { path: string; quiz?: QuizPha
     window.addEventListener("pip:memory",sync);
     return () => {
       clearTimeout(timer);
-      engine.destroy();
+      pet.destroy();
+      engine.current = null;
       window.removeEventListener("storage",sync);
       window.removeEventListener("pip:memory",sync);
     };
-  }, [path, quiz]);
+    // The pet persists across quiz phases; only the stage directions change.
+  }, [path, quizzing]);
+
+  useLayoutEffect(() => {
+    if (quiz) engine.current?.stage(quiz, room);
+  }, [quiz, room]);
 
   useLayoutEffect(() => {
     const note = caption.current, pet = actor.current;

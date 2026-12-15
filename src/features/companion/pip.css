@@ -1,6 +1,7 @@
 /* A space to come home to. Only the ink itself catches a pointer. */
 .pip-slot { display: inline-block; width: 54px; height: 54px; flex: none; }
-.pip-quiz { width: 100%; height: 64px; margin-block: 12px; }
+/* In the quiz Thopa takes no room in the layout: the lobby must fit on one projector screen. */
+.pip-quiz { position: fixed; width: 0; height: 0; }
 .bk-head-end { display: flex; align-items: center; gap: .6rem; }
 .pip-rover {
   --size: 78px;
@@ -12,7 +13,8 @@
   height: 0;
   pointer-events: none;
 }
-.pip-rover[data-quiz=true] { --size: 58px; }
+.pip-rover[data-quiz=true] { --size: 72px; }
+@media (max-width: 600px) { .pip-rover[data-quiz=true] { --size: 52px; } }
 .pip-body {
   position: absolute;
   width: var(--size);

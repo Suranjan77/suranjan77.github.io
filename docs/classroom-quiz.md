@@ -21,6 +21,10 @@ room found hardest, with how the room did the first time and the second.
 The quiz routes are not indexed by search engines (`/play/privacy` is indexed),
 and `/play` and `/play/host` render without the site's header and footer.
 
+## Thopa
+
+Thopa, the site's ink pet, keeps the room company on the projector and on phones. He stands only on bare background, keeps still while students choose and reacts only to the room as a whole. See [Thopa in the quiz](PIP.md#in-the-classroom-quiz).
+
 ## Teacher passcode
 
 Anyone can load `/play/host`, because the site is public files, but only the

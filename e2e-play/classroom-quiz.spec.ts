@@ -433,3 +433,34 @@ test("a Level 5 set plays plain: every question once, speed points and the leade
   await teacher.getByRole("button", { name: "End session and delete everything" }).click();
   await expect(ana.getByText("Session ended")).toBeVisible();
 });
+
+test("Thopa joins the quiz without covering anything the room needs, and keeps still while students choose", async ({ browser }) => {
+  const teacher = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await teacher.goto("/play/host");
+  await chooseSet(teacher, UNIT_3, TOPIC_4);
+  await teacher.getByLabel("Teacher passcode").fill(TEACHER_PASSCODE);
+  await teacher.getByRole("button", { name: "Start session" }).click();
+  const code = ((await teacher.getByTestId("room-code").textContent()) ?? "").replace(/\D/g, "");
+  const pet = teacher.locator(".pip-rover:not(.pip-sibling) .pip-body");
+  await expect(pet).toBeAttached();
+  const student = await joinAsStudent(browser, code);
+  await expect(student.locator(".pip-rover:not(.pip-sibling) .pip-body")).toBeAttached();
+
+  await teacher.getByRole("button", { name: "Start the quiz" }).click();
+  await expect(teacher.getByText(`Question 1 of ${ROUNDS}`)).toBeVisible();
+  await teacher.waitForTimeout(2600);
+  const covered = await teacher.evaluate(() => {
+    const body = document.querySelector(".pip-rover:not(.pip-sibling) .pip-body")!.getBoundingClientRect();
+    const inner = { left: body.left + body.width * .2, right: body.right - body.width * .2, top: body.top + body.height * .15, bottom: body.bottom };
+    return [...document.querySelectorAll(".quiz-root :is(button, ol > li, h1, img, [data-testid=room-code])")]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width && r.left < inner.right && r.right > inner.left && r.top < inner.bottom && r.bottom > inner.top).length;
+  });
+  expect(covered).toBe(0);
+
+  const phonePet = student.locator(".pip-rover:not(.pip-sibling) .pip-body");
+  const before = await phonePet.boundingBox();
+  await student.waitForTimeout(4000);
+  expect(await phonePet.boundingBox()).toEqual(before);
+  await teacher.getByRole("button", { name: "End session" }).click();
+});

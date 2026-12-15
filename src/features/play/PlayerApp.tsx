@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AVATAR_COLOURS, Avatar, AvatarParade } from "./avatars";
 import { NAME_MAX, checkName } from "./nameCheck";
+import Pip, { type QuizPhase } from "@/features/companion/Pip";
 import { NICKNAME_ANIMALS, NICKNAME_COLOURS, nicknameParts } from "./nicknames";
 import { RelayClose, parseHostMessage, type AwardSummary, type PlayerView } from "./protocol";
 import { RelaySocket, relayBaseUrl, type SocketStatus } from "./relaySocket";
@@ -164,6 +165,7 @@ export default function PlayerApp() {
     const codeOk = /^\d{6}$/.test(codeInput.replace(/\D/g, ""));
     return (
       <Shell>
+        <Pip quiz="join" />
         {ending && (
           <div role="status" className="quiz-card mb-6 bg-[color:var(--quiz-green-soft)] px-5 py-4 text-[#1D3B29]">
             <p className="font-semibold">{ENDINGS[ending].title}</p>
@@ -199,8 +201,13 @@ export default function PlayerApp() {
   const banner =
     status === "reconnecting" ? "Reconnecting…" : hostAway ? "Your teacher's screen has disconnected. Wait here: it should come back." : null;
 
+  // A small Thopa keeps students company, and keeps still while they choose.
+  const stagePhase: QuizPhase = !view ? "join" : view.phase === "final" ? "end"
+    : view.phase === "question" ? ((view.answered ?? pending) !== null ? "waiting" : "question") : view.phase;
+
   return (
     <Shell>
+      <Pip quiz={stagePhase} />
       <div className="mb-5 flex items-center justify-between gap-3 text-sm text-[color:var(--quiz-muted)]">
         {view ? (
           <span className="flex min-w-0 items-center gap-2">

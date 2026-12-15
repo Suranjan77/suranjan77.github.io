@@ -60,7 +60,7 @@ export function visible(rect: DOMRect) {
 }
 
 // Only discover real horizontal surfaces, never individual chart marks or form fields.
-const surfaceSelector = ".bk-card, .bk-entry, .bk-section-head, .bk-body h2, .bk-rule, .nb-spread, article details > summary, article h1, .bk-part-h, .bk-title-block, .bk-frontis figcaption, .bk-frontis svg, article figure, article [data-scene-ready], article .nb-question, .bk-colophon nav, #pip";
+const surfaceSelector = ".bk-card, .bk-entry, .bk-section-head, .bk-body h2, .bk-rule, .nb-spread, article details > summary, article h1, .bk-part-h, .bk-title-block, .bk-frontis figcaption, .bk-frontis svg, article figure, article [data-scene-ready], article .nb-question, .bk-colophon nav, #pip, .quiz-root :is(.quiz-card, article, section, ol, [class*=rounded-])";
 
 export function ledges() {
   const result: Point[] = [];
@@ -85,8 +85,31 @@ export function safeRest(p: Point, size: number) {
     for (const dy of [0, -.42, .45]) {
       const element = document.elementsFromPoint(p.x + size * dx, y + size * dy)
         .find(el => !el.closest(".pip-rover,.pip-aside,.pip-effects,.pip-target"));
+      if (element?.closest(".quiz-root")) {
+        if (!bareGround(element,p.x + size * dx,y + size * dy)) return false;
+        continue;
+      }
       if (element?.closest(protectedContent)) return false;
     }
+  }
+  return true;
+}
+
+/** In the quiz nothing may be covered: only the page's own background counts as ground to stand on. */
+function bareGround(el: Element, x: number, y: number) {
+  if (el.closest("a,button,input,select,textarea,summary,label,[role=button],[role=img],[role=status],img,svg,canvas,video,li")) return false;
+  // A wide text block only covers where its words are, not the empty end of the line.
+  const range = document.createRange();
+  const words = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+  for (let node = words.nextNode(), n = 0; node && n < 60; node = words.nextNode(), n++) {
+    if (!node.textContent?.trim()) continue;
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) if (x > r.left-8 && x < r.right+8 && y > r.top-6 && y < r.bottom+6) return false;
+  }
+  for (let node: Element | null = el; node && !node.matches("body,main,.quiz-root"); node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const filled = style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.backgroundColor !== "transparent";
+    if (filled || style.backgroundImage !== "none" || parseFloat(style.borderTopWidth) > 0 || style.boxShadow !== "none") return false;
   }
   return true;
 }

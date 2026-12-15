@@ -48,6 +48,8 @@ const outfitLines: Record<Accessory, string> = {
 const quizTips: Record<QuizPhase, string> = {
   join: "Type the six digits on your teacher’s screen. You’ll get an animal nickname. Keep your real name to yourself.",
   lobby: "You’re in. You can change your nickname while your teacher gets the round started.",
+  question: "Read every choice before you tap. The timer is on your teacher’s screen too.",
+  waiting: "Answer sent. While the others decide, think about why the other choices are wrong.",
   reveal: "Look at the explanation on the big screen. Which clue mattered most?",
   end: "Pens down, glasses straight. What’s one question you’d like another go at?",
 };
