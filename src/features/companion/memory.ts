@@ -8,9 +8,11 @@ export type Memory = {
   help: number[];
   accessory: Accessory;
   quiet: boolean;
+  /** Fewer, slower tricks. */
+  calm: boolean;
 };
 
-export const fresh = (): Memory => ({ visits: {}, help: [0, 0, 0], accessory: "Plain", quiet: false });
+export const fresh = (): Memory => ({ visits: {}, help: [0, 0, 0], accessory: "Plain", quiet: false, calm: false });
 
 export function readMemory(): Memory | null {
   try {
@@ -24,6 +26,7 @@ export function readMemory(): Memory | null {
     memory.help = memory.help.map((_, i) => Number.isSafeInteger(raw.help?.[i]) && raw.help[i] > 0 ? raw.help[i] : 0);
     if (raw.accessory === "Scarf" || raw.accessory === "Crown") memory.accessory = raw.accessory;
     memory.quiet = raw.quiet === true;
+    memory.calm = raw.calm === true;
     return memory;
   } catch { return null; }
 }
@@ -36,6 +39,23 @@ export function remember(memory: Memory | null) {
   try {
     if (memory) localStorage.setItem(memoryKey, JSON.stringify(memory));
     else localStorage.removeItem(memoryKey);
+    return true;
+  } catch { return false; }
+}
+
+// Without Memory, "calmer" lasts for this tab only.
+const calmKey = "noise-to-meaning.pip.calm";
+export function readCalm() {
+  const saved = readMemory();
+  if (saved) return saved.calm;
+  try { return sessionStorage.getItem(calmKey) === "1"; } catch { return false; }
+}
+export function writeCalm(calm: boolean) {
+  const saved = readMemory();
+  if (saved) return remember({ ...saved, calm });
+  try {
+    if (calm) sessionStorage.setItem(calmKey,"1");
+    else sessionStorage.removeItem(calmKey);
     return true;
   } catch { return false; }
 }

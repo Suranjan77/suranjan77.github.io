@@ -219,3 +219,13 @@ test("when Thopa splits, the second drop is inert and they merge back into one",
   await expect(sibling).toHaveCount(0);
   expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
 });
+
+test("Calmer Thopa is a choice on the About page that lasts for the tab without Memory", async ({page}) => {
+  await page.goto("/about");
+  const calmer = page.getByLabel(/Calmer Thopa/);
+  await expect(calmer).not.toBeChecked();
+  await calmer.check();
+  await page.reload();
+  await expect(page.getByLabel(/Calmer Thopa/)).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem("noise-to-meaning.pip.v1"))).toBeNull();
+});

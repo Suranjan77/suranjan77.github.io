@@ -1263,6 +1263,14 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         (action !== "idle" && action !== "balance") || actor.matches(":focus-visible")) return;
     // While a student is choosing, Thopa only watches. A question belongs to the room.
     if (phase === "question") return;
+    // Low energy: the reader is busy. He stays put, glances about and now and then fidgets.
+    const vigour = routine?.energy() ?? 1;
+    if (vigour < .35) {
+      const sight = scenery(lastSubject,pointer);
+      if (sight && Math.random() < .7) look(centre(sight.getBoundingClientRect()));
+      else if (safeRest(foot,size)) { root.dataset.ambient = "pocket"; pose(fidget()); wait(1800,rest); }
+      return;
+    }
     if (phase === "lobby" && --climbIn <= 0 && delulu()) { climbIn = 5; return; }
     const plot = prediction();
     if (plot) {
@@ -1280,7 +1288,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     // Two beats in three take him somewhere: a visit to something on the page or a roam to a new perch.
     const step = ++beat%3;
     // Now and then he splits in two and the halves go their own ways.
-    if (step!==0 && Math.random() < .14 && split()) return;
+    if (step!==0 && vigour > .7 && Math.random() < .14 && split()) return;
     // Living things mostly pause. Sometimes a beat is only a glance at something nearby.
     if (Math.random() < (slug ? .2 : .35)) {
       const sight = scenery(lastSubject,pointer);
@@ -1288,7 +1296,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       return;
     }
     // In a lesson the figure is the best playground: about half the moving beats are spent in it.
-    if ((slug || phase === "lobby" || phase === "end") && step!==0 && Math.random() < .55 && tinker()) return;
+    if ((slug || phase === "lobby" || phase === "end") && step!==0 && vigour > .5 && Math.random() < .55 && tinker()) return;
     // Quiz screens have no lesson tips to visit, and a visit could cover the join code. Only roam there.
     if (step===1) {
       excursions++;
@@ -1665,6 +1673,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       reset();
     },
     stage,
+    pace(calmer: boolean) { routine?.calm(calmer); },
     destroy() {
       disposed = true;
       window.clearInterval(sweat);

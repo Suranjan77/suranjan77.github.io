@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Inkling, { type Mood } from "./Inkling";
 import { lessonAt, type Act } from "./fieldNotes";
-import { fresh, memoryKey, readMemory, remember, visit } from "./memory";
+import { fresh, memoryKey, readCalm, readMemory, remember, visit } from "./memory";
 import { inhabit } from "./motion";
 import { positionSpeech } from "./speech";
 import type { QuizPhase } from "./Pip";
@@ -49,6 +49,7 @@ export default function Companion({ path, quiz, room }: { path: string; quiz?: Q
     });
     function sync(e?: Event) {
       if (quizzing || (e instanceof StorageEvent && e.key && e.key!==memoryKey)) return;
+      pet.pace(readCalm());
       const saved = readMemory();
       const slug = lessonAt(path);
       if (saved && slug && !visited.current) remember(visit(saved,slug));

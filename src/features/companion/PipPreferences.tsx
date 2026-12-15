@@ -1,19 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fresh, readMemory, remember } from "./memory";
+import { fresh, readCalm, readMemory, remember, writeCalm } from "./memory";
 
 export default function PipPreferences() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
+  const [calm, setCalm] = useState(false);
   useEffect(() => {
-    const sync = () => setEnabled(!!readMemory());
+    const sync = () => { setEnabled(!!readMemory()); setCalm(readCalm()); };
     sync();
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  function pace(next: boolean) {
+    const ok = writeCalm(next);
+    setFailed(!ok);
+    if (!ok) return;
+    setCalm(next);
+    window.dispatchEvent(new Event("pip:memory"));
+  }
   function toggle() {
-    const ok = remember(enabled ? null : fresh());
+    const ok = remember(enabled ? null : { ...fresh(), calm });
     setFailed(!ok);
     if (!ok) return;
     setEnabled(!enabled);
@@ -23,6 +31,10 @@ export default function PipPreferences() {
     <button type="button" className="bk-btn" disabled={enabled === null} onClick={toggle}>
       {enabled ? "Forget everything" : "Remember on this device"}
     </button>
+    <label style={{ display: "block", marginTop: ".7rem" }}>
+      <input type="checkbox" checked={calm} disabled={enabled === null} onChange={e => pace(e.target.checked)} />
+      {" "}Calmer Thopa: fewer, slower tricks
+    </label>
     {failed && <p role="alert">Your browser blocked storage. Thopa couldn’t change this setting.</p>}
   </>;
 }
