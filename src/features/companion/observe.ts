@@ -7,7 +7,7 @@ const controls = "button, input, select, summary, [role=slider], [role=button]";
 const marks = ".bk-sample, .bk-prediction, .bk-fit-handle, .att-handle, .vector-grip, .grad-handle, .chart-star";
 const readings = ".nb-reading, .grad-reading, .vector-formula, .vector-cos, .bayes-reading, .lab-reading, .bk-fit-result, .att-strip";
 const sections = "h1, h2, h3, h4, p, th, td, dt, dd, li, figcaption, legend, output, .bk-rule, code, .katex, .nb-visual, .bk-part-h";
-const ignore = ".pip-rover,.pip-speech,.pip-effects,.pip-target,dialog,[contenteditable],textarea";
+const ignore = ".pip-rover,.pip-aside,.pip-effects,.pip-target,dialog,[contenteditable],textarea";
 const tidy = (s?: string | null) => s?.replace(/\s+/g," ").trim() ?? "";
 const read = (selector: string) => tidy(document.querySelector(selector)?.textContent);
 const number = (selector: string) => document.querySelector<HTMLInputElement>(selector)?.valueAsNumber;

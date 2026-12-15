@@ -311,3 +311,7 @@
   0% { transform: scale(.6) rotate(-15deg); opacity: .5; }
   100% { transform: scale(1.15) rotate(15deg); opacity: 1; }
 }
+
+.pip-fluster { opacity: 0; }
+.pip-body:is([data-action="startle"],[data-action="wobble"]) .pip-fluster { opacity: 1; }
+.pip-body[data-action="adjust"] .pip-blush { stroke-width: 9; }

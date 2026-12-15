@@ -139,6 +139,24 @@ export function inkEffects(actor: HTMLElement) {
     };
   }
 
+  // The two ends of the bracket are the rendered observation and prediction.
+  function measure(dot: Point, fit: Point, size: number) {
+    const group = shape(stage,"g",{class:"pip-measure",fill:"none",stroke:"#773319","stroke-width":2.4,"stroke-linecap":"round"});
+    const circle = shape(group,"circle",{cx:dot.x,cy:dot.y,r:size*.17});
+    const brace = shape(group,"path",{});
+    const flag = shape(group,"text",{fill:"#773319",stroke:"#fff8df","paint-order":"stroke","font-size":size*.29,"font-style":"italic"});
+    flag.textContent = "Δy";
+    return (t: number) => {
+      const y = dot.y + (fit.y-dot.y)*slide(t,.14,.54);
+      const x = dot.x + size*.15;
+      circle.setAttribute("r",String(size*(.15+.036*Math.sin(4*t*Math.PI))));
+      brace.setAttribute("d",`M${x} ${dot.y}h6V${y}h-6`);
+      move(flag,`translate(${x+10} ${(dot.y+y)*.5+5})`);
+      flag.setAttribute("opacity",String(slide(t,.38,.56)));
+      group.setAttribute("opacity",String(slide(t,0,.1)-slide(t,.86,1)));
+    };
+  }
+
   function clear() {
     last = undefined;
     trail.replaceChildren();
@@ -146,5 +164,5 @@ export function inkEffects(actor: HTMLElement) {
     for (const key of ["--spread","--solid","--rise","--squash","--lean","--kick"]) actor.style.removeProperty(key);
   }
 
-  return { clear, drip, splash, ball, destroy: () => paper.remove() };
+  return { clear, drip, splash, ball, measure, destroy: () => paper.remove() };
 }

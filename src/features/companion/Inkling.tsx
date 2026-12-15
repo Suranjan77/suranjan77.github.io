@@ -52,6 +52,10 @@ function Expression() {
     </g>
     <path className="pip-blush" d="M28 77l5 2m56-1 5-2" stroke="#ff996c" strokeWidth="5" />
     <Spectacles />
+    <g className="pip-fluster">
+      <path d="M96 24l6-12m1 19 13-6" stroke="#bd5029" strokeWidth="4" />
+      <path d="M106 49q-12 16 0 17 11-2 0-17Z" fill="#99e1dd" stroke="#163d40" strokeWidth="2.5" />
+    </g>
     <g className="pip-shutters" stroke="#183436" strokeWidth="2.5">
       {centres.map(x => <g key={x}>
         <circle cx={x} cy="59" r="15" fill="#194642" />

@@ -1,6 +1,5 @@
 import { findLesson, lessonPath, lessons, trackPath, tracks, type Lesson, type LessonSlug } from "@/content/curriculum";
 import type { Accessory, Mood } from "./Inkling";
-import type { MotionCommand } from "./motion";
 import { evaluateMath } from "./math";
 import { formatTime, type Memory } from "./memory";
 import { notebook } from "./notebook";
@@ -8,6 +7,9 @@ import { notes } from "./notes";
 import { fieldNotes, lessonAt } from "./fieldNotes";
 import type { QuizPhase } from "./Pip";
 import { dependentsOf, findComparison, findTopic, prerequisitesOf } from "./search";
+
+type MotionCommand = "walk" | "trick" | "come" | "warp" | "rewind" | "hang" |
+  "ball" | "splat" | "leak" | "twins" | "science" | "inspect" | "point" | "joke" | "reading";
 
 export type Reply = {
   text: string;

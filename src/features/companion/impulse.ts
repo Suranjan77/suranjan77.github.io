@@ -20,7 +20,7 @@ export function impulses(root: HTMLElement, signal: AbortSignal, media: MediaQue
   let asleep = false;
   const pointers = new Set<number>();
   const paused = () => asleep || document.hidden || media.matches || !document.hasFocus();
-  const delay = () => (lesson ? 4500 : 3100) + Math.random()*(lesson ? 3300 : 2300);
+  const delay = () => (lesson ? 2800 : 1000) + Math.random()*(lesson ? 2400 : 950);
 
   function suspend() {
     delete root.dataset.alive;
@@ -45,8 +45,8 @@ export function impulses(root: HTMLElement, signal: AbortSignal, media: MediaQue
       timeout = window.setTimeout(run,remaining);
       return;
     }
-    if (!pointers.size && !document.querySelector(
-      'dialog[open], .bk-nav-menu[open], .pip-speech, .pip-glass, textarea:focus, [contenteditable]:focus, input:focus:not([type=range])'
+    if (!root.dataset.ambient && !pointers.size && !document.querySelector(
+      'dialog[open], .bk-nav-menu[open], .pip-aside, textarea:focus, [contenteditable]:focus, input:focus:not([type=range])'
     ) && window.getSelection()?.isCollapsed !== false) play();
     schedule();
   }
@@ -58,7 +58,7 @@ export function impulses(root: HTMLElement, signal: AbortSignal, media: MediaQue
     }
     // A requested flip or game of catch needs time to land before the next idea.
     const deliberate = e.type === "keydown" || e.type === "pointerup";
-    quietUntil = Math.max(quietUntil, performance.now() + (deliberate ? 5900 : lesson ? 5000 : 3100));
+    quietUntil = Math.max(quietUntil, performance.now() + (deliberate ? 3200 : lesson ? 2300 : 1050));
     if (!(e.target instanceof Element && e.target.closest(".pip-rover"))) interrupt();
   }
   for (const type of ["pointerdown","pointerup","pointercancel","keydown","input","wheel","scroll","focusin","selectionchange"]) {

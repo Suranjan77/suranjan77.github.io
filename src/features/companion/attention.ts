@@ -1,15 +1,11 @@
-import { canInspect, numericControl, subject, subjectAt, type Change } from "./observe";
+import { canInspect, numericControl, subject, type Change } from "./observe";
 import { centre, clamp, inView, type Point } from "./world";
 
 /** A detached viewfinder. It never sets attributes on a page element or activates it. */
-export function viewfinder(onPick: (el: Element) => void, cancel: () => void) {
+export function viewfinder() {
   const frame = document.createElement("div");
-  const glass = document.createElement("div");
   frame.className = "pip-target";
-  glass.className = "pip-glass";
   frame.setAttribute("aria-hidden","true");
-  glass.setAttribute("aria-hidden","true");
-  let picker: AbortController | null = null;
   let current: Element | null = null;
 
   function mark(el: Element | null) {
@@ -29,41 +25,13 @@ export function viewfinder(onPick: (el: Element) => void, cancel: () => void) {
   }
 
   function clear() {
-    picker?.abort();
-    picker = null;
-    glass.remove();
     mark(null);
-  }
-
-  function pick(el: Element | null) {
-    clear();
-    if (el) onPick(el);
-    else cancel();
-  }
-
-  function start() {
-    clear();
-    picker = new AbortController();
-    const opts = { signal:picker.signal };
-    document.body.append(glass);
-    // A separate glass catches the whole tap (including pointer-down-driven charts).
-    // Keyboard users can Tab normally, then inspect the focused item instead.
-    glass.addEventListener("pointermove", e => mark(subjectAt(e.clientX,e.clientY)),opts);
-    glass.addEventListener("click", e => pick(subjectAt(e.clientX,e.clientY)),opts);
-    document.addEventListener("focusin", e => mark(subject(e.target)),opts);
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape" || (e.key === "Enter" || e.key === " ") && current) {
-        e.preventDefault();
-        e.stopPropagation();
-        pick(e.key === "Escape" ? null : current);
-      }
-    },{ ...opts, capture:true });
   }
 
   function follow() {
     if (current) mark(current.isConnected ? current : null);
   }
-  return { mark, clear, start, follow, active: () => !!picker };
+  return { mark, clear, follow };
 }
 
 type Reactions = {
@@ -115,7 +83,7 @@ export function attend(signal: AbortSignal, reactions: Reactions) {
     stopHover();
     if (!e.isPrimary || e.button !== 0 || !(e.target instanceof Element) || !reactions.available()) return;
     const el = e.target;
-    if (el.closest(".pip-rover,.pip-speech,dialog")) return;
+    if (el.closest(".pip-rover,.pip-aside,dialog")) return;
     start = numericControl(el);
     dragging = el.closest(draggable);
     handle = el.closest(".bk-fit-handle");

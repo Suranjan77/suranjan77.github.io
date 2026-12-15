@@ -11,47 +11,30 @@ async function enter(page: Page, url = "/") {
   return pet;
 }
 
-test("Pip spontaneously cycles through all five tricks inside a phone lesson margin", async ({page}) => {
-  await page.setViewportSize({width:390,height:844});
-  const pet = await enter(page,"/atlas/llms/self-attention");
-  const rover = page.locator(".pip-rover");
-  await expect(rover).toHaveAttribute("data-alive","");
-  const bounds = await pet.boundingBox();
-  const output = await page.locator(".lab-reading").textContent();
-  const url = page.url();
-  const moves = new Set<string>();
-  const idle = await pet.evaluate(el => el.getAnimations({subtree:true}).map(a => (a as CSSAnimation).animationName));
-  expect(idle).toContain("pip-breathe");
-  for (let i=0;i<85;i++) {
-    await page.clock.fastForward(1000);
-    if (!await rover.getAttribute("data-ambient")) continue;
-    await expect(rover).toHaveAttribute("data-ambient","pocket");
-    moves.add((await pet.getAttribute("data-action"))!);
-    expect(await pet.boundingBox()).toEqual(bounds);
-    await expect(page.locator(".pip-speech,.pip-glass,.pip-target,.pip-effects path")).toHaveCount(0);
-  }
-  expect([...moves]).toEqual(expect.arrayContaining(["swing","leap","splat","divide","ball","perform"]));
-  expect(await page.locator(".lab-reading").textContent()).toBe(output);
-  expect(page.url()).toBe(url);
-  expect(await page.evaluate(()=>document.activeElement===document.body && scrollY===0)).toBe(true);
-});
+async function centre(target: Locator) {
+  const r = (await target.boundingBox())!;
+  return { x:r.x+r.width/2, y:r.y+r.height/2 };
+}
 
-test("the spontaneous loop yields to a drag, sleep and reduced motion", async ({page}) => {
+async function noOverlap(page: Page) {
+  const target = (await page.locator(".pip-target").boundingBox())!;
+  expect(target.width).toBeGreaterThan(12);
+  for (const item of [".pip-body",".pip-aside"]) {
+    const r = (await page.locator(item).boundingBox())!;
+    expect(r.x >= 0 && r.y >= 0 && r.x+r.width <= page.viewportSize()!.width+1 && r.y+r.height <= page.viewportSize()!.height+1).toBe(true);
+    expect(r.x+r.width<=target.x || r.x>=target.x+target.width || r.y+r.height<=target.y || r.y>=target.y+target.height).toBe(true);
+  }
+}
+
+
+test("petting Pip gets a physical reaction, with no chat or menu", async ({page}) => {
   const pet = await enter(page);
   const rover = page.locator(".pip-rover");
-  await page.clock.fastForward(5600);
-  await expect(rover).toHaveAttribute("data-ambient","plot");
-  const slider = page.getByRole("slider",{name:"Tilt the line"});
-  const pos = await centre(slider);
-  await page.mouse.move(pos.x,pos.y);
-  await page.mouse.down();
-  await expect(rover).not.toHaveAttribute("data-ambient",/.+/);
-  await page.clock.fastForward(30000);
-  await expect(rover).not.toHaveAttribute("data-ambient",/.+/);
-  await expect(page.locator(".pip-ball,.pip-spill")).toHaveCount(0);
-  await page.mouse.up();
+  await pet.click();
+  await expect(pet).toHaveAttribute("data-action","delight");
+  await expect(page.locator(".pip-speech,.pip-glass,.pip-aside,.pip-rover :is(button,input,textarea)")).toHaveCount(0);
   await pet.press("Escape");
-  await page.clock.fastForward(60000);
+  await page.clock.fastForward(30000);
   await expect(pet).toHaveAttribute("data-action","sleep");
   await expect(rover).not.toHaveAttribute("data-alive","");
   await pet.press("Enter");
@@ -62,58 +45,56 @@ test("the spontaneous loop yields to a drag, sleep and reduced motion", async ({
   expect(await pet.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
 });
 
-async function ask(page: Page, text: string) {
-  const input = page.getByLabel("Reply to Pip");
-  if (!await input.isVisible()) await page.locator(".pip-body").press("Enter");
-  await input.fill(text);
-  await input.press("Enter");
-}
-
-async function centre(target: Locator) {
-  const r = (await target.boundingBox())!;
-  return { x:r.x+r.width/2, y:r.y+r.height/2 };
-}
-
-async function noOverlap(page: Page) {
-  const target = (await page.locator(".pip-target").boundingBox())!;
-  expect(target.width).toBeGreaterThan(12);
-  for (const item of [".pip-body",".pip-speech"]) {
-    const r = (await page.locator(item).boundingBox())!;
-    expect(r.x >= 0 && r.y >= 0 && r.x+r.width <= page.viewportSize()!.width+1 && r.y+r.height <= page.viewportSize()!.height+1).toBe(true);
-    expect(r.x+r.width<=target.x || r.x>=target.x+target.width || r.y+r.height<=target.y || r.y>=target.y+target.height).toBe(true);
-  }
-}
-
-test("Pip hooks both feet over the live line, splashes, then pulls the ink back together", async ({page}) => {
+test("the opening short plays by itself and catches the real line with both feet", async ({page}) => {
   const pet = await enter(page);
+  const rover = page.locator(".pip-rover");
   const before = await page.locator(".bk-frontis").innerHTML();
-  await ask(page,"hang upside down");
-  await expect(page.locator(".pip-speech")).toContainText("Feet secure");
-  await page.clock.runFor(2300);
+  await page.clock.fastForward(2100);
+  await expect(rover).toHaveAttribute("data-scene","catch");
+  await page.clock.runFor(740);
+  await expect(page.locator(".pip-ball")).toBeVisible();
+  await page.clock.runFor(4900);
   await expect(pet).toHaveAttribute("data-action","swing");
   await expect(pet.locator(".pip-hooks")).toHaveCSS("opacity","1");
-  const grip = await page.evaluate(() => {
-    const p = document.querySelector(".pip-rover")!.getBoundingClientRect();
-    const r = document.querySelector(".bk-prediction")!.getBoundingClientRect();
-    const face = document.querySelector(".pip-glasses")!.getBoundingClientRect();
-    return {gap: Math.abs(p.y-(r.bottom-r.height*(p.x-r.x)/r.width)), below:face.top>p.y};
-  });
-  expect(grip.gap).toBeLessThan(1);
-  expect(grip.below).toBe(true);
-  await page.clock.runFor(3000);
-  await expect(pet).toHaveAttribute("data-action","balance");
-  await ask(page,"splat");
-  await expect(page.locator(".pip-speech")).toContainText("liquid");
-  await page.clock.runFor(2250);
-  await expect(pet).toHaveAttribute("data-action","splat");
-  await expect(page.locator(".pip-loose-specs")).toBeVisible();
-  expect(await page.locator(".pip-spill > ellipse").count()).toBeGreaterThan(12);
-  await expect(pet.locator(".pip-actor")).toHaveCSS("opacity","0");
-  await page.clock.runFor(2400);
-  await expect(pet).toHaveAttribute("data-action","balance");
-  await expect(pet.locator(".pip-actor")).toHaveCSS("opacity","1");
-  await expect(page.locator(".pip-spill,.pip-trail > g")).toHaveCount(0);
+  await expect(rover).toHaveAttribute("data-perch","line");
   expect(await page.locator(".bk-frontis").innerHTML()).toBe(before);
+});
+
+test("the short reaches the title, splashes and measures a gap without input", async ({page}) => {
+  await enter(page);
+  const scenes = new Set<string>();
+  const effects = new Set<string>();
+  for (let i=0;i<240 && (scenes.size<7 || effects.size<3);i++) {
+    await page.clock.fastForward(500);
+    const [scene, ...seen] = await page.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>(".pip-rover")!;
+      const props = [".pip-spill",".pip-measure"].filter(s=>document.querySelector(s));
+      if (stage.dataset.scene==="punctuation" && stage.getBoundingClientRect().x<innerWidth/2 && document.querySelector(".pip-ball")) props.push("title");
+      return [stage.dataset.scene || "",...props];
+    });
+    if (scene) scenes.add(scene);
+    seen.forEach(s=>effects.add(s));
+  }
+  expect([...scenes].sort()).toEqual(["catch","echo","escape","gap","miscalculation","punctuation","tightrope"]);
+  expect(effects.size).toBe(3);
+  expect(await page.evaluate(()=>[scrollY,document.activeElement?.tagName])).toEqual([0,"BODY"]);
+});
+
+test("on a phone Pip leaves the margin without changing the lesson", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await enter(page,"/atlas/llms/self-attention");
+  const reading = page.locator(".lab-reading");
+  const before = await reading.textContent();
+  const seen = new Set<string>();
+  for (let i=0;i<60 && seen.size<2;i++) {
+    await page.clock.fastForward(1200);
+    const kind = await page.locator(".pip-rover").getAttribute("data-ambient");
+    if (kind) seen.add(kind);
+  }
+  expect([...seen].sort()).toEqual(["pocket","visit"]);
+  expect(await reading.textContent()).toBe(before);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(page.locator(".pip-target,.pip-aside")).toHaveCount(0);
 });
 
 test("the ball starts at the chosen dot and never edits the chart or the tilt", async ({page}) => {
@@ -139,7 +120,7 @@ test("the ball starts at the chosen dot and never edits the chart or the tilt", 
   await expect(page.locator(".pip-ball")).toHaveCount(0);
   await expect(pet).toHaveAttribute("data-action","idle");
   await source.click();
-  await expect(page.locator(".pip-speech")).toContainText("signed gap");
+  await expect(page.locator(".pip-aside")).toContainText("signed gap");
   expect(await plot.innerHTML()).toBe(before);
 });
 
@@ -157,58 +138,20 @@ test("carrying Pip leaks ink, the top edge catches him, and the long fall makes 
   await expect(page.locator(".pip-rover")).toHaveAttribute("data-perch","edge");
   expect((await centre(pet)).y).toBeGreaterThan(20);
   await page.clock.runFor(3670);
-  await expect(page.locator(".pip-spill")).toBeVisible();
+  await expect(page.locator(".pip-loose-specs")).toBeVisible();
+  expect(await page.locator(".pip-spill > ellipse").count()).toBeGreaterThan(12);
   await page.clock.runFor(3200);
-  await expect(pet).toHaveAttribute("data-action","balance");
-  await expect(page.locator(".pip-effects path,.pip-glass,.pip-target")).toHaveCount(0);
-});
-
-test("Inspect intercepts one tap, preserves a slider, and lets a keyboard user inspect a button", async ({page}) => {
-  const pet = await enter(page,"/atlas/probability/maximum-likelihood");
-  const width = page.getByRole("slider",{name:/Widen the curve/});
-  const before = await width.inputValue();
-  const url = page.url();
-  await pet.press("Enter");
-  await page.getByRole("button",{name:"Inspect",exact:true}).click();
-  await expect(page.locator(".pip-glass")).toHaveCount(1);
-  const r = (await width.boundingBox())!;
-  await page.mouse.click(r.x+r.width*.85,r.y+r.height/2);
-  await page.clock.runFor(1500);
-  await expect(page.locator(".pip-glass")).toHaveCount(0);
-  await expect(page.locator(".pip-speech")).toContainText("is set to");
-  await expect(width).toHaveValue(before);
-  await noOverlap(page);
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".pip-target")).toHaveCount(0);
-  await ask(page,"inspect");
-  await page.locator(".pip-glass").waitFor();
-  const button = page.getByRole("button",{name:"Set σ to 2"});
-  await button.focus();
-  await page.keyboard.press("Enter");
-  await page.clock.runFor(1500);
-  await expect(page.locator(".pip-speech")).toContainText("Set σ to 2");
-  expect(page.url()).toBe(url);
-  await page.keyboard.press("Escape");
-  await button.click();
-  await expect(width).toHaveValue("2");
+  await expect(page.locator(".pip-spill")).toHaveCount(0);
+  await expect(page.locator(".pip-rover")).toHaveAttribute("data-perch","line");
+  await expect(page.locator(".pip-loose-specs,.pip-glass,.pip-target")).toHaveCount(0);
 });
 
 test("Pip notices an edit and knows when a selected attention source is masked", async ({page}) => {
   const pet = await enter(page,"/atlas/llms/self-attention");
-  await page.getByRole("slider",{name:"Value x"}).press("End");
-  await page.clock.runFor(1500);
-  await ask(page,"what changed?");
-  await expect(page.locator(".pip-speech")).toContainText("Value x went from 2 to 4");
-  await expect(page.locator(".pip-speech")).toContainText("Output (2, 1)");
-  await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"4 glass"}).click();
   await page.clock.runFor(1590);
   await expect(pet).toHaveAttribute("data-action","shutters");
-  await pet.press("Enter");
-  await expect(page.locator(".pip-speech")).toContainText("Masked");
-  await ask(page,"what changed?");
-  await expect(page.locator(".pip-speech")).toContainText("weight is zero");
-  await expect(page.locator(".pip-speech")).not.toContainText("went from");
+  await expect(page.locator(".pip-aside")).toContainText(/mask|zero/i);
 });
 
 test("dropping Pip on a lesson control explains it without choosing it", async ({page}) => {
@@ -223,7 +166,7 @@ test("dropping Pip on a lesson control explains it without choosing it", async (
   await expect(page.locator(".pip-target")).toBeVisible();
   await page.mouse.up();
   await page.clock.runFor(1500);
-  await expect(page.locator(".pip-speech")).toContainText("Add one layer");
+  await expect(page.locator(".pip-aside")).toContainText("Add one layer");
   await expect(rank).toHaveValue(original);
   await noOverlap(page);
   await page.keyboard.press("Escape");
@@ -231,27 +174,13 @@ test("dropping Pip on a lesson control explains it without choosing it", async (
   await expect(rank).toHaveValue(String(Number(original)+1));
 });
 
-test.describe("Pip on a narrow touch screen", () => {
-  test.use({viewport:{width:320,height:640},hasTouch:true});
-  test("Show me leaves the real control in view and tricks have still equivalents", async ({page}) => {
-    await page.emulateMedia({reducedMotion:"reduce"});
-    const pet = await enter(page,"/atlas/probability/bayes-rule");
-    await pet.tap();
-    await page.getByRole("button",{name:"Show me",exact:true}).tap();
-    await expect(page.locator(".pip-speech")).toContainText("reference group");
-    await noOverlap(page);
-    const chosen = page.getByRole("button",{name:"Among affected"});
-    await expect(chosen).toHaveAttribute("aria-pressed","false");
-    await chosen.tap();
-    await expect(chosen).toHaveAttribute("aria-pressed","true");
-    await ask(page,"twins");
-    await expect(page.locator(".pip-speech")).toContainText("responsible");
-    await page.clock.runFor(1100);
-    await expect(pet).toHaveAttribute("data-action","divide");
-    await expect(pet.locator(".pip-twin")).toBeVisible();
-    expect(await pet.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
-    await page.clock.runFor(60000);
-    await expect(pet).toHaveAttribute("data-action","idle");
-    await expect(page.locator(".pip-effects path,.pip-glass,.pip-target")).toHaveCount(0);
-  });
+test("on short screens the title works even with the plot below the fold", async ({page}) => {
+  await page.setViewportSize({width:320,height:640});
+  await enter(page);
+  await page.clock.fastForward(2100);
+  await expect(page.locator(".pip-rover")).toHaveAttribute("data-scene","punctuation");
+  await page.clock.runFor(5300);
+  await expect(page.locator(".pip-ball")).toBeVisible();
+  await page.getByRole("link",{name:"Browse all lessons"}).click();
+  await expect(page).toHaveURL(/atlas\/?$/);
 });

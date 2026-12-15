@@ -82,7 +82,7 @@ export function safeRest(p: Point, size: number) {
   for (const dx of [0, -.46, .46]) {
     for (const dy of [0, -.42, .45]) {
       const element = document.elementsFromPoint(p.x + size * dx, y + size * dy)
-        .find(el => !el.closest(".pip-rover,.pip-speech,.pip-effects,.pip-target"));
+        .find(el => !el.closest(".pip-rover,.pip-aside,.pip-effects,.pip-target"));
       if (element?.closest(protectedContent)) return false;
     }
   }

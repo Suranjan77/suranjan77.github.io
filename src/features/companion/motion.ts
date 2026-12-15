@@ -1,11 +1,12 @@
+import { residual, scenery, titleStage } from "./stage";
 import { beside, between, centre, clamp, distance, gaze, incline, inView, ledges, lerp, nearestBall, onRail, prediction, railSpot, safeRest, type Point, type Rail } from "./world";
 import { attend, thumbPosition, viewfinder } from "./attention";
-import { fieldNotes, lessonAt, signature, type Act } from "./fieldNotes";
+import { lessonAt, signature, type Act } from "./fieldNotes";
 import { inkEffects } from "./ink";
 import { impulses, repertoire } from "./impulse";
 import { moment, type Gesture } from "./moments";
-import { canInspect, inspect, liveReply, localJoke, locate, subjectAt, type Observation } from "./observe";
-import { pickGlyph, pickMusing } from "./thoughts";
+import { canInspect, inspect, liveReply, locate, subjectAt, type Observation } from "./observe";
+import { pickGlyph } from "./thoughts";
 import type { Mood } from "./Inkling";
 
 type Action =
@@ -14,16 +15,12 @@ type Action =
   | "doodle" | "stretch" | "startle" | "curious" | "study" | "adjust" | "perform"
   | "swing" | "splat" | "ball" | Gesture;
 
-export type MotionCommand = "walk" | "trick" | "come" | "warp" | "rewind" | "hang" |
-  "ball" | "splat" | "leak" | "twins" | "science" | "inspect" | "point" | "joke" | "reading";
-
 type Cues = {
   comment: (text: string, mood: Mood, duration?: number) => void;
-  pat: (keyboard: boolean, aside?: string) => void;
-  explain: (text: string) => void;
+  express: (mood: Mood, duration?: number) => void;
   kit: (act?: Act) => void;
   hush: () => void;
-  pause: () => void;
+  nap: (quiet: boolean) => void;
 };
 
 const gravity = 1550; // CSS px/s²
@@ -38,32 +35,32 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   const events = new AbortController();
   const opts = { signal: events.signal, passive: true };
   const ink = quiz ? undefined : inkEffects(actor);
-  const lens = viewfinder(el => reveal(el,inspect(el,path)), () => { cues.hush(); reset(); });
+  const lens = viewfinder();
   const slug = lessonAt(path);
   let size = actor.offsetWidth;
   let foot: Point = { x: 0, y: 0 };
   let tilt = 0, facing = 1, frame = 0, timer = 0;
-  let sleeping = false, chatting = false, disposed = false, onLine = false;
+  let sleeping = false, disposed = false, onLine = false;
   let action: Action = "idle";
   let scroll = scrollY;
   let pointer: Point | null = null;
   let gazeX = "", gazeY = "";
   let held: Grip | null = null;
-  let attempts = 0, tricks = 0, jokes = 0, touches = 0;
+  let attempts = 0, pats = 0, excursions = 0, touches = 0;
   let rail = quiz ? null : prediction();
   let lastReaction = -Infinity;
   let lastSubject: Element | null = null;
-  let lastGreeting = -Infinity;
+  let lastGreeting = -Infinity, lastAside = -Infinity;
   let wiggle = { dir:0, flips:0, time:0 };
   let bleeding = false;
   let replaying = false;
   let hiddenAt = 0;
   let doodle: HTMLElement | undefined;
-  let aside: { text: string; until: number } | undefined;
+
   // Rewind records only Pip's coordinates. No page snapshots or learner input.
   const trail: { p: Point; tilt: number; facing: number; time: number }[] = [];
   let lastSample = -Infinity;
-  const blocked = () => disposed || sleeping || chatting || held || document.hidden || lens.active() || document.querySelector("dialog[open]");
+  const blocked = () => disposed || sleeping || held || document.hidden || document.querySelector("dialog[open]");
   const calm = () => ["idle","balance","peek","adjust","study","curious","perform","divide","shutters","compress","steady","topple"].includes(action);
   const limit = (p: Point) => ({
     x: clamp(p.x, size * .54, innerWidth - size * .54),
@@ -123,6 +120,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
 
   function stop() {
     delete root.dataset.ambient;
+    delete root.dataset.scene;
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     onLine = replaying = bleeding = false;
@@ -185,7 +183,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     trail.length = 0;
     size = actor.offsetWidth;
     rail = quiz ? null : prediction();
-    if (rail && !sleeping && !media.matches && !chatting) {
+    if (rail && !sleeping && !media.matches) {
       const start = railSpot(rail,size,rail.b.y > rail.a.y ? .74 : .22);
       facing = start.x < (rail.a.x+rail.b.x)/2 ? 1 : -1;
       balance(rail,start.x);
@@ -296,7 +294,11 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       actor.style.translate = "0 "+depth*35+"%";
       actor.style.scale = String(1-depth*.65);
       actor.style.rotate = "y "+depth*(entering ? 78 : -78)+"deg";
-    },() => { stop(); land(done); });
+    },() => {
+      delete root.dataset.portal;
+      for (const prop of ["translate","scale","rotate","clip-path"]) actor.style.removeProperty(prop);
+      land(done);
+    });
   }
 
   function rewind() {
@@ -304,7 +306,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     while (i>0 && trail[i].time-trail[i-1].time < 650) i--;
     const frames = trail.slice(i).reverse();
     trail.length = 0;
-    if (frames.length < 2) return jump({x:foot.x+(foot.x>innerWidth/2?-105:105),y:foot.y},() => trail.length>=2 ? rewind() : rest(),true);
+    if (frames.length < 2) return reset();
     replaying = true;
     pose("rewind");
     animate(clamp(frames.length*17,700,1900),t => {
@@ -367,7 +369,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   }
 
 
-  function hang(edge?: Point) {
+  function hang(edge?: Point, done?: () => void) {
     const track = edge ? null : prediction();
     const mid = clamp(foot.x,size,innerWidth-size);
     const rule = [...document.querySelectorAll(".bk-rule,.nb-spread,.lab-tools,.grad-toolbar,.vector-toolbar,.bayes-switch-bar")]
@@ -395,6 +397,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
         if (t>.32 && t<.7 && Math.sin(49*t)>.94) ink?.drip({x:p.x+size*.84*Math.sin(tilt*Math.PI/180),y:p.y+size*.94},size);
       },() => {
         if (track && rail) {
+          if (done) { place(landing,incline(rail)); done(); return; }
           if (root.dataset.ambient) stop();
           balance(rail,landing.x);
         }
@@ -413,21 +416,21 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     },spin);
   }
 
-  function playBall(source?: Element) {
+  function playBall(source?: Element, done = rest, borrowed?: Point) {
     if (!ink) return;
     const track = prediction();
     const point = source ?? nearestBall(track
       ? between(track.a,track.b,foot.x<(track.a.x+track.b.x)/2 ? .8 : .18) : foot);
-    if (track && (foot.x < track.a.x || foot.x>track.b.x || Math.abs(onRail(track,foot.x).y-foot.y)>14)) {
-      return jump(railSpot(track,size,.24), () => playBall(point));
+    if (!borrowed && track && (foot.x < track.a.x || foot.x>track.b.x || Math.abs(onRail(track,foot.x).y-foot.y)>14)) {
+      return jump(railSpot(track,size,.24), () => playBall(point,done));
     }
-    if (!track && foot.y < 1.7*size) return jump({ x:foot.x, y:size*2.1 }, () => playBall(point));
+    if (!borrowed && !track && foot.y < 1.7*size) return jump({ x:foot.x, y:size*2.1 }, () => playBall(point,done));
     const baseline = foot;
-    const origin = point ? centre(point.getBoundingClientRect()) :
-      limit({x:foot.x+(foot.x > innerWidth/2?-1:1)*size*1.8,y:foot.y-size*.15});
+    const origin = borrowed ?? (point ? centre(point.getBoundingClientRect()) :
+      limit({x:foot.x+(foot.x > innerWidth/2?-1:1)*size*1.8,y:foot.y-size*.15}));
     const dir = foot.x < size*1.25 ? 1 : foot.x > innerWidth-size*1.25 ? -1 : origin.x<foot.x ? -1 : 1;
     facing = dir;
-    const colour = point?.matches(".bk-fit-handle") ? "#28584e" : point?.matches(".bk-sample") ? "#bb552f" : "#d98539";
+    const colour = borrowed ? "#28584e" : point?.matches(".bk-fit-handle") ? "#28584e" : point?.matches(".bk-sample") ? "#bb552f" : "#d98539";
     const draw = ink.ball(origin,size,colour);
     const slope = track && Math.abs(onRail(track,baseline.x).y-baseline.y)<10 ? incline(track) : 0;
     const rad = slope*Math.PI/180;
@@ -461,7 +464,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     },() => {
       ink.clear();
       pose("adjust");
-      wait(780,rest);
+      wait(600,done);
     });
   }
 
@@ -487,7 +490,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     },true);
   }
 
-  function launchSplat() {
+  function launchSplat(done = rest) {
     const track = prediction();
     const from = foot;
     const end = track ? railSpot(track,size,.28) :
@@ -499,7 +502,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     bleeding = true;
     animate(510,t => {
       place(between(from,top,1-(1-t)**2),facing*360*ease(t));
-    },() => drop(end.y,0,0,rest,true));
+    },() => drop(end.y,0,0,done,true));
   }
 
   function perform(act: Act, after = rest) {
@@ -512,45 +515,198 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     wait(2040,rest);
   }
 
+  // Stories share the same cancellable clock as dragging. Each callback leads to
+  // the next beat only if nobody has taken the stage away in the meantime.
+  const films = repertoire("punctuation","miscalculation","tightrope","escape","echo","gap");
+  let opening = true;
+  function borrowPeriod(title: NonNullable<ReturnType<typeof titleStage>>, home: Point, ending: () => void) {
+    root.dataset.scene = "punctuation";
+    root.dataset.ambient = "visit";
+    bleeding = true;
+    jump(title.start,() => {
+      bleeding = false;
+      walk(title.end,() => {
+        pose("curious");
+        look(title.dot);
+        wait(460,() => playBall(undefined,() => {
+          pose("delight");
+          cues.express("glee",540);
+          wait(580,() => warp(home,ending));
+        },title.dot));
+      });
+    },true);
+  }
+
+  function homeStory(track: Rail) {
+    const scene = opening ? "catch" : films();
+    opening = false;
+    rail = track;
+    root.dataset.ambient = "plot";
+    root.dataset.scene = scene;
+    const left = railSpot(track,size,.23);
+    const right = railSpot(track,size,.74);
+    const other = foot.x < (left.x+right.x)/2 ? right : left;
+
+    function take(next: () => void) {
+      pose("startle");
+      cues.express("trip",440);
+      wait(450,next);
+    }
+    function returnToLine() {
+      bleeding = false;
+      jump(left,() => { facing=1; stop(); balance(track,left.x); },true);
+    }
+    function ending() {
+      pose("adjust");
+      wait(640,rest);
+    }
+    switch (scene) {
+      case "catch":
+        // See the ball, show off, lose your footing, hook both heels just in time.
+        pose("study");
+        look(right);
+        wait(420,() => playBall(undefined,() => take(() => hang(undefined,ending))));
+        break;
+      case "punctuation": {
+        const title = titleStage(size);
+        return title ? borrowPeriod(title,left,ending) : leak();
+      }
+      case "miscalculation":
+        perform("pendulum",() => take(() => launchSplat(() => {
+          pose("study");
+          look({x:foot.x+size*.3,y:foot.y});
+          wait(520,() => { pose("divide"); wait(2020,ending); });
+        })));
+        break;
+      case "tightrope":
+        tryLine();
+        break;
+      case "escape":
+        bleeding = true;
+        jump(other,() => {
+          bleeding = false;
+          pose("startle");
+          look(left);
+          wait(480,() => warp({x:other.x,y:track.floor-5},() => {
+            pose("dance");
+            wait(1450,returnToLine);
+          }));
+        },true);
+        break;
+      case "echo":
+        pose("divide");
+        wait(2020,() => {
+          bleeding = true;
+          jump(other,() => {
+            bleeding = false;
+            take(() => rewind());
+          },true);
+        });
+        break;
+      case "gap": {
+        const gap = residual(track);
+        if (!gap || !ink) return leak();
+        const draw = ink.measure(gap.dot,gap.fit,size);
+        const approach = onRail(track,gap.dot.x+(gap.dot.x<left.x+size ? 1 : -1)*size*.73);
+        walk(approach,() => {
+          pose("study");
+          facing = gap.dot.x<foot.x ? -1 : 1;
+          place(foot,incline(track));
+          animate(1960,t => {
+            draw(t);
+            look(between(gap.dot,gap.fit,ease(t)));
+          },() => {
+            ink.clear();
+            take(() => playBall(undefined,ending,gap.dot));
+          });
+        },true);
+        break;
+      }
+    }
+  }
+
+  function explore() {
+    const tip = slug && excursions%3===1 ? locate(path) : undefined;
+    const target = tip?.el ?? scenery(lastSubject,pointer);
+    if (!target || !inView(target.getBoundingClientRect())) return false;
+    const box = target.getBoundingClientRect();
+    if (box.top<0 || box.bottom>innerHeight) return false;
+    const item = tip?.tip ?? inspect(target,path);
+    const p = centre(box);
+    const destination = limit({x:clamp(p.x,box.left+10,box.right-10),y:box.top-3});
+    const near = beside(box,size,foot);
+    const perch = box.top>size+12 && box.width>size*.6 ? destination : near;
+    if (!perch) return false;
+    lastSubject = target;
+    root.dataset.ambient = "visit";
+    root.dataset.scene = tip ? "hint" : "visit";
+    const home = foot;
+    const back = () => {
+      lens.clear();
+      cues.hush();
+      jump(home,reset,true);
+    };
+    const arrival = () => {
+      if (!target.isConnected || !inView(target.getBoundingClientRect())) return reset();
+      facing = p.x<foot.x ? -1 : 1;
+      place(foot);
+      look(p);
+      lens.mark(target);
+      if (tip) {
+        cues.comment(item.text,"think",3000);
+        pose("study");
+        wait(3000,back);
+      } else if (target.matches("h1,h2,h3,summary")) {
+        pose("steady");
+        wait(1840,back);
+      } else if (target.matches("input[type=range]")) {
+        const slider = target as HTMLInputElement;
+        const fraction = (slider.valueAsNumber-Number(slider.min))/(Number(slider.max)-Number(slider.min)||1);
+        const thumb = thumbPosition(slider,clamp(fraction,0,1));
+        walk(limit({x:thumb.x,y:foot.y}),() => { pose("study"); look(thumb); wait(760,back); });
+      } else perform(item.act,back);
+    };
+    if (excursions%2) jump(perch,arrival);
+    else warp(perch,arrival);
+    return true;
+  }
+
   const acrobatics = repertoire("ball","swing","splat","leak","divide");
   const fidget = repertoire("juggle","dance","stretch","adjust","curious","steady","shutters","delight");
   const gadget = repertoire("orbit","signal","toss","pulse","spring","scan","scatter","pendulum");
-  const crossing = repertoire("warp","walk");
   let beat = 0;
   function improvise() {
-    if (blocked() || root.dataset.tucked !== undefined || actor.dataset.walking !== undefined ||
+    if (blocked() || root.dataset.ambient || root.dataset.tucked !== undefined || actor.dataset.walking !== undefined ||
         (action !== "idle" && action !== "balance") || actor.matches(":focus-visible")) return;
-    const plot = onLine && prediction();
-    if (!plot && !safeRest(foot,size)) return;
-    const big = beat++ % 2 === 0;
-    // Only the homepage plot is a playground. Elsewhere the entire act is clipped
-    // to Pip's existing footprint. No target, popover, sound or change of focus.
+    const plot = prediction();
+    if (plot) {
+      if (!onLine) {
+        root.dataset.ambient = "visit";
+        return jump(railSpot(plot,size,.23),reset,true);
+      }
+      return homeStory(plot);
+    }
+    if (path==="/" && beat%4===0) {
+      const title = titleStage(size);
+      if (title) { beat++; return borrowPeriod(title,foot,reset); }
+    }
+    if (!safeRest(foot,size) && !onLine) return;
+    if (++beat%3===2) {
+      excursions++;
+      if (explore()) return;
+    }
     root.dataset.ambient = "pocket";
-    const clearLine = plot && Math.abs(incline(plot)) < 16;
-    if (clearLine && beat%6===4) {
-      root.dataset.ambient = "plot";
-      const destination = railSpot(plot,size,foot.x<(plot.a.x+plot.b.x)/2 ? .74 : .23);
-      if (crossing()==="warp") return warp(destination,rest);
-      rail = plot;
-      return walk(destination,rest,true);
-    }
-    if (!big && beat%4===2) return perform(beat%8===2 ? signature(path) : gadget());
-    const move = big ? acrobatics() : fidget();
-    if (clearLine && big) {
-      root.dataset.ambient = "plot";
-      if (move === "swing") return hang();
-      if (move === "ball") return playBall();
-      if (move === "leak") return leak();
-      if (move === "splat") return launchSplat();
-    }
+    if (beat%6===0) return perform(beat%12===0 ? gadget() : signature(path));
+    const move = beat%3===1 || beat%3===2 ? acrobatics() : fidget();
     pose(move === "leak" ? "leap" : move);
     wait(move==="swing" ? 2680 : move==="adjust" ? 970 : 2040,rest);
   }
 
   function interrupt() {
     if (!root.dataset.ambient || disposed) return;
-    if (root.dataset.ambient === "plot") reset();
-    else rest();
+    cues.hush();
+    if (root.dataset.ambient === "pocket") rest();
+    else reset();
   }
 
   function playful() {
@@ -570,12 +726,6 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     wait(next==="stretch" ? 1320 : 2030,rest);
   }
 
-  function trick() {
-    const show = [() => playBall(), () => hang(), launchSplat, leak, () => mime("divide"), () => perform(signature(path)),
-      playful, () => jump({x:foot.x+(foot.x>innerWidth/2?-85:85),y:foot.y},rest,true)];
-    show[tricks++%show.length]();
-  }
-
   function tiltChanged() {
     const old = rail;
     rail = prediction();
@@ -593,45 +743,32 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     wait(450,() => { delete actor.dataset.walking; });
   }
 
+
+  // A drop is a short, read-only inspection. Never scroll or activate the object.
   function reveal(el: Element, item: Observation) {
     stop();
     cues.hush();
-    chatting = true;
-    let r = el.getBoundingClientRect();
-    if (!inView(r) || r.bottom>innerHeight || r.top<0) {
-      el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
-      scroll = scrollY;
-      r = el.getBoundingClientRect();
-    }
-    const dest = beside(r,size,foot);
+    const r = el.getBoundingClientRect();
+    if (!inView(r)) return reset();
+    root.dataset.ambient = "visit";
     const target = centre(r);
+    const dest = beside(r,size,foot) ?? nest();
     const go = () => {
+      if (!el.isConnected) return reset();
       lens.mark(el);
       facing = target.x < foot.x ? -1 : 1;
       place(foot);
       look(target);
-      cues.explain(item.text);
-      perform(item.act,() => { pose("study"); look(target); });
+      cues.comment(item.text,"think",3700);
+      perform(item.act,() => { pose("study"); wait(1660,() => { cues.hush(); reset(); }); });
     };
-    if (dest && !media.matches && distance(foot,dest)>size*.75) jump(dest,go);
-    else {
-      if (!safeRest(foot,size) || distance(foot,target)<size) place(dest ?? nest());
-      go();
-    }
-  }
-
-  function beginInspect() {
-    pose("study");
-    lens.start();
-    cues.comment("Tap a control, graph or link. Tab and Enter work too. Esc cancels.","think",16000);
-    wait(16000,() => { lens.clear(); cues.hush(); reset(); });
+    if (!media.matches && distance(foot,dest)>size*.75) jump(dest,go);
+    else { place(dest); go(); }
   }
 
   function respond(el: Element, resetPressed: boolean) {
     if (blocked() || quiz) return;
     const bit = resetPressed ? undefined : moment(slug,el);
-    // Let the learner solicit the punchline by patting Pip. Never talk over the reading.
-    aside = bit && { text:bit.aside, until:performance.now()+16000 };
     if (media.matches || !calm()) return;
     stop();
     cues.hush();
@@ -644,6 +781,10 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       facing = target.x < foot.x ? -1 : 1;
       place(foot);
       look(target);
+      if (bit && performance.now()-lastAside > 16000) {
+        lastAside = performance.now();
+        cues.comment(bit.aside,"curious",2700);
+      }
       if (resetPressed) {
         pose("adjust");
         wait(970,rest);
@@ -688,7 +829,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     available: () => !blocked() && root.dataset.tucked===undefined,
     notice,
     edit(el,fraction) {
-      aside = undefined;
+
       if (!calm() || media.matches) return;
       stop();
       cues.hush();
@@ -714,7 +855,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
 
 
   function aim(e: PointerEvent) {
-    if (held || media.matches || sleeping || chatting || e.pointerType !== "mouse" || root.dataset.tucked!==undefined) return;
+    if (held || media.matches || sleeping || e.pointerType !== "mouse" || root.dataset.tucked!==undefined) return;
     const prev = pointer;
     pointer = {x:e.clientX,y:e.clientY};
     if (action !== "ball" && action !== "swing") look(pointer);
@@ -749,7 +890,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     if (!held.moved && distance(p,held.start)<5) return;
     if (!held.moved) {
       cues.hush();
-      chatting = false;
+
       held.moved = true;
       bleeding = !quiz;
       pose("held");
@@ -775,8 +916,12 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     actor.style.removeProperty("--yaw");
     actor.style.removeProperty("--pitch");
     lens.clear();
-    if (e.type!=="pointerup") { chatting=false; cues.hush(); reset(); return; }
-    if (!moved) { pat(false); return; }
+    if (e.type!=="pointerup") { cues.hush(); reset(); return; }
+    if (!moved) {
+      if (!sleeping && !quiz && performance.now()-time>650) cues.nap(true);
+      else pat();
+      return;
+    }
     if (quiz || sleeping) return reset();
     const v = performance.now()-time < 95 ? velocity : {x:0,y:0};
     const target = subjectAt(last.x,last.y);
@@ -815,37 +960,41 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     },messy);
   }
 
-  function pat(keyboard: boolean) {
+
+  const reactions = repertoire("dance","divide","juggle","delight","stretch","shutters");
+  function pat() {
+    if (sleeping) return cues.nap(false);
     stop();
     attention?.clear();
-    chatting = true;
-    pose("delight");
+    cues.hush();
     place(limit(foot));
-    cues.pat(keyboard,aside && performance.now() < aside.until ? aside.text : undefined);
-    aside = undefined;
+    const next = !pats++ || quiz || media.matches ? "delight" : reactions();
+    pose(next);
+    cues.express(next==="delight" ? "love" : "glee",900);
+    wait(next==="delight" ? 900 : 2010,rest);
   }
 
   function cheer() {
     if (media.matches || quiz || held || sleeping) return;
-    chatting = false;
+
     cues.hush();
     stop();
     jump(foot,() => {
       pose("dance");
-      cues.comment(pick(["A peer-reviewed backflip.","No digits were harmed.","One complete revolution!"]),"glee");
+      cues.express("glee");
       wait(1350,rest);
     },true);
   }
 
   function key(e: KeyboardEvent) {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pat(true); }
-    if (e.key === "Escape" && !chatting) { e.preventDefault(); cues.pause(); }
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pat(); }
+    if (e.key === "Escape") { e.preventDefault(); cues.nap(true); }
   }
 
   function reposition() {
     const delta = scrollY-scroll;
     scroll = scrollY;
-    if (held || chatting || !delta || lens.active()) return;
+    if (held || !delta) return;
     cues.hush();
     reset();
     if (Math.abs(delta)>320 && !quiz && !sleeping && !media.matches && !onLine && root.dataset.tucked===undefined) {
@@ -863,7 +1012,7 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
       attention?.clear();
       return;
     }
-    if (chatting) return;
+
     reset();
     if (hiddenAt && !media.matches && !sleeping && !quiz && performance.now()-hiddenAt>=15000) {
       pose("adjust");
@@ -872,62 +1021,13 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     hiddenAt = 0;
   }
 
-  function resume(command?: MotionCommand, requested?: string) {
-    chatting = false;
-    stop();
-    if (sleeping || quiz) return reset();
-    if (!command) return rest();
-    if (command==="inspect") return beginInspect();
-    if (command==="point") {
-      const found = locate(path,requested);
-      if (found) return reveal(found.el,found.tip);
-      return beginInspect();
-    }
-    if (command==="reading") {
-      chatting = true;
-      const reading = liveReply(path,attention?.last());
-      cues.explain(reading?.text ?? pickMusing(path));
-      return perform(reading?.act ?? signature(path),() => pose("study"));
-    }
-    if (command==="joke" || command==="science") {
-      const text = command==="joke" ? localJoke(path,jokes++) : slug ? fieldNotes[slug].quip : localJoke(path,jokes++);
-      cues.comment(text,"curious",5500);
-      return perform(signature(path));
-    }
-    if (command==="twins") return mime("divide");
-    if (media.matches) {
-      reset();
-      const poses: Partial<Record<MotionCommand,Act>> = { ball:"toss", hang:"pendulum", splat:"scatter", leak:"scatter", rewind:"signal", walk:"weigh", warp:"orbit" };
-      cues.comment("I’ll hold the pose. My spectacles appreciate the stillness.","curious",3400);
-      return perform(poses[command] ?? signature(path));
-    }
-    switch (command) {
-      case "ball": return playBall();
-      case "hang": return hang();
-      case "splat": return launchSplat();
-      case "leak": return leak();
-      case "warp": {
-        const choices = ledges().filter(p => distance(p,foot)>size && safeRest(p,size));
-        const other = {x:innerWidth-foot.x,y:foot.y};
-        return warp(choices.length ? pick(choices) : safeRest(other,size) ? other : nest(),rest);
-      }
-      case "rewind": return rewind();
-      case "walk": return tryLine();
-      case "trick": return trick();
-      case "come": {
-        const p = pointer ? limit({x:pointer.x+52,y:pointer.y}) : nest();
-        return jump(p,rest);
-      }
-    }
-  }
-
   const line = quiz ? null : document.querySelector(".bk-prediction");
   const observer = new MutationObserver(tiltChanged);
   if (line) observer.observe(line,{attributes:true,attributeFilter:["y1","y2"]});
   actor.addEventListener("pointerdown",grab,opts);
   actor.addEventListener("pointermove",carry,opts);
   actor.addEventListener("dblclick",cheer,opts);
-  actor.addEventListener("click",e => { if (!e.detail) pat(true); },opts);
+  actor.addEventListener("click",e => { if (!e.detail) pat(); },opts);
   actor.addEventListener("pointerenter",() => {
     const time = performance.now();
     if (!quiz && !root.dataset.ambient && !blocked() && !media.matches && calm() && !onLine && time-lastGreeting>7000) {
@@ -941,13 +1041,8 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
   window.addEventListener("pointermove",aim,opts);
   window.addEventListener("scroll",reposition,opts);
   window.addEventListener("scroll",lens.follow,{ ...opts, capture:true });
-  window.addEventListener("resize",() => {
-    if (!chatting) return reset();
-    size = actor.offsetWidth;
-    place(limit(foot));
-    lens.follow();
-  },opts);
-  media.addEventListener("change",() => { chatting = false; cues.hush(); reset(); },opts);
+  window.addEventListener("resize",() => { cues.hush(); reset(); },opts);
+  media.addEventListener("change",() => { cues.hush(); reset(); },opts);
   document.addEventListener("visibilitychange",visibility,opts);
   window.addEventListener("notebook:fit",() => {
     if (blocked() || quiz || media.matches || !calm()) return;
@@ -961,10 +1056,9 @@ export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement
     sleep(value: boolean) {
       sleeping = value;
       routine?.sleep(value);
-      chatting = false;
+
       reset();
     },
-    resume,
     destroy() {
       disposed = true;
       stop();
