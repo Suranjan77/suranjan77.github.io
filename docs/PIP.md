@@ -1,13 +1,15 @@
-# Pip, the notebook ink pet
+# Thopa, the notebook ink pet
 
-Pip is a drop of ink with a head for maths and two unreliable feet. He has just worked out where the ball will land. He has forgotten that he is standing there.
+Thopa (थोपा) is Nepali for “drop”. In the code he is still called Pip: components, files, CSS classes and the `/about#pip` anchor keep that name.
+
+Thopa is a drop of ink with a head for maths and two unreliable feet. He has just worked out where the ball will land. He has forgotten that he is standing there.
 
 ## Character
 
-- **Alive and independent.** Pip has his own plans. Leave the page alone and he finds an experiment, an audience or trouble. His eyes find the next object before his feet move. Between ideas he breathes, blinks, shifts his weight and looks around.
+- **Alive and independent.** Thopa has his own plans. Leave the page alone and he finds an experiment, an audience or trouble. His eyes find the next object before his feet move. Between ideas he breathes, blinks, shifts his weight and looks around.
 - **Intelligent, technical and scientific.** He likes measuring things, testing predictions and making little machines out of whatever is nearby. He notices the difference between changing a value and changing its weight. Even a joke should respect the maths.
 - **Clumsy and self-conscious.** His calculations can be impeccable while his balance is terrible. Let the reader see the instant he realises. A gasp, a bead of sweat, a blush, then a solemn adjustment of the glasses. In his mind that was exactly the demonstration he planned.
-- **Good company.** He helps by looking, pointing or acting out a consequence. The joke lands on Pip. He never rates a learner, mocks a wrong turn, gives a score or demands a response.
+- **Good company.** He helps by looking, pointing or acting out a consequence. The joke lands on Thopa. He never rates a learner, mocks a wrong turn, gives a score or demands a response.
 - **Very active.** Let him steal the reader’s attention occasionally. On the homepage give him the whole stage. In a lesson let the actual experiment lead. A resting pose is a beat between actions.
 - **Physical first.** A pat is affection. There is no chat, prompt, command menu or row of trick buttons. A brief handwritten observation can add a useful fact or a punchline. It disappears on its own. The performance should make sense without it.
 
@@ -15,7 +17,7 @@ Pip is a drop of ink with a head for maths and two unreliable feet. He has just 
 
 His body is a water drop, taller than it is wide, and its pointed tip is the top of his head. There is no hat, antenna or bow tie. His body follows through: he leans into travel, stretches when moving fast up or down, squashes as he stops, and his glasses trail a beat behind his head. Keep the dark teal ink, creamy eyes, warm round spectacles, loose limbs, tiny hooked feet and flecks of colour against the paper. The glasses have weight. They slip on a stumble and survive a splash intact. Ink stretches on takeoff, squashes on contact, drips on the way down and separates on a hard landing. The puddle and droplets pull together again. Any trail fades. Nothing stains a real graph.
 
-Stage a joke in beats. First show what caught his eye. Give him time to commit to a plan, let one thing go wrong, then hold the embarrassed reaction long enough to read. Follow through with a recovery. A swing pivots at the feet. A ball travels between the hand, boot and head. A rewind follows Pip’s own recent path. The reader’s experiment always stays in the present.
+Stage a joke in beats. First show what caught his eye. Give him time to commit to a plan, let one thing go wrong, then hold the embarrassed reaction long enough to read. Follow through with a recovery. A swing pivots at the feet. A ball travels between the hand, boot and head. A rewind follows Thopa’s own recent path. The reader’s experiment always stays in the present.
 
 ## Homepage short
 
@@ -23,24 +25,24 @@ The page itself is the set. The first scene starts on its own with the fitted li
 
 | Scene | What the reader sees |
 | --- | --- |
-| Catch | Pip studies a point, plays keepy-uppy, loses his footing, hooks both feet over the fitted line and swings upside down. He rights himself and fixes his glasses. |
+| Catch | Thopa studies a point, plays keepy-uppy, loses his footing, hooks both feet over the fitted line and swings upside down. He rights himself and fixes his glasses. |
 | Punctuation | He leaks ink on the jump across the page, walks above the title, spots the full stop in *meaning.*, plays ball with its double and slips through a portal back home. |
 | Tightrope | He tries the sloping line, wobbles, slides downhill and discovers gravity. The first time, he tries to rewind the evidence. |
-| Miscalculation | A pendulum demonstration leads to a spectacular landing. Ink scatters around the spectacles, reforms and briefly produces a second Pip. |
+| Miscalculation | A pendulum demonstration leads to a spectacular landing. Ink scatters around the spectacles, reforms and briefly produces a second Thopa. |
 | Escape | He vaults across the plot, finds a shortcut through the paper, dances on the floor and springs back up. |
-| Echo | A twin appears. Pip springs away trailing ink, startles and retraces his movement. |
+| Echo | A twin appears. Thopa springs away trailing ink, startles and retraces his movement. |
 | Gap | He picks a point with a large vertical residual, walks over and traces the distance to the prediction at the same x. Then the point becomes a ball. |
 
 The plot supplies the geometry. All extra marks are temporary overlays. The original full stop, sample coordinates, fit, tilt and error reading stay where the reader put them.
 
 ## How he shares a page
 
-| Situation | Pip’s instinct |
+| Situation | Thopa’s instinct |
 | --- | --- |
 | A quiet page | Alternate acrobatics, small fidgets, scientific instruments and excursions. Visit visible headings, links, cards, expressions, figures, readings or controls. Balance, peer, scan, hop or follow a slider thumb. |
 | A reader moves nearby | Follow with the eyes. Repeated side-to-side tickling can bring out juggling, a dance, a tiny mathematical doodle or a stretch. |
-| A pat, Enter or Space | Show affection or a playful physical reaction. A sleeping Pip wakes up. |
-| Hold still for a moment and release, or focus Pip and press Escape | Nap until the next pat. |
+| A pat, Enter or Space | Show affection or a playful physical reaction. A sleeping Thopa wakes up. |
+| Hold still for a moment and release, or focus Thopa and press Escape | Nap until the next pat. |
 | Pick him up | Dangle, tilt and leak. Release near the top edge to hang by both feet. A long fall ends in a splash. |
 | Drop him on an object | Inspect a recognised object, briefly bracket it and offer a field note. Certain round marks invite catch. A landing on the prediction line invites a swing. |
 | An experiment changes | Watch the changed control. React to the current state. A range endpoint can earn a double take. Give a reset a little glasses adjustment. |
@@ -89,7 +91,7 @@ Scenes are written as short async scripts in motion.ts (`scene`, `go.travel`, `g
 
 ## Lesson field guide
 
-Each entry pairs a gesture and a real target with a cue and a possible joke. These are writing references. Pip chooses what fits the moment and can stay silent. Keep this list in step with [fieldNotes.ts](../src/features/companion/fieldNotes.ts) and the [live reactions](../src/features/companion/moments.ts).
+Each entry pairs a gesture and a real target with a cue and a possible joke. These are writing references. Thopa chooses what fits the moment and can stay silent. Keep this list in step with [fieldNotes.ts](../src/features/companion/fieldNotes.ts) and the [live reactions](../src/features/companion/moments.ts).
 
 ### distributions-and-sampling
 
