@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import {
   BIN_WIDTH, GROUP_LABELS, HEIGHT_RANGE, LINE_SIZE,
   groups, personAt, personHeight, pileDensities, quarterCuts, type GroupId,
-} from "./heights";
+} from "./model";
 import { DENSITY_MAX, PILE_LEN, PILE_X0, QUARTER_FILLS, VIEW, barLength, xOfPlace, yOfHeight } from "./layout";
 import "./heights.css";
 

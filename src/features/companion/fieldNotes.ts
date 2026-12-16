@@ -18,8 +18,8 @@ function note(act: Act, find: string, clue: string, quip: string): Note {
 }
 
 export const fieldNotes: Record<LessonSlug, Note> = {
-  "distributions-and-sampling": note("toss", "Draw 32 seeded samples",
-    "Count the dots inside the band. Does their fraction match the shaded area exactly?",
+  "distributions-and-sampling": note("toss", "Pick 10",
+    "Pick ten people and compare the bars with the outline. Then pick five hundred.",
     "I caught every sample. Some of them with my forehead."),
   "bayes-rule": note("weigh", "Among affected",
     "Switch the reference group. Keep an eye on the true positives as the denominator changes.",

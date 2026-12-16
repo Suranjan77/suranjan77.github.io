@@ -3,7 +3,7 @@
 import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
 import { useReducedMotion } from "@/viz/kit/hooks";
 import HeightsFigure from "./HeightsFigure";
-import { GROUP_IDS, GROUP_LABELS, LINE_SIZE, MAX_PICKS, drawPlaces, groups, personAt, personHeight, quarterCuts } from "./heights";
+import { GROUP_IDS, GROUP_LABELS, LINE_SIZE, MAX_PICKS, drawPlaces, groups, personAt, personHeight, quarterCuts } from "./model";
 
 const spec = {
   group: [2, 0, 2, 1],

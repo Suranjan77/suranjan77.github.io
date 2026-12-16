@@ -1,15 +1,15 @@
 import { expect, it } from "vitest";
 import { getLesson } from "./index";
 
-it("documents the six inverse-sampling examples and distinguishes density from probability", () => {
+it("teaches sampling as picking a random place in a line of people sorted by height", () => {
   const lesson = getLesson("distributions-and-sampling")!;
   expect(lesson.technique).toBe("svg");
   expect(lesson.steps?.map(({ title }) => title)).toEqual([
-    "A quarter of the draws", "One percentile", "A narrower footprint",
-    "An empty interval", "Seeded samples", "Uniform output",
+    "Pick one person", "Pick 500", "Small piles are noisy",
+    "Equal people, unequal heights", "Women only", "The middle person",
   ]);
-  expect(lesson.steps?.[2].observe).toContain("0.134");
-  expect(lesson.steps?.[3].claim).toContain("zero probability");
-  expect(lesson.steps?.[4].claim).toContain("bin width");
-  expect(lesson.maths?.[1].tex).toContain("\\inf");
+  expect(lesson.steps?.[3].observe).toContain("7.2 and 7.6 cm");
+  expect(lesson.steps?.[5].observe).toContain("167.9 cm");
+  expect(lesson.maths?.[1].tex).toContain("F^{-1}(U)");
+  expect(lesson.references?.some((r) => r.href.includes("sr03-050"))).toBe(true);
 });

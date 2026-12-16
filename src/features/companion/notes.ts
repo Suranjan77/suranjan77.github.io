@@ -2,9 +2,9 @@ import type { LessonSlug } from "@/content/curriculum/slugs";
 
 export const notes: Record<LessonSlug, [string, string, string]> = {
   "distributions-and-sampling": [
-    "The area under a density over an interval gives the chance a draw lands there.",
-    "Picture a holiday map with pins at every stop. A busy stretch gets more pins per mile.",
-    "Draw 32 seeded samples and compare the fraction in the band with its probability mass.",
+    "Line everyone up by height. A random place in the line is a random person.",
+    "Where heights are crowded, a quarter of the line covers only a few centimetres.",
+    "Pick ten, then five hundred, and watch the pile settle onto the outline.",
   ],
   "bayes-rule": [
     "After a positive result, divide the true positives by all positives to find the chance of being affected.",

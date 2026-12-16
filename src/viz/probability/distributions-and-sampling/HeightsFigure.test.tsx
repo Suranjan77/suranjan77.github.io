@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import HeightsFigure from "./HeightsFigure";
-import { GROUP_IDS, drawPlaces, groups, personHeight, pileDensities, type GroupId } from "./heights";
+import { GROUP_IDS, drawPlaces, groups, personHeight, pileDensities, type GroupId } from "./model";
 import { PILE_LEN, PILE_X0, VIEW, yOfHeight } from "./layout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

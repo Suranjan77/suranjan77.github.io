@@ -69,10 +69,10 @@ describe("curriculum", () => {
     }
   });
 
-  it("ships a scene, a model and a model test for every live lesson", () => {
+  it("ships an explorer, a model and a model test for every live lesson", () => {
     for (const lesson of lessons.filter((l) => l.status === "live")) {
       const dir = join(root, "src", "viz", lesson.track, lesson.slug);
-      for (const file of ["Scene.tsx", "model.ts", "model.test.ts"]) {
+      for (const file of ["Explorer.tsx", "model.ts", "model.test.ts"]) {
         expect(existsSync(join(dir, file)), `${lesson.slug}/${file}`).toBe(true);
       }
     }
