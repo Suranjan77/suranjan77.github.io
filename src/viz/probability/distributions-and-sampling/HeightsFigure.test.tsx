@@ -66,6 +66,15 @@ describe("HeightsFigure", () => {
     expect(parts("quarter-line")).toHaveLength(4);
   });
 
+  it("colours each quarter of the people in its band's colour", () => {
+    draw({ quarters: true });
+    const people = parts("quarter-people");
+    const bands = parts("quarter-band");
+    expect(people).toHaveLength(4);
+    people.forEach((p, k) => expect(p.getAttribute("fill")).toBe(bands[k].getAttribute("fill")));
+    expect(new Set(bands.map((b) => b.getAttribute("fill"))).size).toBe(4);
+  });
+
   it("marks only new picks as animated", () => {
     draw({ places: drawPlaces(20), newFrom: 10 });
     const picks = parts("pick");

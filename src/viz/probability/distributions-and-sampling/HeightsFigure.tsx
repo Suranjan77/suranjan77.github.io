@@ -14,6 +14,17 @@ const PILE = "#406b62";
 const RECENT = 30;
 const f = (n: number) => n.toFixed(2);
 
+/** Closed step outline of people `from` to `to` (exclusive), standing on the 130 cm baseline. */
+function skylinePath(line: readonly number[], from: number, to: number): string {
+  const base = yOfHeight(HEIGHT_RANGE[0]);
+  let d = `M${f(xOfPlace(from / LINE_SIZE))},${base}`;
+  for (let i = from; i < to; i++) {
+    const y = f(yOfHeight(line[i]));
+    d += ` L${f(xOfPlace(i / LINE_SIZE))},${y} L${f(xOfPlace((i + 1) / LINE_SIZE))},${y}`;
+  }
+  return `${d} L${f(xOfPlace(to / LINE_SIZE))},${base} Z`;
+}
+
 const lineCache = new Map<GroupId, number[]>();
 function lineOf(group: GroupId): number[] {
   let line = lineCache.get(group);
@@ -38,11 +49,8 @@ export interface HeightsFigureProps {
 export default function HeightsFigure({ group, places, newFrom, place, quarters }: HeightsFigureProps) {
   const line = lineOf(group);
   const g = groups[group];
-  const skyline = useMemo(() => {
-    let d = `M${xOfPlace(0)},${yOfHeight(HEIGHT_RANGE[0])}`;
-    line.forEach((h, i) => { d += ` L${f(xOfPlace(i / LINE_SIZE))},${f(yOfHeight(h))} L${f(xOfPlace((i + 1) / LINE_SIZE))},${f(yOfHeight(h))}`; });
-    return `${d} L${xOfPlace(1)},${yOfHeight(HEIGHT_RANGE[0])} Z`;
-  }, [line]);
+  const skyline = useMemo(() => skylinePath(line, 0, LINE_SIZE), [line]);
+  const quarterPeople = useMemo(() => [0, 1, 2, 3].map((k) => skylinePath(line, k * 250, (k + 1) * 250)), [line]);
   const outline = useMemo(() => {
     const pts: string[] = [];
     for (let cm = HEIGHT_RANGE[0]; cm <= HEIGHT_RANGE[1]; cm += 0.5) pts.push(`${f(PILE_X0 + barLength(g.density(cm)))},${f(yOfHeight(cm))}`);
@@ -66,7 +74,7 @@ export default function HeightsFigure({ group, places, newFrom, place, quarters 
     <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} role="img" aria-label={label}>
       {quarters && edges.slice(0, 4).map((lo, k) => (
         <rect key={`b${k}`} data-part="quarter-band" x={60} y={yOfHeight(edges[k + 1])} width={PILE_X0 + PILE_LEN - 60}
-          height={yOfHeight(lo) - yOfHeight(edges[k + 1])} fill={QUARTER_FILLS[k]} opacity={0.35} />
+          height={yOfHeight(lo) - yOfHeight(edges[k + 1])} fill={QUARTER_FILLS[k]} opacity={0.22} />
       ))}
       <text x={60} y={22} fontSize="15">1,000 adults, shortest to tallest</text>
       <text x={PILE_X0} y={22} fontSize="15">Heights picked so far</text>
@@ -78,6 +86,9 @@ export default function HeightsFigure({ group, places, newFrom, place, quarters 
       ))}
       <text x={50} y={30} fontSize="12" textAnchor="end">cm</text>
       <path data-part="skyline" d={skyline} fill="#6d5c4f" opacity={0.55} />
+      {quarters && quarterPeople.map((d, k) => (
+        <path key={`qp${k}`} data-part="quarter-people" d={d} fill={QUARTER_FILLS[k]} opacity={0.85} />
+      ))}
       <line x1={60} x2={460} y1={400} y2={400} stroke={AXIS} />
       {[0, 0.25, 0.5, 0.75, 1].map((p) => (
         <text key={p} x={xOfPlace(p)} y={424} fontSize="12" textAnchor="middle">{p * 100}%</text>

@@ -15,4 +15,4 @@ export const DENSITY_MAX = 0.14;
 
 export const barLength = (density: number) => (Math.min(density, DENSITY_MAX) / DENSITY_MAX) * PILE_LEN;
 
-export const QUARTER_FILLS = ["#e6cfa8", "#c9a36a", "#a27f4c", "#7d6142"] as const;
+export const QUARTER_FILLS = ["#d9a65c", "#b4563c", "#406b62", "#6b6f8a"] as const;
