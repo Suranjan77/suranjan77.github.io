@@ -50,7 +50,7 @@ Each step's numbers are worked out and proven in an updated verification doc bef
 
 ## Numbers and source
 
-- Source: Fryar CD et al., *Anthropometric Reference Data for Children and Adults: United States, August 2021–August 2023*, NCHS Vital and Health Statistics Series 3, No. 50, June 2025, Table 8 (standing height in cm, adults 20 and older): https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf
+- Source: CDC NCHS, *Anthropometric Reference Data for Children and Adults: United States, August 2021–August 2023*, NCHS Vital and Health Statistics Series 3, No. 50, June 2025, Table 8 (standing height in cm, adults 20 and older): https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf
   - Men: n = 2,690, mean 175.1. Percentiles 5/10/15/25/50/75/85/90/95: 162.2, 165.2, 167.5, 170.0, 175.2, 180.1, 183.0, 184.8, 187.2.
   - Women: n = 3,307, mean 161.2. Percentiles: 149.6, 152.0, 153.9, 156.4, 161.2, 166.1, 168.6, 170.4, 172.5.
 - Model: women N(161.2, 7.1²), men N(175.1, 7.6²). The mean is the published one. The SD is the least-squares fit to the nine published percentiles (7.06 and 7.58), rounded to 0.1. Every published percentile is within 0.41 cm of the model's. "Everyone" = ½·women + ½·men.
