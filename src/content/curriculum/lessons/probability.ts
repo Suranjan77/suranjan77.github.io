@@ -9,7 +9,7 @@ export const probabilityLessons: readonly Lesson[] = [
     order: 1,
     title: "Distributions and sampling",
     question: "If you pick one adult at random, how tall will they be?",
-    summary: "Line everyone up from shortest to tallest and pick a random place in the line. That is how computers draw a number from any distribution.",
+    summary: "Line everyone up from shortest to tallest and pick a random place in the line. This is inverse transform sampling, one standard way computers draw a number from a distribution.",
     interaction: "Pick people at random from a line of 1,000 adults sorted by height and watch their heights pile up. Split the line into quarters to see where heights are crowded.",
     technique: "svg",
     prerequisites: [],
@@ -64,7 +64,7 @@ export const probabilityLessons: readonly Lesson[] = [
       },
     ],
     codex: [
-      "Line everyone up from shortest to tallest and pick a random place in the line. That is how computers draw a number from any distribution.",
+      "Line everyone up from shortest to tallest and pick a random place in the line. This is inverse transform sampling, one standard way computers draw a number from a distribution.",
       "A random place gives a random height.",
       "Picking random places reproduces the population's shape.",
       "Where heights are crowded, a quarter of the people fits in a narrow range.",
@@ -77,7 +77,7 @@ export const probabilityLessons: readonly Lesson[] = [
       "When a cumulative curve has a flat stretch (a range nobody has), the first x reaching the place is used, so empty ranges are never picked.",
     ],
     references: [
-      { label: "CDC NCHS, Anthropometric Reference Data, Aug 2021–Aug 2023 (Series 3, No. 50), Table 8", href: "https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf" },
+      { label: "CDC NCHS, Anthropometric Reference Data, Aug 2021–Aug 2023 (Series 3, No. 50), Table 7", href: "https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf" },
       { label: "Devroye, Non-Uniform Random Variate Generation (1986), ch. 2", href: "https://luc.devroye.org/rnbookindex.html" },
       { label: "Blitzstein & Hwang, Introduction to Probability, ch. 5", href: "https://projects.iq.harvard.edu/stat110/home" },
     ],

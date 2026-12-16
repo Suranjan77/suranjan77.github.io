@@ -14,7 +14,7 @@
 
 - No new npm dependencies. SVG only. Warm cream/graphite palette already used by the current `Explorer.tsx` (`#382e27` ink, `#776558` axes, `#9f3e2b` thread, `#d8c6b4` grid).
 - Reader-facing text uses plain lesson language: no "plate", "engraving", "ink", "wash". "Place in the line", not "percentile thread". "CDF" may appear only in the "See the working" and "Equations & assumptions" panels.
-- Data: women N(161.2, 7.1²), men N(175.1, 7.6²), everyone = ½·women + ½·men. Source: CDC NCHS Vital and Health Statistics Series 3 No. 50 (June 2025), Table 8, https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf
+- Data: women N(161.2, 7.1²), men N(175.1, 7.6²), everyone = ½·women + ½·men. Source: CDC NCHS Vital and Health Statistics Series 3 No. 50 (June 2025), Table 7, https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf
 - The line holds `LINE_SIZE = 1000` people. Person `i` (0-based) has height `quantile((i + 0.5) / 1000)`. A pick is a person: `u = rng.next()`, `i = min(999, floor(u * 1000))`.
 - Seed fixed at 17. The same URL gives the same pile.
 - Motion only after a Pick press, ≤ 600 ms. Under `prefers-reduced-motion: reduce`, new picks appear at once.
@@ -53,7 +53,7 @@
 - [ ] **Step 1: Write the failing tests.** Use these exact values (derived in `docs/verification/distributions-and-sampling.md`). Tolerance is `toBeCloseTo(v, 1)` unless stated.
 
 ```ts
-it("matches CDC Table 8 percentiles within 0.41 cm", () => {
+it("matches CDC Table 7 percentiles within 0.41 cm", () => {
   const P = [0.05, 0.1, 0.15, 0.25, 0.5, 0.75, 0.85, 0.9, 0.95];
   const women = [149.6, 152.0, 153.9, 156.4, 161.2, 166.1, 168.6, 170.4, 172.5];
   const men = [162.2, 165.2, 167.5, 170.0, 175.2, 180.1, 183.0, 184.8, 187.2];
@@ -186,7 +186,7 @@ it("quarters reading lists the four widths", /* ?v.quarters=1 → contains "21.4
     - "Everyone means equal numbers of women and men."
     - "Picks are seeded, so the same link shows the same pile. A pick chooses one of the 1,000 people, so the tallest possible pick is the tallest person in the line."
     - "When a cumulative curve has a flat stretch (a range nobody has), the first x reaching the place is used, so empty ranges are never picked."
-  - `references`: keep Devroye and Blitzstein & Hwang. Add `{ label: "CDC NCHS, Anthropometric Reference Data, Aug 2021–Aug 2023 (Series 3, No. 50), Table 8", href: "https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf" }`.
+  - `references`: keep Devroye and Blitzstein & Hwang. Add `{ label: "CDC NCHS, Anthropometric Reference Data, Aug 2021–Aug 2023 (Series 3, No. 50), Table 7", href: "https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf" }`.
 - fieldNotes for this slug: `note("toss", "Pick 10", "Pick ten people and compare the bars with the outline. Then pick five hundred.", "I caught every sample. Some of them with my forehead.")`.
 - notes.ts for this slug: ["Line everyone up by height. A random place in the line is a random person.", "Where heights are crowded, a quarter of the line covers only a few centimetres.", "Pick ten, then five hundred, and watch the pile settle onto the outline."].
 - search.ts: add `"quantile"`, `"inverse transform"` and `"sampling a distribution"`, each mapping to "distributions-and-sampling".
@@ -204,7 +204,7 @@ it("quarters reading lists the four widths", /* ?v.quarters=1 → contains "21.4
 
 **Interfaces:**
 - `verification.test.ts` re-derives every number the page or copy states, independently of `heights.ts`. It implements its own erf by power series (to 1e-15) and its own bisection, then asserts that `heights.ts`, the Explorer readings (Task 3 values) and the lesson copy (step 4 and 6 numbers) all agree with it. It also checks the seeded 2,000-pick pile for each group with a χ² goodness-of-fit test against the discrete 1,000-person line (expected bin probability = people in bin ÷ 1,000). The test passes at α = 0.01; record the χ² values.
-- The doc is rewritten in the same structure as today's: the theorem and its proof (unchanged), the data source with the Table 8 rows, the SD fit (least squares with the mean fixed: σ = Σzᵢ(qᵢ − μ) / Σzᵢ²; women 7.0636 → 7.1, men 7.5818 → 7.6) and the model-vs-table residuals, then each stated number with its derivation:
+- The doc is rewritten in the same structure as today's: the theorem and its proof (unchanged), the data source with the Table 7 rows, the SD fit (least squares with the mean fixed: σ = Σzᵢ(qᵢ − μ) / Σzᵢ²; women 7.0636 → 7.1, men 7.5818 → 7.6) and the model-vs-table residuals, then each stated number with its derivation:
   - the quartiles and quarter widths per group;
   - the one-hump proof for everyone: for an equal mix with roughly equal spreads, two modes need |μ₁ − μ₂| > 2σ, and 13.9 < 2 × 7.1 = 14.2; confirmed numerically, single mode at 165.33 cm;
   - the median person 501 at 167.9 cm;

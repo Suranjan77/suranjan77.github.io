@@ -7,7 +7,7 @@ import {
 const line = (id: (typeof GROUP_IDS)[number]) => Array.from({ length: LINE_SIZE }, (_, i) => personHeight(groups[id], i));
 
 describe("height model", () => {
-  it("matches CDC Table 8 percentiles within 0.41 cm (largest gap: men, 95th, 0.401)", () => {
+  it("matches CDC Table 7 percentiles within 0.41 cm (largest gap: men, 95th, 0.401)", () => {
     const P = [0.05, 0.1, 0.15, 0.25, 0.5, 0.75, 0.85, 0.9, 0.95];
     const women = [149.6, 152.0, 153.9, 156.4, 161.2, 166.1, 168.6, 170.4, 172.5];
     const men = [162.2, 165.2, 167.5, 170.0, 175.2, 180.1, 183.0, 184.8, 187.2];

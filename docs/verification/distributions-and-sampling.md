@@ -25,7 +25,7 @@ On the page, $U$ is a random place in the line and $F^{-1}$ is the line itself: 
 
 ## 2. The data
 
-Source: CDC NCHS, *Anthropometric Reference Data for Children and Adults: United States, August 2021–August 2023*. NCHS Vital and Health Statistics, Series 3, No. 50, June 2025. Table 8: standing height in cm, adults 20 and older. https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf
+Source: CDC NCHS, *Anthropometric Reference Data for Children and Adults: United States, August 2021–August 2023*. NCHS Vital and Health Statistics, Series 3, No. 50, June 2025. Table 7: standing height in cm, adults 20 and older. https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf
 
 | | n | Mean | 5th | 10th | 15th | 25th | 50th | 75th | 85th | 90th | 95th |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -71,13 +71,13 @@ Bars are 2 cm bins drawn as density: height = count ÷ picks ÷ 2. The right edg
 
 This is the claim in step 3: the wobble shrinks like $1/\sqrt n$. With 10 picks a bar is mostly noise; with 2,000 it is close to the outline.
 
-**The page's own seed (17, 2,000 picks), χ² goodness of fit against the 1,000-person line.** Bins are pooled from each end so that every cell expects at least 5. Critical values are at α = 0.01.
+**The page's own seed (17, 2,000 picks), χ² goodness of fit against the 1,000-person line.** Bins are pooled from the short end upward until each cell expects at least 5; any remainder at the tall end joins the last cell. Critical values at α = 0.01 use the Wilson–Hilferty approximation (exact values in brackets).
 
 | Group | χ² | df | Critical value |
 |---|---|---|---|
-| Women | 26.00 | 20 | 37.59 |
-| Men | 27.68 | 22 | 40.31 |
-| Everyone | 33.71 | 26 | 45.66 |
+| Women | 26.00 | 20 | ≈ 37.59 (37.57) |
+| Men | 27.68 | 22 | ≈ 40.31 (40.29) |
+| Everyone | 33.71 | 26 | ≈ 45.66 (45.64) |
 
 The seeded picks behave like honest random picks from the line.
 
@@ -89,3 +89,4 @@ The seeded picks behave like honest random picks from the line.
 
 - 2026-12-16: the page was rebuilt. It used to show an abstract CDF and density for triangular, uniform and two-interval laws. Those numbers were all verified correct, but the owner found the page unintuitive: sampling was never shown happening, two mappings competed, an axis was unlabelled, and the density scale changed with every click. See git history for the earlier version of this document.
 - During planning, the claim that "everyone" was "slightly two-humped" was found false (section 3) and corrected. The claimed model-to-table gap was corrected from "within 0.4 cm" to "within 0.41 cm" (section 2).
+- In the final review, the CDC table number was corrected from 8 (inches) to 7 (centimetres), the χ² limits were marked as approximations, and the summary's claim that this is *the* way computers sample was softened to *one standard way*.

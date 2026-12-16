@@ -11,5 +11,8 @@ it("teaches sampling as picking a random place in a line of people sorted by hei
   expect(lesson.steps?.[3].observe).toContain("7.2 and 7.6 cm");
   expect(lesson.steps?.[5].observe).toContain("167.9 cm");
   expect(lesson.maths?.[1].tex).toContain("F^{-1}(U)");
-  expect(lesson.references?.some((r) => r.href.includes("sr03-050"))).toBe(true);
+  expect(lesson.references?.some((r) => r.href.includes("sr03-050") && r.label.includes("Table 7"))).toBe(true);
+  // Inverse transform is one way to sample, not the only one (normals usually use Box–Muller or ziggurat).
+  expect(lesson.summary).not.toContain("any distribution");
+  expect(lesson.codex?.join(" ")).not.toContain("That is how computers");
 });

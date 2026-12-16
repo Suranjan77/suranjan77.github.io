@@ -60,6 +60,14 @@ describe("Distributions and sampling explorer", () => {
     expect(reading()).toContain("person 501 of 1,000, 167.9 cm");
   });
 
+  it("cites the CDC centimetre table, Table 7, and describes the sideways pile", () => {
+    open("");
+    const working = host.querySelector(".nb-working")!.textContent ?? "";
+    expect(working).toContain("Table 7");
+    expect(working).not.toContain("Table 8");
+    expect(working).toContain("bars are longest");
+  });
+
   it("quarters reading lists the four widths", () => {
     open("?v.quarters=1");
     expect(reading()).toContain("21.4, 7.2, 7.6 and 23.1 cm");

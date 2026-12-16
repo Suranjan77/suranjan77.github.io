@@ -57,8 +57,8 @@ export default function Explorer() {
         {state.quarters === 1 && ` Quarters span ${widths[0]}, ${widths[1]}, ${widths[2]} and ${widths[3]} cm.`}
       </p>}
       working={<>
-        <p>Everyone in the group stands in a line from shortest to tallest. A random place u between 0 and 1 picks the person standing there, and their height is F⁻¹(u), the inverse of the cumulative curve F. Where the line rises slowly, many people share similar heights, so random places land there often: that is why the pile is tallest where the outline is.</p>
-        <p>Heights for adults aged 20 and over come from the <a href={CDC}>CDC&apos;s national survey, August 2021–August 2023</a> (Table 8): women average 161.2 cm and men 175.1 cm. Each is drawn as a normal curve whose spread (7.1 cm and 7.6 cm) best fits the published percentiles. &ldquo;Everyone&rdquo; mixes equal numbers of each.</p>
+        <p>Everyone in the group stands in a line from shortest to tallest. A random place u between 0 and 1 picks the person standing there, and their height is F⁻¹(u), the inverse of the cumulative curve F. Where the line rises slowly, many people share similar heights, so random places land there often. That is why the pile’s bars are longest where the outline bulges out furthest.</p>
+        <p>Heights for adults aged 20 and over come from the <a href={CDC}>CDC&apos;s national survey, August 2021–August 2023</a> (Table 7): women average 161.2 cm and men 175.1 cm. Each is drawn as a normal curve whose spread (7.1 cm and 7.6 cm) best fits the published percentiles. &ldquo;Everyone&rdquo; mixes equal numbers of each.</p>
       </>}>
       <HeightsFigure group={id} places={places} newFrom={reduced ? state.picks : state.prev} place={state.place} quarters={state.quarters === 1} />
     </Notebook>

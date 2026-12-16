@@ -40,7 +40,7 @@ function Q(id: GroupId, u: number): number {
 const line = (id: GroupId) => Array.from({ length: 1000 }, (_, i) => Q(id, (i + 0.5) / 1000));
 
 // ---- 1. Data source ----------------------------------------------------------------------------
-describe("CDC Table 8 fit", () => {
+describe("CDC Table 7 fit", () => {
   const P = [0.05, 0.1, 0.15, 0.25, 0.5, 0.75, 0.85, 0.9, 0.95];
   const table = {
     women: { mean: 161.2, q: [149.6, 152.0, 153.9, 156.4, 161.2, 166.1, 168.6, 170.4, 172.5] },
@@ -125,7 +125,7 @@ describe("seeded pile", () => {
   /** χ² critical value at α = 0.01 (Wilson–Hilferty). */
   const critical = (df: number) => df * (1 - 2 / (9 * df) + 2.3263 * Math.sqrt(2 / (9 * df))) ** 3;
 
-  it("2,000 picks fit each group's 1,000-person line (χ², bins pooled to expected ≥ 5)", () => {
+  it("2,000 picks fit each group's 1,000-person line (χ², bins pooled upward from the short end to expected ≥ 5)", () => {
     const report: string[] = [];
     for (const id of GROUP_IDS) {
       const people = line(id);
@@ -134,7 +134,7 @@ describe("seeded pile", () => {
       people.forEach((h) => { expected[bin(h)] += 2000 / 1000; });
       const observed = new Array<number>(40).fill(0);
       drawPlaces(2000).forEach((u) => { observed[bin(people[Math.min(999, Math.floor(u * 1000))])] += 1; });
-      // Pool sparse bins from each end inward until every cell expects at least 5.
+      // Pool bins upward from the short end until each cell expects at least 5; the tall-end remainder joins the last cell.
       const cells: [number, number][] = [];
       let e = 0;
       let o = 0;

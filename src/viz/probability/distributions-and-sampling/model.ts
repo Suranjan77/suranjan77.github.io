@@ -3,7 +3,7 @@
  * inverse-transform sampling with no notation.
  *
  * Source: CDC NCHS, Anthropometric Reference Data for Children and Adults, United States,
- * August 2021–August 2023 (Vital and Health Statistics Series 3, No. 50), Table 8, adults 20+.
+ * August 2021–August 2023 (Vital and Health Statistics Series 3, No. 50), Table 7, adults 20+.
  * Means are the published ones; SDs are least-squares fits to the nine published percentiles.
  * Derivations: docs/verification/distributions-and-sampling.md.
  */
