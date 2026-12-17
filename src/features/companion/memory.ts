@@ -63,3 +63,17 @@ export function writeCalm(calm: boolean) {
 export function formatTime(seconds: number) {
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
+
+// "Move anyway": this device asks for reduced motion (often a lab or remote-desktop default),
+// but the reader wants Thopa to move. A device setting, kept apart from Memory.
+export const motionKey = "noise-to-meaning.pip.motion";
+export function readMotion() {
+  try { return localStorage.getItem(motionKey) === "1"; } catch { return false; }
+}
+export function writeMotion(on: boolean) {
+  try {
+    if (on) localStorage.setItem(motionKey, "1");
+    else localStorage.removeItem(motionKey);
+    return true;
+  } catch { return false; }
+}

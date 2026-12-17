@@ -7,6 +7,7 @@ import { impulses, repertoire } from "./impulse";
 import { moment, type Gesture } from "./moments";
 import { canInspect, inspect, liveReply, locate, subjectAt, type Observation } from "./observe";
 import { pickGlyph } from "./thoughts";
+import { stillness } from "./stillness";
 import type { Mood } from "./Inkling";
 import type { QuizPhase } from "./Pip";
 
@@ -32,8 +33,8 @@ type Grip = { id: number; start: Point; last: Point; offset: Point; velocity: Po
 
 /** One cancellable sequence at a time. CSS handles the movement between tricks. */
 export function inhabit(root: HTMLElement, actor: HTMLElement, slot: HTMLElement, quiz: boolean, path: string, cues: Cues) {
-  const media = matchMedia("(prefers-reduced-motion: reduce)");
   const events = new AbortController();
+  const media = stillness(events.signal);
   const opts = { signal: events.signal, passive: true };
   const ink = inkEffects(actor);
   const lens = viewfinder();

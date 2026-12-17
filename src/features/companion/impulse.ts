@@ -1,3 +1,5 @@
+import type { Stillness } from "./stillness";
+
 /** Draw without replacement. A new cycle can't start with the last trick of the previous one. */
 export function repertoire<T extends string>(...moves: T[]) {
   let bag: T[] = [];
@@ -12,7 +14,7 @@ export function repertoire<T extends string>(...moves: T[]) {
 }
 
 /** CSS keeps the body moving between tricks. Only the choreography needs a timer. */
-export function impulses(root: HTMLElement, signal: AbortSignal, media: MediaQueryList, lesson: boolean,
+export function impulses(root: HTMLElement, signal: AbortSignal, media: Stillness, lesson: boolean,
   play: () => void, interrupt: () => void) {
   const opts = {signal, passive:true, capture:true};
   let timeout = 0;

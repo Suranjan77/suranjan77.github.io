@@ -82,7 +82,7 @@ export default function AboutPage() {
             <h2 id="pip-title" className="bk-h3">Meet Thopa</h2>
             <p>Thopa (थोपा, Nepali for “drop”) is a drop of ink with a head for maths and two unreliable feet. Give him a moment on the homepage. He’s rehearsing a scientific demonstration, and gravity has a speaking part.</p>
             <p>Pat his glasses or tap a coral dot to play catch. Lift him to the top edge to see how well those feet can hold on. Drop him on a control, graph or link and he’ll take a closer look. He can point things out, but you make the changes.</p>
-            <p>Focus Thopa and press Enter for a pat. Hold him still for a second and release, or press Escape while he has focus, to put him to sleep. Another pat wakes him. He respects your device’s reduced motion setting. He livens up when you leave the page alone and settles down while you work. Choose Calmer Thopa below for fewer, slower tricks.</p>
+            <p>Focus Thopa and press Enter for a pat. Hold him still for a second and release, or press Escape while he has focus, to put him to sleep. Another pat wakes him. He respects your device’s reduced motion setting. Shared and lab computers often turn animations off for everyone, so if he sits still, tick “Let Thopa move” below. He livens up when you leave the page alone and settles down while you work. Choose Calmer Thopa below for fewer, slower tricks.</p>
             <p>Thopa reacts to the experiment in your browser. He uses the visible controls and readings. He never sends the page or your words anywhere.</p>
             <PipPreferences />
           </section>

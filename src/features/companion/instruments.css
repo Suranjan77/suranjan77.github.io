@@ -20,7 +20,7 @@
 .pip-body[data-act="scan"] .pip-arm-front { transform: rotate(-18deg); }
 .pip-body[data-act="scan"] .pip-pupil { transform: translate(4px,-2px); }
 
-@media (prefers-reduced-motion: no-preference) {
+:root:not([data-pip-still]) {
   .pip-body[data-act] .pip-actor { animation: pip-brace 1.95s ease-out; }
   .pip-body[data-act] .pip-arm { animation: pip-hoist 1.95s ease-out; }
   .pip-body[data-act] .pip-glasses { animation: pip-fumble 1.95s ease-in-out; }

@@ -538,7 +538,8 @@ html:has([data-night]) .field-canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  /* Thopa's own parts are spared when the reader lets him move anyway (no data-pip-still). */
+  *:not(:root:not([data-pip-still]) :is([class*="pip-"], [class*="pip-"] *)),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
