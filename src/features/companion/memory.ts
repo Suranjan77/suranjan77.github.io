@@ -64,16 +64,17 @@ export function formatTime(seconds: number) {
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-// "Move anyway": this device asks for reduced motion (often a lab or remote-desktop default),
-// but the reader wants Thopa to move. A device setting, kept apart from Memory.
-export const motionKey = "noise-to-meaning.pip.motion";
-export function readMotion() {
-  try { return localStorage.getItem(motionKey) === "1"; } catch { return false; }
+// Thopa moves by default, even where the device asks for reduced motion (lab and remote-desktop
+// machines often switch animations off for everyone). "Keep still" opts back in to that setting.
+// A device setting, kept apart from Memory.
+export const stillKey = "noise-to-meaning.pip.still";
+export function readStill() {
+  try { return localStorage.getItem(stillKey) === "1"; } catch { return false; }
 }
-export function writeMotion(on: boolean) {
+export function writeStill(on: boolean) {
   try {
-    if (on) localStorage.setItem(motionKey, "1");
-    else localStorage.removeItem(motionKey);
+    if (on) localStorage.setItem(stillKey, "1");
+    else localStorage.removeItem(stillKey);
     return true;
   } catch { return false; }
 }

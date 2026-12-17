@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fresh, readCalm, readMemory, readMotion, remember, writeCalm, writeMotion } from "./memory";
+import { fresh, readCalm, readMemory, readStill, remember, writeCalm, writeStill } from "./memory";
 
 export default function PipPreferences() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [calm, setCalm] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const [still, setStill] = useState(false);
   useEffect(() => {
-    const sync = () => { setEnabled(!!readMemory()); setCalm(readCalm()); setMoving(readMotion()); };
+    const sync = () => { setEnabled(!!readMemory()); setCalm(readCalm()); setStill(readStill()); };
     sync();
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
@@ -21,11 +21,11 @@ export default function PipPreferences() {
     setCalm(next);
     window.dispatchEvent(new Event("pip:memory"));
   }
-  function move(next: boolean) {
-    const ok = writeMotion(next);
+  function keepStill(next: boolean) {
+    const ok = writeStill(next);
     setFailed(!ok);
     if (!ok) return;
-    setMoving(next);
+    setStill(next);
     window.dispatchEvent(new Event("pip:motion"));
   }
   function toggle() {
@@ -44,8 +44,8 @@ export default function PipPreferences() {
       {" "}Calmer Thopa: fewer, slower tricks
     </label>
     <label style={{ display: "block", marginTop: ".4rem" }}>
-      <input type="checkbox" checked={moving} disabled={enabled === null} onChange={e => move(e.target.checked)} />
-      {" "}Let Thopa move even when this device asks for reduced motion
+      <input type="checkbox" checked={still} disabled={enabled === null} onChange={e => keepStill(e.target.checked)} />
+      {" "}Keep Thopa still when this device asks for reduced motion
     </label>
     {failed && <p role="alert">Your browser blocked storage. Thopa couldn’t change this setting.</p>}
   </>;
