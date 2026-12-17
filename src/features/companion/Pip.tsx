@@ -19,7 +19,11 @@ export default function Pip({ quiz, lesson = false, room }: { quiz?: QuizPhase; 
     let cancelled = false;
     import("./Companion").then(module => {
       if (!cancelled) setPet(() => module.default);
-    }).catch(() => { /* The notebook still works when a pet asset is unavailable. */ });
+    }).catch(error => {
+      // The notebook still works when a pet asset is unavailable, but say why, so a blocked
+      // chunk (a school filter or proxy, say) shows up in the console instead of vanishing.
+      console.warn("Thopa could not load:", error);
+    });
     return () => { cancelled = true; };
   }, [active]);
   if (!active) return null;
