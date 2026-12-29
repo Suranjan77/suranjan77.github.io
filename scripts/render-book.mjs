@@ -39,7 +39,7 @@ try {
       frontispiece: render(hero, 2160, 684, 1.8),
       "frontispiece-small": render(hero, 1080, 342, 0.9),
     };
-    for (const { id, glyph } of tracks) {
+    for (const { id, glyph } of tracks.filter(track => track.glyph)) {
       result[id] = render(engraveEmblem(glyph, PIGMENT[id]), 320, 320, 3.2);
     }
     return result;

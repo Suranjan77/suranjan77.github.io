@@ -1,0 +1,4 @@
+.switches { display: flex; flex-wrap: wrap; gap: 8px; }
+.bars td { min-width: 62px; }
+.bars svg { display: block; width: 100%; max-width: 110px; margin-left: auto; }
+.wide { grid-column: 1 / -1; }

@@ -1,88 +1,73 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import { scale, type Vec2 } from "@/viz/kit/math/vec";
+import { Arrow } from "@/viz/kit/Arrow";
+import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import type { Vec2 } from "@/viz/kit/math/vec";
 import { experimentMatrices, powerIteration, probeDirection, probeImage } from "./model";
 
-const spec = {
-  degrees: [25, 0, 180, 0.1], matrix: [0, 0, 4, 1], pin: [-1, -1, 180, 0.1], iteration: [0, 0, 8, 1],
-} as const;
-const x = (value: number) => 200 + value * 49;
-const y = (value: number) => 166 - value * 49;
-const p = (point: Vec2) => `${x(point[0])},${y(point[1])}`;
-const segment = (from: Vec2, to: Vec2) => `M${p(from)} L${p(to)}`;
-const format = (n: number) => Math.abs(n) < 1e-12 ? "0" : Number(n.toPrecision(4)).toString();
+const spec = { degrees: [25, 0, 180, 0.1], matrix: [0, 0, 4, 1], iteration: [0, 0, 8, 1] } as const;
+const presets = [{}, { degrees: 90 }, { degrees: 90, matrix: 1 }, { matrix: 2 }, { matrix: 3 }, { matrix: 4 }];
+const moves = ["Stretch sideways, flip down", "Squash flat", "Lean", "Quarter turn", "Make everything bigger"];
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{}, { degrees: 90 }, { degrees: 90, matrix: 1 }, { matrix: 2 }, { matrix: 3 }, { matrix: 4 }]);
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
   const matrix = experimentMatrices[state.matrix];
-  const initial = probeDirection(state.degrees);
-  const iterations = powerIteration(matrix, initial, state.iteration);
-  const v = iterations.at(-1)?.v ?? initial;
-  const { image, along, across, parallel } = probeImage(matrix, v);
-  const exact = state.matrix === 4 || Math.abs(across) < 1e-12;
-  const collapsed = image[0] === 0 && image[1] === 0;
-  const pin = probeDirection(state.pin);
-  const normal: Vec2 = [-v[1], v[0]];
-  const drag = useRef<number | null>(null);
-  const turn = (event: PointerEvent<SVGSVGElement>) => {
-    if (drag.current !== event.pointerId) return;
-    const matrix = event.currentTarget.getScreenCTM();
-    if (!matrix) return;
-    const local = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    const dx = local.x - x(0);
-    const dy = y(0) - local.y;
-    if (Math.hypot(dx, dy) < 10) return;
-    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-    set({ degrees: angle < 0 ? angle + 180 : angle, iteration: 0 });
+  const steps = powerIteration(matrix, probeDirection(state.degrees), state.iteration);
+  const v = steps.at(-1)?.v ?? probeDirection(state.degrees);
+  const { image, along, across } = probeImage(matrix, v);
+  const gone = Math.hypot(...image) < 1e-9, kept = gone || Math.abs(across) < .012 * Math.max(1, Math.abs(along));
+  // The turn of a line, between a quarter turn left and right. A reversed arrow is still on its line.
+  const turn = gone ? 0 : Math.atan2(across, along) * 180 / Math.PI;
+  const lean = turn > 90 ? turn - 180 : turn < -90 ? turn + 180 : turn;
+
+  const s = narrow ? { w: 360, h: 418, x: 180, y: 128, u: 38 } : { w: 1000, h: 396, x: 260, y: 196, u: 60 };
+  const at = (p: Vec2): [number, number] => [s.x + p[0] * s.u, s.y - p[1] * s.u];
+  const board = narrow ? { x: 180, y: 356, r: 96 } : { x: 730, y: 206, r: 180 };
+  const far = 3.05, grip = 1.75;
+  const turnTo = (p: { x: number; y: number }) => {
+    const angle = Math.atan2(s.y - p.y, p.x - s.x) * 180 / Math.PI;
+    set({ degrees: ((angle % 180) + 180) % 180, iteration: 0 });
   };
-  const tick = (m: number) => {
-    const start: Vec2 = [parallel[0] + normal[0] * m, parallel[1] + normal[1] * m];
-    return segment(start, [start[0] + v[0] * 0.08, start[1] + v[1] * 0.08]);
-  };
+  const now = Math.atan2(v[1], v[0]) * 180 / Math.PI;
+
   return (
-    <Notebook question="Turn the diameter. When does the image stay on the same line?" reset={reset}
-      controls={<>
-        <Range label="Turn the diameter" value={state.degrees} min={0} max={180} step={0.1} onChange={(degrees) => set({ degrees, iteration: 0 })} format={(angle) => `${angle}°`} />
-        <Choices label="Matrix" options={["diag(2, −1)", "diag(2, 0)", "Shear", "Quarter turn", "3I"]} value={state.matrix} onChange={(matrix) => set({ matrix, iteration: 0 })} />
-        <div className="nb-row">
-          <button onClick={() => set({ degrees: 0, iteration: 0 })}>Horizontal</button>
-          <button onClick={() => set({ degrees: 90, iteration: 0 })}>Vertical</button>
-          <button onClick={() => set({ pin: state.pin < 0 ? state.degrees : -1 })}>{state.pin < 0 ? "Pin starting line" : "Clear pin"}</button>
-        </div>
-        <div className="nb-row">
-          <button disabled={state.iteration === 0} onClick={() => set({ iteration: state.iteration - 1 })}>Previous</button>
-          <button disabled={collapsed || state.iteration >= 8} onClick={() => set({ iteration: state.iteration + 1 })}>Use image direction</button>
-        </div>
-      </>}
-      reading={<p>After {state.iteration} normalised updates, the image has signed parallel component {format(along)} and perpendicular miss {format(across)}. {collapsed ? "Mapped to zero. The eigenvalue is zero and the image has no direction." : exact ? `The image stays on its line. Eigenvalue ${format(along)}${along < 0 ? " reverses direction." : "."}` : "The image leaves the line."}</p>}
-      working={<p>For a unit vector v, write Av = (vᵀAv)v + r. The signed miss is v⊥ · Av, with v⊥ a counterclockwise quarter turn. If r vanishes, v is an eigenvector and vᵀAv is its eigenvalue. Normalised iteration for a symmetric matrix approaches the line of a unique largest-magnitude eigenvalue when the starting vector has a nonzero component on that line.</p>}>
-      <svg viewBox="0 0 400 326" role="img" aria-label="Unit circle and draggable diameter, arrow for the matrix image, parallel component, and signed perpendicular miss."
-        onPointerMove={turn} onLostPointerCapture={() => { drag.current = null; }}>
-        <defs><marker id="eigen-tip" orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path d="M0 0L6 3L0 6Z" fill="#9f3e2b" /></marker></defs>
-        <path d="M35 166H365 M200 10V320" stroke="#c9b8a5" />
-        <circle cx="200" cy="166" r="49" fill="none" stroke="#8c7963" />
-        {state.pin >= 0 && <path d={segment(scale(pin, -3), scale(pin, 3))} stroke="#8c7963" strokeDasharray="4 6" />}
-        <path d={segment(scale(v, -3), scale(v, 3))} stroke="#382e27" strokeWidth="1.5" />
-        <path d={segment([0, 0], parallel)} stroke="#415f5b" strokeWidth="5" strokeDasharray="5 4" />
-        <path d={segment(parallel, image)} stroke="#415f5b" strokeWidth="2.5" />
-        {[-1, -0.5, 0, 0.5, 1].map((m) => Math.abs(m) <= Math.abs(across) + 0.1 && <path key={m} d={tick(m)} stroke="#415f5b" />)}
-        {!collapsed && <path d={segment([0, 0], image)} stroke="#9f3e2b" strokeWidth="3" markerEnd="url(#eigen-tip)" />}
-        <circle cx="200" cy="166" r={collapsed ? 7 : 3} fill={collapsed ? "#f3eadb" : "#382e27"} stroke="#382e27" strokeWidth="2" />
-        <g onPointerDown={(event) => {
-          drag.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }} style={{ touchAction: "none", cursor: "grab" }}>
-          <circle cx={x(v[0])} cy={y(v[1])} r="25" fill="transparent" />
-          <circle cx={x(v[0])} cy={y(v[1])} r="7" fill="#f3eadb" stroke="#382e27" strokeWidth="2" />
+    <Lesson reset={reset} ask={<>A matrix sends the dark line to the red arrow. Turn the dark line until the red arrow lies along it and the board is <em>level</em>.</>}
+      working={<>
+        <p>The dark line points along v = ({say(v[0])}, {say(v[1])}). The matrix [{matrix.slice(0, 2).map(say).join(", ")}; {matrix.slice(2).map(say).join(", ")}] sends it to ({say(image[0])}, {say(image[1])}).</p>
+        <p>Split that arrow in two: {say(along)} along the old line and {say(across)} across it. When nothing is left across, v is an eigenvector and {say(along)} is its eigenvalue. A negative eigenvalue points the arrow the other way along the same line.</p>
+        <p>Starting again from each result usually swings the line towards the eigenvector with the largest eigenvalue. This is called power iteration.</p>
+      </>}>
+      <Figure size={[s.w, s.h]} label={`A line at ${say(now)} degrees. The matrix ${gone ? "squashes it to a point" : `turns it by ${say(Math.abs(lean))} degrees`} and the board is ${kept ? "level" : "tilted"}.`}>
+        <path d={`M${s.x - 3.2 * s.u} ${s.y}H${s.x + 3.2 * s.u}M${s.x} ${s.y - 3.2 * s.u}V${s.y + 3.2 * s.u}`} stroke="#cdbda5" strokeWidth="1.5" />
+        <circle cx={s.x} cy={s.y} r={s.u} fill="none" stroke="#b5a488" strokeWidth="1.5" strokeDasharray="4 5" />
+        {steps.slice(0, -1).map((step, i) => <path key={i} d={`M${at([-step.v[0] * 2.6, -step.v[1] * 2.6])}L${at([step.v[0] * 2.6, step.v[1] * 2.6])}`} stroke="#8a7a68" strokeWidth="1.5" strokeDasharray="3 6" />)}
+        <path d={`M${at([-v[0] * far, -v[1] * far])}L${at([v[0] * far, v[1] * far])}`} stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
+        {!gone && <Arrow from={at([0, 0])} to={at(image)} color="#b6472f" width={narrow ? 6 : 9} />}
+        <circle cx={s.x} cy={s.y} r={gone ? 11 : 5} fill={gone ? "#b6472f" : "#382e27"} />
+        <Handle x={at([v[0] * grip, v[1] * grip])[0]} y={at([v[0] * grip, v[1] * grip])[1]} label="Direction of the line" text={`${say(now)} degrees`} now={Number(now.toFixed(1))} min={0} max={180} axis="x"
+          onDrag={turnTo} onStep={dx => set({ degrees: (((now - dx) % 180) + 180) % 180, iteration: 0 })}>
+          <circle r={narrow ? 9 : 13} fill="#fffaf0" stroke="#382e27" strokeWidth="4" />
+        </Handle>
+
+        <path d={`M${board.x} ${board.y}l${-board.r * .2} ${board.r * .32}h${board.r * .4}Z`} fill="#8a6b45" stroke="#382e27" strokeWidth="2" />
+        <path d={`M${board.x - board.r * 1.15} ${board.y}h${board.r * 2.3}`} stroke="#8a7a68" strokeWidth="1.5" strokeDasharray="5 6" />
+        <g transform={`rotate(${-lean} ${board.x} ${board.y})`}>
+          <rect x={board.x - board.r} y={board.y - 5} width={board.r * 2} height={narrow ? 9 : 13} rx="4" fill={kept ? "#25594e" : "#c4573a"} stroke="#382e27" strokeWidth="2" />
         </g>
-      </svg>
-      <div className="nb-row">
-        <span>○ Unit direction v</span>
-        <span style={{ color: "#9f3e2b" }}>→ Image Av</span>
-        <span style={{ color: "#415f5b" }}>┐ Perpendicular miss</span>
+        {kept && <text x={board.x} y={board.y - (narrow ? 18 : 28)} textAnchor="middle" className="is-strong" style={{ fill: "#25594e", fontSize: narrow ? 17 : 26 }}>eigenvalue {gone ? 0 : say(along)}</text>}
+        <text x={board.x + (kept ? 0 : Math.sign(lean) * board.r * .72)} y={board.y + board.r * .32 + (narrow ? 20 : 30)} textAnchor="middle" className="is-strong">{gone ? "no line left" : kept ? "level: not turned" : `turned ${say(Math.abs(lean))}°`}</text>
+      </Figure>
+      <div className="ls-below">
+        <button type="button" className="is-main" disabled={gone || state.iteration >= 8} onClick={() => set({ iteration: state.iteration + 1 })}>Start again from the red arrow</button>
+        <Says>
+          {gone ? <p>The matrix squashes this line to a single point. It is still an eigenvector, with eigenvalue <strong>0</strong>.</p>
+            : kept ? <p>Found one. The matrix leaves this line where it was{Math.abs(Math.abs(along) - 1) < .005 ? <> at the <strong>same length</strong></> : <> and only makes it <strong>{say(Math.abs(along))} times as long</strong></>}{along < 0 && ", pointing the other way"}. It is an <strong>eigenvector</strong>{state.matrix === 4 && ". With this matrix, every line is"}.</p>
+            : <p>The red arrow has left the dark line, so the board tips by {say(Math.abs(lean))}°. {state.matrix === 3 ? "A quarter turn moves every line. Is there any that stays?" : state.iteration ? "Each new start is closer to a line that stays." : "Keep turning until the red arrow lies on the line."}</p>}
+        </Says>
       </div>
-    </Notebook>
+      <More><Choices label="What the matrix does" options={moves} value={state.matrix} onChange={next => set({ matrix: next, iteration: 0 })} /></More>
+    </Lesson>
   );
 }

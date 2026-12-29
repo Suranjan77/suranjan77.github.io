@@ -153,18 +153,19 @@ export function readInputs(search: string): BayesInputs {
   const falsePositiveRate = validNumber(params.get("falsePositiveRate"), 0, 100);
   const rawRound = params.get("round");
   const round: 1 | 2 = rawRound === "2" || (rawRound === null && params.get("step") === "6") ? 2 : 1;
-  const legacyPrevalence = params.get("step") === "5" ? 20 : defaultInputs.prevalence;
+  const step = params.get("step");
+  const legacyPrevalence = step === "5" ? 20 : step === "3" ? 5 : defaultInputs.prevalence;
   return {
     prevalence: prevalence ?? legacyPrevalence,
     sensitivity: sensitivity ?? defaultInputs.sensitivity,
-    falsePositiveRate: falsePositiveRate ?? defaultInputs.falsePositiveRate,
+    falsePositiveRate: falsePositiveRate ?? (step === "4" ? 1 : defaultInputs.falsePositiveRate),
     round,
   };
 }
 
 export function readFrame(search: string): ReferenceFrame {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  return params.get("frame") === "affected" ? "affected" : "positives";
+  return (params.get("frame") ?? (params.get("step") === "2" ? "affected" : "")) === "affected" ? "affected" : "positives";
 }
 
 /** Update the shareable experiment state while preserving unrelated query settings. */

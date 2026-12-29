@@ -1,0 +1,2 @@
+.do { display: grid; gap: 4px; min-width: 17rem; }
+.wide { grid-column: 1 / -1; }

@@ -1,4 +1,5 @@
 import { icons, paper } from "@/lib/branding";
+import { siteConfig } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./(site)/site.css";
@@ -9,7 +10,7 @@ import Fleuron, { Rule } from "@/components/book/Fleuron";
 export const viewport = { themeColor: paper, colorScheme: "light" };
 
 export const metadata: Metadata = {
-  title: "Page not found",
+  title: "Page not found | " + siteConfig.name,
   description: "This page does not exist.",
   robots: { index: false, follow: false },
   icons,

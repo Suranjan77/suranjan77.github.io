@@ -1,0 +1,2 @@
+.under { display: grid; grid-template-columns: minmax(15rem, 2fr) 5fr; gap: 4px 32px; align-items: center; }
+@media (max-width: 700px) { .under { grid-template-columns: minmax(0, 1fr); } }

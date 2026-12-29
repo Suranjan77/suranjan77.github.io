@@ -18,6 +18,18 @@ function note(act: Act, find: string, clue: string, quip: string): Note {
 }
 
 export const fieldNotes: Record<LessonSlug, Note> = {
+  arrays: note("stack", "Next", "Find a reading by its slot number. Then fill the block and count the moves.", "I moved house eight times today. The furniture has filed a complaint."),
+  "linked-lists": note("compass", "Play backwards", "Move one arrow, then play the list both ways.", "I followed the arrows. One of them led to me."),
+  "search-trees": note("scan", "Middle one first", "Add the alarms in two different orders and compare the climb.", "I set seven alarms. I live at the bottom of the tree now."),
+  "counting-work": note("weigh", "Next", "Count the pairs, then double the cards and count again.", "Everyone shook hands with everyone. I’ve run out of hands."),
+  graphs: note("compass", "Near stops first", "Check the stops in two different orders and compare the routes.", "I took the scenic route. It was four stops of car park."),
+  workers: note("weigh", "Reset", "Move a file away from the busiest worker.", "I finished last. I prefer to call it thorough."),
+  pixels: note("scan", "Reset", "Read the same photo along the rows and down the columns.", "I carried four pixels and dropped a sunset."),
+  "pixel-threads": note("merge", "Reset", "Put pixels that need the same thing in the same group.", "The whole group blinked. It was one instruction."),
+  "shared-memory": note("merge", "Next", "Let two workers read the total before either writes it.", "We both added one. The total thinks one of us is imaginary."),
+  messages: note("signal", "Reset", "Let one machine receive first.", "I’m still holding this letter. My arm has a deadlock."),
+  rollouts: note("signal", "Reset", "Move the flag past the fault and count the safe tills.", "I bought one apple and broke a hundred tills."),
+  deadlines: note("weigh", "Reset", "Lend the crown and see who runs first.", "I was king for four milliseconds. It was a good reign."),
   "distributions-and-sampling": note("toss", "Pick 10",
     "Pick ten people and compare the bars with the outline. Then pick five hundred.",
     "I caught every sample. Some of them with my forehead."),
@@ -159,6 +171,7 @@ export const fieldNotes: Record<LessonSlug, Note> = {
 };
 
 const byTrack: Record<TrackId, Act> = {
+  "data-structures": "stack", "search-algorithms": "scan", "parallel-computing": "merge", "software-systems": "signal",
   probability: "toss", "linear-algebra": "compass", calculus: "pendulum",
   "classical-ml": "scan", "deep-learning": "pulse", diffusion: "scatter",
   llms: "merge", optimisation: "orbit",

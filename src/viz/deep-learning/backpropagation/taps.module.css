@@ -1,0 +1,9 @@
+.under { display: grid; grid-template-columns: minmax(18rem, 2fr) 3fr; gap: 10px 36px; align-items: start; }
+.check p { margin: 8px 0; font-weight: 650; }
+.check div { display: grid; grid-template-columns: 8.6rem 1fr 6rem; gap: 10px; align-items: center; margin-bottom: 6px; }
+.check i { height: 16px; border-left: 2px solid #382e27; }
+.check b { display: block; height: 16px; background: #cf6b4c; }
+.check b[data-real] { background: #28584e; }
+.main { margin-top: 8px; background: #28584e; border-color: #28584e; color: #fffaf0; font-weight: 650; }
+.main.main:hover:not(:disabled) { background: #1e453d; }
+@media (max-width: 700px) { .under { grid-template-columns: minmax(0, 1fr); } .check div { grid-template-columns: 7.2rem 1fr 5.4rem; } }

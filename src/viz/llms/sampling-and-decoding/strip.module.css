@@ -1,0 +1,5 @@
+.do { display: flex; flex-wrap: wrap; gap: 8px; }
+.poem { margin: 0 0 4px; font: italic 550 clamp(19px, 2.1vw, 25px)/1.3 var(--face-roman); }
+.poem b { font-style: normal; border-bottom: 3px solid #913e28; color: #913e28; }
+.heat { min-width: 20rem; }
+@media (max-width: 860px) { .heat { min-width: 0; } }

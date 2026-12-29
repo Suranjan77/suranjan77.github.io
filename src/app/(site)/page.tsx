@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Fleuron from "@/components/book/Fleuron";
 import Frontispiece from "@/components/book/Frontispiece";
-import { featuredLessons, getLesson, lessonPath, lessons, orderedTracks } from "@/content/curriculum";
-import { plateNumber } from "@/content/curriculum/plates";
-import Itinerary from "@/features/atlas/Itinerary";
-import PartCard from "@/features/atlas/PartCard";
-import PlateCard from "@/features/atlas/PlateCard";
+import Watch from "@/components/book/Watch";
+import { getLesson, lessonPath } from "@/content/curriculum";
+import SubjectIndex from "@/features/atlas/SubjectIndex";
 import { siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -15,72 +12,31 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  const featured = [...featuredLessons()]
-    .filter((l) => l.status === "live")
-    .sort((a, b) => plateNumber(a.slug) - plateNumber(b.slug))
-    .slice(0, 6);
-
   return (
     <div className="bk-wrap">
-      <section aria-labelledby="hero-title" className="bk-hero">
+      <section aria-labelledby="hero-title" className="bk-hero" id="watch">
         <div className="bk-narrow">
-          <p className="bk-label">A notebook for the maths behind AI</p>
-          <h1 id="hero-title" className="bk-h1">From noise<br />to <em>meaning.</em></h1>
-          <p className="bk-lead">How does a machine learn from examples? It makes a prediction, measures the error and adjusts. Try it yourself with a single line.</p>
+          <h1 id="hero-title" className="bk-h1">How Computers <em>Work.</em></h1>
+          <p className="bk-lead">See how a watch remembers your steps, a map finds a route and a language model chooses a word. Change an input and follow the result.</p>
           <div className="bk-actions">
-            <Link href="/atlas" className="bk-btn">Browse all lessons <span aria-hidden="true">→</span></Link>
+            <Link href="/atlas" className="bk-btn">Browse all lessons</Link>
+          </div>
+        </div>
+        <Watch />
+      </section>
+
+      <SubjectIndex />
+
+      <section className="bk-hero" id="predict" aria-labelledby="predict-title">
+        <div className="bk-narrow">
+          <h2 id="predict-title" className="bk-example-title">From records to <em>predictions</em></h2>
+          <p className="bk-lead">The watch looks up a value it already has. To estimate a missing value, a program can fit a line to pairs of measurements.</p>
+          <p className="bk-lead">Each dot shows two measurements. The line predicts the second from the first. Tilt it to see how close the predictions get.</p>
+          <div className="bk-actions">
             <Link href={lessonPath(getLesson("regression"))} className="bk-link">Explore regression</Link>
           </div>
         </div>
         <Frontispiece />
-      </section>
-
-      <section className="bk-section" aria-labelledby="parts-title">
-        <header className="bk-section-head">
-          <Fleuron />
-          <h2 id="parts-title" className="bk-h2">
-            Topics
-          </h2>
-          <p className="bk-sub bk-quiet">Start anywhere. Each topic lists what it builds on.</p>
-        </header>
-        <ul className="bk-grid is-4">
-          {orderedTracks.map((track) => (
-            <li key={track.id}>
-              <PartCard track={track} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="bk-section" aria-labelledby="begin-title">
-        <header className="bk-section-head">
-          <Fleuron />
-          <h2 id="begin-title" className="bk-h2">
-            Good places to start
-          </h2>
-          <p className="bk-sub bk-quiet">Each one asks a single question and lets you work out the answer.</p>
-        </header>
-        <ul className="bk-grid is-3">
-          {featured.map((lesson) => (
-            <li key={lesson.slug}>
-              <PlateCard lesson={lesson} showPart />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="bk-section" id="routes" aria-labelledby="routes-title">
-        <header className="bk-section-head">
-          <Fleuron />
-          <h2 id="routes-title" className="bk-h2">
-            Learning paths
-          </h2>
-          <p className="bk-sub bk-quiet">Two optional routes through related ideas. Start wherever you like.</p>
-        </header>
-        <div className="grid gap-14 lg:grid-cols-2 lg:gap-20">
-          <Itinerary target="sampling-and-decoding" title="To the language models" blurb="From vectors and chance to a model that writes." />
-          <Itinerary target="guidance" title="To diffusion" blurb="From Gaussian noise to a picture guided by a prompt." />
-        </div>
       </section>
     </div>
   );

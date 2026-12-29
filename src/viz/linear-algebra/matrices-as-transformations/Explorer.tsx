@@ -1,91 +1,80 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import { apply, columnI, columnJ, det, fromColumns, inverse } from "@/viz/kit/math/mat2";
-import { scale, type Vec2 } from "@/viz/kit/math/vec";
-import { floorPlan, orderExample } from "./experiment";
+import { Arrow } from "@/viz/kit/Arrow";
+import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import { Thopa } from "@/viz/kit/Thopa";
+import { apply, columnI, columnJ, det, fromColumns } from "@/viz/kit/math/mat2";
+import type { Vec2 } from "@/viz/kit/math/vec";
+import { orderExample } from "./experiment";
 
 const spec = {
-  ax: [1, -1.5, 1.5, 0.05], ay: [0, -1.5, 1.5, 0.05],
-  bx: [0, -1.5, 1.5, 0.05], by: [1, -1.5, 1.5, 0.05],
-  corner: [0, 0, 2, 1], order: [0, 0, 2, 1], basis: [0, 0, 1, 1],
+  ax: [1, -1.5, 1.5, 0.05], ay: [0, -1.5, 1.5, 0.05], bx: [0, -1.5, 1.5, 0.05], by: [1, -1.5, 1.5, 0.05], order: [0, 0, 2, 1],
 } as const;
-const corners = [[2, 1], [1, 0], [0, 2]] as const;
-const unitCell = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
-const toX = (x: number) => 194 + 30 * x;
-const toY = (y: number) => 168 - 30 * y;
-const coordinates = (p: Vec2) => `${toX(p[0])},${toY(p[1])}`;
-const fmt = (value: number) => Number(value.toFixed(3));
-const pair = (p: Vec2) => `(${fmt(p[0])}, ${fmt(p[1])})`;
+const presets = [{}, { bx: 1 }, { by: -1 }, { by: 0, bx: 1 }, { order: 1 }, { order: 2 }];
+const ready = [
+  { name: "Lean", ax: 1, ay: 0, bx: .7, by: 1 }, { name: "Turn", ax: 0, ay: 1, bx: -1, by: 0 }, { name: "Mirror", ax: -1, ay: 0, bx: 0, by: 1 },
+  { name: "Grow", ax: 1.5, ay: 0, bx: 0, by: 1.5 }, { name: "Flatten", ax: 1, ay: .5, bx: 1, by: .5 },
+];
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
+const pair = (p: Vec2) => `(${say(p[0])}, ${say(p[1])})`;
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{}, { bx: 1 }, { by: -1 }, { by: 0, bx: 1 }, { order: 1, corner: 1 }, { order: 2, corner: 1 }]);
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
   const matrix = state.order ? orderExample(state.order) : fromColumns([state.ax, state.ay], [state.bx, state.by]);
-  const a = columnI(matrix);
-  const b = columnJ(matrix);
-  const [x, y] = corners[state.corner];
-  const first = scale(a, x);
-  const end = apply(matrix, [x, y]);
-  const signedArea = det(matrix);
-  const activeDrag = useRef<number | null>(null);
-  const setTip = (index: number, point: Vec2) => {
-    const rounded = point.map((n) => Math.min(1.5, Math.max(-1.5, Math.round(n * 20) / 20)));
-    set(index === 0 ? { ax: rounded[0], ay: rounded[1], basis: 0 } : { bx: rounded[0], by: rounded[1], basis: 1 });
+  const a = columnI(matrix), b = columnJ(matrix), area = det(matrix);
+  const flat = Math.abs(area) < .03, same = a[0] === 1 && a[1] === 0 && b[0] === 0 && b[1] === 1;
+
+  const s = narrow ? { w: 360, h: 320, x: 150, y: 170, u: 90 } : { w: 1000, h: 440, x: 440, y: 232, u: 144 };
+  const at = (p: Vec2): [number, number] => [s.x + p[0] * s.u, s.y - p[1] * s.u];
+  const to = (p: Vec2) => at(apply(matrix, p));
+  const line = (p: Vec2, q: Vec2, map: typeof at) => `M${map(p)}L${map(q)}`;
+  const reach = 7;
+  const grid = (map: typeof at) => Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach).map(n => line([n, -reach], [n, reach], map) + line([-reach, n], [reach, n], map)).join("");
+  const pull = (key: "a" | "b") => (p: { x: number; y: number }) => {
+    const x = (p.x - s.x) / s.u, y = (s.y - p.y) / s.u;
+    set(key === "a" ? { ax: x, ay: y, order: 0 } : { bx: x, by: y, order: 0 });
   };
-  const move = (event: PointerEvent<SVGSVGElement>) => {
-    if (activeDrag.current === null) return;
-    const svg = event.currentTarget;
-    const screen = svg.getScreenCTM();
-    if (!screen) return;
-    const location = new DOMPoint(event.clientX, event.clientY).matrixTransform(screen.inverse());
-    setTip(activeDrag.current, [(location.x - toX(0)) / 30, (toY(0) - location.y) / 30]);
-  };
+  const feet = to([.5, 0]);
+  const cell = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 
   return (
-    <Notebook question="What moves when you drag one image basis tip?" reset={reset}
-      controls={<>
-        <Choices label="Transformation" options={["Edit columns", "Rotate then shear", "Shear then rotate"]} value={state.order} onChange={(order) => set({ order })} />
-        {!state.order && <>
-          <Choices label="Edit column" options={["First · circle", "Second · square"]} value={state.basis} onChange={(basis) => set({ basis })} />
-          <Range label="Tip x" value={state.basis === 0 ? state.ax : state.bx} min={-1.5} max={1.5} step={0.05} onChange={(n) => set(state.basis === 0 ? { ax: n } : { bx: n })} />
-          <Range label="Tip y" value={state.basis === 0 ? state.ay : state.by} min={-1.5} max={1.5} step={0.05} onChange={(n) => set(state.basis === 0 ? { ay: n } : { by: n })} />
-        </>}
-        <Choices label="Trace a point" options={["Door (2, 1)", "Wall (1, 0)", "Corner (0, 2)"]} value={state.corner} onChange={(corner) => set({ corner })} />
-      </>}
-      reading={<p>{x} × {pair(a)} + {y} × {pair(b)} gives {pair(end)}. The unit cell’s signed area is {fmt(signedArea)}. {inverse(matrix) ? (signedArea < 0 ? "Orientation reverses." : "Orientation is preserved.") : "The image has collapsed. An inverse is unavailable."}</p>}
-      working={<p>With column vectors, A(x, y) = xAe₁ + yAe₂. The two arrows terminate at their vector sum. The signed area of the image of the source unit cell is a₁b₂ − a₂b₁. Applying A and then B gives BA, since the output of A becomes the input to B.</p>}>
-      <svg viewBox="0 0 390 332" role="img" aria-label="Source and image floor plans, transformed unit cell, basis tips, and the two column contributions for the selected point."
-        onPointerMove={move} onPointerUp={() => { activeDrag.current = null; }} onPointerCancel={() => { activeDrag.current = null; }}>
-        <defs>
-          <marker id="column-a-arrow" orient="auto" markerWidth="5" markerHeight="5" refX="4" refY="2.5"><path d="M0 0L5 2.5L0 5Z" fill="#9f3e2b" /></marker>
-          <marker id="column-b-arrow" orient="auto" markerWidth="5" markerHeight="5" refX="4" refY="2.5"><path d="M0 0L5 2.5L0 5Z" fill="#355e5a" /></marker>
-        </defs>
-        {Array.from({ length: 11 }, (_, i) => i - 5).map((i) => <g key={i} stroke={i === 0 ? "#9f8c7d" : "#ddcdbc"}><path d={`M${toX(i)} 17V318 M36 ${toY(i)}H353`} /></g>)}
-        <polygon points={floorPlan.map(coordinates).join(" ")} fill="none" stroke="#62584c" strokeWidth="2" strokeDasharray="4 4" />
-        <polygon points={floorPlan.map((p) => coordinates(apply(matrix, p))).join(" ")} fill="#d8b47744" stroke="#382e27" strokeWidth="2.5" />
-        <polygon points={unitCell.map((p) => coordinates(apply(matrix, p))).join(" ")} fill="#d8b47770" stroke="#876343" />
-        <circle cx={toX(x)} cy={toY(y)} r="10" fill="none" stroke="#62584c" strokeDasharray="2 2" />
-        <line x1={toX(0)} y1={toY(0)} x2={toX(first[0])} y2={toY(first[1])} stroke="#9f3e2b" strokeWidth="3" markerEnd="url(#column-a-arrow)" />
-        <line x1={toX(first[0])} y1={toY(first[1])} x2={toX(end[0])} y2={toY(end[1])} stroke="#355e5a" strokeWidth="3" markerEnd="url(#column-b-arrow)" />
-        {x === 2 && <circle cx={toX(a[0])} cy={toY(a[1])} r="4" fill="#9f3e2b" />}
-        {y === 2 && <circle cx={toX(b[0])} cy={toY(b[1])} r="4" fill="#355e5a" />}
-        <circle cx={toX(end[0])} cy={toY(end[1])} r="4" fill="#382e27" />
-        {[a, b].map(([u, v], i) => <g key={i} style={{ touchAction: "none", cursor: state.order ? "default" : "grab" }} onPointerDown={(event) => {
-          if (state.order) return;
-          activeDrag.current = i;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          set({ basis: i });
-        }}>
-          <circle cx={toX(u)} cy={toY(v)} r="25" fill="transparent" />
-          {i === 0 ? <circle cx={toX(u)} cy={toY(v)} r="7" fill="#f3eadb" stroke="#9f3e2b" strokeWidth="3" /> :
-            <rect x={toX(u) - 6} y={toY(v) - 6} width="12" height="12" fill="#f3eadb" stroke="#355e5a" strokeWidth="3" />}
-        </g>)}
-        <text x="12" y="18" fontSize="15">Dashed · source</text>
-        <text x="242" y="18" fontSize="15">Solid · image</text>
-        <text x="12" y="319" fontSize="15" fill="#9f3e2b">{x} × first column</text>
-        <text x="215" y="319" fontSize="15" fill="#355e5a">{y} × second column</text>
-      </svg>
-    </Notebook>
+    <Lesson reset={reset} ask="A picture of Thopa, a little green drop, is painted on this grid. Pull the tip of either arrow. Everything on the grid goes with it."
+      working={<>
+        <table><thead><tr><th>Before</th><th>After</th></tr></thead><tbody>
+          <tr><th scope="row">one step right (1, 0)</th><td>{pair(a)}</td></tr><tr><th scope="row">one step up (0, 1)</th><td>{pair(b)}</td></tr>
+          <tr><th scope="row">two right, one up (2, 1)</th><td>2 × {pair(a)} + {pair(b)} = {pair(apply(matrix, [2, 1]))}</td></tr></tbody></table>
+        <p>The two answers are the columns of the matrix. Every other point is so many steps right and so many up, so its new place follows from them.</p>
+        <p>The square around the picture now has a signed area of {say(a[0])} × {say(b[1])} − {say(b[0])} × {say(a[1])} = {say(area)}. This is the determinant. A minus sign means the grid was turned over. Zero means it was flattened, and nothing can undo that.</p>
+      </>}>
+      <Figure size={[s.w, s.h]} label={`A grid with a picture of Thopa painted on it. The right arrow ends at ${pair(a)} and the up arrow at ${pair(b)}. Area ${say(area)} times the original.`}>
+        <defs><clipPath id="matrix-frame"><rect width={s.w} height={s.h} /></clipPath></defs>
+        <g clipPath="url(#matrix-frame)">
+        <path d={grid(at)} stroke="#cdbda5" strokeWidth="1" />
+        <path d={grid(to)} stroke="#4f7f86" strokeWidth={narrow ? 1.4 : 2} opacity=".62" />
+        </g>
+        <polygon points={cell.map(p => at(p as Vec2).join()).join(" ")} fill="none" stroke="#8a7a68" strokeWidth="2" strokeDasharray="6 6" />
+        <polygon points={cell.map(p => to(p as Vec2).join()).join(" ")} fill="#f3d37e" fillOpacity=".7" stroke="#8a5a14" strokeWidth={flat ? 6 : 2} />
+        {!flat && <Thopa x={feet[0]} y={feet[1]} size={s.u * .8} gait="none" matrix={[a[0], -a[1], -b[0], b[1]]} load="R" mood={area < 0 ? "puzzled" : "idle"} />}
+        <Arrow from={at([0, 0])} to={at(a)} color="#a3432f" width={narrow ? 5 : 8} />
+        <Arrow from={at([0, 0])} to={at(b)} color="#25594e" width={narrow ? 5 : 8} />
+        <circle cx={s.x} cy={s.y} r={narrow ? 4 : 6} fill="#382e27" />
+        {([["a", a, "Right arrow", "right", "#a3432f"], ["b", b, "Up arrow", "up", "#25594e"]] as const).map(([key, tip, label, word, color]) => <Handle key={key} x={at(tip)[0]} y={at(tip)[1]} label={label} text={`ends at ${pair(tip)}`}
+          onDrag={pull(key)} onStep={(dx, dy) => set(key === "a" ? { ax: a[0] + dx * .05, ay: a[1] + dy * .05, bx: b[0], by: b[1], order: 0 } : { ax: a[0], ay: a[1], bx: b[0] + dx * .05, by: b[1] + dy * .05, order: 0 })}>
+          <circle r={narrow ? 8 : 12} fill="#fffaf0" stroke={color} strokeWidth="4" />
+          <text x={tip[0] < 0 ? -20 : 20} y={tip[1] < -.2 ? 26 : key === "a" ? 28 : -12} textAnchor={tip[0] < 0 ? "end" : "start"} className="is-strong" style={{ fill: color }}>{word}</text>
+        </Handle>)}
+      </Figure>
+      <Says>
+        {flat ? <p>Both arrows point along one line, so the whole grid is <strong>flattened</strong> onto it and the picture of Thopa is gone. No other matrix can bring it back.</p>
+          : <p>{same ? "Nothing has moved yet: right is still right and up is still up." : state.order ? "The same two moves in the other order give a different picture." : <>To place any point, count its steps right and up, then take those steps along the <strong>new</strong> arrows.</>}{" "}
+            {area < 0 && <>The letter R in the picture is <strong>back to front</strong>: the grid was turned over. </>}
+            {!same && `The square around the picture now covers ${say(Math.abs(area))} times as much space.`.replace("covers 1 times as much space", "covers as much space as before")}</p>}
+      </Says>
+      <More>
+        <fieldset className="nb-options"><legend>Try a ready-made move</legend><div className="nb-row">{ready.map(({ name, ...move }) => <button key={name} type="button" onClick={() => set({ ...move, order: 0 })}>{name}</button>)}</div></fieldset>
+        <Choices label="Two moves, one after the other" options={["One move", "Turn, then lean", "Lean, then turn"]} value={state.order} onChange={order => set({ order })} />
+      </More>
+    </Lesson>
   );
 }

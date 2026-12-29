@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getLesson, lessonPath, trackPath, type LessonSlug } from "@/content/curriculum";
-import { pathTo } from "@/content/curriculum/graph";
+import { pathTo, topoOrder } from "@/content/curriculum/graph";
 
-/** An itinerary through the book: every plate a destination rests on, in an order that never asks for one not yet met. */
-export default function Itinerary({ target, title, blurb }: { target: LessonSlug; title: string; blurb: string }) {
-  const route = pathTo(target).map(getLesson);
+/** A route to one or more lessons: everything they rest on, in an order that never asks for a lesson not yet met. */
+export default function Itinerary({ targets, title, blurb }: { targets: LessonSlug[]; title: string; blurb: string }) {
+  const needed = new Set(targets.flatMap(pathTo));
+  const route = topoOrder().filter(slug => needed.has(slug)).map(getLesson);
   return (
     <section aria-label={title}>
       <h3 className="bk-h3" style={{ textAlign: "center" }}>

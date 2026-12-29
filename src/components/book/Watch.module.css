@@ -1,0 +1,31 @@
+.watch {
+  color: var(--color-ink);
+  font-family: var(--face-roman);
+  min-width: 0;
+  padding: .5rem 0;
+}
+.watch figcaption { display:flex; align-items:baseline; justify-content:space-between; gap:.55rem; flex-wrap:wrap; }
+.watch figcaption strong { font-size: clamp(1.3rem, 2vw, 1.6rem); font-weight: 580; line-height: 1.15; }
+.watch figcaption a { display: inline-flex; min-height:44px; align-items:center; color:#205446; font-size:1rem; font-weight:550; }
+.watch p { margin-top: .55rem; font-size: 1.04rem; line-height: 1.42; }
+.diagram { display:flex; align-items:center; gap: 4%; margin-block: 1.25rem; background-image: radial-gradient(#86766652 .9px, transparent 1px); background-size: 16px 16px; }
+.diagram svg { width: 25%; }
+.slots { flex: 1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.slots button { display: grid; place-items:stretch; text-align:center; cursor:pointer; background: #fbf4e2; border: 1px solid #83765e; margin-left:-1px; font-size:clamp(.81rem,1.15vw,.98rem); line-height: 1.3; }
+.slots button span { padding-block:.52rem; }
+.slots strong { font-size:clamp(1.48rem, 2.5vw, 2rem); font-weight:550; padding-block:.4rem; border-block:1px solid #83765e; background:#fff9ed; }
+.slots button[aria-pressed=true] { background:#d7e4d7; color:#1b493e; border:2px solid currentColor; z-index:1; font-weight:650; }
+.slots button[aria-pressed=true] strong { color:#fff9ed; background:#22493f; border-color:#22493f; }
+.slots button:hover span:first-child { text-decoration:underline; text-underline-offset: 3px; }
+.slots button:focus-visible { outline: 3px solid #a64323; outline-offset: 2px; z-index: 2; }
+.reading { display:grid; gap:.2rem; line-height:1.45; font-size:1rem; border-top:1px solid #ad9d82; padding-top:.75rem; }
+.reading > b { font-size:1.17rem; color:#22493f; }
+@media (max-width: 31rem) {
+  .diagram { gap: 3%; margin-block: 1rem; }
+  .diagram svg { width: 20%; }
+  .slots button { font-size: clamp(.74rem, 3.3vw, .95rem); }
+}
+@media (max-width: 23rem) {
+  .diagram svg { width: 19%; }
+  .slots button { font-size:.76rem; }
+}

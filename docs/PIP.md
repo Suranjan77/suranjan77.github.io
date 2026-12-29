@@ -464,3 +464,11 @@ Advance the swarm. Compare the old velocity with the pulls towards the best spot
 Warm the same uphill proposal. Watch its acceptance chance against the fixed draw.
 
 > I accepted an uphill move. My legs have requested a lower temperature.
+
+## Feelings and carrying
+
+`Inkling` has five more moods, `puzzled`, `proud`, `tired`, `read` and `oops`, in `feelings.css`. Each has its
+own brows, mouth and arms, so that it reads at 70 px. `load` puts a card with a short text in his front
+hand. In a lesson he waits beside the
+task line and gives tips (`src/viz/kit/Tips.tsx`, [lesson designs](lesson-designs.md#where-thopa-is)). `src/viz/kit/Thopa.tsx` draws him inside a picture, for the few lessons where
+a drawing is what the lesson works on. He is not in the programming sessions. The roaming engine in `motion.ts` is for the home page and the lists.

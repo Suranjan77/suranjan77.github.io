@@ -1,93 +1,83 @@
 "use client";
 
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import { useRef, type PointerEvent } from "react";
+import { Choices, Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import type { Vec2 } from "@/viz/kit/math/vec";
-import { ballOutline, lineContacts, lpNorm } from "./model";
+import { ballOutline, lineContacts } from "./model";
 
 const norms = [2, Infinity, 1] as const;
+const names = ["Straight across", "Like a chess king", "Along the streets"];
+const short = ["straight", "king", "streets"];
 const spec = {
-  norm: [0, 0, 2, 1], radius: [0.95, 0, 6, 0.01], slope: [0, -1, 1, 0.01],
-  x: [2, 1, 3, 0.05], y: [1, 0.5, 2, 0.05], offset: [0, -1, 1, 0.05],
-  probe: [0.5, 0, 1, 0.05], contact: [0, 0, 1, 1], pin: [0, 0, 3, 1],
-  pinX: [2, 1, 3, 0.05], pinY: [1, 0.5, 2, 0.05], pinRadius: [0, 0, 6, 0.000001],
+  norm: [2, 0, 2, 1], radius: [0.55, 0, 6, 0.01], slope: [0.5, -1, 1, 0.01],
+  x: [2, 1, 3, 0.05], y: [2, 0.5, 2, 0.05], offset: [-0.5, -1, 1, 0.05], contact: [0, 0, 1, 1],
 } as const;
-const scale = 26;
-const origin: Vec2 = [182, 139];
-const px = (x: number) => origin[0] + scale * x;
-const py = (y: number) => origin[1] - scale * y;
-const f = (n: number) => n.toFixed(3).replace(/\.?0+$/, "");
-const pair = (p: Vec2) => `(${f(p[0])}, ${f(p[1])})`;
+const presets = [{}, { norm: 2, contact: 1 }, { norm: 1, contact: 1 }, { norm: 0, contact: 1 }, { slope: 1, norm: 2, contact: 1 }, { slope: 0, contact: 1 }];
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
+const pair = (p: Vec2) => `(${say(p[0])}, ${say(p[1])})`;
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{}, { norm: 2, contact: 1 }, { norm: 1, contact: 1 }, { slope: 0.2, contact: 1 }, { y: 2, norm: 1, contact: 1 }, { offset: 0.5, contact: 1 }]);
-  const target: Vec2 = [state.x, state.y];
-  const norm = norms[state.norm];
-  const { points: [a, b], radius: first } = lineContacts(target, state.slope, state.offset, norm);
-  const { points: [foot], radius: firstEuclidean } = lineContacts(target, state.slope, state.offset, 2);
-  const radius = state.contact ? first : state.radius;
-  const reached = radius >= first;
-  const tied = a[0] !== b[0] || a[1] !== b[1];
-  const probe: Vec2 = [a[0] + (b[0] - a[0]) * state.probe, a[1] + (b[1] - a[1]) * state.probe];
-  const outline = (p: number, r: number, centre: Vec2) => ballOutline(p, r).map(([x, y]) => `${px(x + centre[0])},${py(y + centre[1])}`).join(" ");
-  const drag = useRef<number | null>(null);
-  const move = (event: PointerEvent<SVGSVGElement>) => {
-    if (drag.current !== event.pointerId) return;
-    const matrix = event.currentTarget.getScreenCTM();
-    if (!matrix) return;
-    const local = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    set({ x: (local.x - origin[0]) / scale, y: (origin[1] - local.y) / scale });
-  };
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const home: Vec2 = [state.x, state.y];
+  const contacts = norms.map(norm => lineContacts(home, state.slope, state.offset, norm));
+  const { points: [a, b], radius: first } = contacts[state.norm];
+  const reached = state.contact === 1 || state.radius >= first;
+  const radius = reached ? first : state.radius;
+  const tie = Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-9;
+  const end: Vec2 = tie ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a;
+  // Street walks turn a corner. A king goes diagonally, then straight.
+  const dx = end[0] - home[0], dy = end[1] - home[1], both = Math.min(Math.abs(dx), Math.abs(dy));
+  const corner: Vec2 = state.norm === 2 ? [end[0], home[1]] : state.norm === 1 ? [home[0] + Math.sign(dx) * both, home[1] + Math.sign(dy) * both] : end;
+
+  const s = narrow ? { w: 360, h: 290, x: 10, y: 246, u: 88 } : { w: 1000, h: 400, x: 190, y: 356, u: 128 };
+  const at = (p: Vec2): [number, number] => [s.x + p[0] * s.u, s.y - p[1] * s.u];
+  const shape = ballOutline(norms[state.norm], radius).map(([x, y]) => at([x + home[0], y + home[1]]).map(n => n.toFixed(1)).join()).join(" ");
+  const road = (x: number): Vec2 => [x, state.slope * x + state.offset];
+  const side = state.slope < 0 ? 1 : -1;
 
   return (
-    <Notebook question="Where does the growing distance ball first meet the line?" reset={reset}
-      controls={<>
-        <Range label="Grow the distance ball" value={radius} min={0} max={6} step={0.01} onChange={(r) => set({ radius: r, contact: 0 })} format={f} />
-        <div className="nb-row">
-          <button onClick={() => set({ contact: 1 })}>First contact</button>
-          <button onClick={() => set(state.pin ? { pin: 0 } : { pin: state.norm + 1, pinX: state.x, pinY: state.y, pinRadius: radius })}>{state.pin ? "Clear pinned outline" : "Pin outline"}</button>
-        </div>
-        <Choices label="Distance rule" options={["Euclidean ℓ₂", "Max ℓ∞", "Manhattan ℓ₁"]} value={state.norm} onChange={(index) => set({ norm: index })} />
-        <Range label="Line slope" value={state.slope} min={-1} max={1} step={0.01} onChange={(slope) => set({ slope })} />
-        {tied && reached && <Range label="Move along the closest segment" value={state.probe} min={0} max={1} step={0.05} onChange={(probe) => set({ probe })} />}
-        <details><summary>Move the point or line</summary>
-          <Range label="Target x" value={state.x} min={1} max={3} step={0.05} onChange={(x) => set({ x })} />
-          <Range label="Target y" value={state.y} min={0.5} max={2} step={0.05} onChange={(y) => set({ y })} />
-          <Range label="Line intercept" value={state.offset} min={-1} max={1} step={0.05} onChange={(offset) => set({ offset })} />
-        </details>
-      </>}
-      reading={<p>{reached ? (tied ? <>The first contact runs from {pair(a)} to {pair(b)}. At {pair(probe)} the chosen distance is {f(first)} and the Euclidean distance is {f(lpNorm([probe[0] - target[0], probe[1] - target[1]], 2))}.</> : <>The closest point is {pair(a)}, at distance {f(first)}.</>) : <>Radius {f(radius)} leaves a gap. First contact needs radius {f(first)}.</>} The Euclidean foot is {pair(foot)}.</p>}
-      working={<p>Write the line as n · z = c, with n = (−slope, 1). For target t the ball first reaches the line when its support in direction n equals |c − n · t|. The radius is |c − n · t| / ‖n‖<sub>dual</sub>. A circle touches at the orthogonal projection. A polygon can meet the line along a face.</p>}>
-      <svg viewBox="0 0 420 290" role="img" aria-label="Distance ball around the draggable target with a feasible line, Euclidean foot and the highlighted first contact set."
-        onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
-        <defs><clipPath id="projection-window"><rect x="4" y="4" width="412" height="260" /></clipPath></defs>
-        <g clipPath="url(#projection-window)">
-          {Array.from({ length: 17 }, (_, i) => <line key={i} x1={px(i - 8)} x2={px(i - 8)} y1="0" y2="264" stroke={i === 8 ? "#b0a293" : "#d6c6b4"} />)}
-          {Array.from({ length: 11 }, (_, i) => <line key={i} x1="4" x2="416" y1={py(i - 5)} y2={py(i - 5)} stroke={i === 5 ? "#b0a293" : "#d6c6b4"} />)}
-          {!!state.pin && <polygon points={outline(norms[state.pin - 1], state.pinRadius, [state.pinX, state.pinY])} fill="none" stroke="#786e61" strokeWidth="2" strokeDasharray="2 5" />}
-          {state.norm !== 0 && <circle cx={px(target[0])} cy={py(target[1])} r={scale * firstEuclidean} fill="none" stroke="#786e61" strokeDasharray="7 4" />}
-          <polygon points={outline(norm, radius, target)} fill="#d58c7240" stroke="#9f3e2b" strokeWidth="2.5" />
-          <line x1="0" x2="420" y1={py(state.slope * (-origin[0] / scale) + state.offset)} y2={py(state.slope * ((420 - origin[0]) / scale) + state.offset)} stroke="#382e27" strokeWidth="2" />
-          <line x1={px(target[0])} y1={py(target[1])} x2={px(foot[0])} y2={py(foot[1])} stroke="#382e27" strokeDasharray="4 4" />
-          <path d={`M ${px(foot[0]) - 5} ${py(foot[1])} l 5 -5 l 5 5 l -5 5 Z`} fill="#f3eadb" stroke="#382e27" strokeWidth="2" />
-          {reached && <>
-            <line x1={px(a[0])} y1={py(a[1])} x2={px(b[0])} y2={py(b[1])} stroke="#9f3e2b" strokeWidth="6" />
-            {[a, b].map(([x, y], i) => <circle key={i} cx={px(x)} cy={py(y)} r="5" fill="#9f3e2b" />)}
-            {tied && <circle cx={px(probe[0])} cy={py(probe[1])} r="4" fill="#f3eadb" stroke="#382e27" />}
-          </>}
-          <g onPointerDown={(event) => {
-            drag.current = event.pointerId;
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }} style={{ touchAction: "none", cursor: "grab" }}>
-            <circle cx={px(target[0])} cy={py(target[1])} r="27" fill="transparent" />
-            <circle cx={px(target[0])} cy={py(target[1])} r="8" fill="#f3eadb" stroke="#382e27" strokeWidth="2" />
-            <circle cx={px(target[0])} cy={py(target[1])} r="3" fill="#9f3e2b" />
-          </g>
-          <text x={px(target[0]) + 13} y={py(target[1]) - 13} fontSize="15" pointerEvents="none">Drag target</text>
+    <Lesson reset={reset} ask="You leave the house for the nearest point on the road. Which point is nearest depends on how you may walk. Press “Walk to the road”, then change the rule."
+      working={<>
+        <p>Home is at {pair(home)}. The road is y = {say(state.slope)}x{state.offset ? ` ${state.offset < 0 ? "−" : "+"} ${say(Math.abs(state.offset))}` : ""}. The shape holds every place you could reach with the same length of walk.</p>
+        <table><thead><tr><th>Rule</th><th>Length of a walk (x, y)</th><th>Nearest point</th><th>Walk</th></tr></thead><tbody>
+          {([[2, "ℓ₁ = |x| + |y|"], [0, "ℓ₂ = √(x² + y²)"], [1, "ℓ∞ = the larger of |x| and |y|"]] as const).map(([i, rule]) => { const c = contacts[i], [p, q] = c.points; return <tr key={i}><th scope="row">{names[i]}</th><td>{rule}</td><td>{Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9 ? `anywhere from ${pair(p)} to ${pair(q)}` : pair(p)}</td><td>{say(c.radius)}</td></tr>; })}</tbody></table>
+        <p>With the straight rule the nearest point is the projection: the walk meets the road at a right angle. A shape with corners can touch at a corner, or along a whole side.</p>
+      </>}>
+      <Figure size={[s.w, s.h]} label={`Home at ${pair(home)} and a sloping road. ${reached ? `Walking ${names[state.norm].toLowerCase()}, the nearest point is ${pair(end)} after ${say(first)}.` : `You can go ${say(radius)} so far. The road is still out of reach.`}`}>
+        <defs><clipPath id="norm-frame"><rect width={s.w} height={s.h} /></clipPath></defs>
+        <g clipPath="url(#norm-frame)">
+          {Array.from({ length: 40 }, (_, i) => i / 2 - 6).map(n => <path key={n} d={`M${at([n, 0])[0]} 0V${s.h}M0 ${at([0, n])[1]}H${s.w}`} stroke="#d3c4ad" strokeWidth={n % 1 ? 1 : 2} />)}
+          <path d={`M${at(road(-4))}L${at(road(9))}`} stroke="#6b5f55" strokeWidth={narrow ? 15 : 24} />
+          <path d={`M${at(road(-4))}L${at(road(9))}`} stroke="#fffaf0" strokeWidth="2.5" strokeDasharray="14 12" />
+          <polygon points={shape} fill="#f0b64b" fillOpacity=".32" stroke="#b0721c" strokeWidth={narrow ? 3 : 4} />
+          {reached && contacts.map((c, i) => i !== state.norm && <g key={i}>
+            <circle cx={at(c.points[0])[0]} cy={at(c.points[0])[1]} r={narrow ? 5 : 7} fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+            <text x={at(c.points[0])[0]} y={at(c.points[0])[1] + (narrow ? 27 : 38)} textAnchor="middle" className="is-quiet ls-halo">{short[i]}</text>
+          </g>)}
+          {reached && <path d={`M${at(home)}L${at(corner)}L${at(end)}`} fill="none" stroke="#a3432f" strokeWidth={narrow ? 4 : 6} strokeLinejoin="round" />}
+          {reached && tie && <path d={`M${at(a)}L${at(b)}`} stroke="#a3432f" strokeWidth={narrow ? 9 : 14} strokeLinecap="round" />}
         </g>
-        <text x="10" y="284" fontSize="16">◇ Euclidean foot</text>
-        <text x="190" y="284" fontSize="16" fill="#9f3e2b">━ First contact</text>
-      </svg>
-    </Notebook>
+        <path d={`M${at(home)[0]} ${at(home)[1]}m-13 4v-14l13 -11l13 11v14Z`} fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+        {reached && <g transform={`translate(${at(end)})`}>
+          <circle r={narrow ? 8 : 12} fill="#a3432f" stroke="#fffaf0" strokeWidth="3" />
+          <text x={side * (narrow ? 14 : 22)} y={narrow ? -14 : -22} textAnchor={side < 0 ? "end" : "start"} className="is-strong ls-halo" style={{ fill: "#7d2f1c", fontSize: narrow ? 16 : 24 }}>{say(first)}</text>
+        </g>}
+        <Handle x={at(home)[0]} y={at(home)[1]} label="Home" text={`at ${pair(home)}`}
+          onDrag={to => set({ x: (to.x - s.x) / s.u, y: (s.y - to.y) / s.u })} onStep={(mx, my) => set({ x: state.x + mx * .05, y: state.y + my * .05 })} />
+      </Figure>
+      <Choices label="How you may walk" options={[names[2], names[0], names[1]]} value={[1, 2, 0][state.norm]} onChange={i => set({ norm: [2, 0, 1][i] })} />
+      <div className="ls-below">
+        <button type="button" className="is-main" onClick={() => set(reached ? { contact: 0, radius: .55 } : { contact: 1 })}>{reached ? "Back home" : "Walk to the road"}</button>
+        <Says>
+          {!reached ? <p>The gold shape is everywhere you can be after walking {say(radius)}. It does not touch the road yet.</p>
+            : tie ? <p>A whole side of the shape touches at once, so <strong>every point along it is equally near</strong>: {say(first)}. This rule has no single winner here.</p>
+            : <p>{["Straight across, you meet the road at a right angle", "A king can go diagonally, so the square touches with its corner", "On streets you may not cut corners, so the diamond touches with its tip"][state.norm]}. The walk is <strong>{say(first)}</strong> long. The other rules stop at the white dots.</p>}
+        </Says>
+      </div>
+      <More>
+        {!reached && <Range label="How far you can go" value={state.radius} min={0} max={3} step={.01} onChange={r => set({ radius: r, contact: 0 })} format={say} />}
+        <Range label="Slope of the road" value={state.slope} min={-1} max={1} step={.05} onChange={slope => set({ slope })} format={say} />
+      </More>
+    </Lesson>
   );
 }

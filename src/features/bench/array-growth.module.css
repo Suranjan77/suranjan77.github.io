@@ -1,0 +1,144 @@
+.drawLayout,
+.budgetLayout {
+  display: grid;
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+
+.drawLayout { max-width: 56rem; }
+
+@media (min-width: 48rem) {
+  .drawLayout { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+  .budgetLayout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.figure { min-width: 0; }
+
+.plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-line-strong);
+  background: var(--card);
+}
+
+.plot text {
+  fill: var(--color-ink);
+  font-size: 13px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.plotTarget { fill: transparent; cursor: crosshair; }
+
+.gridLine,
+.axis,
+.prediction,
+.stair {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.gridLine { stroke: var(--color-line); stroke-width: 1; }
+.axis { stroke: var(--color-ink); stroke-width: 1; }
+.prediction { stroke: #946217; stroke-width: 2.5; stroke-dasharray: 5 4; }
+.stair { stroke: var(--program); stroke-width: 2; }
+.point { fill: #946217; stroke: var(--card); stroke-width: 1; }
+
+.plotCaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.2rem;
+  margin-top: .35rem;
+  font-size: .98rem;
+}
+
+.plotCaption span { display: inline-flex; align-items: center; gap: .45rem; }
+.handSample, .realSample { width: 1.35rem; border-top: 2px solid var(--program); }
+.handSample { border-color: #946217; border-top-style: dashed; }
+
+.guesses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem 1rem;
+  margin-top: .7rem;
+}
+
+.guesses legend { margin-bottom: .25rem; font-weight: 600; }
+.guesses label { display: grid; gap: .15rem; }
+
+.guesses input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .2rem .5rem;
+  border: 1px solid var(--color-ink);
+  background: var(--card);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.checkpoints td { font-variant-numeric: lining-nums tabular-nums; }
+.budgetPanel { max-width: 53rem; }
+.ruleChoices button { min-height: 2.75rem; min-width: 2.75rem; }
+.budgetStatus { margin-block: .65rem .45rem; font-weight: 600; }
+
+.budgetResult {
+  padding: .8rem 1rem 1rem;
+  border: 1px solid var(--color-line-strong);
+  background: var(--card);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.budgetResult h3 { font: 600 1.3rem/1.25 var(--face-roman); }
+.measure { margin-top: .8rem; }
+
+.measureTitle,
+.measureNote {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .15rem .7rem;
+}
+
+.measureTitle span, .measureNote { font-size: .89rem; }
+.measureTitle span { color: var(--program); }
+.measureTitle span[data-over] { color: var(--alarm); font-weight: 600; }
+.measureNote { color: var(--quiet); }
+
+.track {
+  position: relative;
+  height: .8rem;
+  margin-block: .3rem .2rem;
+  border: 1px solid var(--color-line-strong);
+  background: rgb(28 21 16 / .06);
+}
+
+.track::after {
+  content: "";
+  position: absolute;
+  inset-block: -.15rem;
+  left: 50%;
+  border-left: 1px dashed var(--color-ink);
+}
+
+.capacityTrack {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, rgb(28 21 16 / .24) 4px 5px);
+}
+
+.copyFill, .usedFill { display: block; height: 100%; background: var(--program); }
+.copyFill[data-over] { background: var(--alarm); }
+.usedFill { background: #c8912e; }
+
+.overflow {
+  position: absolute;
+  top: 50%;
+  right: .2rem;
+  translate: 0 -57%;
+  color: var(--card);
+  font: 700 1.15rem/1 var(--face-roman);
+}
+
+.comparison caption { margin-block: .6rem .25rem; text-align: left; font-weight: 600; }
+.transfer { margin-top: .8rem; max-width: 42rem; }
+
+.drawGuide, .ruleGuide { max-width: 48rem; margin-bottom: .75rem; }
+.sketchStatus { margin-top: .75rem; }

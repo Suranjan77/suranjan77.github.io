@@ -1,0 +1,7 @@
+.main { background: #28584e; border-color: #28584e; color: #fffaf0; font-weight: 650; }
+.main.main:hover:not(:disabled) { background: #1e453d; }
+.key { display: flex; gap: 20px; justify-content: flex-end; font-size: 15px; color: var(--nb-muted); }
+.key i { color: #b03a20; font-weight: 700; font-style: normal; font-size: 20px; line-height: 1; }
+.key b { color: #28584e; }
+.questions { border-left: 4px solid #a9cdb4; padding-left: 12px; }
+.rule { padding-left: 18px; list-style: disc; }

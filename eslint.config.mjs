@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "scratch/**",
     "scripts/data/.venv/**",
     "_temp/**",
+    // Python for the Workbench, copied unchanged from Pyodide.
+    "public/bench/python/**",
   ]),
   {
     rules: {

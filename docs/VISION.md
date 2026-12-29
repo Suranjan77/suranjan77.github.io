@@ -1,8 +1,8 @@
-# Noise to Meaning
+# How Computers Work
 
-**A collection of standalone, interactive visual explanations of the mathematics and algorithms behind AI.** Open one alongside a lecture, textbook, paper or notebook. Change the example, see what the operation does and take that understanding back to the work at hand.
+**Interactive explanations of how programs store information, share work and learn from data.** Visitors can arrive through search, a shared example or a lesson link. Introduce the concept, its purpose and one small example before asking for an action. Show the effect of each change and explain the result where it appears.
 
-The site is a visual companion. It has no required order, enrolment, grades, completion targets or prerequisite locks. A successful visit might last thirty seconds. Someone checking the effect of a mask on one attention weight has as much reason to be here as someone discovering the operation for the first time.
+The site works independently and alongside other material. All five subjects share one directory and the same navigation. It has no required order, enrolment, grades, completion targets or prerequisite locks. A successful visit might last thirty seconds. Someone checking the effect of a mask on one attention weight has as much reason to be here as someone discovering the operation for the first time.
 
 This is the product direction. The [development plan](PLAN.md) distinguishes the existing atlas from future work. The [design specification](PLATE-SPEC.md) describes how to build and review an experience.
 
@@ -14,7 +14,7 @@ This is the product direction. The [development plan](PLAN.md) distinguishes the
 
 State what knowledge each example assumes. Link background concepts without blocking entry. Support phone, keyboard and classroom display use.
 
-The atlas spans 46 visualizations across eight tracks. Its unifying question is how mathematical operations turn observations, uncertainty and structure into decisions and generated outputs.
+The public directory covers 58 lessons in five subjects: data structures and algorithms, high-performance computing, maths, AI and software engineering. Each lesson belongs to one of 12 topics. All lessons can be filtered to a subject and the filtered URL is shareable. Visitors can find a familiar task such as editing a playlist or search for a technical term such as linked lists.
 
 ## The promise of a visualization
 

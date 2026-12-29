@@ -1,4 +1,3 @@
-html:has(.grad-page) .site-header,
 html:has(.grad-page) .site-footer { display: none; }
 
 .grad-page {

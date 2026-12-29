@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { optimum, policyReward, redistribute, reference } from "./experiment";
+import { leashPull, optimum, policyReward, redistribute, reference } from "./experiment";
+it("pulls the leash as hard as the reward exactly at the optimum", () => {
+  for (const [r,beta] of [[1,1],[1,2],[-.5,.7]]) expect(leashPull(optimum([r,0,0],beta),beta)).toBeCloseTo(r);
+  expect(leashPull(reference,3)).toBeCloseTo(0);
+  const step = (a:number) => policyReward(redistribute(a,.4),[0,0,0],1).kl;
+  expect(leashPull(redistribute(.8,.4),1)).toBeCloseTo((step(.80001)-step(.79999))/.00002,5);
+});
 it("reverses the comparison when the divergence costs twice as much", () => {
   const manual = redistribute(.8,.6);
   const at = (b:number)=>policyReward(manual,[1,0,0],b);

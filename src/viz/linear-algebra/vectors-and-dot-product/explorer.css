@@ -1,4 +1,4 @@
-html:has(.vector-page) .site-header, html:has(.vector-page) .site-footer { display:none }
+html:has(.vector-page) .site-footer { display:none }
 .vector-page {
   --graphite:#382e27;
   --vermilion:#97391f;

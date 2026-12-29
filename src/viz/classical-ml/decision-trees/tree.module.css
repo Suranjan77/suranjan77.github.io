@@ -1,0 +1,3 @@
+.act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.act .main { background: #28584e; border-color: #28584e; color: #fffaf0; font-weight: 650; }
+.act .main:hover:not(:disabled) { background: #1e453d; }

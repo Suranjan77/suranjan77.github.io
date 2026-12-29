@@ -1,10 +1,12 @@
-# Noise to Meaning
+# How Computers Work
 
-An interactive visual companion to the mathematics and algorithms behind AI.
-Open a visualization alongside a book, lecture, paper or code example. Explore
-a parameter, compare outcomes and inspect the relationship behind the formula.
-The atlas covers 46 visualizations across probability, linear algebra, calculus,
-classical ML, deep learning, diffusion, language models and optimisation.
+An interactive guide to data structures and algorithms, high-performance computing, maths, AI and software engineering. A fitness watch introduces
+array indexing. A second example shows how a line can predict values from
+measurements. Each opens with enough context to try it on its own.
+
+The public [lesson directory](src/content/library.ts) brings together 58 lessons
+in 12 topics across five subjects. See the [design of each lesson](docs/lesson-designs.md) and the [guide to the programming sessions](docs/workbench.md). Existing lesson addresses
+and bookmarks stay valid when the directory changes.
 
 Each visualization is intended for independent use. Suggested paths and worked
 examples are optional. The site is evolving towards this design. See the

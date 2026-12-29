@@ -51,7 +51,7 @@ describe("Pip's notebook replies", () => {
 
   it("reports visible time and answers an unfamiliar prompt without echoing it", () => {
     expect(reply("How long have I been here?", "/", fresh(), 86).text).toContain("1m 26s");
-    const query = "My name is Personal Detail XYZ";
+    const query = "Zyxw Qvutsr Ponml";
     const unknown = reply(query, "/", fresh(), 0);
     expect(unknown.text).toContain("analogy");
     expect(unknown.text).not.toContain(query);
@@ -165,7 +165,7 @@ describe("Pip's cross-lesson search, curriculum depth and follow-ups", () => {
 
     const step2 = reply("step 2", vectors, fresh(), 0, undefined, session);
     expect(step2.text).toContain("Step 2");
-    expect(step2.text).toMatch(/Perpendicular/i);
+    expect(step2.text).toMatch(/right angle/i);
 
     const nextStep = reply("next step", vectors, fresh(), 0, undefined, session);
     expect(nextStep.text).toContain("Step 1");
@@ -191,7 +191,7 @@ describe("Pip's cross-lesson search, curriculum depth and follow-ups", () => {
     expect(assumptions.text).toMatch(/coordinates|rounded/i);
 
     const controls = reply("How do I use this?", vectors, fresh(), 0);
-    expect(controls.text).toMatch(/Projection|Word search/i);
+    expect(controls.text).toMatch(/red arrow/i);
 
     const maths = reply("What equations are here?", vectors, fresh(), 0);
     expect(maths.text).toMatch(/Cosine similarity/i);

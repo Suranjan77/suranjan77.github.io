@@ -13,6 +13,16 @@ export function traceWeight(w: number, x = 1, targets: readonly [number, number]
   };
 }
 
+/** The two pipes as weights of their own: which 0 is w, 1 is the pipe with weight 1, 2 the pipe with weight 2. */
+export function nudgeOne(w: number, which: 0 | 1 | 2, delta: number) {
+  const now = traceWeight(w);
+  const blame = [now.gradient, now.residuals[0] * now.h, now.residuals[1] * now.h] as const;
+  const weights = [w, 1, 2].map((value, i) => i === which ? value + delta : value);
+  const h = Math.max(0, weights[0]);
+  const loss = ((weights[1] * h) ** 2 + (weights[2] * h) ** 2) / 2;
+  return { now, blame, loss, predicted: blame[which] * delta, measured: loss - now.loss };
+}
+
 export function nudgeWeight(w: number, delta: number) {
   const start = traceWeight(w);
   const end = traceWeight(w + delta);

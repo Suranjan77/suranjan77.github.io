@@ -1,0 +1,7 @@
+.votes { display: flex; align-items: center; gap: 10px; }
+.votes span { max-width: 6em; text-align: center; font-weight: 650; }
+@media (max-width: 700px) {
+  .votes { gap: 8px; margin-top: 6px; }
+  .votes button { padding-inline: 8px; }
+  .votes span { min-width: 0; font-size: 15px; line-height: 1.2; }
+}

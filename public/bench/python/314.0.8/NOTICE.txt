@@ -1,0 +1,9 @@
+Pyodide 314.0.8: Python for the browser.
+
+These five files are unchanged copies from pyodide-core-314.0.8.tar.bz2, published at
+https://github.com/pyodide/pyodide/releases/tag/314.0.8
+sha256 of the archive: ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37
+
+Licence: Mozilla Public License 2.0, https://www.mozilla.org/MPL/2.0/
+Source code: https://github.com/pyodide/pyodide
+It contains Python, under the PSF licence: https://docs.python.org/3/license.html

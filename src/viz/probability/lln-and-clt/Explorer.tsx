@@ -1,89 +1,80 @@
 "use client";
 
-import { useMemo } from "react";
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
+import { Choices, Figure, Lesson, More, Range, Says, useNarrow } from "@/viz/kit/Lesson";
+import { useView } from "@/viz/kit/useView";
 import { normalCdf } from "@/viz/kit/math/stats";
 import { maxRows, meanHistogram, meanSd, observation, rowMean } from "./experiment";
+import { readView, sizes } from "./settings";
 
-const sizes = [1, 4, 16, 32, 64];
-const spec = { size: [2, 0, 4, 1], rows: [64, 16, maxRows, 16], row: [0, 0, maxRows - 1, 1], law: [0, 0, 1, 1], standard: [0, 0, 1, 1] } as const;
-const f = (v: number) => Number(v.toFixed(3));
+const say = (n: number, digits = 2) => String(Number(n.toFixed(digits))).replace("-", "−");
+const BINS = 40;
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{ size: 0 }, {}, { size: 4 }, { standard: 1 }, { law: 1 }, { rows: 128 }]);
-  const size = sizes[state.size];
-  const cauchy = !!state.law;
-  const standard = !!state.standard && !cauchy;
-  const row = Math.min(state.row, state.rows - 1);
-  const sd = meanSd(size);
-  const toUnits = (v: number) => standard ? (v - 1) / sd : v;
-  const avg = rowMean(row, size, cauchy);
-  const mean = toUnits(avg);
-  const lo = standard ? -4 : cauchy ? -4 : 0;
-  const hi = standard || cauchy ? 4 : 3;
-  const toX = (v: number) => 46 + 337 * (v - lo) / (hi - lo);
-  const { bins, below, above } = useMemo(() => {
-    const scale = (v: number) => (standard ? (v - 1) / sd : v);
-    const means = Array.from({ length: state.rows }, (_, i) => scale(rowMean(i, size, cauchy)));
-    return meanHistogram(means, lo, hi, 16);
-  }, [state.rows, size, cauchy, standard, sd, lo, hi]);
-  const parentPoints = useMemo(
-    () =>
-      Array.from({ length: 81 }, (_, i) => {
-        const p = (cauchy ? -4 : 0) + (i / 80) * (cauchy ? 8 : 4);
-        const py = 83 - 37 * (cauchy ? 1 / (Math.PI * (1 + p * p)) : p < 0 ? 0 : Math.exp(-p));
-        return `${46 + (i / 80) * 337},${py}`;
-      }).join(" "),
-    [cauchy],
-  );
-  const sequence = useMemo(() => Array.from({ length: size }, (_, i) => observation(row, i, cauchy)), [row, size, cauchy]);
-  const marks = [mean, ...sizes.slice(0, state.size).map((count) => toUnits(rowMean(row, count, cauchy)))];
-  const span = cauchy ? null : [toUnits(1 - sd), toUnits(1 + sd)];
-  const fitBins = bins.map((_, i) => normalCdf(-4 + (i + 1) * 0.5) - normalCdf(-4 + i * 0.5));
-  const parentX = (v: number) => 46 + 337 * Math.max(0, Math.min(1, cauchy ? (v + 4) / 8 : v / 4));
-  const meanInView = mean >= lo && mean <= hi;
+  const narrow = useNarrow();
+  const [view, set] = useView(readView);
+  const rows = view["v.rows"], step = view["v.size"], size = sizes[step], wild = view["v.law"] === 1, bell = view["v.standard"] === 1 && !wild;
+  const row = Math.min(view["v.row"], rows - 1), mine = rowMean(row, size, wild);
+  const lo = wild ? -4 : 0, hi = 4, sd = meanSd(size);
+  const means = Array.from({ length: rows }, (_, i) => rowMean(i, size, wild));
+  const { bins, below, above } = meanHistogram(means, lo, hi, BINS);
+  const place = Math.min(BINS - 1, Math.floor((mine - lo) / (hi - lo) * BINS)), out = mine < lo || mine > hi;
+
+  const s = narrow ? { w: 360, h: 380, x: 14, wide: 332, line: 66, base: 326, tall: 178, dot: 8, mark: 13 } : { w: 1000, h: 430, x: 60, wide: 880, line: 74, base: 378, tall: 210, dot: 17, mark: 19 };
+  const px = (v: number) => s.x + (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * s.wide;
+  const cell = s.wide / BINS, dot = Math.min(s.dot, s.tall / Math.max(...bins));
+  const waits = Array.from({ length: size }, (_, i) => observation(row, i, wild));
+  const chance = (i: number) => { const at = lo + i * (hi - lo) / BINS; return normalCdf(at + (hi - lo) / BINS, 1, sd) - normalCdf(at, 1, sd); };
+  // The chosen row's dot is put on top of its column, and a red pointer stands on it.
+  const top = out ? 1 : bins[place];
+  const x = out ? px(mine) : s.x + (place + .5) * cell, y = s.base - top * dot;
+  const next = sizes[step + 1];
 
   return (
-    <Notebook question="What changes when you add draws to each row, and when you add more rows?" reset={reset}
-      controls={<>
-        <Choices label="Draws in each row" options={sizes.map(String)} value={state.size} onChange={(next) => set({ size: next })} />
-        <div className="nb-row">
-          <button disabled={state.size === sizes.length - 1} onClick={() => set({ size: state.size + 1 })}>Add draws to each row</button>
-          <button disabled={state.rows >= maxRows} onClick={() => set({ rows: state.rows + 16 })}>Add 16 rows</button>
+    <Lesson reset={() => set(readView(new URLSearchParams()))} ask={wild ? "Some clocks are wildly wrong now and then. The top line shows one row of their errors, and its average, in red, drops onto the pile." : "The top line shows one row of waiting times. Its average, in red, drops onto the pile below, together with the averages of other rows. Make the rows longer and watch the pile."}
+      working={<>
+        <p>Row {row + 1} holds {size} {wild ? "timing errors" : "waits"}, in minutes: {waits.slice(0, 16).map(w => say(w)).join(", ")}{size > 16 && ` and ${size - 16} more`}. They add up to {say(mine * size)}. Divided by {size}, that is {say(mine, 3)}.</p>
+        {wild ? <p>These errors follow the Cauchy distribution. It has no true average for the rows to settle on, so a longer row is no safer than a short one.</p>
+          : <><p>The same row while it grew: {sizes.slice(0, step + 1).map(n => `${n} → ${say(rowMean(row, n, false), 3)}`).join(", ")}. A single row can move away from 1 for a while. The pile as a whole gets narrower.</p>
+          <p>The true average is 1 minute. The typical distance of a row&apos;s average from it is 1 ÷ √{size} = {say(sd, 3)} minutes, so four times as many waits halve the spread. That averages settle down is the law of large numbers. That the pile takes on a bell shape, though single waits are lopsided, is the central limit theorem.</p></>}
+        {!wild && <p>Averages above 4 minutes would be counted at the right edge. There are {above} of them now.</p>}
+      </>}>
+      <Figure size={[s.w, s.h]} label={`Pile of ${rows} averages, one for each row of ${size}. Row ${row + 1} is at ${say(mine, 3)} minutes.`}>
+        <text x={s.x} y={narrow ? 14 : 18} className="is-strong">row {row + 1}: {size} {size === 1 ? "reading" : "readings"}</text>
+        <path d={`M${s.x} ${s.line}h${s.wide}`} stroke="#8a7a68" strokeWidth="2" />
+        {waits.map((w, i) => <circle key={i} cx={px(w)} cy={s.line - (narrow ? 8 : 12) - (i % 3) * (narrow ? 5 : 7)} r={narrow ? 4 : 6.5} fill="#5f8f99" fillOpacity=".55" stroke="#244e57" strokeWidth="1.2" />)}
+        <path d={`M${px(mine)} ${s.line}l${narrow ? -8 : -11} ${narrow ? 14 : 19}h${narrow ? 16 : 22}Z`} fill="#a3432f" />
+        <text x={px(mine) + (narrow ? 13 : 18)} y={s.line + (narrow ? 15 : 21)} className="is-strong" style={{ fill: "#a3432f" }}>{narrow ? say(mine) : `average ${say(mine)}`}</text>
+        <path d={`M${px(mine)} ${s.line + 24}L${x} ${y - s.mark - 4}`} stroke="#a3432f" strokeDasharray="3 7" strokeWidth="2" />
+
+        {!wild && <rect x={px(1 - sd)} y={s.base - s.tall - (narrow ? 6 : 10)} width={px(1 + sd) - px(1 - sd)} height={s.tall + (narrow ? 6 : 10)} fill="#f0c668" fillOpacity=".38" />}
+        {bins.map((count, i) => Array.from({ length: count }, (_, k) => {
+          const chosen = !out && i === place && k === count - 1;
+          return <rect key={`${i}-${k}`} x={s.x + i * cell + (cell - Math.min(cell - 1, dot * 1.25)) / 2} y={s.base - (k + 1) * dot + .6} width={Math.min(cell - 1, dot * 1.25)} height={Math.max(1, dot - 1.4)} rx={dot * .35} fill={chosen ? "#a3432f" : "#25594e"} />;
+        }))}
+        {bell && <polyline points={bins.flatMap((_, i) => { const h = s.base - rows * chance(i) * dot; return [`${s.x + i * cell},${h}`, `${s.x + (i + 1) * cell},${h}`]; }).join(" ")} fill="none" stroke="#b0721c" strokeWidth={narrow ? 3 : 4} />}
+        <path d={`M${s.x} ${s.base}h${s.wide}`} stroke="#382e27" strokeWidth="3" />
+        {(wild ? [-4, -2, 0, 2, 4] : [0, 1, 2, 3, 4]).map(n => <text key={n} x={px(n)} y={s.base + (narrow ? 20 : 27)} textAnchor="middle" className="is-quiet">{say(n)}</text>)}
+        <text x={s.x + s.wide / 2} y={s.base + (narrow ? 40 : 50)} textAnchor="middle" className="is-quiet">{wild ? "average error of a row, in minutes" : "average wait of a row, in minutes"}</text>
+        {wild && <><text x={s.x} y={s.base - s.tall * .6} className="is-strong">{below ? `← ${below} off the scale` : ""}</text><text x={s.x + s.wide} y={s.base - s.tall * .6} textAnchor="end" className="is-strong">{above ? `${above} off the scale →` : ""}</text></>}
+        <path className="ls-glide" style={{ transform: `translate(${x}px, ${y - 2}px)` }} d={`M0 0L${-s.mark * .58} ${-s.mark}H${s.mark * .58}Z`} fill="#a3432f" stroke="#efe3cb" strokeWidth="1.5" />
+      </Figure>
+      <div className="ls-below">
+        <div className="ls-row">
+          <button type="button" className="is-main" disabled={!next} onClick={() => set({ "v.size": step + 1 })}>{next ? `Make each row ${next} long` : "Rows are 64 long"}</button>
+          <button type="button" onClick={() => set({ "v.row": (row + 1) % rows })}>Show the next row</button>
         </div>
-        <Range label="Track this row" value={row} min={0} max={state.rows - 1} step={1} onChange={(next) => set({ row: next })} format={(index) => String(index + 1)} />
-        <Choices label="Parent distribution" options={["Exponential", "Cauchy"]} value={state.law} onChange={(law) => set({ law, standard: 0 })} />
-        {!cauchy && <Choices label="Axis" options={["Raw means", "Standardised"]} value={state.standard} onChange={(next) => set({ standard: next })} />}
-        <details><summary>Read this row’s observations</summary><p>{sequence.map(f).join(", ")}</p></details>
-      </>}
-      reading={<p>{state.rows} rows × {size} draws. Row {row + 1} deposits one mean {f(avg)}{standard ? ` at z = ${f(mean)}` : ""}. {cauchy ? "The parent Cauchy distribution has no population mean or standard deviation." : `The theoretical mean is 1 and the raw standard deviation is ${f(sd)}.`} Outside the display are {below} below and {above} above.</p>}
-      working={<p>The law of large numbers concerns one sample mean as its row grows. For finite variance the central limit theorem concerns the distribution of standardised means across rows. Exponential(1) gives E[X̄] = 1 and SD(X̄) = 1/√n. The histogram counts one mean per row and divides each bin count by the total row count, including overflow.</p>}>
-      <svg viewBox="0 0 410 321" role="img" aria-label="Parent distribution and selected row marks at top. A lower histogram collects one mean per row with a ring for the selected row and a theoretical spread bracket.">
-        <text x="21" y="21" fontSize="16">Parent density · raw observations</text>
-        <polyline points={parentPoints} fill="none" stroke="#382e27" strokeWidth="2.3" />
-        <path d="M46 83H383" stroke="#a59482" />
-        <text x="21" y="108" fontSize="16">Row {row + 1} · {size} draws</text>
-        {sequence.map((v, i) => <circle key={i} cx={parentX(v)} cy={124 + (i % 4) * 4} r="2.6" fill={i >= (sizes[state.size - 1] ?? 0) ? "#9f3e2b" : "#66574c"} />)}
-        {meanInView && <path d={`M${parentX(avg)} 144v6L${toX(mean)} 158`} fill="none" stroke="#9f3e2b" strokeDasharray="3 3" />}
-        <path d={`M${parentX(avg)-5} 144h10l-5-6Z`} fill="#9f3e2b" />
-        <text x="21" y="169" fontSize="16">Distribution of {standard ? "standardised means" : "row means"}</text>
-        <path d="M46 268H383 M46 177V268" stroke="#a59482" />
-        <text x="42" y="187" fontSize="13" textAnchor="end">100%</text>
-        {bins.map((v, i) => <rect key={i} x={46 + i * 337 / 16} y={268 - 90 * v / state.rows} width={337 / 16 - 1} height={90 * v / state.rows} fill="#668b7c" />)}
-        {standard && <>
-          <polyline points={fitBins.flatMap((v, i) => {
-            const left = 46 + i * 337 / 16;
-            return [`${left},${268-90*v}`, `${left+337/16},${268-90*v}`];
-          }).join(" ")} fill="none" stroke="#382e27" strokeWidth="1.8" strokeDasharray="4 3" />
-          <text x="380" y="208" fontSize="15" textAnchor="end">– – Normal limit</text>
-        </>}
-        {span && <path d={`M${toX(span[0])} 216v-7H${toX(span[1])}v7`} fill="none" stroke="#382e27" strokeWidth="2" />}
-        {marks.slice(1).filter((v) => v >= lo && v <= hi).map((v, i) => <line key={i} x1={toX(v)} x2={toX(v)} y1={275 + i*3} y2={284 + i*3} stroke="#aa6c54" />)}
-        {meanInView && <circle cx={toX(mean)} cy="268" r="6" fill="#f3eadb" stroke="#9f3e2b" strokeWidth="3" />}
-        <text x="46" y="303" fontSize="15" textAnchor="middle">{lo}</text>
-        <text x="383" y="303" fontSize="15" textAnchor="middle">{hi}</text>
-        <text x="213" y="312" fontSize="15" textAnchor="middle" fill="#9f3e2b">{mean < lo || mean > hi ? "Tracked mean outside axis" : "○ Tracked mean"}</text>
-      </svg>
-    </Notebook>
+        <Says>
+          {wild ? <p>Longer rows do not help here. One huge error can still drag a whole average away, so <strong>the pile never settles</strong>.</p>
+            : size === 1 ? <p>With one wait in each row, nothing is averaged. Short waits are common and long ones happen, so the pile is wide and lopsided.</p>
+            : <p>Most rows of {size} give an average within <strong>{say(sd)} minutes</strong> of the true one, 1 minute. That is the gold band. {next ? `Rows of ${next} would halve it.`.replace("halve", next / size === 4 ? "halve" : "narrow") : "Long lucky and unlucky waits cancel out."}</p>}
+        </Says>
+      </div>
+      <More>
+        <Range label="How many rows" value={rows} min={16} max={maxRows} step={16} onChange={n => set({ "v.rows": n })} />
+        {!wild && <button type="button" aria-pressed={bell} onClick={() => set({ "v.standard": 1 - view["v.standard"] })}>Compare with a bell curve</button>}
+        <Choices label="What is being averaged" options={["Waiting times", "Errors that are sometimes huge"]} value={view["v.law"]} onChange={law => set({ "v.law": law, "v.standard": 0 })} />
+        {step > 0 && <button type="button" onClick={() => set({ "v.size": step - 1 })}>Make the rows shorter</button>}
+      </More>
+    </Lesson>
   );
 }

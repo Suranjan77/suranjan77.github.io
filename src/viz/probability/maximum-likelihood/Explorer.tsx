@@ -1,85 +1,79 @@
 "use client";
 
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
+import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { likelihoodComparison } from "./experiment";
 import { logDensity } from "./model";
 
 const dataset = [[-1, 0, 1], [-1, 0, 1, 5], [1, 1, 1]];
 const spec = {
-  mu: [0, -2, 5, 0.05], width: [1, 0.25, 3, 0.001],
-  pinMu: [0, -2, 5, 0.05], pinWidth: [1, 0.25, 3, 0.001],
-  data: [0, 0, 2, 1], selected: [0, 0, 3, 1], showOptimum: [0, 0, 1, 1],
+  mu: [0, -2, 5, 0.05], width: [1, 0.4, 3.5, 0.01], data: [1, 0, 2, 1], showOptimum: [0, 0, 1, 1],
 } as const;
-const fmt = (v: number) => Number(v.toFixed(4));
-const toX = (v: number) => 40 + 339 * (v + 3) / 10;
-const toY = (v: number) => 147 - 65 * v;
-const deltaCenter = 207;
-const range = Array.from({ length: 151 }, (_, i) => -3 + i / 15);
+const presets = [{}, { width: 2 }, { mu: 1.25, width: 2.28, showOptimum: 1 }, { data: 2, mu: 1, width: 0.6 }];
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
+const when = (n: number) => n === 0 ? "on time" : `${Math.abs(n)} min ${n < 0 ? "early" : "late"}`;
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{}, { width: 2 }, { width: 2, data: 1, selected: 3 }, { data: 2 }]);
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const { mu, width } = state;
   const data = dataset[state.data];
-  const { rows, total, delta, optimum } = likelihoodComparison(data, [state.mu, state.width], [state.pinMu, state.pinWidth]);
-  const selected = Math.min(state.selected, data.length - 1);
-  const inspected = rows[selected];
-  const maxDelta = Math.max(1, ...rows.map(({ delta }) => Math.abs(delta)));
-  const deltaX = (v: number) => deltaCenter + 146 * v / maxDelta;
-  const curve = (mu: number, width: number) => range.map((x) => `${toX(x)},${toY(Math.exp(logDensity(x, mu, width)))}`).join(" ");
+  const { rows, total, optimum } = likelihoodComparison(data, [mu, width], [0, 1]);
+  const density = (x: number, m = mu, w = width) => Math.exp(logDensity(x, m, w));
+  const worst = rows.reduce((low, row, i) => row.current < rows[low].current ? i : low, 0);
+  const best = optimum.sigma > 0 ? data.reduce((sum, x) => sum + logDensity(x, optimum.mu, optimum.sigma), 0) : null;
+  const gap = best === null ? null : best - total;
+
+  const g = narrow ? { x: 58, u: 36, base: 262, v: 212, bar: 336, barTop: 44 } : { x: 170, u: 92, base: 334, v: 282, bar: 922, barTop: 56 };
+  const px = (x: number) => g.x + (x + 1) * g.u, py = (d: number) => g.base - d * g.v;
+  const curve = (m: number, w: number) => Array.from({ length: 141 }, (_, i) => -2.6 + i * 9.6 / 140).map(x => `${px(x).toFixed(1)},${py(density(x, m, w)).toFixed(1)}`).join(" ");
+  const here = data[worst];
+  // The gauge shows the 12 units of score below the best one.
+  const full = g.base - g.barTop, filled = gap === null ? 1 : Math.max(0, 1 - gap / 12);
+  const repeats = data.map((x, i) => data.slice(0, i).filter(other => other === x).length);
 
   return (
-    <Notebook question="When does widening the fitted curve improve the explanation of the same data?" reset={reset}
-      controls={<>
-        <Range label="Widen the curve · σ" value={state.width} min={0.25} max={3} step={0.001} onChange={(width) => set({ width })} />
-        <Range label="Move the centre · μ" value={state.mu} min={-2} max={5} step={0.05} onChange={(mu) => set({ mu })} />
-        <div className="nb-row">
-          <button onClick={() => set({ pinMu: state.mu, pinWidth: state.width })}>Pin current curve</button>
-          <button onClick={() => set({ width: 2 })}>Set σ to 2</button>
-        </div>
-        <Choices label="Fixed observations" options={["−1, 0, 1", "Add 5", "All at 1"]} value={state.data}
-          onChange={(next) => set({ data: next, selected: next === 1 ? 3 : 0 })} />
-        <Choices label="Read observation" options={data.map((x, i) => `${i + 1} · x = ${x}`)} value={selected} onChange={(next) => set({ selected: next })} />
-        {optimum.sigma > 0 && <button onClick={() => set({ showOptimum: state.showOptimum ? 0 : 1 })}>{state.showOptimum ? "Hide optimum" : "Show analytic optimum"}</button>}
-      </>}
-      reading={<p>At x = {inspected.x}, log density goes from pinned {fmt(inspected.pinned)} to current {fmt(inspected.current)}, a change of {fmt(inspected.delta)} nats. The total change is {fmt(delta)} nats and the current sum is {fmt(total)}. {optimum.sigma ? `The analytic optimum is μ = ${fmt(optimum.mu)}, σ² = ${fmt(optimum.sigma ** 2)}.` : "All observations coincide. The likelihood increases without bound as σ tends to zero at μ = 1."}</p>}
+    <Lesson reset={reset} ask={<>Each dot is a bus and how late it came. Drag the hump sideways, or pull its edge, so that it is high over <em>every</em> dot.</>}
       working={<>
-        <p>For independent Gaussian observations, add log densities: ℓ = Σ[−log σ − ½log(2π) − (xᵢ−μ)²/(2σ²)]. The maximum has μ equal to the sample mean and σ² equal to the sample variance with divisor n. A density may exceed one. The log comparison sums changes across the same observations for both curves.</p>
-        <table>
-          <caption>Log-density contributions in nats</caption>
-          <thead><tr><th scope="col">x</th><th scope="col">Pinned</th><th scope="col">Live</th><th scope="col">Change</th></tr></thead>
-          <tbody>{rows.map(({ x, current, pinned, delta }, i) => <tr key={i}><th scope="row">{x}</th><td>{fmt(pinned)}</td><td>{fmt(current)}</td><td>{fmt(delta)}</td></tr>)}</tbody>
-        </table>
+        <p>The height of the curve at a reading says how expected that reading was. Multiplying the heights gives the likelihood. Adding their logarithms is easier and picks the same winner.</p>
+        <table><thead><tr><th>Bus</th><th>Height of the curve</th><th>Log of the height</th></tr></thead>
+          <tbody>{rows.map((row, i) => <tr key={i}><th scope="row">{when(row.x)}</th><td>{density(row.x).toPrecision(2)}</td><td>{say(row.current)}</td></tr>)}<tr><th scope="row">Score (sum)</th><td /><td>{say(total)}</td></tr></tbody></table>
+        <p>{optimum.sigma > 0 ? `The best bell has its centre at the average, ${say(optimum.mu)}, and its width is the standard deviation, ${say(optimum.sigma)}.` : "All readings are the same, so a narrower bell always scores higher and there is no best width."} The curve here is a normal density with centre {say(mu)} and width {say(width)}.</p>
       </>}>
-      <svg viewBox="0 0 410 332" role="img" aria-label="Pinned and live Gaussian density at each fixed observation. Below, aligned signed bars give each observation’s change in log density.">
-        <text x="18" y="20" fontSize="15">– – Pinned density</text>
-        <text x="218" y="20" fontSize="15" fill="#9f3e2b">━ Live density</text>
-        <path d="M40 147H379" stroke="#9b8977" />
-        <path d={`M40 ${toY(1)}H379`} stroke="#ccbaaa" strokeDasharray="3 4" />
-        <text x="32" y={toY(1) + 5} fontSize="15" textAnchor="end">1</text>
-        {!!state.showOptimum && optimum.sigma > 0 && <>
-          <polyline points={curve(optimum.mu, optimum.sigma)} stroke="#355e5a" strokeWidth="2" strokeDasharray="2 3" fill="none" />
-          <text x="218" y="40" fontSize="15" fill="#355e5a">·· Analytic optimum</text>
-        </>}
-        <polyline points={curve(state.pinMu, state.pinWidth)} stroke="#65584a" strokeWidth="2.5" strokeDasharray="6 4" fill="none" />
-        <polyline points={curve(state.mu, state.width)} stroke="#9f3e2b" strokeWidth="3" fill="none" />
-        {rows.map(({ x, current, pinned }, i) => <g key={i} strokeWidth={i === selected ? 3 : 1.5}>
-          <line x1={toX(x)-2} x2={toX(x)-2} y1="147" y2={toY(Math.exp(pinned))} stroke="#65584a" strokeDasharray="3 3" />
-          <line x1={toX(x)+2} x2={toX(x)+2} y1="147" y2={toY(Math.exp(current))} stroke="#9f3e2b" />
-          <circle cx={toX(x)} cy={147 + (state.data === 2 ? i*6 : 0)} r={i === selected ? 5 : 3} fill="#382e27" />
+      <Figure size={narrow ? [360, 318] : [1000, 400]} label={`Bell centred at ${say(mu)} with width ${say(width)} over readings ${data.map(when).join(", ")}. Score ${say(total)}.`}>
+        <polygon points={`${px(-2.6)},${g.base} ${curve(mu, width)} ${px(7)},${g.base}`} fill="#e7cfa0" fillOpacity=".7" />
+        <polyline points={curve(mu, width)} fill="none" stroke="#913e28" strokeWidth={narrow ? 4 : 6} />
+        {state.showOptimum === 1 && optimum.sigma > 0 && <polyline points={curve(optimum.mu, optimum.sigma)} fill="none" stroke="#25594e" strokeWidth="3" strokeDasharray="9 7" />}
+        <path d={`M${px(-2.6)} ${g.base}H${px(7)}`} stroke="#382e27" strokeWidth="2" />
+        {[-2, -1, 0, 1, 2, 3, 4, 5, 6].map(n => <text key={n} x={px(n)} y={g.base + (narrow ? 36 : 46)} textAnchor="middle" className="is-quiet">{n === 0 && !narrow ? "on time" : say(n)}</text>)}
+        <text x={px(narrow ? 2.2 : 2.5)} y={g.base + (narrow ? 53 : 66)} textAnchor="middle" className="is-quiet">minutes late</text>
+        {data.map((x, i) => <g key={i}>
+          <path d={`M${px(x)} ${g.base}V${py(density(x))}`} stroke={i === worst ? "#a3432f" : "#382e27"} strokeWidth={narrow ? 4 : 6} />
+          <circle cx={px(x)} cy={g.base + (narrow ? 10 : 14) - repeats[i] * (narrow ? 9 : 13)} r={narrow ? 6 : 9} fill={i === worst ? "#a3432f" : "#382e27"} stroke="#fffaf0" strokeWidth="1.5" />
         </g>)}
-        <text x="18" y="183" fontSize="16">Change in log density · nats</text>
-        <path d={`M${deltaCenter} 195V307`} stroke="#776658" />
-        {rows.map(({ x, delta }, i) => <g key={i}>
-          {i === selected && <rect x="10" y={198+i*26} width="390" height="24" fill="#dec8a655" />}
-          <text x="18" y={216+i*26} fontSize="15">{i+1} · {x}</text>
-          <line x1={deltaCenter} x2={deltaX(delta)} y1={211+i*26} y2={211+i*26} stroke={delta < 0 ? "#65584a" : "#9f3e2b"} strokeWidth="6" />
-          <circle cx={deltaX(delta)} cy={211+i*26} r="3.5" fill={delta < 0 ? "#65584a" : "#9f3e2b"} />
-        </g>)}
-        <g fontSize="15">
-          <text x={deltaX(-maxDelta)} y="324" textAnchor="middle">−{fmt(maxDelta)}</text>
-          <text x={deltaCenter} y="324" textAnchor="middle">0</text>
-          <text x={deltaX(maxDelta)} y="324" textAnchor="middle">+{fmt(maxDelta)}</text>
-        </g>
-      </svg>
-    </Notebook>
+        <Handle x={px(mu)} y={Math.max(14, py(density(mu)))} axis="x" label="Middle of the hump" text={when(Number(mu.toFixed(2)))} now={mu} min={-2} max={5}
+          onDrag={to => set({ mu: (to.x - g.x) / g.u - 1 })} onStep={dx => set({ mu: mu + dx * .05 })}>
+          <circle r={narrow ? 10 : 13} fill="#fffaf0" stroke="#913e28" strokeWidth="4" /><path d="M-4 0H4" stroke="#913e28" strokeWidth="3" />
+        </Handle>
+        <Handle x={px(mu + width)} y={py(density(mu + width))} axis="x" label="Edge of the hump" text={`width ${say(width)} minutes`} now={width} min={.4} max={3.5}
+          onDrag={to => set({ width: (to.x - g.x) / g.u - 1 - mu })} onStep={dx => set({ width: width + dx * .05 })}>
+          <rect x={narrow ? -8 : -11} y={narrow ? -8 : -11} width={narrow ? 16 : 22} height={narrow ? 16 : 22} rx="4" fill="#fffaf0" stroke="#913e28" strokeWidth="4" /><path d={`M${narrow ? -4 : -6} 0H${narrow ? 4 : 6}`} stroke="#913e28" strokeWidth="3" />
+        </Handle>
+
+        <text x={g.bar} y={g.barTop - (narrow ? 26 : 32)} textAnchor="middle" className="is-strong">score</text>
+        <text x={g.bar} y={g.barTop - 9} textAnchor="middle" className="is-strong" style={{ fill: "#913e28" }}>{say(total)}</text>
+        <rect x={g.bar - (narrow ? 11 : 20)} y={g.barTop} width={narrow ? 22 : 40} height={full} fill="#fffaf0" stroke="#382e27" strokeWidth="2" />
+        <rect x={g.bar - (narrow ? 11 : 20) + 2} y={g.barTop + full * (1 - filled) + 1} width={(narrow ? 22 : 40) - 4} height={Math.max(0, full * filled - 2)} fill={gap !== null && gap < .05 ? "#25594e" : "#d98b63"} />
+        <text x={g.bar} y={g.base + (narrow ? 18 : 24)} textAnchor="middle" className="is-quiet">{best === null ? "no top" : narrow ? "" : "top is best"}</text>
+      </Figure>
+      <Says>
+        {best === null ? <p>All three buses came at the same minute. A narrower hump always scores higher, so here there is <strong>no best answer</strong>.</p>
+          : gap! < .05 ? <p>This is as good as a hump can do. It is centred on the average, and wide enough that no bus is a great surprise. This is the <strong>maximum likelihood</strong> fit.</p>
+          : <p>The red bus is the one this hump explains worst. It was <strong>{when(here)}</strong>. {density(here) < .02 ? "The hump says it could hardly happen, and that ruins the whole score. Pull the edge out to reach it." : Math.abs(mu - optimum.mu) > .25 ? `Lift the low ones without dropping the others: try moving the hump ${mu < optimum.mu ? "right" : "left"}.` : width > optimum.sigma ? "Now the hump is so wide that it is low everywhere. Pull the edge in a little." : "A wider hump would lift the red one and lower the ones in the middle."}</p>}
+      </Says>
+      <More>
+        <Choices label="Buses" options={["Three buses", "One came 5 min late", "All at 1 min late"]} value={state.data} onChange={next => set({ data: next, mu: next === 2 ? 1 : 0, width: 1, showOptimum: 0 })} />
+        {optimum.sigma > 0 && <button type="button" aria-pressed={state.showOptimum === 1} onClick={() => set({ showOptimum: 1 - state.showOptimum })}>Show the best hump</button>}
+      </More>
+    </Lesson>
   );
 }

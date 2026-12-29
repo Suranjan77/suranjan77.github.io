@@ -1,0 +1,4 @@
+.front { display: flex; flex-wrap: wrap; gap: 8px; }
+.wide { grid-column: 1 / -1; }
+.one { color: #913e28; font-weight: 650; }
+.two { color: #28584e; font-weight: 650; }

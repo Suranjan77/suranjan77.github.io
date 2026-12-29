@@ -12,7 +12,7 @@ export default function SiteFooter() {
       <p className="bk-caps" style={{ fontSize: "0.85rem", letterSpacing: "0.2em" }}>
         {siteConfig.name}
       </p>
-      <p className="italic">Interactive lessons on the maths behind AI</p>
+      <p className="italic">{siteConfig.shortDescription}</p>
       <nav aria-label="Colophon">
         <Link href="/">Home</Link>
         <Link href="/atlas">All lessons</Link>

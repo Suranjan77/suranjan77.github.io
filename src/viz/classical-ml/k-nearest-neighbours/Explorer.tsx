@@ -1,103 +1,130 @@
 "use client";
 
-import { memo, useId, type PointerEvent } from "react";
-import { Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
+import { memo, useId } from "react";
+import { Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { neighbourFixture, scaledNeighbours } from "./model";
+import styles from "./neighbours.module.css";
 
 type Coordinate = `p${number}${"x" | "y"}`;
 const keyFor = (i: number, axis: "x" | "y"): Coordinate => `p${i}${axis}`;
 const edits = Object.fromEntries(neighbourFixture.flatMap((point, i) => (["x", "y"] as const).map(axis => [keyFor(i, axis), [point[axis], -2.6, 2.6, .01] as const]))) as Record<Coordinate, readonly [number, number, number, number]>;
-const spec = { ...edits, x: [0, -2.6, 2.6, .01], y: [0, -2.6, 2.6, .01], k: [3, 1, 13, 1], scale: [1, .35, 2, .05], point: [2, 0, 12, 1], distant: [0, 0, 1, 1], regions: [0, 0, 1, 1] } as const;
-const presets = [{}, { x: .02 }, { k: 4 }, { distant: 1 }, { scale: .4 }];
-const idOf = (index: number) => String.fromCharCode(65 + index);
-const classOf = (value: number) => value ? "B" : "A";
-const px = (x: number) => 168 + x * 47;
-const py = (y: number) => 155 - y * 47;
+const spec = { ...edits, x: [0, -2.6, 2.6, .01], y: [0, -2.6, 2.6, .01], k: [3, 1, 13, 1], scale: [1, .35, 2, .05], edit: [0, 0, 1, 1], distant: [0, 0, 1, 1], regions: [0, 0, 1, 1] } as const;
+const presets = [{}, { x: .06 }, { k: 4 }, { distant: 1 }, { scale: .4 }];
+const nameOf = (index: number) => String.fromCharCode(65 + index);
+const kinds = ["plum", "date"] as const;
+const count = (n: number, kind: number) => `${n} ${kinds[kind]}${n === 1 ? "" : "s"}`;
+const reach = 2.75;
 
-const Region = memo(function Region({ coordinates, k, scale }: { coordinates: string; k: number; scale: number }) {
+/** What the vote would say at every place on the map. */
+const Areas = memo(function Areas({ coordinates, k, scale }: { coordinates: string; k: number; scale: number }) {
   const points = coordinates.split(" ").map((pair, i) => {
     const [x, y] = pair.split(",").map(Number);
     return { x, y, c: neighbourFixture[i]?.c ?? 1 };
   });
-  const grid = 28;
-  const width = 278 / grid;
-  const region = Array.from({ length: grid ** 2 }, (_, i) => {
-    const x = 29 + i % grid * width, y = 16 + Math.floor(i / grid) * width;
-    const vote = scaledNeighbours(points, (x + width / 2 - px(0)) / 47, (py(0) - y - width / 2) / 47, k, scale);
-    return vote.label === 1 ? `M${x} ${y}h${width}v${width}h-${width}Z` : "";
+  const grid = 32, width = 2 * reach / grid;
+  const d = Array.from({ length: grid ** 2 }, (_, i) => {
+    const x = i % grid * width - reach, y = Math.floor(i / grid) * width - reach;
+    return scaledNeighbours(points, x + width / 2, -(y + width / 2), k, scale).label === 1 ? `M${x} ${y}h${width}v${width}h-${width}Z` : "";
   }).join("");
-  return <path d={region} fill="#eacbb9" />;
+  return <path d={d} fill="#eacbb9" />;
 });
+
+function Fruit({ kind, size }: { kind: number; size: number }) {
+  return kind ? <rect x={-size} y={-size} width={2 * size} height={2 * size} fill="#a44a34" /> : <circle r={size * 1.08} fill="#25594e" />;
+}
 
 export default function Explorer() {
   const clip = useId();
+  const narrow = useNarrow();
   const { state, set, reset } = useExperiment<keyof typeof spec | Coordinate>(spec, presets);
-  const edited = neighbourFixture.map((point, i) => ({ ...point, x: state[keyFor(i, "x")], y: state[keyFor(i, "y")] }));
-  if (state.distant) edited.push({ x: 2.62, y: 2.62, c: 1 });
-  const selected = Math.min(state.point, edited.length - 1);
-  const k = Math.min(state.k, edited.length);
-  const vote = scaledNeighbours(edited, state.x, state.y, k, state.scale);
-  const selectedPoint = edited[selected];
-  const focus = vote.ordered.slice(Math.max(0, k - 2), Math.min(edited.length, k + 2));
-  const coordinates = edited.map(point => `${point.x},${point.y}`).join(" ");
-  function position(event: PointerEvent<SVGSVGElement>) {
-    const svg = event.currentTarget;
-    const transform = svg.getScreenCTM()?.inverse();
-    if (!transform) return;
-    const local = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform);
-    return { x: (local.x - px(0)) / 47, y: (py(0) - local.y) / 47 };
-  }
-  const centerX = px(state.x);
-  const centerY = py(state.y);
-  const equalBoundary = vote.ordered.filter(i => vote.distances[i] === vote.radius);
+  const points = neighbourFixture.map((point, i) => ({ ...point, x: state[keyFor(i, "x")], y: state[keyFor(i, "y")] }));
+  if (state.distant) points.push({ x: 2.62, y: 2.62, c: 1 });
+  const k = Math.min(state.k, points.length);
+  const vote = scaledNeighbours(points, state.x, state.y, k, state.scale);
+  const more = k < points.length ? scaledNeighbours(points, state.x, state.y, k + 1, state.scale) : null;
+  const next = more && vote.ordered[k];
+  const tied = next !== null && vote.distances[next] === vote.radius;
 
-  return <Notebook question="Which points switch places when the query crosses the equal-distance line?" reset={reset}
-    controls={<>
-      <Range label="Move the query horizontally" value={state.x} min={-2.6} max={2.6} step={.01} onChange={x => set({ x })} />
-      <Range label="Move the query vertically" value={state.y} min={-2.6} max={2.6} step={.01} onChange={y => set({ y })} />
-      <Range label="Neighbours counted (k)" value={k} min={1} max={edited.length} step={1} onChange={k => set({ k })} />
-      <Range label="Horizontal feature scale" value={state.scale} min={.35} max={2} step={.05} onChange={scale => set({ scale })} />
-      <label>Inspect point <select value={selected} onChange={event => set({ point: Number(event.target.value) })}>
-        {edited.map((point, i) => <option key={i} value={i}>{idOf(i)} · class {classOf(point.c)}</option>)}
-      </select></label>
-      {selected < neighbourFixture.length && <details><summary>Edit this point</summary>
-        <Range label={`${idOf(selected)} horizontal`} value={selectedPoint.x} min={-2.6} max={2.6} step={.01} onChange={x => set({ [keyFor(selected, "x")]: x })} />
-        <Range label={`${idOf(selected)} vertical`} value={selectedPoint.y} min={-2.6} max={2.6} step={.01} onChange={y => set({ [keyFor(selected, "y")]: y })} />
-      </details>}
-      <button aria-pressed={Boolean(state.regions)} onClick={() => set({ regions: 1 - state.regions })}>{state.regions ? "Hide sampled decision regions" : "Show sampled decision regions"}</button>
-      <button aria-pressed={Boolean(state.distant)} onClick={() => set({ distant: 1 - state.distant })}>{state.distant ? "Remove distant point M" : "Add distant point M"}</button>
-    </>}
-    reading={<><p><strong>{classOf(vote.label)}</strong> wins · A {vote.votes[0]} and B {vote.votes[1]}.</p>
-      <p>Point {idOf(selected)} is {vote.distances[selected].toFixed(3)} units away and {vote.neighbours.includes(selected) ? "inside the vote" : "outside the vote"}. {equalBoundary.length > 1 && `Equal cut distance: ${equalBoundary.map(idOf).join(", ")}. Earlier row IDs enter first.`}</p></>}
-    working={<p>Rank d = √((s(xᵢ − x))² + (yᵢ − y)²). Take only the first k rows, with ties ordered alphabetically by stable point ID. Vote once per row. If vote counts tie, use the nearest member of the tied classes. The dashed ellipse is the cutoff in the original feature coordinates, so every point on it shares the same scaled distance.</p>}>
-    <figure>
-      <figcaption>Drag the crosshair. Circles are class A, squares are class B. The rows around the cut stay visible below. {Boolean(state.regions) && "Decision regions are sampled for context; the ranks and cutoff use exact distances."}</figcaption>
-      <svg viewBox="0 0 336 308" role="img" aria-label={`Query at (${state.x}, ${state.y}); ordered neighbours ${vote.neighbours.map(idOf).join(", ")}.`}
-        onPointerDown={event => { const point = position(event); if (point && Math.abs(point.x) <= 2.85 && Math.abs(point.y) <= 2.85) { event.currentTarget.setPointerCapture(event.pointerId); set(point); } }}
-        onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const point = position(event); if (point) set(point); } }} style={{ touchAction: "none", cursor: "crosshair" }}>
-        <defs><clipPath id={clip}><rect x="29" y="16" width="278" height="278" /></clipPath></defs>
-        <rect x="29" y="16" width="278" height="278" fill={state.regions ? "#e2e9d8" : "#fff9eb"} stroke="#a8998a" />
-        {Boolean(state.regions) && <Region coordinates={coordinates} k={k} scale={state.scale} />}
-        {[-2, -1, 0, 1, 2].map(n => <g key={n} stroke="#d9ccbb"><line x1={px(n)} x2={px(n)} y1="16" y2="294" /><line x1="29" x2="307" y1={py(n)} y2={py(n)} /></g>)}
-        <g clipPath={`url(#${clip})`}>
-          <ellipse cx={centerX} cy={centerY} rx={47 * vote.radius / state.scale} ry={47 * vote.radius} fill="#25594e" fillOpacity=".08" stroke="#25594e" strokeWidth="1.6" strokeDasharray="5 4" />
-          {vote.neighbours.map(i => <line key={i} x1={centerX} y1={centerY} x2={px(edited[i].x)} y2={py(edited[i].y)} stroke="#74695a" />)}
-        </g>
-        {edited.map((point, i) => <g key={i} transform={`translate(${px(point.x)},${py(point.y)})`}>
-          {i === selected && <circle r="9" fill="none" stroke="#a44a34" strokeWidth="1.6" />}
-          {point.c ? <rect x="-4.4" y="-4.4" width="8.8" height="8.8" fill="#a44a34" /> : <circle r="4.5" fill="#25594e" />}
-          <text x="8" y="-6" fontSize="14">{idOf(i)}</text>
+  // The map is a square. The queue stands beside it on a desktop and under it on a phone.
+  const side = narrow ? 352 : 440, left = narrow ? 4 : 0, top = 4;
+  const unit = side / (2 * reach);
+  const px = (x: number) => left + side / 2 + x * unit;
+  const py = (y: number) => top + side / 2 - y * unit;
+  const limit = (value: number) => Math.max(-2.6, Math.min(2.6, value));
+  const here = { x: px(state.x), y: py(state.y) };
+  const row = narrow ? 0 : 420 / points.length;
+
+  return <Lesson className={styles.lesson} reset={reset}
+    ask="The green circles are plums and the red squares are dates. The gold ? is a fruit with no label. Drag it around the map and see what its nearest neighbours call it."
+    working={<>
+      <p>The distance to each fruit is d = √((s(xᵢ − x))² + (yᵢ − y)²), where s is the sideways stretch. Sort by distance and count the first k.</p>
+      <p>When two fruits are equally far, the earlier letter goes first. When the vote is equal, the nearest of the tied kinds wins. The dashed ring passes through the last fruit that got a vote.</p>
+      <table><thead><tr><th>Order</th><th>Fruit</th><th>Distance</th><th>Vote</th></tr></thead><tbody>{vote.ordered.map((i, rank) =>
+        <tr key={i}><td>{rank + 1}</td><td>{nameOf(i)}, a {kinds[points[i].c]}</td><td>{vote.distances[i].toFixed(3)}</td><td>{rank < k ? "Counted" : "Not counted"}</td></tr>)}</tbody></table>
+    </>}>
+    <Figure size={narrow ? [360, 416] : [1000, 450]} label={`Map of plums and dates. The nearest ${k}: ${vote.neighbours.map(i => `${nameOf(i)}, a ${kinds[points[i].c]}`).join("; ")}.`}>
+      <defs><clipPath id={clip}><rect x={left} y={top} width={side} height={side} /></clipPath></defs>
+      <rect x={left} y={top} width={side} height={side} fill={state.regions ? "#e2e9d8" : "#fff9eb"} stroke="#776656" strokeWidth="1.5" />
+      <g clipPath={`url(#${clip})`}>
+        {Boolean(state.regions) && <g transform={`translate(${px(0)} ${py(0)}) scale(${unit})`}><Areas coordinates={points.map(p => `${p.x},${p.y}`).join(" ")} k={k} scale={state.scale} /></g>}
+        <ellipse cx={here.x} cy={here.y} rx={unit * vote.radius / state.scale} ry={unit * vote.radius} fill="#f0b64b" fillOpacity=".16" stroke="#8a5a14" strokeWidth="2.5" strokeDasharray="8 6" />
+        {vote.neighbours.map(i => <line key={i} x1={here.x} y1={here.y} x2={px(points[i].x)} y2={py(points[i].y)} stroke={points[i].c ? "#a44a34" : "#25594e"} strokeWidth="3" />)}
+      </g>
+      <text x={left + side - 12} y={top + side - 10} textAnchor="end" className="is-quiet">heavier →</text>
+      <text transform={`translate(${left + (narrow ? 16 : 22)} ${top + 12}) rotate(-90)`} textAnchor="end" className="is-quiet">sweeter →</text>
+
+      {points.map((point, i) => {
+        const counted = vote.neighbours.includes(i);
+        const mark = <>
+          <Fruit kind={point.c} size={counted ? 9 : 7} />
+          <text x="13" y="-8" className={counted ? "is-strong" : undefined}>{nameOf(i)}</text>
+        </>;
+        return state.edit && i < neighbourFixture.length
+          ? <Handle key={i} x={px(point.x)} y={py(point.y)} label={`${nameOf(i)}, a ${kinds[point.c]}`} text={`${point.x.toFixed(2)} across, ${point.y.toFixed(2)} up`}
+              onDrag={to => set({ [keyFor(i, "x")]: limit((to.x - px(0)) / unit), [keyFor(i, "y")]: limit((py(0) - to.y) / unit) })}
+              onStep={(dx, dy) => set({ [keyFor(i, "x")]: point.x + dx * .1, [keyFor(i, "y")]: point.y + dy * .1 })}>{mark}</Handle>
+          : <g key={i} transform={`translate(${px(point.x)} ${py(point.y)})`}>{mark}</g>;
+      })}
+
+      <Handle x={here.x} y={here.y} label="The unknown fruit" text={`${state.x.toFixed(2)} across, ${state.y.toFixed(2)} up. The vote says ${kinds[vote.label]}.`} hit={narrow ? 24 : 28}
+        onDrag={to => set({ x: limit((to.x - px(0)) / unit), y: limit((py(0) - to.y) / unit) })}
+        onStep={(dx, dy) => set({ x: state.x + dx * .1, y: state.y + dy * .1 })}>
+        <circle r={narrow ? 12 : 15} fill="#ffd774" stroke="#382e27" strokeWidth="2.6" /><text y={narrow ? 5 : 7} textAnchor="middle" className="is-strong">?</text>
+        <text y={state.y > 2 ? narrow ? 28 : 36 : narrow ? -18 : -23} textAnchor="middle" className="is-strong" style={{ paintOrder: "stroke", stroke: "#fff9eb", strokeWidth: 5, fill: vote.label ? "#8a3522" : "#1e4a41" }}>{kinds[vote.label]}</text>
+      </Handle>
+
+      {narrow ? <g transform="translate(0 388)">
+        <rect x="4" y="-16" width={k * 26 + 4} height="34" fill="#f0b64b" fillOpacity=".35" stroke="#8a5a14" strokeDasharray="5 4" />
+        {vote.ordered.map((i, rank) => <g key={i} transform={`translate(${19 + rank * 26} 0)`} opacity={rank < k ? 1 : .5}>
+          <Fruit kind={points[i].c} size={5} />
         </g>)}
-        <circle cx={centerX} cy={centerY} r="7" fill="#fff9eb" stroke="#382e27" strokeWidth="1.6" />
-        <path d={`M ${centerX - 11} ${centerY} h 22 M ${centerX} ${centerY - 11} v 22`} stroke="#382e27" strokeWidth="1.6" />
-      </svg>
-      <table><thead><tr><th>Rank</th><th>Point</th><th>Distance</th><th>Vote</th></tr></thead><tbody>{focus.map(i => {
-        const rank = vote.ordered.indexOf(i) + 1;
-        return <tr key={i} style={rank === k + 1 ? { borderTop: "2px dashed #382e27" } : undefined}>
-          <td>{rank}</td><td>{idOf(i)} · {classOf(edited[i].c)}</td><td>{vote.distances[i].toFixed(3)}</td><td>{rank <= k ? "Counted" : "Outside"}</td>
-        </tr>;
-      })}</tbody></table>
-      <details><summary>Full distance order</summary><ol>{vote.ordered.map(i => <li key={i}>{idOf(i)} · {vote.distances[i].toFixed(3)} · {vote.neighbours.includes(i) ? "Counted" : "Outside"}</li>)}</ol></details>
-    </figure>
-  </Notebook>;
+      </g> : <g transform="translate(530 14)">
+        <text y="4" className="is-strong">Nearest first</text>
+        <rect x="-12" y="14" width="440" height={k * row} fill="#f0b64b" fillOpacity=".26" />
+        {vote.ordered.map((i, rank) => <g key={i} transform={`translate(0 ${14 + (rank + .5) * row})`} opacity={rank < k ? 1 : .62}>
+          <g transform="translate(8 0)"><Fruit kind={points[i].c} size={7} /></g>
+          <text x="30" y="6">{nameOf(i)}</text>
+          <line x1="58" x2={58 + vote.distances[i] * 62} stroke={points[i].c ? "#a44a34" : "#25594e"} strokeWidth={rank < k ? 7 : 3} />
+        </g>)}
+        <path d={`M-12 ${14 + k * row}h440`} stroke="#8a5a14" strokeWidth="2.5" strokeDasharray="8 6" />
+        <text x="428" y={k * row + 8} textAnchor="end" className="is-strong">{k} {k === 1 ? "vote" : "votes"}</text>
+      </g>}
+    </Figure>
+    <div className="ls-below"><div className={styles.votes}>
+      <button type="button" disabled={k <= 1} onClick={() => set({ k: k - 1 })}>One vote fewer</button>
+      <span>{k} {k === 1 ? "vote" : "votes"}</span>
+      <button type="button" disabled={k >= points.length} onClick={() => set({ k: k + 1 })}>One more vote</button>
+    </div>
+    <Says>
+      <p>{count(vote.votes[0], 0)} and {count(vote.votes[1], 1)} in the ring, so it is called a <strong>{kinds[vote.label]}</strong>.{" "}
+        {tied ? `${nameOf(vote.neighbours[k - 1])} and ${nameOf(next!)} are equally near. Move the ? a little to either side to swap who votes.`
+          : more && (more.label !== vote.label ? `One more vote, from ${nameOf(next!)}, would change it to a ${kinds[more.label]}.` : `One more vote, from ${nameOf(next!)}, would not change that.`)}</p>
+    </Says></div>
+    <More>
+      <Range label="Stretch the map sideways" value={state.scale} min={.35} max={2} step={.05} onChange={scale => set({ scale })} format={n => `× ${n.toFixed(2)}`} />
+      <button type="button" aria-pressed={Boolean(state.regions)} onClick={() => set({ regions: 1 - state.regions })}>Colour the map by its answer</button>
+      <button type="button" aria-pressed={Boolean(state.edit)} onClick={() => set({ edit: 1 - state.edit })}>Let me move the fruits</button>
+      <button type="button" aria-pressed={Boolean(state.distant)} onClick={() => set({ distant: 1 - state.distant })}>Add a date far away (M)</button>
+    </More>
+  </Lesson>;
 }

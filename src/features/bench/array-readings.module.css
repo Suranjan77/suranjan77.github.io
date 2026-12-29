@@ -1,0 +1,23 @@
+.lesson { max-width: 54rem; }
+.lesson :global(.bn-job) { margin-bottom: .5rem; }
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.45rem, 1.7vw, 1rem); }
+.slots button {
+  background: var(--card);
+  border: 1px solid var(--color-ink);
+  font-variant-numeric: lining-nums tabular-nums;
+  display: grid;
+  justify-items: center;
+  padding-bottom: .45rem;
+}
+.slots button:hover { box-shadow: inset 0 0 0 2px var(--program); }
+.slots button[aria-pressed="true"] { background: #f4d98f; box-shadow: inset 0 0 0 2px var(--color-ink); }
+.slots span { width: 100%; font-size: clamp(.88rem, 2vw, 1rem); border-bottom: 1px solid var(--color-line-strong); padding-block: .35rem; }
+.slots b { font-size: clamp(1.55rem, 4vw, 2rem); line-height: 1.2; margin-top: .4rem; }
+.slots small { font-size: .92rem; }
+.prompt { margin-top: .8rem; font-weight: 600; color: var(--program); }
+.review button { margin-top: .6rem; min-height: 44px; }
+.series { display: block; margin: .8rem 0; }
+.results { overflow-wrap: anywhere; }
+.results pre { white-space: pre-wrap; }
+.results [data-selected] { background: #f4d98f; }
+.results button { min-height: 44px; min-width: 44px; }

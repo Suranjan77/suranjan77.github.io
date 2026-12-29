@@ -75,7 +75,7 @@ export function unitBall(metric: Metric, segments = 64): [number, number][] {
 }
 
 export const neighbourFixture: readonly LabelledPoint[] = [
-  { x: 0, y: .2, c: 0 }, { x: 0, y: -.5, c: 1 },
+  { x: 0, y: -.5, c: 0 }, { x: 0, y: .9, c: 1 },
   { x: -1, y: 0, c: 1 }, { x: 1, y: 0, c: 0 },
   { x: 0, y: 1.5, c: 0 }, { x: 1.5, y: 1.5, c: 1 },
   { x: -1.8, y: 1.5, c: 0 }, { x: 1.8, y: -1.5, c: 1 },

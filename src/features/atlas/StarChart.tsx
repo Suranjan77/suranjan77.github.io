@@ -20,7 +20,7 @@ export default function StarChart() {
 
   return (
     <div className="star-chart bk-chart relative">
-      <svg viewBox={`${-PAD_X} -10 ${SIZE + 2 * PAD_X} ${SIZE + 20}`} className="mx-auto block h-auto w-full max-w-[66rem]" role="group" aria-label="Map of every lesson and what it builds on">
+      <svg viewBox={`${-PAD_X} -10 ${SIZE + 2 * PAD_X} ${SIZE + 20}`} className="mx-auto block h-auto w-full max-w-[66rem]" role="group" aria-label="Map of all lessons and what they build on">
         {[0.25, 0.5, 0.75, 1].map((k) => (
           <circle key={k} cx={C} cy={C} r={R * (0.2 + 0.74 * k)} fill="none" stroke="var(--color-ink)" strokeOpacity={k === 1 ? 0.9 : 0.35} strokeWidth={k === 1 ? 1.6 : 0.6} strokeDasharray={k === 1 ? undefined : "1 5"} strokeLinecap="round" />
         ))}

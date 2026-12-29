@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { conv2d, grid } from "./model";
-import { edgeStencil, glyph, inspectPatch, painted, sampled, togglePixel } from "./stencil";
+import { drawGlyph, edgeStencil, glyph, inspectPatch, painted, sampled, togglePixel } from "./stencil";
 
 test("the same stencil multiplies translated patches including zero padding", () => {
   const kernel = edgeStencil;
@@ -30,4 +30,15 @@ test("the translated fixture preserves all products and multiple brush edits sur
   expect(painted(mask, 2)).toBe(true);
   expect(painted(mask, 48)).toBe(true);
   expect(togglePixel(mask, 2)).toBe(2 ** 48);
+});
+
+test("painting only changes outputs that use the edited pixel with a nonzero weight", () => {
+  const before = conv2d(glyph, edgeStencil);
+  const after = conv2d(drawGlyph(togglePixel(0, 3)), edgeStencil);
+  const changed = Array.from(after.data.keys()).filter(index => after.data[index] !== before.data[index]);
+  // The top ink pixel is under the right, centre and left weights in the
+  // first row of patches, starting at columns 1, 2 and 3 respectively.
+  expect(changed).toEqual([1, 3]);
+  expect([before.data[1], after.data[1]]).toEqual([3, 2]);
+  expect([before.data[3], after.data[3]]).toEqual([-3, -2]);
 });

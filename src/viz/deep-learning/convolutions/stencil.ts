@@ -16,3 +16,11 @@ export function sampled(row: number, col: number, stride: number, pad: number, s
 
 export const painted = (mask: number, index: number) => Math.floor(mask / 2 ** index) % 2 === 1;
 export const togglePixel = (mask: number, index: number) => mask + (painted(mask, index) ? -1 : 1) * 2 ** index;
+
+export function drawGlyph(mask: number) {
+  return grid(glyph.rows, glyph.cols, (row, col) => {
+    const index = row * glyph.cols + col;
+    const pixel = glyph.data[index];
+    return painted(mask, index) ? 1 - pixel : pixel;
+  });
+}

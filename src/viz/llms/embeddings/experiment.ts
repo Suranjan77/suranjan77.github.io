@@ -1,6 +1,7 @@
-export const names = ["ash", "elm", "oak", "fir", "ivy", "zero"];
+/** Hand-set rows. The first two match except for depth, so one view hides the difference. */
+export const names = ["cat", "car", "kitten", "lorry", "dog", "blank"];
 export function lookup(scale: number) {
-  return [[1,0,1], [scale,0,-scale], [-1,1,1], [-2,-1,0], [0.5,-1,1], [0,0,0]];
+  return [[1,0,1], [scale,0,-scale], [1.5,0.5,1], [0.5,0.5,-1.5], [0.5,-1,1], [0,0,0]];
 }
 export function project([x,y,z]: number[], degrees: number) {
   const angle = degrees * Math.PI / 180;

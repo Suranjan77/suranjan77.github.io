@@ -1,62 +1,82 @@
 "use client";
 
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
+import { useId } from "react";
+import { Arrow } from "@/viz/kit/Arrow";
+import { Choices, Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { twoPointPosterior } from "./posterior";
+import styles from "./homes.module.css";
 
-const spec = { y: [0.3, -3, 3, 0.01], sigma: [0.6, 0.25, 2, 0.05], log: [1, 0, 1, 1] } as const;
-const fmt = (n: number) => Number(n.toFixed(4)).toString();
-const percent = (p: number) => p > 0 && p < 0.000001 ? "<0.0001%" : `${fmt(p * 100)}%`;
+const spec = { y: [.15, -3, 3, .01], sigma: [.6, .25, 2, .05], log: [0, 0, 1, 1] } as const;
+const presets = [{ y: .3 }, { y: 0 }, { y: 0, sigma: 2 }, { y: 2.5 }, { log: 1 }];
+const fmt = (n: number) => (Math.abs(n) < .005 ? "0" : Number(n.toFixed(2)).toString()).replace("-", "−");
+const percent = (p: number) => p > 0 && p < .000001 ? "<0.0001%" : p < .01 ? `${Number((p * 100).toFixed(4))}%` : p > .99 && p < 1 ? ">99%" : `${Math.round(p * 100)}%`;
+const houses = [["left", -1, "#a44a34"], ["right", 1, "#25594e"]] as const;
 
 export default function Explorer() {
-  const {state, set, reset} = useExperiment(spec, [{}, {y: 0}, {y: 0, sigma: 2}, {y: 2.5}, {log: 0}]);
-  const {y, sigma, log} = state;
+  const clip = useId();
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const { y, sigma, log } = state;
   const p = twoPointPosterior(y, sigma);
-  const values = Array.from({length: 121}, (_, i) => {
-    const l = twoPointPosterior(-3 + i * 0.05, sigma).logDensity;
-    return log ? l : Math.exp(l);
-  });
+  const height = (at: number) => { const l = twoPointPosterior(at, sigma).logDensity; return log ? l : Math.exp(l); };
+  const grid = Array.from({ length: 121 }, (_, i) => -3 + i * .05), values = grid.map(height);
   const low = Math.min(...values), high = Math.max(...values);
-  const x = (v: number) => 180 + 49 * v;
-  const dy = (v: number) => 207 - 70 * (v - low) / (high - low);
-  const observedDensity = log ? p.logDensity : Math.exp(p.logDensity);
-  const slope = log ? p.score : p.score * observedDensity;
-  const r0 = Math.max(-3 - y, -0.35), r1 = Math.min(3 - y, 0.35);
-  return <Notebook question="Can the denoised mean sit where there was no clean point?" reset={reset}
-    controls={<div className="nb-stack">
-      <Range label="Move the observation y" min={-3} max={3} step={0.01} value={y} onChange={(y) => set({y})} />
-      <Range label="Additive noise scale σ" min={0.25} max={2} step={0.05} value={sigma} onChange={(sigma) => set({sigma})} />
-      <Choices label="Density scale" options={["Density", "Log density"]} value={log} onChange={(log) => set({log})} />
-      <button onClick={() => set({y: 0})}>Compare at the midpoint</button>
-    </div>}
-    reading={<p>Posterior weights: left {percent(p.left)}, right {percent(p.right)}. The mean is {fmt(p.mean)}. The shift from y is {fmt(p.mean - y)}, equal to σ² × score ({fmt(p.score)}).</p>}
-    working={<p>Noise is additive: y = x + σε. A source weight is its prior ½ times its Gaussian likelihood. Log weights are {fmt(p.logLeft)} and {fmt(p.logRight)}. Normalise them with log-sum-exp. With clean support −1 and +1, E[x|y] is right weight minus left weight. E[x|y] = y + σ²∂ᵧ log p(y). The score uses log density in both views.</p>}>
-    <svg viewBox="0 0 360 245" role="img" aria-label={`Clean points minus one and plus one, observed y ${y}, posterior mean ${fmt(p.mean)}.`}>
-      <path d="M33 75H327M33 207H327" stroke="#a8998a" />
-      <path d={`M${x(y)} 70V207`} stroke="#867568" strokeDasharray="4 4" />
-      {([-1, 1] as const).map((v) => {
-        const w = v < 0 ? p.left : p.right;
-        return <g key={v}><rect x={x(v) - 13} y={75 - 49 * w} width="26" height={49 * w} fill="#48676b" opacity="0.72" />
-          <circle cx={x(v)} cy="75" r="5" fill="#382e27" /><text x={x(v)} y="20" textAnchor="middle" fontSize="13">{percent(w)}</text>
-          <text x={x(v)} y="98" textAnchor="middle" fontSize="14">{v}</text></g>;
+
+  // The ground is as high as the place is common: many blown-about balls land on the hills.
+  const g = narrow ? { x: 180, u: 57, top: 124, rise: 74, end: 262, r: 13, house: .62 } : { x: 500, u: 160, top: 184, rise: 116, end: 368, r: 21, house: 1 };
+  const X = (at: number) => g.x + at * g.u, Y = (at: number) => g.top + g.rise * (high - height(at)) / (high - low);
+  const ball = { x: X(y), y: Y(y) }, guess = { x: X(p.mean), y: Y(p.mean) };
+  const moved = Math.abs(guess.x - ball.x) > g.r * 1.9;
+  const lonely = Math.abs(p.mean) < .8;
+  const likely = p.right >= p.left ? "right" : "left";
+
+  return <Lesson reset={reset} ask="The wind has blown a ball away from one of two houses. Drag the ball, and see where a model guesses it started."
+    working={<>
+      <p>The houses are at −1 and 1. The ball is at {fmt(y)}. The wind moves it by a random amount, usually less than {fmt(sigma)} (its spread, σ). Each house is as likely as the wind from there to here: left {percent(p.left)}, right {percent(p.right)}.</p>
+      <p>The best guess is the average of the houses, weighted by those chances: {fmt(p.right)} × 1 + {fmt(p.left)} × (−1) = <strong>{fmt(p.mean)}</strong>. It has the smallest squared error on average. It need not be a place the ball can start from.</p>
+      <p>The hills give the same answer. The slope of the log of the hill height is called the score. Here it is {fmt(p.score)}. Move by σ² × score = {fmt(sigma ** 2)} × {fmt(p.score)} = {fmt(p.mean - y)}, and {fmt(y)} becomes {fmt(p.mean)}.</p>
+      <p>Log of chance × wind: left {p.logLeft.toFixed(3).replace("-", "−")}, right {p.logRight.toFixed(3).replace("-", "−")}. Working with logs keeps even a tiny chance from being lost.</p>
+    </>}>
+    <Figure size={narrow ? [360, g.end + 4] : [1000, g.end + 6]} label={`Ball at ${fmt(y)}. Left house ${percent(p.left)}, right house ${percent(p.right)}. Best guess ${fmt(p.mean)}.`}>
+      <defs><clipPath id={clip}><rect x={X(-3)} y="0" width={6 * g.u} height={g.end} /></clipPath></defs>
+      {houses.map(([name, at, colour], i) => {
+        const chance = i ? p.right : p.left, x = X(at), foot = Y(at) + 6, k = g.house, over = Math.abs(x - ball.x) < 57 * k;
+        return <g key={name}>
+          {!over && <path d={`M${ball.x} ${ball.y - g.r}L${x} ${foot - 40 * k}`} stroke="#e0a12c" strokeOpacity=".75" strokeWidth={1 + chance * (narrow ? 13 : 24)} strokeLinecap="round" />}
+          <g transform={`translate(${x} ${foot}) scale(${k})`}>
+            <path d="M-46 0V-66H46V0Z" fill="#fff4dc" stroke="#382e27" strokeWidth="4" />
+            <path d="M-60 -62L0 -112L60 -62Z" fill={colour} stroke="#382e27" strokeWidth="4" strokeLinejoin="round" />
+            <rect x="-34" y="-50" width="26" height="26" fill="#f6b83c" fillOpacity={.08 + chance * .92} stroke="#382e27" strokeWidth="3" />
+            <path d="M8 0V-46H34V0" fill={colour} stroke="#382e27" strokeWidth="3" />
+          </g>
+          <text x={x} y={foot - 122 * k} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 19 : 30, fill: colour }}>{percent(chance)}</text>
+          <text x={x} y={foot - 122 * k - (narrow ? 20 : 34)} textAnchor="middle">{name} house</text>
+        </g>;
       })}
-      <path d={`M${x(p.mean)} 61l-5 8h10z`} fill="#a74733" /><circle cx={x(y)} cy="75" r="6" fill="none" stroke="#a74733" strokeWidth="2" />
-      <path d={`M${x(y)} 112H${x(p.mean)}m0 -5v10`} stroke="#a74733" strokeWidth="2.5" />
-      <text x="38" y="128" fontSize="14">{log ? "Log density" : "Density"} and tangent at y</text>
-      <polyline points={values.map((v, i) => `${x(-3 + i * 0.05)},${dy(v)}`).join(" ")} stroke="#382e27" strokeWidth="2" fill="none" />
-      <path d={`M${x(y + r0)} ${dy(observedDensity + r0 * slope)}L${x(y + r1)} ${dy(observedDensity + r1 * slope)}`} stroke="#a74733" strokeWidth="2" />
-      <text x="34" y="235" fontSize="14">● Clean support · △ Mean · ○ Drag observation</text>
-      <rect x="10" y="52" width="340" height="46" fill="transparent" style={{cursor: "ew-resize", touchAction: "pan-y"}}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          const box = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
-          set({y: ((event.clientX - box.left) * 360 / box.width - 180) / 49});
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          const box = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
-          set({y: ((event.clientX - box.left) * 360 / box.width - 180) / 49});
-        }} />
-    </svg>
-    <p>Log(prior × likelihood): left {fmt(p.logLeft)} · right {fmt(p.logRight)}.</p>
-  </Notebook>;
+      <g clipPath={`url(#${clip})`}>
+        <path d={`M${X(-3)} ${g.end}${grid.map((at, i) => `L${X(at).toFixed(1)} ${(g.top + g.rise * (high - values[i]) / (high - low)).toFixed(1)}`).join("")}V${g.end}Z`} fill="#cdd3a6" stroke="#5c6b3f" strokeWidth={narrow ? 3 : 5} strokeLinejoin="round" />
+      </g>
+      {!log && !narrow && <text x={X(-2.95)} y={g.end - 14} className="is-quiet">higher ground = the ball lands there more often</text>}
+      {moved && <Arrow from={[ball.x, ball.y + (narrow ? 9 : 14)]} to={[guess.x - Math.sign(guess.x - ball.x) * 8, ball.y + (narrow ? 9 : 14)]} color="#913e28" width={narrow ? 4 : 6} />}
+      <Handle x={ball.x} y={ball.y - g.r} axis="x" hit={narrow ? 26 : 34} label="Where the ball landed" now={y} min={-3} max={3} text={`${fmt(y)}. Best guess ${fmt(p.mean)}.`}
+        onDrag={to => set({ y: (to.x - g.x) / g.u })} onStep={by => set({ y: y + by * .05 })}>
+        <circle r={g.r} fill="#f0b64b" stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
+      </Handle>
+      <g pointerEvents="none" transform={`translate(${guess.x} ${guess.y})`}>
+        <path d={`M0 0V${narrow ? 40 : 58}`} stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
+        <circle r={narrow ? 5 : 7} fill="#fff9eb" stroke="#382e27" strokeWidth="3" />
+        <rect x={narrow ? -41 : -58} y={narrow ? 27 : 38} width={narrow ? 82 : 116} height={narrow ? 21 : 32} rx="3" fill="#fff9eb" stroke="#382e27" strokeWidth="2.5" />
+        <text y={narrow ? 42 : 60} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 14 : 20 }}>best guess</text>
+      </g>
+    </Figure>
+    <div className="ls-below">
+      <div className={styles.wind}><Range label="Strength of the wind" value={sigma} min={.25} max={2} step={.05} onChange={sigma => set({ sigma })} format={fmt} /></div>
+      <Says><p>{Math.abs(y) < .005 ? "The ball could have come from either house. " : <>The ball probably came from the {likely} house ({percent(Math.max(p.left, p.right))}). </>}
+        {lonely ? <>The best guess is the average of both, <strong>out in the open, where there is no house</strong>.</> : <>So the best guess lands <strong>next to that house</strong>.</>} A model that removes noise learns this guess.</p></Says>
+    </div>
+    <More>
+      <button type="button" onClick={() => set({ y: 0 })}>Put the ball halfway</button>
+      <Choices label="Height of the ground" options={["How often the ball lands there", "The log of that"]} value={log} onChange={log => set({ log })} />
+    </More>
+  </Lesson>;
 }

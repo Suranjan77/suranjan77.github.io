@@ -1,0 +1,2 @@
+.tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 32px; margin-bottom: 14px; }
+.zoom { display: flex; gap: 8px; }

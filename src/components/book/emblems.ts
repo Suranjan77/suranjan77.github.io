@@ -14,6 +14,10 @@ const B: any = Burin;
 import type { GlyphKind, TrackId } from "@/content/curriculum";
 
 export const PIGMENT: Record<TrackId, string> = {
+  "data-structures": "#448679",
+  "search-algorithms": "#c18a26",
+  "parallel-computing": "#5d79ab",
+  "software-systems": "#bd5f40",
   probability: "#c8912e",
   "linear-algebra": "#b4505a",
   calculus: "#6f8a3a",

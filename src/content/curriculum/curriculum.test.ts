@@ -62,15 +62,16 @@ describe("curriculum", () => {
 
   it("fills in teaching content for every live lesson", () => {
     for (const lesson of lessons.filter((l) => l.status === "live")) {
-      expect(lesson.steps?.length, lesson.slug).toBeGreaterThanOrEqual(2);
+      // A session has numbered parts where a picture has examples.
+      expect((lesson.parts ?? lesson.steps)?.length, lesson.slug).toBeGreaterThanOrEqual(2);
       expect(lesson.maths?.length, lesson.slug).toBeGreaterThanOrEqual(1);
       expect(lesson.assumptions?.length, lesson.slug).toBeGreaterThanOrEqual(1);
       expect(lesson.references?.length, lesson.slug).toBeGreaterThanOrEqual(1);
     }
   });
 
-  it("ships an explorer, a model and a model test for every live lesson", () => {
-    for (const lesson of lessons.filter((l) => l.status === "live")) {
+  it("ships an explorer, a model and a model test for every lesson drawn as one picture", () => {
+    for (const lesson of lessons.filter((l) => l.status === "live" && !l.parts)) {
       const dir = join(root, "src", "viz", lesson.track, lesson.slug);
       for (const file of ["Explorer.tsx", "model.ts", "model.test.ts"]) {
         expect(existsSync(join(dir, file)), `${lesson.slug}/${file}`).toBe(true);

@@ -6,13 +6,21 @@
  * Add a lesson's line here when it goes live (the curriculum test checks).
  */
 import dynamic from "next/dynamic";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 
-export interface LessonSceneProps {
-  equation?: ReactNode;
-}
-
-const scenes: Record<string, ComponentType<LessonSceneProps>> = {
+const scenes: Record<string, ComponentType> = {
+  "arrays": dynamic(() => import("@/features/bench/TopicTwo")),
+  "counting-work": dynamic(() => import("@/features/bench/TopicOne")),
+  "shared-memory": dynamic(() => import("@/features/bench/ThreadSession")),
+  "linked-lists": dynamic(() => import("./data-structures/linked-lists/Explorer")),
+  "search-trees": dynamic(() => import("./data-structures/search-trees/Explorer")),
+  "graphs": dynamic(() => import("./search-algorithms/graphs/Explorer")),
+  "workers": dynamic(() => import("./parallel-computing/workers/Explorer")),
+  "pixels": dynamic(() => import("./parallel-computing/pixels/Explorer")),
+  "pixel-threads": dynamic(() => import("./parallel-computing/pixel-threads/Explorer")),
+  "messages": dynamic(() => import("./parallel-computing/messages/Explorer")),
+  "rollouts": dynamic(() => import("./software-systems/rollouts/Explorer")),
+  "deadlines": dynamic(() => import("./software-systems/deadlines/Explorer")),
   "distributions-and-sampling": dynamic(() => import("./probability/distributions-and-sampling/Explorer")),
   "bayes-rule": dynamic(() => import("./probability/bayes-rule/Explorer")),
   "lln-and-clt": dynamic(() => import("./probability/lln-and-clt/Explorer")),
@@ -62,7 +70,7 @@ const scenes: Record<string, ComponentType<LessonSceneProps>> = {
 };
 
 /** Renders the scene registered for a lesson, or nothing. */
-export function LessonScene({ slug, equation }: { slug: string } & LessonSceneProps) {
+export function LessonScene({ slug }: { slug: string }) {
   const Scene = scenes[slug];
-  return Scene ? <Scene equation={equation} /> : null;
+  return Scene ? <Scene /> : null;
 }

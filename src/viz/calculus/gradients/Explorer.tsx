@@ -1,305 +1,98 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import CopyButton from "@/components/cosmos/CopyButton";
-import { cancelPendingUrl, replaceUrl, useHydrated } from "@/viz/kit/urlStore";
-import ContourMap from "./ContourMap";
-import ProfileAndJoin from "./ProfileAndJoin";
-import {
-  clampPin,
-  defaultInputs,
-  describeSlice,
-  evaluate,
-  formatNum,
-  formatSigned,
-  normalizeAngle,
-  readInputs,
-  writeInputs,
-  type GradientInputs,
-} from "./experiment";
-import "./explorer.css";
+import { useMemo } from "react";
+import { Arrow } from "@/viz/kit/Arrow";
+import { Choices, Figure, Handle, Lesson, More, Says, useNarrow } from "@/viz/kit/Lesson";
+import { useView } from "@/viz/kit/useView";
+import { SLICE_HALF_SPAN, buildContours, defaultInputs, evaluate, normalizeAngle, readInputs, sampleProfile, type GradientInputs, type SurfaceId } from "./experiment";
 
-function readView(): GradientInputs {
-  return readInputs(window.location.search);
-}
+const read = (params: URLSearchParams) => {
+  const { showGradient, ...rest } = readInputs(params.toString());
+  return { ...rest, grad: showGradient ? 1 : 0 };
+};
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−").replace(/^−0$/, "0");
 
-export default function Explorer({ equation }: { equation?: ReactNode }) {
-  const hydrated = useHydrated();
-  const [local, setInputs] = useState<GradientInputs | null>(null);
-  const initial = useMemo(() => readInputs(hydrated ? window.location.search : ""), [hydrated]);
-  const inputs = local ?? initial;
-  const latest = useRef<GradientInputs | null>(null);
-  const ev = evaluate(inputs);
-  const readingSentence = describeSlice(inputs, ev);
+export default function Explorer() {
+  const narrow = useNarrow();
+  const [view, set] = useView(read);
+  const { x, y, angle, surface } = view;
+  const inputs: GradientInputs = { surface, x, y, angle, showGradient: view.grad === 1 };
+  const ev = evaluate(inputs), slope = ev.directionalSlope, flat = ev.gradNorm < 1e-6;
+  const off = ev.steepestAngle === null ? 0 : Math.abs(((angle - ev.steepestAngle + 540) % 360) - 180);
+  const steepest = !flat && off < 1.5, level = !flat && Math.abs(slope) < .005, down = slope < 0;
+  const lines = useMemo(() => buildContours(surface, 0).background, [surface]);
 
-  useEffect(() => {
-    const restore = () => {
-      cancelPendingUrl();
-      const restored = readView();
-      latest.current = restored;
-      setInputs(restored);
-    };
-    window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
-  }, []);
+  const m = narrow ? { w: 360, h: 506, x: 180, y: 150, u: 46, half: 146 } : { w: 1000, h: 420, x: 214, y: 210, u: 62, half: 200 };
+  const at = (p: readonly [number, number]): [number, number] => [m.x + p[0] * m.u, m.y - p[1] * m.u];
+  const start = at([x, y]), reach = SLICE_HALF_SPAN * m.u, tip: [number, number] = [start[0] + ev.ux * reach * 1.15, start[1] - ev.uy * reach * 1.15];
+  const angleTo = (to: { x: number; y: number }) => {
+    const raw = normalizeAngle(Math.atan2(start[1] - to.y, to.x - start[0]) * 180 / Math.PI);
+    const near = [ev.steepestAngle, ev.levelAngle, ev.steepestAngle === null ? null : normalizeAngle(ev.steepestAngle + 180), ev.levelAngle === null ? null : normalizeAngle(ev.levelAngle + 180)].find(a => a !== null && Math.abs(((raw - a + 540) % 360) - 180) < 2.5);
+    set({ angle: near ?? Math.round(raw) });
+  };
 
-  function change(patch: Partial<GradientInputs>) {
-    const next: GradientInputs = {
-      ...(latest.current ?? inputs),
-      ...patch,
-    };
-    next.x = clampPin(next.x);
-    next.y = clampPin(next.y);
-    next.angle = normalizeAngle(next.angle);
-    latest.current = next;
-    setInputs(next);
-    replaceUrl((url) => writeInputs(url.searchParams, next));
-  }
-
-  const zeroGrad = ev.gradNorm < 1e-6;
+  // The side view: the same walk, seen from the side, with one scale for both directions.
+  const v = narrow ? { x: 180, y: 408, u: 124, k: 13, w: 340, l: 10, t: 312, h: 188 } : { x: 730, y: 220, u: 182, k: 21, w: 520, l: 470, t: 10, h: 400 };
+  const sx = (t: number) => v.x + t * v.u, sy = (z: number) => v.y - (z - ev.height) * v.k;
+  const profile = sampleProfile(inputs, 61);
+  const hill = profile.map(p => `${sx(p.t).toFixed(1)},${sy(p.z).toFixed(1)}`).join(" ");
 
   return (
-    <div data-scene-ready={hydrated ? "true" : undefined}>
-      <p className="grad-question">
-        Which way is steepest? Follow the gradient’s shadow as you rotate the cut.
-      </p>
+    <Lesson reset={() => { const { showGradient, ...rest } = defaultInputs; set({ ...rest, grad: showGradient ? 1 : 0 }); }} ask="The map shows a hill from above. You stand at the black dot. Turn the red arrow to choose which way to walk, and see the same walk from the side."
+      working={<>
+        <p>The height is {surface === "bowl" ? "x² + 2y²" : "x² − y²"}. You stand at ({say(x)}, {say(y)}), {say(ev.height)} high. Going right alone, the ground rises {say(ev.fx)} for each step. Going up the map alone, it rises {say(ev.fy)}. These two numbers are the partial derivatives, and together ({say(ev.fx)}, {say(ev.fy)}) is the gradient.</p>
+        <p>This walk goes {say(ev.ux)} right and {say(ev.uy)} up the map for each step. So it rises {say(ev.fx)} × {say(ev.ux)} + {say(ev.fy)} × {say(ev.uy)} = {say(slope)}.</p>
+        <p>The steepest possible walk rises {say(ev.gradNorm)} for each step, the length of the gradient. It crosses the contour line at a right angle. The slope holds only at the dot: the ground bends as you walk on.{flat && " Here both numbers are 0. That alone does not say whether this is the bottom of a bowl or the middle of a saddle."}</p>
+      </>}>
+      <Figure size={[m.w, m.h]} label={`Contour map with a walk at ${say(angle)} degrees from (${say(x)}, ${say(y)}), and the same walk from the side. The ground changes by ${say(slope)} for each step.`}>
+        <defs>
+          <clipPath id="hill-map"><rect x={m.x - m.half} y={m.y - (narrow ? 142 : m.half)} width={m.half * 2} height={narrow ? 284 : m.half * 2} rx="6" /></clipPath>
+          <clipPath id="hill-side"><rect x={v.l} y={v.t} width={v.w} height={v.h} rx="6" /></clipPath>
+        </defs>
+        <g clipPath="url(#hill-map)">
+          <rect x="0" y="0" width={m.x + m.half} height={m.y + m.half} fill="#e2e2c4" />
+          {lines.map((line, i) => <polyline key={i} points={line.points.map(p => at(p).map(n => n.toFixed(1)).join()).join(" ")} fill="none" stroke="#7d6a4e" strokeWidth={1.4} opacity=".8" />)}
+          {view.grad === 1 && !flat && <Arrow from={start} to={[start[0] + ev.fx / ev.gradNorm * reach, start[1] - ev.fy / ev.gradNorm * reach]} color="#25594e" width={narrow ? 6 : 9} />}
+          <path d={`M${start[0] - ev.ux * reach} ${start[1] + ev.uy * reach}L${start}`} stroke="#b6472f" strokeWidth="3" strokeDasharray="4 7" />
+          <Arrow from={start} to={tip} color="#b6472f" width={narrow ? 5 : 8} />
+        </g>
+        <rect x={m.x - m.half} y={m.y - (narrow ? 142 : m.half)} width={m.half * 2} height={narrow ? 284 : m.half * 2} rx="6" fill="none" stroke="#7d6a4e" strokeWidth="2.5" />
+        <text x={m.x - m.half + 12} y={m.y - (narrow ? 142 : m.half) + (narrow ? 20 : 27)} className="is-strong ls-halo">from above</text>
+        <Handle x={start[0]} y={start[1]} label="Where you stand" text={`(${say(x)}, ${say(y)}) on the map`}
+          onDrag={to => set({ x: Math.max(-1.8, Math.min(1.8, Math.round((to.x - m.x) / m.u * 10) / 10)), y: Math.max(-1.8, Math.min(1.8, Math.round((m.y - to.y) / m.u * 10) / 10)) })}
+          onStep={(dx, dy) => set({ x: Math.max(-1.8, Math.min(1.8, Math.round((x + dx * .1) * 10) / 10)), y: Math.max(-1.8, Math.min(1.8, Math.round((y + dy * .1) * 10) / 10)) })}>
+          <circle r={narrow ? 7 : 10} fill="#382e27" stroke="#fffaf0" strokeWidth="2.5" />
+        </Handle>
+        <Handle x={tip[0]} y={tip[1]} label="Walking direction" text={`${say(angle)} degrees`} now={Math.round(angle)} min={0} max={360} axis="x" onDrag={angleTo} onStep={dx => set({ angle: normalizeAngle(angle - dx * 5) })}>
+          <circle r={narrow ? 9 : 13} fill="#fffaf0" stroke="#b6472f" strokeWidth="4" />
+        </Handle>
 
-      <div className="grad-toolbar">
-        <div className="grad-surface-group" role="group" aria-label="Surface">
-          <button
-            type="button"
-            aria-pressed={inputs.surface === "bowl"}
-            onClick={() => change({ surface: "bowl" })}
-          >
-            Bowl · x² + 2y²
-          </button>
-          <button
-            type="button"
-            aria-pressed={inputs.surface === "saddle"}
-            onClick={() => change({ surface: "saddle" })}
-          >
-            Saddle · x² − y²
-          </button>
-        </div>
-        <div className="grad-toolbar-right">
-          <button
-            type="button"
-            aria-pressed={inputs.showGradient}
-            onClick={() => change({ showGradient: !inputs.showGradient })}
-          >
-            Show ∇f overlay
-          </button>
-          <button type="button" onClick={() => change(defaultInputs)}>
-            Reset
-          </button>
-        </div>
+        <g clipPath="url(#hill-side)">
+          <rect x={v.l} y={v.t} width={v.w} height={v.h} fill="#eef0e6" />
+          <polygon points={`${sx(-SLICE_HALF_SPAN)},${v.t + v.h + 90} ${hill} ${sx(SLICE_HALF_SPAN)},${v.t + v.h + 90}`} fill="#c9b691" />
+          <polyline points={hill} fill="none" stroke="#5b4a34" strokeWidth={narrow ? 3 : 5} />
+          <path d={`M${sx(-1)} ${v.y + slope * v.k}L${sx(1)} ${v.y - slope * v.k}`} stroke="#b6472f" strokeWidth={narrow ? 3 : 4} strokeDasharray="10 7" />
+          <circle cx={v.x} cy={v.y} r={narrow ? 7 : 10} fill="#382e27" stroke="#fffaf0" strokeWidth="2.5" />
+        </g>
+        <rect x={v.l} y={v.t} width={v.w} height={v.h} rx="6" fill="none" stroke="#7d6a4e" strokeWidth="2.5" />
+        <text x={v.l + 12} y={v.t + (narrow ? 20 : 27)} className="is-strong ls-halo">the same walk from the side</text>
+        <text x={sx(SLICE_HALF_SPAN) - 12} y={v.t + v.h - (narrow ? 12 : 18)} textAnchor="end" className="is-strong" style={{ fill: "#7d2f1c" }}>{level || Math.abs(slope) < .005 ? "level" : `${slope > 0 ? "up" : "down"} ${say(Math.abs(slope))} for each step`}</text>
+      </Figure>
+      <div className="ls-below">
+        <button type="button" className="is-main" disabled={flat || steepest} onClick={() => ev.steepestAngle !== null && set({ angle: ev.steepestAngle, grad: 1 })}>Face the steepest way up</button>
+        <Says>
+          {flat ? <p>Here the ground is level <strong>whichever way you turn</strong>. The gradient is zero.{surface === "saddle" && " It is not the bottom, though: walk on and some ways go up and others down."}</p>
+            : steepest ? <p>This is the steepest way up: <strong>{say(ev.gradNorm)} for each step</strong>. It cuts straight across the contour lines. This direction and this steepness are the <strong>gradient</strong>.</p>
+            : level ? <p>You walk <strong>along</strong> a contour line, so you go neither up nor down. This is always at a right angle to the steepest way.</p>
+            : off > 178.5 ? <p>Exactly opposite the steepest way up is the steepest way <strong>down</strong>, {say(slope)} for each step. Training a model takes steps in this direction.</p>
+            : <p>Walk this way and the ground goes {down ? "down" : "up"} <strong>{say(Math.abs(slope))}</strong> for each step. Turn the arrow to find the steepest way up{view.grad === 1 && ", shown in green"}.</p>}
+        </Says>
       </div>
-
-      <div className="grad-spread">
-        <div className="grad-visuals">
-          <ContourMap inputs={inputs} ev={ev} onChange={change} />
-          <div className="grad-projection">
-            <div className="grad-control-head"><strong>Gradient projected onto u</strong><b>{formatSigned(ev.directionalSlope)}</b></div>
-            <svg viewBox="0 0 320 158" aria-label="Gradient projected onto the direction of the cut" role="img">
-              <path d="M22 148H298 M22 143v10 M160 143v10 M298 143v10" stroke="#665549"/>
-              {!zeroGrad && <g transform="translate(160 148) scale(138 -138)">
-                <path d="M-1 0 A1 1 0 0 0 1 0" stroke="#ab9880" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" fill="none"/>
-                <path d={`M0 0 L${ev.directionalSlope/ev.gradNorm} ${Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))}`} fill="none" stroke="#873c28" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
-                <path d={`M${ev.directionalSlope/ev.gradNorm} 0 V${Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))}`} stroke="#665549" strokeDasharray="3 3" vectorEffect="non-scaling-stroke"/>
-                <circle cx={ev.directionalSlope/ev.gradNorm} cy={Math.sqrt(Math.max(0,1-(ev.directionalSlope/ev.gradNorm)**2))} r=".033" fill="#873c28"/>
-                <path d={`M0 0 H${ev.directionalSlope/ev.gradNorm}`} stroke="#315b50" strokeWidth="6" vectorEffect="non-scaling-stroke"/>
-              </g>}
-            </svg>
-            <div className="grad-control-head"><span>{formatSigned(-ev.gradNorm)}</span><span>0</span><span>{formatSigned(ev.gradNorm)}</span></div>
-            <small>{zeroGrad ? "No preferred direction here." : "The radius is ‖∇f‖. Its shadow reaches the right end only when the cut points along ∇f."}</small>
-          </div>
-          <ProfileAndJoin inputs={inputs} ev={ev} />
-        </div>
-
-        <section className="grad-working" aria-label="Cut controls and slope readings">
-          <div className="grad-reading" role="status">
-            <p className="grad-reading-kicker">Directional slope at p = ({formatNum(inputs.x)}, {formatNum(inputs.y)})</p>
-            <div className="grad-sum-formula">
-              <span>
-                <small>East rise · uₓ</small>
-                <b className="grad-red">
-                  {formatNum(ev.fx)} × {formatNum(ev.ux, 4)} ≈ {formatSigned(ev.eastContribution)}
-                </b>
-              </span>
-              <span className="grad-op">+</span>
-              <span>
-                <small>North rise · uᵧ</small>
-                <b className="grad-green">
-                  {formatNum(ev.fy)} × {formatNum(ev.uy, 4)} ≈ {formatSigned(ev.northContribution)}
-                </b>
-              </span>
-              <span className="grad-op">≈</span>
-              <span>
-                <small>Slice slope Dᵤf</small>
-                <strong className="grad-result">{formatSigned(ev.directionalSlope)}</strong>
-              </span>
-            </div>
-            <p className="grad-summary-sentence">{readingSentence}</p>
-          </div>
-
-          <div className="grad-control-card">
-            <div className="grad-control-head">
-              <label htmlFor="grad-angle">
-                <strong>Turn the cut</strong> (direction u)
-              </label>
-              <span className="grad-angle-val">{formatNum(inputs.angle, 2)}°</span>
-            </div>
-            <input
-              id="grad-angle"
-              className="grad-slider"
-              type="range"
-              min={0}
-              max={360}
-              step={0.01}
-              value={Number(inputs.angle.toFixed(2))}
-              aria-valuetext={`${formatNum(inputs.angle, 2)} degrees`}
-              onChange={(e) => change({ angle: e.currentTarget.valueAsNumber })}
-            />
-            <div className="grad-presets" role="group" aria-label="Compare cut directions">
-              <button type="button" onClick={() => change({ angle: 0 })}>
-                East (0°)
-              </button>
-              <button type="button" onClick={() => change({ angle: 90 })}>
-                North (90°)
-              </button>
-              <button
-                type="button"
-                disabled={zeroGrad}
-                onClick={() => ev.steepestAngle !== null && change({ angle: ev.steepestAngle })}
-              >
-                Steepest
-              </button>
-              <button
-                type="button"
-                disabled={zeroGrad}
-                onClick={() => ev.levelAngle !== null && change({ angle: ev.levelAngle })}
-              >
-                Level (0)
-              </button>
-              <button
-                type="button"
-                onClick={() => change({ angle: normalizeAngle(inputs.angle + 180) })}
-              >
-                Reverse (+180°)
-              </button>
-            </div>
-          </div>
-
-          <div className="grad-pin-card">
-            <div className="grad-pin-head">
-              <strong>Pin coordinates</strong>
-              <button type="button" className="grad-link-btn" onClick={() => change({ x: 0, y: 0 })}>
-                Move to (0, 0)
-              </button>
-            </div>
-            <div className="grad-coords">
-              <label>
-                <span>x</span>
-                <input
-                  type="number"
-                  min={-2.2}
-                  max={2.2}
-                  step={0.1}
-                  value={inputs.x}
-                  aria-label="Pin x coordinate"
-                  onChange={(e) => {
-                    const n = e.currentTarget.valueAsNumber;
-                    if (Number.isFinite(n)) change({ x: n });
-                  }}
-                />
-              </label>
-              <label>
-                <span>y</span>
-                <input
-                  type="number"
-                  min={-2.2}
-                  max={2.2}
-                  step={0.1}
-                  value={inputs.y}
-                  aria-label="Pin y coordinate"
-                  onChange={(e) => {
-                    const n = e.currentTarget.valueAsNumber;
-                    if (Number.isFinite(n)) change({ y: n });
-                  }}
-                />
-              </label>
-            </div>
-            <div className="grad-partials">
-              <span>
-                <i className="grad-swatch grad-east-pattern" aria-hidden="true" />
-                ∂f/∂x = <b>{formatNum(ev.fx)}</b>
-              </span>
-              <span>
-                <i className="grad-swatch grad-north-pattern" aria-hidden="true" />
-                ∂f/∂y = <b>{formatNum(ev.fy)}</b>
-              </span>
-              <span>
-                ‖∇f‖ = <b>{formatNum(ev.gradNorm)}</b>
-              </span>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <details className="grad-reference">
-        <summary>Exact equations &amp; zero-gradient points</summary>
-        <div className="grad-detail-grid">
-          <div>
-            <p>
-              For a unit direction <b>u</b> = (cos θ, sin θ), the slice height is f(p + t·u). Its
-              derivative at t = 0 is the dot product of the two axis slopes with the direction:
-            </p>
-            <div className="grad-equation" tabIndex={0} aria-label="Directional derivative formula">
-              {equation ?? <code>Dᵤf(p) = ∇f(p) · u = (∂f/∂x)uₓ + (∂f/∂y)uᵧ</code>}
-            </div>
-          </div>
-          <div>
-            <p>
-              Because ∇f · u = ‖∇f‖ cos φ, the slope peaks at ‖∇f‖ when u aligns with ∇f, vanishes
-              when u is perpendicular to ∇f (tangent to the contour), and negates when u reverses.
-            </p>
-            <p>
-              At (0, 0), both the bowl (x² + 2y²) and the saddle (x² − y²) have ∇f = (0, 0), so
-              every first derivative vanishes. Zero gradient alone does not distinguish a minimum
-              from a saddle.
-            </p>
-          </div>
-        </div>
-      </details>
-
-      <details className="grad-reference">
-        <summary>How AI uses the gradient</summary>
-        <p>
-          Training neural networks minimises a loss L(w) over many parameters. The gradient ∇L
-          points in the steepest uphill direction, so gradient descent steps along −∇L to decrease
-          loss locally. Saliency maps also inspect ∂output/∂input to see which pixels or features
-          most strongly change a prediction.
-        </p>
-        <p>
-          These two quadratic surfaces are exact analytic models; real loss landscapes are
-          high-dimensional and non-convex, so the gradient is a local linear guide rather than a
-          global map.
-        </p>
-      </details>
-
-      <details className="grad-reference site-chrome">
-        <summary>Embed this view</summary>
-        <CopyButton
-          label="Copy embed code"
-          getText={() => {
-            const embed = new URL(window.location.href);
-            embed.search = "?embed=1";
-            embed.hash = "";
-            writeInputs(embed.searchParams, inputs);
-            return `<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Partial derivatives and gradients" width="100%" height="820" style="border:0" loading="lazy"></iframe>`;
-          }}
-        />
-      </details>
-    </div>
+      <More>
+        <Choices label="The ground" options={["A bowl", "A saddle"]} value={surface === "saddle" ? 1 : 0} onChange={i => set({ surface: (i ? "saddle" : "bowl") as SurfaceId })} />
+        <button type="button" aria-pressed={view.grad === 1} onClick={() => set({ grad: 1 - view.grad })}>Show the steepest way in green</button>
+        <button type="button" onClick={() => set({ x: 0, y: 0 })}>Stand in the middle</button>
+      </More>
+    </Lesson>
   );
 }

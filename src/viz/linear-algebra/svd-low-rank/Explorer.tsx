@@ -1,110 +1,94 @@
 "use client";
 
-import { useMemo, type PointerEvent } from "react";
-import { bounded, Embed, useHydrated, useView } from "@/viz/kit/Pilot";
+import { useMemo } from "react";
+import { Choices, Figure, Lesson, More, Range, Says, pointIn, useNarrow } from "@/viz/kit/Lesson";
+import { bounded } from "@/viz/kit/Pilot";
+import { useView } from "@/viz/kit/useView";
 import { decompose, inspect, motifs, size } from "./experiment";
-import "./svd.css";
 
-const modes = ["Compare", "Layer", "Residual"];
-const fmt = (n: number) => Math.abs(n) < 1e-10 ? "0" : Number(n.toPrecision(4)).toString().replace("-", "−");
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
 function parse(p: URLSearchParams) {
-  const int = (key: string, fallback: number, max = size, min = 0) =>
-    Math.round(bounded(p.get(key), fallback, min, max));
+  const int = (key: string, fallback: number, max: number, min = 0) => Math.round(bounded(p.get(key), fallback, min, max));
   const step = int("step", 0, 6);
-  return { rank: int("rank", [3,1,2,3,1,6,16][step]), motif: int("motif",0,2),
-    mode: int("mode",step === 4 ? 1 : 0,2), row: int("row",9,size,1),
-    col: int("col",16,size,1), wipe: int("wipe", 10) };
+  return { rank: int("rank", [2, 1, 2, 3, 1, 6, 16][step], size), motif: int("motif", 0, 2), mode: int("mode", step === 4 ? 1 : 0, 1), row: int("row", 0, size), col: int("col", 0, size) };
 }
 
-// Quantise the ink only. Readouts always come from the floating-point arrays.
-function pixels(values: Float64Array, signed: boolean) {
-  const paths = new Map<number,string>();
-  values.forEach((value,index) => {
-    const tone = Math.round(Math.max(signed ? -1 : 0, Math.min(1,value))*64);
-    if (!tone) return;
-    paths.set(tone,(paths.get(tone) ?? "") + `M${index%size} ${Math.floor(index/size)}h1v1h-1z`);
+// Quantise the ink only. Every reading comes from the numbers themselves.
+function ink(values: Float64Array, signed: boolean) {
+  const paths = new Map<number, string>();
+  values.forEach((value, i) => {
+    const tone = Math.round(Math.max(signed ? -1 : 0, Math.min(1, value)) * 32);
+    if (tone) paths.set(tone, (paths.get(tone) ?? "") + `M${i % size} ${Math.floor(i / size)}h1v1h-1z`);
   });
-  return [...paths].map(([tone,d]) => <path d={d} key={tone} fill={tone < 0 ? "#b34123" : signed ? "#205c50" : "#302620"} opacity={Math.abs(tone)/64}/>);
+  return [...paths].map(([tone, d]) => <path key={tone} d={d} fill={tone < 0 ? "#b34123" : signed ? "#205c50" : "#302620"} opacity={Math.abs(tone) / 32} />);
 }
 
 export default function Explorer() {
-  const hydrated = useHydrated();
+  const narrow = useNarrow();
   const [view, set] = useView(parse);
-  const {rank, motif, mode, row, col, wipe} = view;
-  const data = useMemo(()=>decompose(motif),[motif]);
+  const { rank, motif, mode } = view;
+  const data = useMemo(() => decompose(motif), [motif]);
+  const { image, delta, residual, cost, error } = useMemo(() => inspect(data, rank), [data, rank]);
   const { factors: f, original } = data;
-  const {before, delta, image, residual, cost, error} = useMemo(()=>inspect(data,rank),[data,rank]);
-  const i = (row-1)*size + col-1;
-  const last = rank-1;
-  const u = f.u[last], v = f.v[last], sigma = f.sigma[last] ?? 0;
-  const ink = useMemo(()=>pixels([image,delta,residual][mode],mode!==0),[image,delta,residual,mode]);
-  const base = useMemo(()=>pixels(original.data,false),[original]);
-  function pick(e: PointerEvent<SVGRectElement>) {
-    const box = e.currentTarget.getBoundingClientRect();
-    const cell = (x:number)=>Math.max(1,Math.min(size,1+Math.floor(size*x)));
-    set({ col:cell((e.clientX-box.left)/box.width), row:cell((e.clientY-box.top)/box.height) });
-  }
-  return <div data-scene-ready={hydrated ? "true" : undefined} className="lab svd">
-    <p className="grad-question">How much of a picture can you recover with two strips of numbers at a time?</p>
-    <div className="lab-tools">
-      {motifs.map((name,j)=><button key={name} aria-pressed={motif===j} onClick={()=>set({motif:j})}>{name}</button>)}
-      <button onClick={()=>set(parse(new URLSearchParams()))}>Reset</button>
-    </div>
-    <div className="lab-grid">
-      <figure>
-        <div className="lab-row">{modes.map((name,j)=><button key={name} aria-pressed={mode===j} onClick={()=>set({mode:j})}>{name}</button>)}</div>
-        <svg className="lab-diagram" viewBox="-6 -5 39 38" role="img" aria-label={`Row ${row}, column ${col}. Original ${fmt(original.data[i])}, reconstructed ${fmt(image[i])}, change ${fmt(delta[i])}.`}>
-          <defs><clipPath id="svd-source"><rect width={wipe} height={size}/></clipPath></defs>
-          <rect width={size} height={size} fill="#fff9ea"/>
-          <g shapeRendering="crispEdges">{ink}{!mode && <g clipPath="url(#svd-source)">{base}</g>}</g>
-          <g fill="none" stroke="#5f5043" strokeWidth=".07"><rect width={size} height={size}/><path d="M-3 0V32 M0 -2H32"/></g>
-          {rank>0 && Array.from({length:size},(_,j)=><g key={j}>
-            <rect x={-3+Math.min(0,2.8*u[j])} y={j+.05} height=".9" width={Math.abs(2.8*u[j])} fill={u[j]<0?"#ab462c":"#25594e"}/>
-            <rect x={j+.05} y={-2-Math.max(0,2.8*v[j])} width=".9" height={Math.abs(2.8*v[j])} fill={v[j]<0?"#ab462c":"#25594e"}/>
-          </g>)}
-          {!mode && <path d={`M${wipe} 0v32`} stroke="#e6af37" strokeWidth=".22"/>}
-          <path d={`M-5.8 ${row-.5} H32 M${col-.5} -4.8 V32`} fill="none" stroke="#df603c" strokeWidth=".13" strokeDasharray=".42 .23"/>
-          <rect x={col-1} y={row-1} width="1" height="1" stroke="#fffaf0" strokeWidth=".3" fill="none"/>
-          <rect x={col-1} y={row-1} width="1" height="1" stroke="#a33616" strokeWidth=".14" fill="none"/>
-          <rect width={size} height={size} fill="transparent" style={{touchAction:"none",cursor:"crosshair"}}
-            onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);pick(e)}}
-            onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))pick(e)}}/>
-        </svg>
-        <figcaption>{!mode ? "Original left of gold line · reconstruction right" : mode===1 ? "Last layer only · green adds ink, rust removes it" : "Original minus reconstruction · green needs more ink, rust less"}. Pick a pixel. The left and top strips multiply at the crosshair.</figcaption>
-        {!mode && <label className="lab-row">Reveal original<input aria-label="Reveal original" type="range" min="0" max={size} value={wipe} onChange={e=>set({wipe:+e.target.value})}/></label>}
-      </figure>
-      <section>
-        <div className="lab-controls">
-          <button disabled={!rank} onClick={()=>set({rank:rank-1})}>Remove</button>
-          <button className="lab-primary" disabled={rank===size} onClick={()=>set({rank:rank+1})}>Add one layer</button>
-          <b>{rank} / 32</b>
-          <small>{cost.factored} of {cost.full} numbers</small>
+  const worst = useMemo(() => residual.reduce((best, value, i) => Math.abs(value) > Math.abs(residual[best]) + 1e-9 ? i : best, 0), [residual]);
+  const picked = view.row && view.col ? (view.row - 1) * size + view.col - 1 : worst;
+  const row = Math.floor(picked / size), col = picked % size, miss = Math.abs(residual[picked]);
+  const shown = useMemo(() => ink(mode ? delta : image, mode === 1), [mode, delta, image]);
+  const base = useMemo(() => ink(original.data, false), [original]);
+  const last = rank - 1, u = f.u[last], v = f.v[last], exact = miss < .005 && Math.abs(residual[worst]) < .005;
+
+  const g = narrow ? { w: 360, h: 416, x: 40, y: 48, u: 9.8, ox: 40, oy: 0, ou: 0 } : { w: 1000, h: 408, x: 90, y: 56, u: 10.8, ox: 590, oy: 56, ou: 10.8 };
+  const strip = narrow ? 34 : 46;
+  const pick = (event: { currentTarget: SVGElement; clientX: number; clientY: number }) => {
+    const at = pointIn(event.currentTarget.ownerSVGElement!, event);
+    if (at) set({ col: Math.max(1, Math.min(size, 1 + Math.floor((at.x - g.x) / g.u))), row: Math.max(1, Math.min(size, 1 + Math.floor((at.y - g.y) / g.u))) });
+  };
+  const layers = (next: number) => set({ rank: Math.max(0, Math.min(size, next)), row: 0, col: 0 });
+  const full = size * size, scale = Math.max(cost.factored, full);
+
+  return (
+    <Lesson reset={() => set(parse(new URLSearchParams()))} ask="This picture is rebuilt from a few simple layers. Add one at a time. The red square marks the pixel that is still most wrong."
+      working={<>
+        {rank > 0 && <p>Each layer is made from two strips of {size} numbers, one down the side and one along the top. At the marked pixel, layer {rank} adds {say(u[row])} × {say(f.sigma[last])} × {say(v[col])} = {say(delta[picked])}. The middle number is the layer&apos;s strength, its singular value.</p>}
+        <p>So far that pixel is {say(image[picked])}. In the original it is {say(original.data[picked])}. (0 is paper and 1 is full ink.)</p>
+        <p>{rank} {rank === 1 ? "layer needs" : "layers need"} {rank} × ({size} + 1 + {size}) = {cost.factored} numbers. The original has {full}. The squared error over the whole picture is {say(error)}: the squares of the strengths you left out. No other choice of {rank} such layers does better.</p>
+        <p>Strengths in order: {Array.from(f.sigma.slice(0, 8), say).join(", ")}…</p>
+      </>}>
+      <Figure size={[g.w, g.h]} label={`A picture rebuilt from ${rank} layers. The marked pixel, row ${row + 1} column ${col + 1}, is wrong by ${say(miss)}.`}>
+        <text x={g.x} y={narrow ? 10 : 8} dominantBaseline="hanging" className="is-strong">{mode ? `layer ${rank} on its own` : `rebuilt from ${rank} ${rank === 1 ? "layer" : "layers"}`}</text>
+        <rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="#fff9ea" />
+        <g transform={`translate(${g.x} ${g.y}) scale(${g.u})`} shapeRendering="crispEdges">{shown}</g>
+        {rank > 0 && Array.from({ length: size }, (_, j) => <g key={j}>
+          <rect x={g.x - 6 - Math.abs(u[j]) * strip} y={g.y + j * g.u + 1} width={Math.abs(u[j]) * strip} height={g.u - 2} fill={u[j] < 0 ? "#b34123" : "#205c50"} />
+          <rect x={g.x + j * g.u + 1} y={g.y - 5 - Math.abs(v[j]) * strip * .55} width={g.u - 2} height={Math.abs(v[j]) * strip * .55} fill={v[j] < 0 ? "#b34123" : "#205c50"} />
+        </g>)}
+        <rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="none" stroke="#5f5043" strokeWidth="2" />
+        <rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="transparent" className="ls-pick" onClick={pick} />
+        {!narrow && <>
+          <text x={g.ox} y={8} dominantBaseline="hanging" className="is-strong">the original</text>
+          <rect x={g.ox} y={g.oy} width={size * g.ou} height={size * g.ou} fill="#fff9ea" />
+          <g transform={`translate(${g.ox} ${g.oy}) scale(${g.ou})`} shapeRendering="crispEdges">{base}</g>
+          <rect x={g.ox} y={g.oy} width={size * g.ou} height={size * g.ou} fill="none" stroke="#5f5043" strokeWidth="2" />
+          {!exact && <rect className="ls-glide" style={{ transform: `translate(${g.ox + col * g.ou - 3}px, ${g.oy + row * g.ou - 3}px)` }} width={g.ou + 6} height={g.ou + 6} fill="none" stroke="#b6472f" strokeWidth="3.5" />}
+        </>}
+        {!exact && <rect className="ls-glide" style={{ transform: `translate(${g.x + col * g.u - 3}px, ${g.y + row * g.u - 3}px)` }} width={g.u + 6} height={g.u + 6} fill="none" stroke="#b6472f" strokeWidth="3.5" />}
+        {narrow && <g><rect x={g.x} y={g.y + size * g.u + 12} width={size * g.u} height="14" fill="#fffaf0" stroke="#5f5043" /><rect x={g.x} y={g.y + size * g.u + 12} width={size * g.u * cost.factored / scale} height="14" fill="#7a9c90" /><path d={`M${g.x + size * g.u * full / scale} ${g.y + size * g.u + 7}v24`} stroke="#b6472f" strokeWidth="3" /><text x={g.x} y={g.y + size * g.u + 46}>{cost.factored} numbers, original {full}</text></g>}
+      </Figure>
+      <div className="ls-below">
+        <div className="ls-row">
+          <button type="button" className="is-main" disabled={rank === size} onClick={() => layers(rank + 1)}>Add a layer</button>
+          <button type="button" disabled={!rank} onClick={() => layers(rank - 1)}>Take one off</button>
         </div>
-        <input type="range" aria-label="Layers kept" min="0" max={size} value={rank} onChange={e=>set({rank:+e.target.value})}/>
-        <div className="lab-row">
-          <label>Row <input type="number" min="1" max="32" value={row} onFocus={e=>e.target.select()} onChange={e=>set({row:Math.min(32, Math.max(1, Math.round(+e.target.value)))})}/></label>
-          <label>Column <input type="number" min="1" max="32" value={col} onFocus={e=>e.target.select()} onChange={e=>set({col:Math.min(32, Math.max(1, Math.round(+e.target.value)))})}/></label>
-        </div>
-        <div className="lab-reading" role="status">
-          <h2>{rank ? "What layer "+rank+" adds here" : "No layers yet"}</h2>
-          {rank>0 && <p>Row × strength × column<br/>{fmt(u[row-1])} × {fmt(sigma)} × {fmt(v[col-1])} ≈ <strong>{fmt(delta[i])}</strong></p>}
-          <p>Previous {fmt(before[i])} + ({fmt(delta[i])}) ≈ <b>{fmt(image[i])}</b> · original {fmt(original.data[i])}</p>
-          <small>Squared error across all pixels · {fmt(error)}</small>
-        </div>
-        <h2>{cost.factored} numbers stored</h2>
-        <div className="svd-meter" aria-hidden="true">
-          <div style={{width:100*rank/32+"%"}}/><i style={{left:100*cost.full/(65*32)+"%"}}/>
-        </div>
-        <p>{rank} × (32 + 1 + 32) · red tick = {cost.full} original</p>
-        <p>{Math.abs(cost.full-cost.factored)} {cost.full>=cost.factored?"fewer":"extra"} numbers at equal precision.</p>
-        <label className="lab-row">Storage budget<input aria-label="Storage budget" type="range" min="0" max="2080" step="65" value={cost.factored} onChange={e=>set({rank:+e.target.value/65})}/></label>
-      </section>
-    </div>
-    <details className="grad-reference"><summary>Singular values and remaining error</summary>
-      <div className="grad-detail-grid"><div>Each layer is an outer product σᵢ uᵢ vᵢᵀ. Its two strips run down the left and across the top. Green is positive and rust negative. Layers are ordered by decreasing σ. Keeping k gives a best rank-at-most-k approximation in Frobenius norm. Tied strengths can give different equally good layers.</div>
-      <div><p>‖A − Aₖ‖²_F = Σ σᵢ², summing only i &gt; k. Pixel shades clip to [0,1], signed differences to [−1,1]. The calculation uses unclipped values. Small weight errors in a compressed neural network do not guarantee unchanged predictions.</p></div></div>
-      {Array.from(f.sigma,(s,j)=><button key={j} aria-pressed={rank===j+1} onClick={()=>set({rank:j+1})}>{j+1} · {fmt(s)}</button>)}
-    </details>
-    <Embed title="SVD and low rank"/>
-  </div>;
+        <Says>
+          {exact ? <p>Nothing is wrong any more. This took {rank} {rank === 1 ? "layer" : "layers"}, or {cost.factored} numbers{cost.factored > full ? <>, which is <strong>more</strong> than the {full} in the original</> : <> in place of {full}</>}.</p>
+            : <p>With {rank} {rank === 1 ? "layer" : "layers"} the marked pixel is still off by <strong>{say(miss)}</strong>. You are storing {cost.factored} numbers. The original needs {full}{cost.factored > full && ", so this is no longer a saving"}.</p>}
+        </Says>
+      </div>
+      <More>
+        <Range label="Layers" value={rank} min={0} max={size} step={1} onChange={layers} />
+        <Choices label="Picture" options={motifs} value={motif} onChange={next => set({ motif: next, row: 0, col: 0 })} />
+        <Choices label="Show" options={["The rebuilt picture", "Only the last layer"]} value={mode} onChange={next => set({ mode: next })} />
+      </More>
+    </Lesson>
+  );
 }

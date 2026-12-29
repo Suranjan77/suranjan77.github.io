@@ -32,6 +32,10 @@
   --color-ink-faint: #6b5c4a;
 
   /* Night accents: only the field lessons ([data-night]) use these. */
+  --color-track-data-structures: oklch(0.8 0.1 175);
+  --color-track-search-algorithms: oklch(0.83 0.13 85);
+  --color-track-parallel-computing: oklch(0.78 0.09 255);
+  --color-track-software-systems: oklch(0.77 0.13 40);
   --color-track-classical-ml: oklch(0.77 0.15 20);
   --color-track-probability: oklch(0.84 0.14 70);
   --color-track-calculus: oklch(0.86 0.17 115);
@@ -99,6 +103,10 @@
   --quiet: rgb(28 21 16 / 0.62);
 }
 
+[data-track="data-structures"] { --pigment: #448679; }
+[data-track="search-algorithms"] { --pigment: #c18a26; }
+[data-track="parallel-computing"] { --pigment: #5d79ab; }
+[data-track="software-systems"] { --pigment: #bd5f40; }
 [data-track="probability"] { --pigment: #c8912e; }
 [data-track="linear-algebra"] { --pigment: #b4505a; }
 [data-track="calculus"] { --pigment: #6f8a3a; }

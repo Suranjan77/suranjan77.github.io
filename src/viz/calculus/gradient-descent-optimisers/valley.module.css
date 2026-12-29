@@ -1,0 +1,11 @@
+.methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.methods button { display: grid; align-content: start; gap: 2px; padding: 9px 13px; text-align: left; }
+.methods b { font-weight: 650; }
+.methods small { font-size: 15px; font-weight: 400; color: var(--nb-muted); }
+.methods i { display: block; height: 9px; margin-top: 5px; background: #d8c7a3; }
+.methods i::before { content: ""; display: block; width: var(--way); height: 100%; background: var(--nb-green); }
+@media (max-width: 700px) {
+  .methods { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .methods button { grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; }
+  .methods i { grid-column: 1 / -1; }
+}

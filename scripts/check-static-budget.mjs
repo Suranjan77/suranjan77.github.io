@@ -3,7 +3,7 @@
 //
 // Fixed pages are listed below. Every lesson page under out/atlas/<track>/<slug>.html
 // is found automatically; its budget comes from the <meta name="viz-technique">
-// tag the lesson page emits (svg, canvas or webgl).
+// tag the lesson page emits (svg, canvas, webgl or session).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -21,7 +21,7 @@ const fixed = [
   { name: "quiz-host", file: "out/play/host.html", budget: 230 },
 ];
 
-const lessonBudgets = { svg: 235, canvas: 235, webgl: 380 };
+const lessonBudgets = { session: 215, svg: 235, canvas: 235, webgl: 380 };
 // Next 16 + React 19 alone are ~175 KiB gzip; these leave ~10–20 KiB for the site.
 const trackBudget = 195;
 

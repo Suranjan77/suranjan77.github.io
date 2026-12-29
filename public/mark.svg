@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -5 124 124" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <title>Thopa · Noise to Meaning</title>
+  <title>Thopa · How Computers Work</title>
+  <desc>A smiling teal ink drop wearing round gold glasses.</desc>
   <defs>
     <radialGradient id="ink" cx=".34" cy=".24" r=".76">
       <stop stop-color="#65b8a4"/>

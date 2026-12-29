@@ -1,88 +1,117 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import { fitByQr, makeSample, predict, predictionError, sampleSeed, testError, trainError, truth } from "./model";
+import { Choices, Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import { fitByQr, makeSample, predict, predictionError, sampleSeed, testError, trainError, truth, type Fit } from "./model";
+import styles from "./slice.module.css";
 
-const settings = { degree: [3, 0, 12, 1], x: [.8, -1, 1, .01], seed: [0, 0, 99, 1], sample: [0, 0, 11, 1], caseId: [0, 0, 1, 1], reference: [3, 0, 12, 1], curves: [0, 0, 1, 1] } as const;
+const settings = { degree: [3, 0, 12, 1], x: [.8, -1, 1, .01], seed: [0, 0, 99, 1], sample: [0, 0, 11, 1], caseId: [0, 0, 1, 1], reference: [3, 0, 12, 1], curves: [1, 0, 1, 1] } as const;
 const presets = [{}, { degree: 9 }, { caseId: 1 }, { degree: 12, x: .99 }, { degree: 1, x: .15 }];
-const fmt = (value: number) => value.toFixed(3);
+const friends = 12;
+/** One unit of the model is 5 degrees around 15, and x runs over one day. */
+const warmth = (y: number) => 15 + 5 * y;
+const show = (degrees: number) => `${degrees.toFixed(1).replace("-", "−")}°`;
+const clock = (x: number) => { const minutes = Math.round((12 + 12 * x) * 60); return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`; };
 
 export default function Explorer() {
   const clip = useId();
+  const narrow = useNarrow();
   const { state, set, reset } = useExperiment(settings, presets);
-  const samples = useMemo(() => Array.from({ length: 12 }, (_, i) => makeSample(sampleSeed(state.seed, i), 15)), [state.seed]);
+  const samples = useMemo(() => Array.from({ length: friends }, (_, i) => makeSample(sampleSeed(state.seed, i), 15)), [state.seed]);
   const fits = useMemo(() => samples.map(sample => fitByQr(sample, state.degree)), [samples, state.degree]);
-  const references = useMemo(() => samples.map(sample => fitByQr(sample, state.reference)), [samples, state.reference]);
-  const fixture = state.caseId === 1;
-  const predictions = fixture ? [1, 3] : fits.map(fit => predict(fit, state.x));
-  const target = fixture ? 2 : truth(state.x);
-  const selected = Math.min(state.sample, predictions.length - 1);
-  const reference = fixture ? predictions[selected] : predict(references[selected], state.x);
-  const entries = predictionError(predictions, target);
+  const earlier = useMemo(() => samples.map(sample => fitByQr(sample, state.reference)), [samples, state.reference]);
+  const pair = state.caseId === 1;
+  // The small check has two people who always answer 1 and 3 when the truth is 2.
+  const convert = pair ? (y: number) => y : warmth;
+  const said = pair ? [1, 3] : fits.map(fit => predict(fit, state.x));
+  const real = pair ? 2 : truth(state.x);
+  const error = predictionError(said, real, pair ? 0 : undefined);
+  const scale = pair ? 1 : 5;
+  const least = Math.min(...said), most = Math.max(...said);
+  const old = pair ? said : earlier.map(fit => predict(fit, state.x));
   const train = fits.reduce((sum, fit, i) => sum + trainError(fit, samples[i]), 0) / fits.length;
-  const expected = fits.reduce((sum, fit) => sum + testError(fit), 0) / fits.length;
-  const min = fixture ? 0 : -1.5;
-  const max = fixture ? 4 : 1.5;
-  const axis = (y: number) => 52 + 285 * (Math.min(max, Math.max(min, y)) - min) / (max - min);
-  const offscale = predictions.filter(value => value < min || value > max).length;
+  const fresh = fits.reduce((sum, fit) => sum + testError(fit), 0) / fits.length;
+  const chosen = Math.min(state.sample, said.length - 1);
 
-  const curveX = (x: number) => 52 + (x + 1) * 142.5;
-  const curveY = (y: number) => 104 - y * 38;
-  function curve(fn: (x: number) => number) {
-    return Array.from({ length: 81 }, (_, i) => {
-      const x = i / 40 - 1;
-      return `${curveX(x)},${curveY(fn(x))}`;
-    }).join(" ");
-  }
+  const wide = narrow ? 360 : 1000, high = narrow ? 296 : 414;
+  const left = narrow ? 6 : 52, right = narrow ? 232 : 690, top = 10, foot = narrow ? 262 : 372;
+  const lowest = pair ? 0 : -1.55, highest = pair ? 4 : 1.55;
+  const px = (x: number) => left + (x + 1) / 2 * (right - left);
+  const py = (y: number) => foot - (y - lowest) / (highest - lowest) * (foot - top);
+  const held = (y: number) => Math.max(lowest, Math.min(highest, y));
+  const steps = narrow ? 60 : 110;
+  const path = (f: (x: number) => number) => Array.from({ length: steps + 1 }, (_, i) => -1 + 2 * i / steps).map(x => `${px(x).toFixed(1)},${Math.max(-2000, Math.min(2000, py(f(x)))).toFixed(1)}`).join(" ");
+  const mean = (list: readonly Fit[]) => (x: number) => list.reduce((sum, fit) => sum + predict(fit, x), 0) / list.length;
+  const cut = pair ? .5 : state.x;
+  // The slice, taken out and laid beside the picture on the same scale.
+  const rail = narrow ? 262 : 772, body = narrow ? 308 : 872;
+  const up = py(held(most)), down = py(held(least));
+  const out = said.filter(y => y < lowest || y > highest).length;
+  const spread = (most - least) * scale;
+  const gap = Math.abs(error.mean - real) * scale;
 
-  return <Notebook question="Can the average prediction hit the target while individual fits still miss?" reset={reset}
-    controls={<>
-      <Choices label="Prediction family" options={["Noisy sine", "Two-fit check"]} value={state.caseId} onChange={caseId => set({ caseId, sample: 0 })} />
-      {!fixture && <>
-        <Range label="Change the degree" value={state.degree} min={0} max={12} step={1} onChange={degree => set({ degree })} />
-        <Range label="Slide the probe (x)" value={state.x} min={-1} max={1} step={.01} onChange={x => set({ x })} />
-        <div className="nb-row"><button onClick={() => set({ reference: state.degree })}>Pin degree {state.degree}</button><button onClick={() => set({ seed: (state.seed + 1) % 100 })}>Resample training sets</button></div>
-        <small>Reference degree {state.reference} · training seed {state.seed}</small>
-        <button aria-pressed={Boolean(state.curves)} onClick={() => set({ curves: 1 - state.curves })}>{state.curves ? "Hide fitted curves" : "Show fitted curves"}</button>
+  return <Lesson reset={reset}
+    ask={pair ? "Two people answer. One always says 1 and the other always says 3. The truth is 2." : "Twelve friends each measured the temperature of the same day and drew a curve through their readings. Let the curves bend more. Do they still agree?"}
+    working={<>
+      <p>At one time of day, <b>bias</b> is the average answer minus the truth, and <b>variance</b> is the average squared distance of the answers from their own average. A new reading is itself off by some noise. For squared error the three simply add up: bias² + variance + noise.</p>
+      <table><tbody>
+        <tr><td>Average answer</td><td>{show(convert(error.mean))}</td></tr><tr><td>Truth</td><td>{show(convert(real))}</td></tr>
+        <tr><td>Bias²</td><td>{(error.biasSquared * scale ** 2).toFixed(2)}</td></tr><tr><td>Variance</td><td>{(error.variance * scale ** 2).toFixed(2)}</td></tr>
+        <tr><td>Noise in a new reading</td><td>{(error.noiseVariance * scale ** 2).toFixed(2)}</td></tr><tr><td>Expected squared error</td><td>{(error.expectedError * scale ** 2).toFixed(2)}</td></tr>
+      </tbody></table>
+      {!pair && <><p>Over the whole day, the average squared miss is {(train * 25).toFixed(2)} on the readings each friend used and {(fresh * 25).toFixed(2)} on new readings. Bending more always lowers the first number. After a while it raises the second, which is called <b>overfitting</b>.</p>
+        <p>“Bends” is the degree of a polynomial fitted by least squares. The true curve is a sine and each reading is off by about 1.75° at random. All values are kept in the sums, even those off the picture.</p></>}
+      <p>Answers: {said.map((y, i) => `${pair ? "person" : "friend"} ${i + 1} ${show(convert(y))}`).join(", ")}.</p>
+    </>}>
+    <Figure size={[wide, high]} label={`${said.length} answers at the cut, from ${show(convert(least))} to ${show(convert(most))}. Their average is ${show(convert(error.mean))} and the truth is ${show(convert(real))}.`}>
+      <defs><clipPath id={clip}><rect x={left} y={top} width={right - left} height={foot - top} /></clipPath></defs>
+      <rect x={left} y={top} width={right - left} height={foot - top} fill="#fffaf0" stroke="#776656" strokeWidth="1.5" />
+      {(pair ? [0, 1, 2, 3, 4] : [-1, 0, 1]).map(y => <g key={y}><path d={`M${left} ${py(y)}H${right}`} stroke="#ddd0bd" />
+        <text x={narrow ? left + 5 : left - 8} y={py(y) + (narrow ? -4 : 6)} textAnchor={narrow ? undefined : "end"} className="is-quiet" style={{ paintOrder: "stroke", stroke: narrow ? "#fffaf0" : "none", strokeWidth: 4 }}>{convert(y)}°</text></g>)}
+      <g clipPath={`url(#${clip})`} fill="none">
+        {state.curves === 1 && (pair ? said.map(y => <path key={y} d={`M${left} ${py(y)}H${right}`} stroke="#b0522f" strokeWidth="4" />)
+          : fits.map((fit, i) => <polyline key={i} points={path(x => predict(fit, x))} stroke={i === chosen ? "#913e28" : "#c98a5e"} strokeWidth={i === chosen ? 3.4 : 2} strokeOpacity={i === chosen ? 1 : .55} />))}
+        <polyline points={path(pair ? () => 2 : truth)} stroke="#28584e" strokeWidth={narrow ? 3 : 4} strokeDasharray="10 7" />
+        {state.curves === 0 && <polyline points={path(pair ? () => 2 : mean(fits))} stroke="#382e27" strokeWidth="3.5" />}
+      </g>
+      {!pair && (narrow ? [-1, 0, 1] : [-1, -.5, 0, .5, 1]).map(x => Math.abs(px(x) + (x === -1 ? 22 : x === 1 ? -22 : 0) - px(cut)) > (narrow ? 34 : 42) && <text key={x} x={px(x)} y={foot + (narrow ? 20 : 28)} textAnchor={x === -1 ? "start" : x === 1 ? "end" : "middle"} className="is-quiet">{clock(x)}</text>)}
+
+      {/* From the cut to the slice laid beside it. */}
+      <path d={`M${px(cut)} ${up}L${rail - (narrow ? 12 : 22)} ${up}V${down}L${px(cut)} ${down}Z`} fill="#f0b64b" fillOpacity=".2" stroke="#8a5a14" strokeWidth="1.5" strokeDasharray="4 5" />
+      <path d={`M${px(cut)} ${top}V${foot}`} stroke="#382e27" strokeWidth="3" />
+      <path d={`M${rail} ${top}V${foot}`} stroke="#b7a690" strokeWidth="2" />
+      {said.map((y, i) => y < lowest || y > highest
+        ? <path key={i} d={y < lowest ? `M${rail - 7} ${foot - 8}h14l-7 10Z` : `M${rail - 7} ${top + 8}h14l-7-10Z`} fill="#913e28" />
+        : <circle key={i} cx={rail} cy={py(y)} r={narrow ? 5 : 7} fill={i === chosen && !pair ? "#913e28" : "#c98a5e"} fillOpacity=".85" stroke="#fffaf0" strokeWidth="1.5" />)}
+      <path d={`M${rail - (narrow ? 14 : 30)} ${py(real)}H${rail + (narrow ? 14 : 30)}`} stroke="#28584e" strokeWidth="4" strokeDasharray="7 4" />
+      {!pair && !narrow && state.reference !== state.degree && <>
+        <path d={`M966 ${py(held(Math.max(...old)))}h10V${py(held(Math.min(...old)))}h-10`} stroke="#6b5a49" strokeWidth="2.5" fill="none" />
+        <text x="984" y={py(held(Math.max(...old))) - 10} textAnchor="end" className="is-quiet">bend {state.reference}</text>
       </>}
-      <label>Trace fit <select value={selected} onChange={e => set({ sample: Number(e.target.value) })}>{predictions.map((value, i) => <option key={i} value={i}>{i + 1} · {fmt(value)}{value < min || value > max ? " (off scale)" : ""}</option>)}</select></label>
-    </>}
-    reading={<><p>At this probe, mean <strong>{fmt(entries.mean)}</strong> and target <strong>{fmt(target)}</strong> yield squared bias <strong>{fmt(entries.biasSquared)}</strong>. Spread around the mean yields variance <strong>{fmt(entries.variance)}</strong>.</p>
-      <p>Label noise {fmt(entries.noiseVariance)} · Expected squared error {fmt(entries.expectedError)}</p>
-      {!fixture && <p>Across x, mean training error {fmt(train)} · expected fresh-label error {fmt(expected)}</p>}</>}
-    working={<><p>Bias² = (mean prediction − target)². Variance averages the squared deviations of each fit from that mean. Adding the fixed label-noise variance 0.35² gives squared prediction error for a fresh noisy label at the probe. The finite ensemble estimates variability across independently sampled training sets.</p><p>The sine example uses 12 training sets with 15 independently perturbed labels per set, fitted in a Legendre basis with Householder QR. Across-x fresh-label error averages against the known target over a fine grid and adds the known noise variance.</p></>}>
-    <figure>
-      {!fixture && Boolean(state.curves) && <svg viewBox="0 0 380 210" role="img" aria-label="Twelve fitted curves, their mean, the sine target and the current x probe.">
-        <defs><clipPath id={clip}><rect x="52" y="28" width="285" height="152" /></clipPath></defs>
-        <rect x="52" y="28" width="285" height="152" fill="#fff9eb" stroke="#ad9c85" />
-        <g clipPath={`url(#${clip})`}>
-          {fits.map((fit, i) => <polyline key={i} points={curve(x => predict(fit, x))} fill="none" stroke={i === selected ? "#933e28" : "#a8998a"} strokeWidth={i === selected ? 2.1 : 1} />)}
-          <polyline points={curve(truth)} fill="none" stroke="#25594e" strokeDasharray="4 3" strokeWidth="2" />
-          <polyline points={curve(x => fits.reduce((sum, fit) => sum + predict(fit, x), 0) / fits.length)} fill="none" stroke="#382e27" strokeWidth="2.4" />
-          <line x1={curveX(state.x)} x2={curveX(state.x)} y1="28" y2="180" stroke="#382e27" strokeDasharray="2 2" strokeWidth="1.7" />
-        </g>
-        <text x="52" y="202" fontSize="14">Dashed sine · target   /   Dark line · mean fit</text>
-      </svg>}
-      <svg viewBox="0 0 380 288" role="img" aria-label={`Target ${fmt(target)}, mean ${fmt(entries.mean)} and ${predictions.length} predictions. Fit ${selected + 1} moved from ${fmt(reference)} to ${fmt(predictions[selected])}.`}>
-        <text x="52" y="26" fontSize="16">Predictions at {fixture ? "the check point" : `x = ${state.x.toFixed(2)}`}</text>
-        <line x1={axis(target)} x2={axis(target)} y1="49" y2="219" stroke="#25594e" strokeDasharray="5 5" strokeWidth="2" />
-        <line x1={axis(entries.mean)} x2={axis(entries.mean)} y1="69" y2="219" stroke="#a44a34" strokeWidth="2" />
-        <line x1={axis(target)} x2={axis(entries.mean)} y1="53" y2="53" stroke="#382e27" strokeWidth="3" />
-        <circle cx={axis(target)} cy="53" r="4" fill="#25594e" />
-        <path d={`M ${axis(entries.mean) - 4} 59 l 4 -9 l 4 9 Z`} fill="#a44a34" />
-        {predictions.map((value, i) => {
-          const y = 83 + i * (predictions.length > 2 ? 9 : 28);
-          return <g key={i}><line x1={axis(entries.mean)} x2={axis(value)} y1={y} y2={y} stroke={i === selected ? "#933e28" : "#a8998a"} strokeWidth={i === selected ? 2.5 : 1} />
-            {value < min || value > max ? <text x={axis(value)} y={y + 4} textAnchor="middle" fontSize="14">{value < min ? "◀" : "▶"}</text> : <circle cx={axis(value)} cy={y} r={i === selected ? 4 : 2.5} fill={i === selected ? "#933e28" : "#74695a"} />}</g>;
-        })}
-        <line x1={axis(reference)} x2={axis(predictions[selected])} y1="202" y2="202" stroke="#382e27" strokeDasharray="3 3" />
-        <path d={`M ${axis(reference)} 196 v 12 M ${axis(predictions[selected])} 196 v 12`} stroke="#382e27" strokeWidth="2" />
-        <line x1="52" x2="337" y1="219" y2="219" stroke="#382e27" />
-        {[min, (min + max) / 2, max].map(value => <text key={value} x={axis(value)} y="240" textAnchor="middle" fontSize="14">{value}</text>)}
-        <text x="52" y="266" fontSize="14">● Target  /  ▲ Mean  /  |···| Trace from pinned fit</text>
-      </svg>
-      <figcaption>Fit {selected + 1}: {fmt(reference)} pinned, {fmt(predictions[selected])} now. {offscale > 0 && `${offscale} off-scale values still enter the calculation.`}</figcaption>
-    </figure>
-  </Notebook>;
+      {/* The bracket is exactly as tall as the spread. */}
+      <path d={`M${body - (narrow ? 11 : 18)} ${up}h${narrow ? 22 : 36}M${body} ${up}V${down}M${body - (narrow ? 11 : 18)} ${down}h${narrow ? 22 : 36}`} stroke="#913e28" strokeWidth={narrow ? 4 : 6} fill="none" />
+      <text x={body} y={high - 14} textAnchor="middle" className="is-strong" style={{ fill: "#913e28" }}>spread {show(spread)}</text>
+      {!pair && <Handle x={px(cut)} y={foot} axis="x" label="Time of the cut" text={`${clock(state.x)}. The answers spread over ${show(spread)}.`} now={state.x} min={-1} max={1}
+        onDrag={to => set({ x: (to.x - left) / (right - left) * 2 - 1 })} onStep={dx => set({ x: state.x + dx * .02 })}>
+        <circle r={narrow ? 11 : 14} fill="#fffaf0" stroke="#382e27" strokeWidth="3" /><path d="M-2-5l-5 5 5 5M2-5l5 5-5 5" fill="none" stroke="#382e27" strokeWidth="2.2" />
+      </Handle>}
+    </Figure>
+    <div className={styles.under}>
+      {pair ? <button type="button" onClick={() => set({ caseId: 0 })}>Back to the twelve friends</button>
+        : <Range label="How much each curve may bend" value={state.degree} min={0} max={12} step={1} onChange={degree => set({ degree })} format={d => d === 0 ? "0, flat" : d === 1 ? "1, straight" : String(d)} />}
+    <Says>{pair ? <p>The average is 2, exactly right, yet both people are wrong by 1. A good average can hide a wide spread.</p>
+      : <p>At {clock(state.x)} the twelve answers run from {show(convert(least))} to {show(convert(most))}{out ? ", partly off the picture" : ""}. The red bracket is that tall. {gap > 1 && spread < 2.2 ? <>They agree with each other and are still <strong>{show(gap)} off</strong> the true curve: too stiff to follow it.</>
+        : spread > 4 ? <>They saw the same day, so the difference comes from <strong>chasing their own rough readings</strong>.</>
+        : <>Their average is {show(gap)} from the truth, the green dashes.</>}</p>}</Says>
+    </div>
+    <More>
+      {!pair && <>
+        <Choices label="Draw" options={["Average curve", "All twelve curves"]} value={state.curves} onChange={curves => set({ curves })} />
+        <label>Highlight friend <select value={chosen} onChange={event => set({ sample: Number(event.target.value) })}>{said.map((y, i) => <option key={i} value={i}>{i + 1}: {show(convert(y))}</option>)}</select></label>
+        <button type="button" onClick={() => set({ reference: state.degree })}>Compare with this one ({state.reference} now)</button>
+        <button type="button" onClick={() => set({ seed: (state.seed + 1) % 100 })}>Take new readings</button>
+        <button type="button" onClick={() => set({ caseId: 1, sample: 0 })}>Try just two answers</button>
+      </>}
+    </More>
+  </Lesson>;
 }

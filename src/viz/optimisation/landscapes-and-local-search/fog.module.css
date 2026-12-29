@@ -1,0 +1,2 @@
+.main { background: #28584e; border-color: #28584e; color: #fffaf0; font-weight: 650; }
+.main.main:hover:not(:disabled) { background: #1e453d; }

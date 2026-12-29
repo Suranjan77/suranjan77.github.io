@@ -1,4 +1,3 @@
-html:has(.bayes-page) .site-header,
 html:has(.bayes-page) .site-footer { display: none; }
 
 .bayes-page {

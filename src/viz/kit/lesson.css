@@ -1,0 +1,64 @@
+/* What lessons share. Composition belongs to each lesson, in its own module. */
+.ls { border-top: 3px double var(--nb-rule); padding-top: 10px; }
+.ls-ask { display: flex; gap: 14px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ls-ask-text { flex: 1; min-width: 0; }
+.ls-ask-text strong { color: var(--nb-green); }
+.ls-ask-does { display: flex; flex: none; gap: 8px; }
+.nb-page .ls-tip { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 8px; }
+.ls-tip svg { width: 32px; height: 33px; }
+.ls-tip-face { flex: none; width: 44px; height: 46px; margin-block: -4px; }
+.ls-tip-face svg { width: 100%; height: 100%; }
+@media (max-width: 700px) {
+  .ls-ask-does { flex-direction: column; }
+  .ls-ask[data-tip] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
+  .ls-ask[data-tip] .ls-ask-does { grid-column: 1 / -1; flex-flow: row wrap; }
+}
+.ls-ask p { font-size: clamp(17px, 1.72vw, 21px); line-height: 1.35; text-wrap: pretty; }
+.ls-ask button { flex: none; }
+
+.ls-figure { display: block; width: 100%; height: auto; overflow: visible; }
+.ls-figure text { font: 19px/1 var(--face-book); fill: var(--nb-ink); }
+.ls-figure[data-narrow] text { font-size: 14px; }
+.ls-figure[data-narrow] { max-width: 520px; margin-inline: auto; }
+.ls-figure .is-strong { font-weight: 700; }
+.ls-figure .ls-halo { paint-order: stroke; stroke: #efe3cb; stroke-width: 5px; stroke-linejoin: round; }
+.ls-figure .is-quiet { fill: var(--nb-muted); }
+
+.ls-handle { touch-action: none; cursor: grab; outline: none; }
+.ls-handle:active { cursor: grabbing; }
+.ls-handle[data-axis=x] { cursor: ew-resize; }
+.ls-handle[data-axis=y] { cursor: ns-resize; }
+.ls-hit { fill: transparent; stroke: transparent; }
+.ls-handle:hover > .ls-hit { fill: #913e2814; }
+.ls-handle:focus-visible > .ls-hit { stroke: var(--nb-green); stroke-width: 3; }
+.ls-pick { cursor: crosshair; }
+.ls-press { cursor: pointer; outline: none; }
+.ls-press:focus-visible { outline: 3px solid var(--nb-green); outline-offset: 3px; }
+
+/* What happened. The drop at the start is ink. */
+.ls-says { position: relative; margin: 10px 0 12px; padding: 2px 0 2px 26px; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.42; min-height: 2.84em; text-wrap: pretty; }
+.ls-says::before { content: ""; position: absolute; left: 4px; top: .5em; width: 12px; height: 12px; background: #2c8277; border: 1.5px solid #102e34; border-radius: 0 50% 50% 50%; rotate: 45deg; }
+.ls-says strong { color: var(--nb-coral); }
+
+/* The main action and what it did, side by side when there is room, so both stay near the picture. */
+.ls-below { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 28px; align-items: center; margin-top: 10px; }
+.ls-below .ls-says { margin-block: 0 8px; }
+@media (max-width: 860px) { .ls-below { grid-template-columns: minmax(0, 1fr); } }
+
+.ls-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.ls-row > .nb-range { flex: 1 1 15rem; max-width: 26rem; }
+.ls-more { margin-top: 6px; }
+.ls-more-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px 28px; align-items: end; }
+
+/* Thopa inside a picture. */
+.th { pointer-events: none; }
+.th .pip-art { width: 100%; height: 100%; overflow: visible; }
+.th .pip-pupil { transition: transform .18s ease-out; }
+.th-pose { transition: transform .32s cubic-bezier(.3, 1.3, .5, 1); }
+@media (prefers-reduced-motion: reduce) { .th-pose, .th .pip-pupil { transition: none; } }
+
+/* The one thing to do next. */
+.nb-page :is(.ls, .ls-ask) button.is-main { background: #28584e; border-color: #28584e; color: #fffaf0; font-weight: 650; }
+.nb-page :is(.ls, .ls-ask) button.is-main:hover:not(:disabled) { background: #1e453d; }
+.ls-glide { transition: transform .7s cubic-bezier(.4, 0, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .ls-glide { transition: none; } }

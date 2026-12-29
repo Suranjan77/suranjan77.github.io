@@ -1,63 +1,95 @@
 "use client";
 
-import { Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import { nudgeWeight } from "./trace";
+import { Figure, Lesson, More, Press, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import { nudgeOne } from "./trace";
+import styles from "./taps.module.css";
 
-const spec = { w: [1, -2, 2, 0.001], delta: [0.01, -0.1, 0.1, 0.001] } as const;
-const fmt = (n: number) => Number(n.toPrecision(7)).toString();
+const spec = { w: [1, -2, 2, .001], delta: [.1, -.1, .1, .001], pick: [0, 0, 2, 1] } as const;
+const presets = [{}, { delta: .001 }, { w: -1 }, { w: -.005, delta: .01 }, { w: 0 }];
+const n = (v: number, digits = 3) => Number(v.toFixed(digits)).toString().replace("-", "−");
+const change = (v: number) => `${v > 0 ? "+" : ""}${Math.abs(v) < .01 && v ? Number(v.toPrecision(3)).toFixed(6).replace("-", "−") : n(v)}`;
+const names = ["the main tap", "the top tap", "the bottom tap"], short = ["the main tap", "the left tap", "the right tap"];
+
+const desk = {
+  size: [1000, 424], valve: [[250, 196], [610, 96], [610, 296]], bore: 18,
+  pipe: ["M0 196H430", "M430 196V96H800V124", "M430 196V296H800V324"],
+  blame: ["M420 236H30", "M770 134H464V160", "M690 342H400V250"],
+  sum: [[330, 236], [545, 134], [545, 342]],
+  pool: [[800, 152], [800, 352]], room: [[905, 158], [905, 358]],
+} as const;
+const phone = {
+  size: [360, 356], valve: [[180, 62], [70, 196], [282, 196]], bore: 13,
+  pipe: ["M180 0V126", "M180 126H70V268", "M180 126H282V268"],
+  blame: ["M214 118V14", "M104 262V152H150", "M248 262V152H210"],
+  sum: [[214, 66], [104, 214], [248, 214]],
+  pool: [[70, 284], [282, 284]], room: [[70, 316], [282, 316]],
+} as const;
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{}, { delta: 0.001 }, { w: -1 }, { w: -0.005 }, { w: 0 }]);
-  const { w, delta } = state;
-  const { start, end, predicted, measured, crossesKink } = nudgeWeight(w, delta);
-  const scale = 105 / Math.max(1, ...start.returns.map(Math.abs), Math.abs(start.gradient));
-  const gap = measured - predicted;
-  const gapExtent = Math.max(0.00001, 10 ** Math.ceil(Math.log10(Math.abs(gap))));
-  return <Notebook question="What reaches a weight when two outputs share it?" reset={reset}
-    controls={<div className="nb-stack">
-      <Range label="Nudge Δw" min={-0.1} max={0.1} step={0.001} value={delta} onChange={(delta) => set({ delta })} />
-      <Range label="Weight w" min={-2} max={2} step={0.001} value={w} onChange={(w) => set({ w })} />
-      <div className="nb-row"><button onClick={() => set({ w: -0.005, delta: 0.01 })}>Cross the ReLU kink</button>
-        <button onClick={() => set({ w: w - 0.1 * start.gradient })}>Apply gradient update (rate 0.1)</button></div>
-    </div>}
-    reading={<p>Loss {fmt(start.loss)} → {fmt(end.loss)}. The tangent predicts ΔL = {fmt(predicted)}. The measured change is {fmt(measured)}. {crossesKink ? "The nudge switches the ReLU gate." : "Both evaluations use the same ReLU gate."}</p>}
-    working={<p>h = max(0, wx), x = 1. The two outputs are h and 2h with zero targets. L = ½(h² + (2h)²). dL/dw = (h + 4h) · 1[wx &gt; 0] · x. At wx = 0 the reverse trace uses derivative zero. The update uses the unperturbed snapshot.</p>}>
-    <svg viewBox="0 0 360 244" role="img" aria-label={`Reverse contributions ${start.returns.join(" and ")}; gradient ${fmt(start.gradient)}.`}>
-      <g fill="none" stroke="#a8998a" strokeWidth="1.5"><path d="M55 45H155M200 45H229L245 22M229 45L245 69M145 124H313M145 156H313M145 188H313M177 110V202" /></g>
-      <g fill="#382e27" fontSize="14">
-        <text x="14" y="50">x = 1</text><text x="69" y="36">w = {w}</text>
-        <text x="150" y="50">h = {fmt(start.h)}</text><text x="250" y="26">h = {fmt(start.outputs[0])}</text>
-        <text x="250" y="74">2h = {fmt(start.outputs[1])}</text>
-        <text x="14" y="99">Reverse trace from both readouts</text>
-        <text x="14" y="129">h residual × 1</text><text x="14" y="161">2h residual × 2</text>
-        <text x="14" y="193">Sum × local gate</text>
-        <text x="14" y="230">wx {fmt(start.z)} → {fmt(end.z)} · gate {start.gate} → {end.gate}</text>
-      </g>
-      {[...start.returns, start.gradient].map((v, i) => <g key={i}>
-        <path d={`M177 ${124 + 32 * i}h${v * scale}`} stroke={i === 2 ? "#a74733" : "#48676a"} strokeWidth="7" />
-        <circle cx={177 + v * scale} cy={124 + 32 * i} r="3" fill="#382e27" />
-        <text x="345" y={129 + 32 * i} textAnchor="end" fontSize="14">{fmt(v)}</text>
-      </g>)}
-    </svg>
-    <div className="nb-row" aria-label="Loss changes on the same scale">
-      {([["Tangent", predicted], ["Measured", measured]] as const).map(([label, value]) => {
-        const length = 48 * value / Math.max(Math.abs(predicted), Math.abs(measured), Number.EPSILON);
-        return <div key={label} style={{flex: "1 1 140px"}}><strong>{label} {fmt(value)}</strong>
-          <svg viewBox="0 0 110 20" style={{maxWidth: 140}} aria-hidden="true">
-            <path d="M4 10h102M55 3v14" stroke="#867568" />
-            <path d={`M55 10h${length}`} stroke="#a74733" strokeWidth="5" />
-            <circle cx={55 + length} cy="10" r="3" fill="#382e27" />
-          </svg>
-        </div>;
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const { w, delta } = state, pick = state.pick as 0 | 1 | 2;
+  const { now, blame, predicted, measured } = nudgeOne(w, pick, delta);
+  const at = narrow ? phone : desk, called = narrow ? short : names;
+  const flows = [now.gradient, now.returns[0], now.returns[1]];
+  const strong = (narrow ? 15 : 24) / Math.max(5, ...flows);
+  const crossed = pick === 0 && (w > 0) !== (w + delta > 0);
+  const longest = Math.max(Math.abs(predicted), Math.abs(measured), 1e-12);
+  const paper = "#eee4cf";
+  const settings = [n(w), "× 1", "× 2"];
+
+  return <Lesson reset={reset}
+    ask="Water runs through three taps and makes two puddles. Both spots should be dry. Press a tap to give it a tiny turn and see how the mess changes."
+    working={<>
+      <p>The main tap lets through h = max(0, w) litres. The two pipes pass on 1 × h and 2 × h, and both spots should get 0. The mess is L = ½(h² + (2h)²), here {n(now.loss)}.</p>
+      <p>The blame is a slope: how fast L changes when a tap turns. At its spot each pipe starts with the spilled litres, {n(now.residuals[0])} and {n(now.residuals[1])}. Going back through a pipe multiplies by what that pipe multiplies by: {n(now.residuals[0])} × 1 = {n(now.returns[0])} and {n(now.residuals[1])} × 2 = {n(now.returns[1])}. Where the pipes meet, the two are added. Working backwards like this is called <b>backpropagation</b>.</p>
+      <table><thead><tr><th>Tap</th><th>Setting</th><th>Its blame</th></tr></thead><tbody>{names.map((name, i) => <tr key={name}><td>{name}</td><td>{settings[i]}</td><td>{n(blame[i])}</td></tr>)}</tbody></table>
+      <p>For a turn of {n(delta)} the blame predicts {change(predicted)}. The real change is {change(measured)}, a difference of {change(measured - predicted)}. A turn ten times smaller makes that difference about a hundred times smaller, as long as the tap is not opened or shut on the way.</p>
+      <p>A shut tap (w at 0 or below) passes nothing, so its blame is taken to be 0. At exactly 0 the slope has two possible values, and 0 is the usual choice.</p>
+    </>}>
+    <Figure size={at.size} label={`Water spills ${n(now.outputs[0])} and ${n(now.outputs[1])} litres. The main tap gets blame ${n(now.gradient)}.`}>
+      {at.pool.map(([x, y], i) => { const r = Math.sqrt(Math.max(0, now.outputs[i])) * (narrow ? 27 : 60); return <g key={i}>
+        <ellipse cx={x} cy={y} rx={narrow ? 50 : 100} ry={narrow ? 12 : 24} fill="none" stroke="#776656" strokeWidth="1.6" strokeDasharray="5 5" />
+        {r > 0 && <ellipse cx={x} cy={y} rx={Math.min(r, narrow ? 50 : 100)} ry={Math.min(r, narrow ? 50 : 100) * .24} fill="#7fb2c6" stroke="#2f5d70" strokeWidth="2" />}
+      </g>; })}
+      {at.room.map(([x, y], i) => <text key={i} x={x} y={y} textAnchor={narrow ? "middle" : "start"} style={{ paintOrder: "stroke", stroke: paper, strokeWidth: 4 }}>{now.outputs[i] ? <tspan className="is-strong">{n(now.outputs[i], 2)} {now.outputs[i] === 1 ? "litre" : "litres"}</tspan> : "dry"}</text>)}
+      {at.pipe.map((d, i) => <g key={i} fill="none" strokeLinejoin="round"><path d={d} stroke="#4d6470" strokeWidth={at.bore + 6} /><path d={d} stroke={now.h ? "#8fc0d2" : "#efe6d2"} strokeWidth={at.bore} /></g>)}
+      {/* Blame comes back the other way, as wide as its number. */}
+      {flows.map((value, i) => {
+        const [x, y] = at.sum[i], used = pick === 0 || pick === i;
+        return <g key={i} opacity={used ? 1 : .45}>
+          <path d={at.blame[i]} fill="none" stroke={value ? "#cf6b4c" : "#9b8a77"} strokeWidth={value ? Math.max(2.5, value * strong) : 1.6} strokeDasharray={value ? undefined : "4 6"} strokeLinejoin="round" />
+          {i === 0 && <path transform={narrow ? `translate(214 14) rotate(-90)` : "translate(30 236)"} d={narrow ? "M0-14L16 0 0 14Z" : "M0-20L-24 0 0 20Z"} fill={value ? "#cf6b4c" : "#9b8a77"} />}
+          <rect x={x - (narrow ? 17 : 26)} y={y - (narrow ? 11 : 16)} width={narrow ? 34 : 52} height={narrow ? 22 : 32} rx={narrow ? 11 : 16} fill="#fffaf0" stroke="#7d2f1b" strokeWidth="2" /><text x={x} y={y + (narrow ? 5 : 7)} textAnchor="middle" className="is-strong" style={{ fill: "#7d2f1b" }}>{n(value, 2)}</text>
+        </g>;
       })}
+      {!narrow && <text x="30" y="284" style={{ fill: "#7d2f1b" }}>blame flows back</text>}
+      {at.valve.map(([x, y], i) => {
+        const turn = (i ? 0 : w * 60) + (pick === i ? delta * 200 : 0), r = narrow ? 14 : 22;
+        return <Press key={i} x={x} y={y} label={`Turn ${called[i]}, blame ${n(blame[i])}`} pressed={pick === i} onPress={() => set({ pick: i })}>
+          <circle r={narrow ? 24 : 32} fill={pick === i ? "#f0b64b" : "transparent"} fillOpacity=".7" />
+          <g transform={`rotate(${turn})`}><circle r={r} fill="#fffaf0" stroke="#382e27" strokeWidth="4" /><path d={`M${-r} 0H${r}M0 ${-r}V${r}`} stroke="#382e27" strokeWidth="4" /></g>
+          <text x={narrow ? i === 1 ? -4 : i ? 4 : -30 : 0} y={narrow ? i ? -28 : 4 : -38} textAnchor={narrow && !i ? "end" : "middle"} className="is-strong" style={{ paintOrder: "stroke", stroke: paper, strokeWidth: 5 }}>{settings[i]}</text>
+        </Press>;
+      })}
+    </Figure>
+    <div className={styles.under}>
+      <div className={styles.check} aria-label="Change in the mess">
+        <p>The mess is {n(now.loss)}. Turning {called[pick]} by {n(delta)} changes it by:</p>
+        {([["Blame predicts", predicted], ["Real change", measured]] as const).map(([label, value], i) => <div key={label}><span>{label}</span><i><b data-real={i === 1 || undefined} style={{ width: `${Math.abs(value) / longest * 100}%` }} /></i><strong>{change(value)}</strong></div>)}
+      </div>
+      <div>
+        <Says><p>{crossed ? <>The tap was shut, so its blame was 0. The turn <strong>opened it</strong>, and the prediction could not know that.</>
+          : !now.gate ? <>The main tap is shut. No water gets out, and <strong>no blame gets back</strong> to any tap.</>
+          : pick === 0 ? <>{narrow ? "The right" : "The bottom"} puddle sends back more, because its pipe doubles everything. The main tap feeds both, so it takes the blame from both: {n(now.returns[0], 2)} + {n(now.returns[1], 2)} = <strong>{n(now.gradient, 2)}</strong>.</>
+          : <>This tap only reaches one puddle, so only that puddle blames it. Its blame is <strong>{n(blame[pick], 2)}</strong>.</>}</p></Says>
+        <button type="button" className={styles.main} disabled={!now.gradient} onClick={() => set({ w: w - .1 * now.gradient })}>Turn the main tap down by a tenth of its blame</button>
+      </div>
     </div>
-    <p>Measured minus tangent <strong>{fmt(gap)}</strong></p>
-    <svg viewBox="0 0 360 39" role="img" aria-label={`Magnified difference on a separate scale from minus ${fmt(gapExtent)} to plus ${fmt(gapExtent)}`}>
-      <path d="M25 13H335M180 5v16" stroke="#867568" />
-      <path d={`M180 13h${155 * gap / gapExtent}`} stroke="#a74733" strokeWidth="5" />
-      <circle cx={180 + 155 * gap / gapExtent} cy="13" r="3" fill="#382e27" />
-      <text x="25" y="36" fontSize="13">−{fmt(gapExtent)}</text><text x="180" y="36" fontSize="13" textAnchor="middle">Magnified difference</text>
-      <text x="335" y="36" fontSize="13" textAnchor="end">+{fmt(gapExtent)}</text>
-    </svg>
-  </Notebook>;
+    <More>
+      <Range label="How far the main tap is open" min={-2} max={2} step={.05} value={w} format={v => v <= 0 ? `${n(v)}, shut` : n(v)} onChange={value => set({ w: value })} />
+      <Range label="Size of the tiny turn" min={-.1} max={.1} step={.001} value={delta} onChange={value => set({ delta: value })} />
+      <button type="button" onClick={() => set({ w: -.005, delta: .01, pick: 0 })}>Start with a tap that is only just shut</button>
+    </More>
+  </Lesson>;
 }

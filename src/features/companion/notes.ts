@@ -1,6 +1,18 @@
 import type { LessonSlug } from "@/content/curriculum/slugs";
 
 export const notes: Record<LessonSlug, [string, string, string]> = {
+  arrays: ["An array keeps values in numbered slots, so the number takes you straight to the value.", "A numbered row of lockers: you never open the others to find yours.", "Fill the block, then count how many readings have to move."],
+  "linked-lists": ["Each item only knows its neighbours. Taking one out means changing the arrow on each side.", "A treasure hunt: each clue tells you where the next one is.", "Move one arrow and play the list in both directions."],
+  "search-trees": ["At each step a search tree asks “earlier or later?” and forgets the other side.", "Opening a dictionary in the middle beats reading from page one.", "Add the same alarms in two orders and compare the number of levels."],
+  "counting-work": ["If every item meets every other, twice as many items means about four times as much work.", "Everyone at a party shaking hands with everyone else.", "Count the comparisons for a few cards, then double them."],
+  graphs: ["A graph is a set of places and the links between them. Checking near places first finds the fewest links.", "Ripples from a stone reach near things before far ones.", "Check the stops in two orders and compare the first route each finds."],
+  workers: ["A shared job is finished when the busiest worker is finished.", "Dinner is ready when the slowest dish is ready.", "Move a file away from the longest queue."],
+  pixels: ["Memory arrives in whole lines, so reading neighbours is nearly free.", "If you go to the shop for milk, bring the bread as well.", "Read the photo along the rows, then down the columns."],
+  "pixel-threads": ["Threads on a graphics chip work in groups, and a group follows one instruction at a time.", "A rowing crew is only fast if everybody pulls on the same call.", "Sort the pixels so that each group agrees."],
+  "shared-memory": ["Two workers who read the same total before either writes will lose an update.", "Two people editing the same note, each saving over the other.", "Put the reads and writes in an order that loses a count."],
+  messages: ["A send that waits needs somebody who is ready to receive.", "Two people in a doorway, each waiting for the other to go first.", "Let one machine receive first."],
+  rollouts: ["A trial catches only the faults that show up while it lasts.", "Taste the soup before you serve a hundred bowls.", "Move the flag past the fault."],
+  deadlines: ["An urgent job is stuck for as long as somebody else holds what it needs.", "An ambulance stuck behind a slow lorry: let the lorry through first.", "Lend the holder the urgent job’s priority."],
   "distributions-and-sampling": [
     "Line everyone up by height. A random place in the line is a random person.",
     "Where heights are crowded, a quarter of the line covers only a few centimetres.",

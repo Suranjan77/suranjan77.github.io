@@ -1,0 +1,18 @@
+.tally { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
+.tally > span { margin-right: 4px; }
+.tally button { display: inline-flex; align-items: center; gap: 8px; }
+.tally i { display: block; width: 9px; height: 9px; border-radius: 50%; background: #a8760f; }
+.dots { display: flex; gap: 3px; }
+.do { display: flex; flex-wrap: wrap; gap: 8px; }
+.main { background: #28584e !important; border-color: #28584e !important; color: #fffaf0 !important; font-weight: 650 !important; }
+.main:hover:not(:disabled) { background: #1e453d !important; }
+.texts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 16px 36px; padding-bottom: 10px; }
+.texts label { display: grid; gap: 5px; }
+.pieces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; list-style: none; padding: 0; }
+.pieces li { background: #d6e1d5; border: 1px solid #6f8f7f; padding: 4px 8px; min-width: 28px; text-align: center; }
+.rules { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+@media (max-width: 700px) {
+  .tally { gap: 6px; }
+  .tally > span { flex-basis: 100%; }
+  .tally button { padding-inline: 9px; }
+}

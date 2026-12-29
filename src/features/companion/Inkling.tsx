@@ -1,11 +1,13 @@
 import { useId } from "react";
 import type { Act } from "./fieldNotes";
 import Instruments from "./Instruments";
+import "./feelings.css";
 import "./actor.css";
 import "./gestures.css";
 import "./alive.css";
 
-export type Mood = "wave" | "trip" | "slip" | "snack" | "love" | "sleep" | "think" | "idle" | "glee" | "curious";
+export type Mood = "wave" | "trip" | "slip" | "snack" | "love" | "sleep" | "think" | "idle" | "glee" | "curious"
+  | "puzzled" | "proud" | "tired" | "read" | "oops";
 export type Accessory = "Plain" | "Scarf" | "Crown";
 
 const centres = [41, 81];
@@ -47,10 +49,18 @@ function Expression() {
       </g>
     ))}
     <g className="pip-brows" stroke="#153137" strokeWidth="5.6">
-      <path d="M28 37q5-7 14-6"/><path d="M78 32q8-5 15 2"/>
-      <path d="M28 36q5-7 14-6M78 31q8-5 15 2" stroke="#c8ecda" strokeWidth="2.5" />
+      {["M28 37q5-7 14-6", "M78 32q8-5 15 2"].map(d => <g key={d} className="pip-brow">
+        <path d={d} />
+        <path d={d} transform="translate(0 -1)" stroke="#c8ecda" strokeWidth="2.5" />
+      </g>)}
     </g>
     <path className="pip-blush" d="M28 77l5 2m56-1 5-2" stroke="#ff996c" strokeWidth="5" />
+    <g className="pip-heavy-lids">
+      {centres.map(x => <g key={x}>
+        <path d={`M${x-18} 60a18 18 0 0 1 36 0q-18 5-36 0Z`} fill="#2f7d73" />
+        <path d={`M${x-17} 60q17 5 34 0`} stroke="#153137" strokeWidth="3.4" />
+      </g>)}
+    </g>
     <Spectacles />
     <g className="pip-fluster">
       <path d="M96 24l6-12m1 19 13-6" stroke="#bd5029" strokeWidth="4" />
@@ -68,13 +78,17 @@ function Expression() {
         <path d="M56 85q4-4 10-2-5 6-10 2" fill="#ff967d" stroke="none" />
       </g>
       <ellipse className="pip-gasp" cx="61" cy="83" rx="5" ry="6" fill="#532827" stroke="#1c2023" />
+      <path className="pip-wobbly" d="M49 84q4-6 8-1t8-1 8-2" stroke="#ffedbd" strokeWidth="3.4" />
+      <path className="pip-grin" d="M45 77q16 7 32-3-1 17-15 18-13 0-17-15Z" fill="#432426" />
+      <path className="pip-grin" d="M48 79q14 4 27-3l-1 5q-12 6-25 2Z" fill="#fff7db" stroke="none" />
       <path className="pip-hmm" d="M55 83q5-4 13-2" stroke="#ffedbd" strokeWidth="3.4" />
     </g>
   </g>;
 }
 
-export default function Inkling({ mood, accessory, treat, act }: {
-  mood: Mood; accessory: Accessory; treat: string; act?: Act;
+/** `load` is what he carries in his front hand, such as the number on a card. */
+export default function Inkling({ mood, accessory, treat, act, load }: {
+  mood: Mood; accessory: Accessory; treat: string; act?: Act; load?: string;
 }) {
   const id = useId();
   return (
@@ -119,6 +133,11 @@ export default function Inkling({ mood, accessory, treat, act }: {
             <path d="M8 82C9 94-6 89-3 81q0-7 5-3 3-3 6 4" fill="#368478" strokeWidth="3"/>
           </g>
           <g className="pip-arm pip-arm-front">
+            {load !== undefined && <g className="pip-load" strokeWidth="2.6">
+              <path d="M101 16l37-3 3 49-37 3Z" fill="#fbf4e2" />
+              <path d="M105 21l29-2 2 38-28 3Z" stroke="#8a6a3a" strokeWidth="1.2" />
+              <text className="pip-upright" x="121" y="46" textAnchor="middle" stroke="none" fill="#1c1510" fontSize="19" fontWeight="bold">{load}</text>
+            </g>}
             <path d="M97 73q18 4 21-12" />
             <path d="M114 64c-8-8-2-11 0-8 2-14 16-2 7 7Z" fill="#489788" strokeWidth="3" />
           </g>
@@ -154,6 +173,7 @@ export default function Inkling({ mood, accessory, treat, act }: {
         <path className="pip-spark pip-spark-1" d="M14 21l3 8 7 3-7 2-3 9-3-9-7-2 7-3z" />
         <path className="pip-spark pip-spark-2" d="M103 18l2 6 6 2-6 2-2 7-2-7-6-2 6-2z" />
       </g>
+      {mood === "puzzled" && <text className="pip-query pip-upright" x="12" y="28" fill="#a3432f" fontSize="34" fontWeight="bold">?</text>}
       {mood === "love" && <path className="pip-heart" d="M87 8C74-9 58 13 87 26C116 7 97-5 87 8Z" fill="#e15c40" stroke="#7d352b" strokeWidth="2.3" />}
       {mood === "sleep" && <text className="pip-badge pip-upright" x="78" y="26" fill="#245b57" fontSize="26" fontWeight="bold">Zz</text>}
       {act && <Instruments act={act} />}

@@ -1,31 +1,24 @@
-import { lessonPath, lessons, orderedTracks, trackPath } from "@/content/curriculum";
+import { subjects } from "@/content/library";
+import { searchTerms } from "@/content/match";
 import type { PaletteEntry } from "./CommandPalette";
 
 let cached: PaletteEntry[] | null = null;
 
 export function getPaletteEntries(): readonly PaletteEntry[] {
   if (cached) return cached;
-  const trackTitle = new Map(orderedTracks.map((t) => [t.id, t.title]));
   cached = [
-    ...orderedTracks.map((track) => ({
-      title: track.title,
-      href: trackPath(track.id),
-      track: track.id,
-      mark: "",
-      hint: "Topic",
-      keywords: `${track.tagline} ${track.id}`.toLowerCase(),
-    })),
-    ...lessons.map((lesson) => ({
-      title: lesson.title,
-      href: lesson.status === "live" ? lessonPath(lesson) : trackPath(lesson.track),
-      track: lesson.track,
-      mark: "",
-      hint: trackTitle.get(lesson.track) ?? "",
-      keywords: `${lesson.question} ${lesson.tags.join(" ")} ${trackTitle.get(lesson.track)}`.toLowerCase(),
-      planned: lesson.status !== "live",
-    })),
-    { title: "All lessons", href: "/atlas", mark: "", hint: "Page", keywords: "contents chart all lessons list topics" },
-    { title: "About", href: "/about", mark: "", hint: "Page", keywords: "about method privacy licence embedding credits" },
+    { title: "All lessons", href: "/atlas", mark: "", overview: true, hint: "Directory", keywords: "contents chart list topics" },
+    { title: "Computing", href: "/atlas?subject=computing", mark: "", overview: true, hint: "Subject", keywords: "workbench programming code computing experiments" },
+    ...subjects.flatMap(subject => subject.topics.flatMap(topic => [
+      { title: topic.title, href: topic.href, mark: "", overview: true, hint: subject.title, keywords: subject.title + " " + subject.also },
+      ...topic.lessons.map(item => ({
+        title: item.title, href: item.href, mark: "", hint: topic.title,
+        keywords: searchTerms(item, topic, subject),
+      })),
+    ])),
+    { title: "Arrays in a fitness watch", href: "/#watch", mark: "", hint: "Example", keywords: "steps minutes index" },
+    { title: "Predicting a value with a line", href: "/#predict", mark: "", hint: "Example", keywords: "regression machine learning mean squared error" },
+    { title: "About", href: "/about", mark: "", hint: "Page", keywords: "method privacy licence embedding credits" },
   ];
   return cached;
 }

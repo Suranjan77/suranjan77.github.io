@@ -3,6 +3,10 @@
  * prerequisite fails type-checking instead of shipping a broken link.
  */
 export const trackIds = [
+  "data-structures",
+  "search-algorithms",
+  "parallel-computing",
+  "software-systems",
   "probability",
   "linear-algebra",
   "calculus",
@@ -16,6 +20,21 @@ export const trackIds = [
 export type TrackId = (typeof trackIds)[number];
 
 export const lessonSlugs = [
+  // Data structures and algorithms
+  "arrays",
+  "linked-lists",
+  "search-trees",
+  "counting-work",
+  "graphs",
+  // High-performance computing
+  "workers",
+  "pixels",
+  "pixel-threads",
+  "shared-memory",
+  "messages",
+  // Software engineering
+  "rollouts",
+  "deadlines",
   // Probability
   "distributions-and-sampling",
   "bayes-rule",

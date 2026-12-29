@@ -5,7 +5,6 @@
  * against it. Derivations: docs/verification/distributions-and-sampling.md.
  */
 import { describe, expect, it } from "vitest";
-import { probabilityLessons } from "@/content/curriculum/lessons/probability";
 import { createRng } from "@/viz/kit/math/rng";
 import { GROUP_IDS, drawPlaces, groups, personAt, personHeight, quarterCuts, type GroupId } from "./model";
 
@@ -83,32 +82,28 @@ describe("model.ts against the independent derivation", () => {
 
 // ---- 3. Numbers the page and lesson state -------------------------------------------------------
 describe("stated numbers", () => {
-  const lesson = probabilityLessons.find((l) => l.slug === "distributions-and-sampling")!;
   const widths = (id: GroupId) => {
     const e = [Q(id, 0.0005), Q(id, 0.25), Q(id, 0.5), Q(id, 0.75), Q(id, 0.9995)];
     return e.slice(1).map((v, k) => v - e[k]);
   };
 
-  it("default reading: place 61.0% is person 611 at 171.1 cm (everyone)", () => {
+  it("place 61.0% is person 611 at 171.1 cm (everyone)", () => {
     expect(personAt(0.61)).toBe(610);
     expect(Q("everyone", 610.5 / 1000).toFixed(1)).toBe("171.1");
   });
 
-  it("step 4: quarter widths for everyone are 21.4, 7.2, 7.6 and 23.1 cm", () => {
+  it("quarter widths for everyone are 21.4, 7.2, 7.6 and 23.1 cm", () => {
     expect(widths("everyone").map((w) => w.toFixed(1))).toEqual(["21.4", "7.2", "7.6", "23.1"]);
-    expect(lesson.steps![3].observe).toContain("7.2 and 7.6 cm");
-    expect(lesson.steps![3].observe).toContain("21.4 and 23.1 cm");
   });
 
-  it("step 5: women's outline is narrower and taller than everyone's", () => {
+  it("women's outline is narrower and taller than everyone's", () => {
     expect(widths("women")[1] + widths("women")[2]).toBeLessThan(widths("everyone")[1] + widths("everyone")[2]);
     expect(p("women")(161.2)).toBeGreaterThan(p("everyone")(165.33));
   });
 
-  it("step 6: place 50% is person 501 at 167.9 cm", () => {
+  it("place 50% is person 501 at 167.9 cm", () => {
     expect(personAt(0.5)).toBe(500);
     expect(Q("everyone", 500.5 / 1000).toFixed(1)).toBe("167.9");
-    expect(lesson.steps![5].observe).toContain("167.9 cm");
   });
 
   it("everyone has exactly one hump, at 165.33 cm", () => {

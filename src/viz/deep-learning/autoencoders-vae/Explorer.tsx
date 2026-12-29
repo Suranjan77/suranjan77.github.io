@@ -1,92 +1,93 @@
 "use client";
 
-import { memo, useMemo } from "react";
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
+import { memo, useId } from "react";
+import { Figure, Handle, Lesson, More, Range, Says, pointIn, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { decodeGlyph, exemplar, gaussianPair, glyphNames, means, posteriorDraw } from "./posterior";
+import styles from "./cloud.module.css";
 
-const spec = { glyph: [0, 0, 7, 1], ex: [1, -4, 4, 0.001], ey: [-1, -4, 4, 0.001], seed: [0, 0, 999, 1], priorMean: [0, 0, 1, 1], sx: [0.5, 0.25, 2, 0.05], sy: [2, 0.25, 2, 0.05], sample: [1, 0, 1, 1], pinX: [1, -4, 4, 0.001], pinY: [-1, -4, 4, 0.001] } as const;
-const fmt = (n: number) => Number(n.toFixed(3)).toString();
+const spec = { glyph: [6, 0, 7, 1], ex: [0, -4, 4, .001], ey: [0, -4, 4, .001], seed: [0, 0, 999, 1], priorMean: [0, 0, 1, 1], sx: [.25, .25, 2, .05], sy: [.25, .25, 2, .05], sample: [1, 0, 1, 1], pinX: [1, -4, 4, .001], pinY: [-1, -4, 4, .001], kept: [0, 0, 1, 1] } as const;
+const old = { glyph: 0, ex: 1, ey: -1, sx: .5, sy: 2 };
+const presets = [old, { ...old, sample: 0 }, { ...old, sx: 1 }, { ...old, ex: 0, ey: 0 }, { ...old, glyph: 6 }];
+const n = (v: number) => v.toFixed(2).replace("-", "−");
 
-const Thumb = memo(function Thumb({ image, name }: { image: number[]; name: string }) {
-  const buckets = new Map<number, string>();
-  for (let i = 0; i < image.length; i++) {
-    const tone = Math.round(Math.max(0, Math.min(1, image[i])) * 32);
-    if (!tone) continue;
-    buckets.set(tone, (buckets.get(tone) ?? "") + `M${i % 16} ${Math.floor(i / 16)}h1v1h-1z`);
-  }
-  return <figure style={{margin: 0, minWidth: 85}}><svg viewBox="0 0 16 16" role="img" aria-label={name} style={{maxWidth: 125, shapeRendering: "crispEdges"}}>
-    {[...buckets].map(([tone, d]) => <path key={tone} d={d} fill="#382e27" opacity={tone / 32} />)}
-  </svg><figcaption>{name}</figcaption></figure>;
+/** A 16 × 16 drawing. Pixels with the same darkness share one path. */
+const Drawing = memo(function Drawing({ image, size }: { image: number[]; size: number }) {
+  const tones = new Map<number, string>();
+  image.forEach((value, i) => {
+    const tone = Math.round(Math.max(0, Math.min(1, value)) * 24);
+    if (tone) tones.set(tone, (tones.get(tone) ?? "") + `M${i % 16} ${Math.floor(i / 16)}h1.03v1.03h-1.03z`);
+  });
+  return <g transform={`scale(${size / 16})`}>{[...tones].map(([tone, d]) => <path key={tone} d={d} fill="#382e27" fillOpacity={tone / 24} />)}</g>;
 });
 
 export default function Explorer() {
-  const {state, set, reset} = useExperiment(spec, [{}, {sample: 0}, {sx: 1}, {ex: 0, ey: 0}, {glyph: 6}]);
-  const {glyph, ex, ey, sx, sy, sample, pinX, pinY, seed, priorMean} = state;
+  const narrow = useNarrow(), blur = useId(), clip = useId();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const { glyph, ex, ey, sx, sy, sample, pinX, pinY, seed, priorMean, kept } = state;
   const mu = priorMean ? ([0, 0] as const) : means[glyph];
-  const { draw, decoded } = useMemo(() => {
-    const m = priorMean ? ([0, 0] as const) : means[glyph];
-    const d = posteriorDraw(m, [sx, sy], sample ? [ex, ey] : [0, 0]);
-    return { draw: d, decoded: decodeGlyph(d.z) };
-  }, [priorMean, glyph, sx, sy, sample, ex, ey]);
-  const { pinned, pinnedDecoded } = useMemo(() => {
-    const m = priorMean ? ([0, 0] as const) : means[glyph];
-    const p = posteriorDraw(m, [sx, sy], [pinX, pinY]);
-    return { pinned: p, pinnedDecoded: decodeGlyph(p.z) };
-  }, [priorMean, glyph, sx, sy, pinX, pinY]);
-  const source = useMemo(() => exemplar(glyph), [glyph]);
-  const mse = decoded.reduce((a, v, i) => a + (v - source[i]) ** 2, 0) / source.length;
-  const limit = Math.max(5.5, ...draw.z.map(Math.abs), ...pinned.z.map(Math.abs));
-  const latent = (n: number) => n * 92 / limit;
-  const noiseUnit = 11;
-  function moveNoise(clientX: number, clientY: number, svg: SVGSVGElement) {
-    const box = svg.getBoundingClientRect();
-    const px = (clientX - box.left) * 360 / box.width;
-    const py = (clientY - box.top) * 226 / box.height;
-    set({ex: (px - 62) / noiseUnit, ey: (105 - py) / noiseUnit, sample: 1});
-  }
-  return <Notebook question="What changes when the same decoder sees a new posterior draw?" reset={reset}
-    controls={<div className="nb-stack">
-      <label>Glyph <select value={glyph} onChange={(e) => set({glyph: Number(e.target.value), priorMean: 0})}>{glyphNames.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
-      <Range label="Move noise horizontally (ε₁)" value={ex} min={-4} max={4} step={0.1} format={fmt} onChange={(ex) => set({ex})} />
-      <Range label="Move noise vertically (ε₂)" value={ey} min={-4} max={4} step={0.1} format={fmt} onChange={(ey) => set({ey})} />
-      <Range label="Posterior scale σ₁" value={sx} min={0.25} max={2} step={0.05} onChange={(sx) => set({sx})} />
-      <Range label="Posterior scale σ₂" value={sy} min={0.25} max={2} step={0.05} onChange={(sy) => set({sy})} />
-      <Choices label="Decode" options={["Posterior mean", "Noise sample"]} value={sample} onChange={(sample) => set({sample})} />
-      <div className="nb-row">
-        <button onClick={() => {
-          const nextSeed = (seed + 1) % 1000;
-          const [ex, ey] = gaussianPair(nextSeed);
-          set({ex, ey, seed: nextSeed, sample: 1});
-        }}>Draw new noise</button>
-        <button onClick={() => set({pinX: ex, pinY: ey})}>Pin this noise pair</button>
-        <button onClick={() => set({priorMean: 1, sx: 1, sy: 1})}>Match the standard normal</button>
-      </div>
-    </div>}
-    reading={<p>Offset ({draw.offset.map(fmt).join(", ")}) produces z = ({draw.z.map(fmt).join(", ")}). This reconstruction has pixel MSE {fmt(mse)}. The posterior KL is {fmt(draw.kl)} nats for either decoding mode.</p>}
-    working={<p>This procedural example uses a lookup encoder and an analytic glyph decoder in its native two-dimensional latent space. z = μ + σ ⊙ ε. The contour is one standard deviation along each posterior axis. KL to the standard normal is ½Σ(μ² + σ² − 1 − log σ²). Expected reconstruction loss averages over draws. This view measures only the reconstruction shown. Dots mark encoded examples. Sparse regions have little support from the eight exemplars. Matching the standard normal replaces the encoder mean and both scales while keeping the source glyph for the reconstruction comparison.</p>}>
-    <svg viewBox="0 0 360 226" role="img" aria-label={`Noise offsets are scaled from (${ex}, ${ey}) to (${draw.offset.map(fmt).join(", ")}), measured from the posterior mean.`}>
-      <g fill="none" stroke="#a8998a"><path d="M13 105H111M62 55V155M128 105H351M240 12V200" /><circle cx="62" cy="105" r={noiseUnit} />
-        <ellipse cx={240 + latent(mu[0])} cy={105 - latent(mu[1])} rx={latent(sx)} ry={latent(sy)} stroke="#48676b" strokeDasharray="5 3" />
+  const draw = posteriorDraw(mu, [sx, sy], sample ? [ex, ey] : [0, 0]), pin = posteriorDraw(mu, [sx, sy], [pinX, pinY]);
+  const [zx, zy] = draw.z, [kx, ky] = pin.z;
+  const image = decodeGlyph([zx, zy]);
+  const keptImage = decodeGlyph([kx, ky]);
+  const source = exemplar(glyph);
+  const stamps = means.map((_, i) => exemplar(i));
+  const miss = image.reduce((sum, value, i) => sum + (value - source[i]) ** 2, 0) / image.length;
+  const far = Math.hypot(sample ? ex : 0, sample ? ey : 0);
+
+  const wide = narrow ? 360 : 1000, high = narrow ? 460 : 420;
+  const mx = narrow ? 2 : 6, my = narrow ? 2 : 6, mw = narrow ? 356 : 540, mh = narrow ? 250 : 408;
+  const scale = Math.min(mw / 2 / Math.max(narrow ? 2.1 : 2.3, Math.abs(zx) + .25, kept ? Math.abs(kx) + .25 : 0), mh / 2 / Math.max(narrow ? 1.5 : 1.75, Math.abs(zy) + .25, kept ? Math.abs(ky) + .25 : 0));
+  const px = (u: number) => mx + mw / 2 + u * scale, py = (v: number) => my + mh / 2 - v * scale;
+  const go = (at: { x: number; y: number }) => {
+    const u = (at.x - mx - mw / 2) / scale, v = (my + mh / 2 - at.y) / scale;
+    set({ ex: (u - mu[0]) / sx, ey: (v - mu[1]) / sy, sample: 1 });
+  };
+  const paper = narrow ? { x: 142, y: 266, s: 160 } : { x: 710, y: 46, s: 282 };
+  const small = narrow ? 58 : 100, card = narrow ? 32 : 46;
+
+  return <Lesson reset={reset}
+    ask={`This model stores a drawing as a small cloud. Press a spot in or around the cloud to see the drawing it gives.`}
+    working={<>
+      <p>The model turns a drawing into two numbers and back. Those two numbers are its place on the map. A model that shrinks something and rebuilds it is called an <b>autoencoder</b>. When it stores a cloud in place of a dot, it is a <b>variational autoencoder</b>, or VAE.</p>
+      <p>The cloud has a middle μ = ({mu.map(n).join(", ")}) and a width σ = ({n(sx)}, {n(sy)}). A spot is z = μ + σε, where ε = ({n(sample ? ex : 0)}, {n(sample ? ey : 0)}) says how many widths to go each way. That gives z = ({draw.z.map(n).join(", ")}). The dashed ring is one width from the middle.</p>
+      <p>The average squared difference per pixel from the original is {miss.toFixed(3)} for this spot. Training looks at the average over many spots in the cloud.</p>
+      <p>Training also keeps clouds from drifting far apart or shrinking to dots. The price for that is the KL divergence from a round cloud of width 1 at the centre of the map: ½Σ(μ² + σ² − 1 − log σ²) = {draw.kl.toFixed(3)}. It depends on the cloud, not on the spot you press.</p>
+      <p>This little model was written by hand for eight drawings. The empty parts of the map have no drawing of their own, so the model blends what is nearby.</p>
+    </>}>
+    <Figure size={[wide, high]} label={`A map with eight drawings. The cloud belongs to ${glyphNames[glyph].toLowerCase()}. The red dot is at ${n(zx)}, ${n(zy)}.`}>
+      <defs><radialGradient id={blur}><stop offset="0" stopColor="#f0b64b" stopOpacity=".95" /><stop offset=".55" stopColor="#f0b64b" stopOpacity=".5" /><stop offset="1" stopColor="#f0b64b" stopOpacity="0" /></radialGradient><clipPath id={clip}><rect x={mx} y={my} width={mw} height={mh} /></clipPath></defs>
+      <rect x={mx} y={my} width={mw} height={mh} fill="#fffaf0" stroke="#776656" strokeWidth="1.6" />
+      <g clipPath={`url(#${clip})`}>
+        <path d={`M${px(0)} ${my}V${my + mh}M${mx} ${py(0)}H${mx + mw}`} stroke="#cbbda6" strokeWidth="1.4" />
+        <ellipse cx={px(mu[0])} cy={py(mu[1])} rx={sx * scale * 2.3} ry={sy * scale * 2.3} fill={`url(#${blur})`} />
+        <ellipse cx={px(mu[0])} cy={py(mu[1])} rx={sx * scale} ry={sy * scale} fill="none" stroke="#8a5a14" strokeWidth="2.2" strokeDasharray="6 5" />
+        {means.map(([u, v], i) => <g key={i} transform={`translate(${px(u) - card / 2} ${py(v) - card / 2})`} opacity={i === glyph ? 1 : .6}><rect width={card} height={card} fill="#fffdf6" stroke={i === glyph ? "#8a5a14" : "#9b8a77"} strokeWidth={i === glyph ? 3 : 1.4} /><Drawing image={stamps[i]} size={card} /></g>)}
+        <rect x={mx} y={my} width={mw} height={mh} fill="transparent" style={{ cursor: "crosshair" }} onClick={event => { const at = pointIn(event.currentTarget.ownerSVGElement!, event); if (at) go(at); }} />
+        {Boolean(kept) && <circle cx={px(kx)} cy={py(ky)} r={narrow ? 9 : 13} fill="none" stroke="#28584e" strokeWidth="3.5" />}
       </g>
-      {means.map(([u, v], i) => <circle key={i} cx={240 + latent(u)} cy={105 - latent(v)} r="2.5" fill="#867568" />)}
-      <path d={`M62 105l${ex * noiseUnit} ${-ey * noiseUnit}M${240 + latent(mu[0])} ${105 - latent(mu[1])}l${latent(draw.offset[0])} ${-latent(draw.offset[1])}`} stroke="#a74733" strokeWidth="1.8" />
-      <circle cx={62 + ex * noiseUnit} cy={105 - ey * noiseUnit} r="4" fill="#a74733" />
-      <path d="M230 105h20m-10 -10v20" stroke="#382e27" />
-      <rect x={233 + latent(mu[0])} y={98 - latent(mu[1])} width="14" height="14" fill="none" stroke="#48676b" strokeWidth="1.5" />
-      <circle cx={240 + latent(pinned.z[0])} cy={105 - latent(pinned.z[1])} r="11" fill="none" stroke="#382e27" strokeDasharray="2 1" />
-      <circle cx={240 + latent(draw.z[0])} cy={105 - latent(draw.z[1])} r="3.5" fill="#a74733" />
-      <text x="62" y="182" fontSize="14" textAnchor="middle">Drag noise ε</text><text x="240" y="218" fontSize="14" textAnchor="middle">Latent z · ■ mean · ○ pin · + prior</text>
-      <rect x="13" y="55" width="98" height="100" fill="transparent" style={{cursor: "crosshair", touchAction: "none"}}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          moveNoise(event.clientX, event.clientY, event.currentTarget.ownerSVGElement!);
-        }}
-        onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) moveNoise(event.clientX, event.clientY, event.currentTarget.ownerSVGElement!);
-        }} />
-    </svg>
-    <div style={{display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10}}>
-      <Thumb image={source} name="Original" /><Thumb image={decoded} name="Current" /><Thumb image={pinnedDecoded} name="Pinned noise" />
+      <rect x={paper.x - 6} y={paper.y - 6} width={paper.s + 12} height={paper.s + 12} fill="#913e28" />
+      <rect x={paper.x} y={paper.y} width={paper.s} height={paper.s} fill="#fffdf6" /><g transform={`translate(${paper.x} ${paper.y})`}><Drawing image={image} size={paper.s} /></g>
+      <text x={paper.x + paper.s / 2} y={paper.y + paper.s + (narrow ? 24 : 34)} textAnchor="middle" className="is-strong">drawing at the red dot</text>
+      <g transform={`translate(${narrow ? 10 : 576} ${narrow ? 264 : 42})`}><rect width={small} height={small} fill="#fffdf6" stroke="#8a5a14" strokeWidth="3" /><Drawing image={source} size={small} /><text x={small / 2} y={small + (narrow ? 17 : 24)} textAnchor="middle">original</text></g>
+      {Boolean(kept) && <g transform={`translate(${narrow ? 313 : 576} ${narrow ? 264 : 194})`}><rect width={narrow ? 46 : small} height={narrow ? 46 : small} fill="#fffdf6" stroke="#28584e" strokeWidth="3" /><Drawing image={keptImage} size={narrow ? 46 : small} /><text x={narrow ? 23 : small / 2} y={narrow ? 63 : small + 24} textAnchor="middle">kept</text></g>}
+      <Handle x={px(zx)} y={py(zy)} label="Spot on the map" text={`${n(zx)} across, ${n(zy)} up, ${far.toFixed(1)} cloud widths from the middle`} onDrag={go} onStep={(dx, dy) => set({ ex: (sample ? ex : 0) + dx * .1, ey: (sample ? ey : 0) + dy * .1, sample: 1 })}>
+        <circle r={narrow ? 9 : 12} fill="#913e28" stroke="#fffaf0" strokeWidth="3" />
+      </Handle>
+    </Figure>
+    <div className={styles.act}>
+      <button type="button" className={styles.main} onClick={() => { const next = (seed + 1) % 1000, [a, b] = gaussianPair(next); set({ ex: a, ey: b, seed: next, sample: 1 }); }}>Pick a spot from the cloud by chance</button>
+      <button type="button" onClick={() => set({ ex: 0, ey: 0, sample: 1 })}>Go to the middle</button>
+      <Says><p>{far < .05 ? <>The middle of the cloud gives the {glyphNames[glyph].toLowerCase()} again, a little softer. Now press a spot beside it.</>
+        : far < 2.2 ? miss < .09 ? <>The spot is {far.toFixed(1)} cloud widths from the middle. The drawing is {miss < .035 ? "nearly the same" : "a little different"}: one cloud stands for <strong>many similar drawings</strong>.</>
+        : <>The spot is still in the cloud, {far.toFixed(1)} widths out, but the drawing is <strong>a quite different one</strong>. This cloud is so wide that it reaches other drawings.</>
+        : <>That is {far.toFixed(1)} cloud widths out, where the cloud has almost faded. The model still draws something, but it is <strong>{miss < .05 ? "only by luck like the original" : "no longer the original"}</strong>.</>}</p></Says>
     </div>
-  </Notebook>;
+    <More>
+      <label>Drawing to store <select value={glyph} onChange={event => set({ glyph: Number(event.target.value), priorMean: 0 })}>{glyphNames.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
+      <Range label="Width of the cloud" min={.25} max={2} step={.05} value={sx} onChange={value => set({ sx: value })} />
+      <Range label="Height of the cloud" min={.25} max={2} step={.05} value={sy} onChange={value => set({ sy: value })} />
+      <button type="button" onClick={() => set(kept ? { kept: 0 } : { kept: 1, pinX: sample ? ex : 0, pinY: sample ? ey : 0 })}>{kept ? "Take the kept drawing away" : "Keep this drawing to compare"}</button>
+      <button type="button" onClick={() => set({ priorMean: 1, sx: 1, sy: 1 })}>Use one round cloud in the centre of the map</button>
+    </More>
+  </Lesson>;
 }

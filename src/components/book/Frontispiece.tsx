@@ -28,8 +28,8 @@ export default function Frontispiece() {
   return (
     <figure className="bk-frontis">
       <figcaption>
-        <span>Can you fit the line?</span>
-        <span className="bk-figure-number">Fig. 1 · Regression</span>
+        <span>Predicting a value</span>
+        <span className="bk-figure-number">Regression</span>
       </figcaption>
       <svg viewBox="0 0 600 304" role="img" aria-label={`Thirteen points trend upwards. The green line predicts y = ${slope} times x. Dashed distances show each prediction error.`}>
         <defs>
@@ -80,7 +80,7 @@ export default function Frontispiece() {
         <span>y = {slope.toFixed(2)}x</span>
         <span>Mean squared error <strong>{error.toFixed(2)}</strong></span>
       </output>
-      <p>{fitted ? "This line minimises the mean squared error. Even the best fit leaves some scatter." : "The dashed lines show prediction errors. Try to shrink them."}</p>
+      <p>{fitted ? "This tilt gives the smallest average squared gap for a line through the centre. Some predictions still miss." : "Each dashed gap is a prediction error. A smaller mean squared error means the line fits the dots more closely."}</p>
     </figure>
   );
 }

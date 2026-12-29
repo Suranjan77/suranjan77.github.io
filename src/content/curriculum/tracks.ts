@@ -3,75 +3,103 @@ import type { Track } from "./types";
 
 export const tracks: readonly Track[] = [
   {
-    id: "probability",
+    id: "data-structures",
     order: 1,
+    title: "Data structures",
+    tagline: "Where a program keeps things",
+    intro: "A watch needs quick access to a reading. An undo history needs easy changes. The way a program organises data decides how much work it takes to use it.",
+  },
+  {
+    id: "search-algorithms",
+    order: 2,
+    title: "Search algorithms",
+    tagline: "Finding things without checking everything",
+    intro: "Checking for a duplicate and finding a bus route are both searches. Which possibilities must the program look at, and which can it safely skip?",
+  },
+  {
+    id: "parallel-computing",
+    order: 11,
+    title: "Parallel computing",
+    tagline: "Many workers on one job",
+    intro: "Splitting a job can make it faster. How much faster depends on how the workers share the load, reach memory and talk to each other.",
+  },
+  {
+    id: "software-systems",
+    order: 12,
+    title: "Software systems",
+    tagline: "Keeping programs working while they change",
+    intro: "A small change can affect a whole shop, and a waiting job can hold up another. See how software behaves when its parts depend on one another.",
+  },
+  {
+    id: "probability",
+    order: 4,
     title: "Probability",
     tagline: "The language of uncertainty",
     intro:
-      "Every model that predicts is a model of uncertainty. Distributions, Bayes' rule, the laws of large numbers and the information measures here are what classifiers, language models and diffusion models are made of.",
+      "Probability describes how likely different outcomes are. See how evidence changes an estimate, why sample averages vary and how a computer makes a random choice.",
     glyph: "bell",
   },
   {
     id: "linear-algebra",
-    order: 2,
+    order: 5,
     title: "Linear algebra",
     tagline: "Space, direction and transformation",
     intro:
-      "Data, weights and embeddings are vectors; layers are matrices. Seeing a matrix as a transformation of space makes attention, low-rank adapters and the geometry of embeddings readable.",
+      "Computers represent things like images and words with lists of numbers. Treat those lists as arrows to see how a program compares, moves or compresses them.",
     glyph: "basis",
   },
   {
     id: "calculus",
-    order: 3,
+    order: 6,
     title: "Calculus for AI",
     tagline: "How a change ripples through a function",
     intro:
-      "Training is calculus: a derivative says which way is downhill, the chain rule carries it back through a network, and curvature decides how big a step you can take.",
+      "A tiny change to one input can change a prediction. Calculus measures the effect and helps a program choose which way to adjust its numbers to reduce error.",
     glyph: "tangent",
   },
   {
     id: "classical-ml",
-    order: 4,
+    order: 7,
     title: "Classical machine learning",
     tagline: "Models you can read",
     intro:
-      "Regression, nearest neighbours, support vector machines, decision trees and random forests: compact models whose decisions you can draw, and the bias–variance trade-off that governs them all.",
+      "A program can predict a value from a line, take a vote among similar examples or ask a sequence of questions. See which observations actually decide the result.",
     glyph: "margin",
   },
   {
     id: "deep-learning",
-    order: 5,
+    order: 8,
     title: "Deep learning",
     tagline: "Learned features, layer by layer",
     intro:
-      "From a sum of hinges to convolutions, recurrence, residual streams and latent spaces: the architectures that let networks learn their own features, and the gradient flow that trains them.",
+      "A neural network combines simple calculations in layers. Trace how a pattern in an image or an earlier word in a sentence can change the final answer.",
     glyph: "layers",
   },
   {
     id: "diffusion",
-    order: 6,
+    order: 9,
     title: "Diffusion models",
     tagline: "From noise to data, one small step at a time",
     intro:
-      "Add noise until nothing is left, then learn to walk back. The score, the noise schedule and guidance turn Gaussian static into images, audio and molecules.",
+      "A diffusion model learns from examples with noise added. Follow a pixel as the image gets harder to recognise, then see how the model can build a new image from noise.",
     glyph: "noise",
   },
   {
     id: "llms",
-    order: 7,
+    order: 10,
     title: "Large language models",
     tagline: "Predicting the next token, at scale",
     intro:
-      "Tokens, embeddings, attention and the transformer block, trained to predict the next token and then sampled. Every piece is small; the scale is what is new.",
+      "Language models split text into pieces and estimate which piece might come next. See how earlier words change the choices and why the same opening can produce different endings.",
     glyph: "tokens",
   },
   {
     id: "optimisation",
-    order: 8,
+    order: 3,
     title: "Optimisation and search",
     tagline: "Finding good answers without a gradient",
     intro:
-      "When there is no gradient to follow, populations and randomness search instead: landscapes, genetic algorithms, particle swarms and annealing.",
+      "When there are too many possible answers to try them all, a program needs a search strategy. Compare ways to find a lower cost and escape a local dead end.",
     glyph: "swarm",
   },
 ];

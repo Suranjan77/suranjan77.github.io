@@ -1,0 +1,67 @@
+/*
+ * Feelings that read at arm's length: each has its own brows, mouth and arms, so that at 70 px
+ * puzzled does not look like curious. Imported before actor.css: a trick in progress always wins.
+ */
+.pip-heavy-lids, .pip-wobbly, .pip-grin { opacity: 0; }
+.pip-actor :is(.pip-arm, .pip-brows, .pip-torso) { transition: transform .22s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* One brow up, a crooked mouth, scratching his head. */
+.pip-art[data-mood="puzzled"] {
+  & .pip-torso { transform: rotate(-8deg); }
+  & .pip-brow:last-child { transform: translateY(-7px) rotate(6deg); transform-origin: 85px 32px; }
+  & .pip-brow:first-child { transform: translateY(4px) rotate(14deg); transform-origin: 35px 34px; }
+  & .pip-smile { opacity: 0; }
+  & .pip-wobbly { opacity: 1; }
+  & .pip-arm-front { transform: rotate(-58deg) scale(1.75); }
+}
+.pip-art[data-mood="think"] .pip-arm-front { transform: rotate(-42deg) scale(1.1); }
+
+/* Chest out, both hands up. */
+.pip-art[data-mood="proud"] {
+  & .pip-torso { transform: scale(1.03, 1.05) rotate(-3deg); }
+  & .pip-brows { transform: translateY(-5px); }
+  & .pip-smile { opacity: 0; }
+  & .pip-grin { opacity: 1; }
+  & .pip-arm-front { transform: rotate(-34deg) scale(1.15); }
+  & .pip-arm-back { transform: rotate(98deg) scale(1.15); }
+}
+
+/* Heavy eyes, a drop of sweat, arms down. */
+.pip-art[data-mood="tired"] {
+  & .pip-torso { transform: rotate(5deg) scaleY(.93); }
+  & .pip-heavy-lids { opacity: 1; }
+  & .pip-brows { transform: translateY(5px) rotate(-5deg); }
+  & .pip-smile { opacity: 0; }
+  & .pip-wobbly { opacity: 1; }
+  & .pip-arm-front { transform: rotate(72deg); }
+  & .pip-arm-back { transform: rotate(-14deg); }
+}
+
+/* Eyes down on the page. */
+.pip-art[data-mood="read"] {
+  & .pip-pupil { transform: translate(-5px, 5px); }
+  & .pip-brows { transform: translateY(2px); }
+  & .pip-smile { opacity: 0; }
+  & .pip-hmm { opacity: 1; }
+}
+
+/* He has just seen what he did: tiny pupils, both hands to his cheeks. */
+.pip-art:is([data-mood="oops"], [data-mood="trip"]) {
+  & .pip-pupil > * { transform: scale(.62); transform-box: fill-box; transform-origin: center; }
+  & .pip-brows { transform: translateY(-7px); }
+}
+.pip-art[data-mood="oops"] {
+  & .pip-smile { opacity: 0; }
+  & .pip-gasp { opacity: 1; transform: scale(1.5); transform-box: fill-box; transform-origin: center; }
+  & .pip-arm-front { transform: rotate(-150deg) scale(1.1); }
+  & .pip-arm-back { transform: rotate(150deg) scale(1.1); }
+}
+.pip-art:is([data-mood="oops"], [data-mood="tired"]) .pip-fluster { display: block; opacity: 1; }
+.pip-art[data-mood="tired"] .pip-fluster path:first-child { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pip-query { animation: pip-query .5s cubic-bezier(.3, 1.8, .5, 1) both; transform-box: fill-box; transform-origin: 30% 100%; }
+  .pip-load { animation: pip-load .3s cubic-bezier(.3, 1.6, .5, 1) both; transform-origin: 118px 62px; }
+}
+@keyframes pip-query { from { transform: scale(0) rotate(-40deg); } }
+@keyframes pip-load { from { transform: scale(0); } }

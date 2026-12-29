@@ -1,4 +1,5 @@
 import { calculusLessons } from "./lessons/calculus";
+import { computingLessons } from "./lessons/computing";
 import { classicalMlLessons } from "./lessons/classical-ml";
 import { deepLearningLessons } from "./lessons/deep-learning";
 import { diffusionLessons } from "./lessons/diffusion";
@@ -15,6 +16,7 @@ export * from "./types";
 export { tracks, getTrack } from "./tracks";
 
 export const lessons: readonly Lesson[] = [
+  ...computingLessons,
   ...probabilityLessons,
   ...linearAlgebraLessons,
   ...calculusLessons,

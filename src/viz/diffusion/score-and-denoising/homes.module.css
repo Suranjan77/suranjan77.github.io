@@ -1,0 +1,2 @@
+.wind { min-width: 18rem; }
+@media (max-width: 860px) { .wind { min-width: 0; } }

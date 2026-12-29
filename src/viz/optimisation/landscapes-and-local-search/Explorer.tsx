@@ -1,73 +1,135 @@
 "use client";
 
-import { Choices, Notebook, useExperiment } from "@/viz/kit/Notebook";
+import { useId } from "react";
+import { Choices, Figure, Lesson, More, Press, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { probeBudget, probeCases, replayProbes, type ProbeAction } from "./model";
+import styles from "./fog.module.css";
 
 const logKeys = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "a08", "a09", "a10", "a11", "a12", "a13", "a14", "a15", "a16"] as const;
 const codeBounds = [0, 0, 32, 1] as const;
 const logBounds = Object.fromEntries(logKeys.map(key => [key, codeBounds])) as Record<typeof logKeys[number], typeof codeBounds>;
+// `restart` is kept for old links. A far cell in the picture does its work now.
 const spec = { ...logBounds, caseId: [0, 0, 2, 1], reach: [0, 0, 1, 1], show: [0, 0, 1, 1], restart: [0, 0, 11, 1] } as const;
 const presets = [{}, { a01: 2, a02: 4 }, { caseId: 2 }, { caseId: 1, reach: 1 }];
-const resetLog = Object.fromEntries(logKeys.map(key => [key, 0]));
-const cellLabel = (cell: number) => String.fromCharCode(65 + cell);
+const emptyLog = Object.fromEntries(logKeys.map(key => [key, 0]));
+const nameOf = (cell: number) => String.fromCharCode(65 + cell);
 function decode(value: number): ProbeAction {
   if (value === 32) return { type: "move" };
   return value >= 17 ? { type: "restart", cell: value - 17 } : { type: "probe", cell: value - 1 };
 }
+const listed = (words: string[]) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
+/** A bank of fog with a lumpy top, `w` wide, standing on the baseline. */
+function Fog({ x, base, w, h }: { x: number; base: number; w: number; h: number }) {
+  const lump = w / 3, r = lump / 1.7;
+  return <path d={`M${x} ${base}V${base - h}${`a${lump / 2} ${r / 1.6} 0 0 1 ${lump} 0`.repeat(3)}V${base}Z`} fill="#a9b9b6" stroke="#a9b9b6" strokeWidth="2.5" />;
+}
 
 export default function Explorer() {
+  const glow = useId();
+  const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   const grid = probeCases[state.caseId];
   const history = logKeys.filter(key => state[key] > 0);
   const map = replayProbes(grid, history.map(key => decode(state[key])), state.reach + 1);
-  const cap = map.evaluated.length === probeBudget;
-  const firstFree = logKeys.find(key => state[key] === 0);
-  const restartCell = Math.min(state.restart, grid.costs.length - 1);
-  const cellWidth = 300 / grid.width;
-  const rows = grid.costs.length / grid.width;
-  function act(code: number) {
-    if (firstFree) set({ [firstFree]: code });
-  }
-  function restartExperiment(patch: Partial<typeof state>) { set({ ...resetLog, ...patch }); }
+  const free = logKeys.filter(key => state[key] === 0);
+  const here = map.current, height = grid.costs[here];
+  const lit = (cell: number) => map.evaluated.includes(cell);
+  const looksLeft = probeBudget - map.evaluated.length;
+  const shown = Boolean(state.show);
+  const lowest = Math.min(...grid.costs);
+  const write = (codes: number[]) => set(Object.fromEntries(codes.slice(0, free.length).map((code, i) => [free[i], code])));
+  const begin = (patch: Partial<typeof state>) => set({ ...emptyLog, show: 0, ...patch });
 
-  return <Notebook question="Can every permitted move climb uphill while a better location remains hidden?" reset={reset}
-    controls={<>
-      <Choices label="Objective table" options={["Four-cell trap", "Five-cell trap", "Two-basin grid"]} value={state.caseId} onChange={caseId => restartExperiment({ caseId, restart: 0 })} />
-      <Choices label="Probe range · starts a new run" options={["Adjacent only", "Up to two cells"]} value={state.reach} onChange={reach => restartExperiment({ reach })} />
-      <p><strong>Probe a neighbour</strong> · {map.evaluated.length}/{probeBudget} new evaluations used.</p>
-      <div className="nb-row">{map.legal.map(cell => <button key={cell} disabled={!firstFree || cap || map.evaluated.includes(cell)} onClick={() => act(cell + 1)}>{cellLabel(cell)}{map.evaluated.includes(cell) ? ` · ${grid.costs[cell]}` : " · probe"}</button>)}</div>
-      <div className="nb-row">
-        <button disabled={!firstFree || map.unexplored.length > 0 || map.best === null} onClick={() => act(32)}>Move to best neighbour</button>
-        <button disabled={history.length === 0} onClick={() => set({ [history.at(-1)!]: 0 })}>Undo last action</button>
-      </div>
-      <div className="nb-row">
-        <label>Restart location <select value={restartCell} onChange={event => set({ restart: Number(event.target.value) })}>{grid.costs.map((_, i) => <option key={i} value={i}>{cellLabel(i)}</option>)}</select></label>
-        <button disabled={!firstFree || restartCell === map.current || cap && !map.evaluated.includes(restartCell)} onClick={() => act(restartCell + 17)}>Restart there</button>
-      </div>
-      <button aria-pressed={Boolean(state.show)} onClick={() => set({ show: 1 - state.show })}>{state.show ? "Conceal full table" : "Reveal full table"}</button>
-      {!firstFree && <p>End of the 16-action log. Undo or reset to continue.</p>}
-    </>}
-    reading={<><p>Current {cellLabel(map.current)} costs <strong>{grid.costs[map.current]}</strong>. Best measured {cellLabel(map.bestMeasured)} costs <strong>{grid.costs[map.bestMeasured]}</strong>.</p>
-      <p>{map.stopped ? "Local stop: every reachable cell was checked and none improves the cost." : map.unexplored.length > 0 ? `${map.unexplored.length} legal probes remain.` : `Cell ${cellLabel(map.best!)} is a measured improvement.`}</p></>}
-    working={<p>The start is the first charged evaluation. A probe reveals and caches one cell. Once every legal neighbour is known, move only to a strictly lower cost, using row-major order for ties. A restart changes position and charges an evaluation only for an uncached cell. The diagnostic reveal changes the display alone. Its unmeasured values never count towards the best observation or accepted path.</p>}>
-    <figure>
-      <svg viewBox={`0 0 350 ${rows * 64 + 32}`} role="img" aria-label={`Incumbent ${cellLabel(map.current)}. Measured cells ${map.evaluated.map(cellLabel).join(", ")}. Legal neighbours ${map.legal.map(cellLabel).join(", ")}.`}>
+  // One row of ground, or three rows one behind the other for the grid.
+  const columns = grid.width, rows = grid.costs.length / columns;
+  const wide = narrow ? 360 : 1000, edge = narrow ? 4 : 10;
+  const lane = rows > 1 ? (narrow ? 112 : 132) : narrow ? 270 : 392;
+  const high = lane * rows + (rows > 1 ? 26 : 0);
+  const unit = rows > 1 ? (narrow ? 9 : 12) : narrow ? 28 : 46;
+  const foot = rows > 1 ? 30 : narrow ? 40 : 56;
+  const w = (wide - 2 * edge) / columns;
+  const size = rows > 1 ? (narrow ? 40 : 54) : narrow ? 58 : 92;
+  const place = (cell: number) => ({
+    x: edge + cell % columns * w,
+    base: high - (rows - 1 - Math.floor(cell / columns)) * lane,
+    top: high - (rows - 1 - Math.floor(cell / columns)) * lane - foot - grid.costs[cell] * unit,
+  });
+  const stand = place(here);
+
+  function press(cell: number) {
+    if (cell === here || !free.length) return;
+    if (map.legal.includes(cell)) {
+      if (!lit(cell)) { if (looksLeft) write([cell + 1]); }
+      else if (!map.unexplored.length && map.best === cell) write([32]);
+    } else if (lit(cell) || looksLeft) write([cell + 17]);
+  }
+  const does = (cell: number) => cell === here ? "the lantern is here" : !map.legal.includes(cell) ? "start again here"
+    : !lit(cell) ? "light it up" : map.best === cell && !map.unexplored.length ? "walk here" : "already lit";
+
+  const beside = map.legal.filter(lit).map(cell => `${nameOf(cell)} is ${grid.costs[cell]}`);
+  const step = map.unexplored.length > 0
+    ? <button type="button" className={styles.main} disabled={!free.length || !looksLeft} onClick={() => write(map.unexplored.slice(0, looksLeft).map(cell => cell + 1))}>Look next door</button>
+    : map.best !== null
+      ? <button type="button" className={styles.main} disabled={!free.length} onClick={() => write([32])}>Walk down to {nameOf(map.best)}</button>
+      : <button type="button" className={styles.main} disabled>None is lower</button>;
+
+  return <Lesson reset={reset}
+    ask="Find the lowest ground in the fog. The lantern marks where you stand, and it shows only the places beside you. Press one of the dashed places to light it up."
+    working={<>
+      <p>The rule: light every cell you could step to, then step to the lowest one, but only if it is lower than here. If none is lower, stop. Equal heights go to the earlier letter.</p>
+      <p>Each cell costs one look the first time and is free after that. You have {probeBudget} looks, and the starting cell uses one. Starting again on a cell that is already lit is free. Lifting the fog shows the other heights, but the rule does not use them.</p>
+      <p>Looked at, in order: {map.evaluated.map(cell => `${nameOf(cell)} = ${grid.costs[cell]}`).join(", ")}. Route: {map.moves.map((move, i) => `${i ? move.restarted ? ", started again at " : " → " : ""}${nameOf(move.cell)}`).join("")}. Lowest seen so far: {nameOf(map.bestMeasured)}, at {grid.costs[map.bestMeasured]}.</p>
+    </>}>
+    <Figure size={[wide, high]} label={`Foggy ground, ${grid.costs.length} cells. The lantern is on ${nameOf(here)}. Lit so far: ${map.evaluated.map(cell => `${nameOf(cell)} at height ${grid.costs[cell]}`).join(", ")}.`}>
+      <defs>
+        <radialGradient id={glow}><stop stopColor="#ffd774" stopOpacity=".8" /><stop offset=".55" stopColor="#ffcf63" stopOpacity=".26" /><stop offset="1" stopColor="#ffcf63" stopOpacity="0" /></radialGradient>
+        <linearGradient id={glow + "sky"} x2="0" y2="1"><stop stopColor="#21373f" /><stop offset="1" stopColor="#48635f" /></linearGradient>
+        <clipPath id={glow + "clip"}><rect width={wide} height={high} rx="4" /></clipPath>
+      </defs>
+      <rect width={wide} height={high} rx="4" fill={`url(#${glow}sky)`} />
+      <g clipPath={`url(#${glow}clip)`}>
         {grid.costs.map((cost, cell) => {
-          const px = 25 + cell % grid.width * cellWidth;
-          const py = 24 + Math.floor(cell / grid.width) * 64;
-          const measured = map.evaluated.includes(cell);
-          const legal = map.legal.includes(cell);
-          const current = map.current === cell;
-          return <g key={cell}>
-            <rect x={px + 3} y={py + 3} width={cellWidth - 6} height="58" rx="2" fill={current ? "#d9e5d5" : measured ? "#fff9eb" : "#eadfcd"} stroke={current ? "#25594e" : legal ? "#933e28" : "#ad9c85"} strokeWidth={current || legal ? 2.3 : 1} strokeDasharray={legal && !measured ? "4 3" : undefined} />
-            <text x={px + 10} y={py + 21} fontSize="14">{cellLabel(cell)}{current ? " ◉" : measured ? " ✓" : ""}</text>
-            <text x={px + cellWidth / 2} y={py + 47} textAnchor="middle" fontSize="23" fill={measured ? "#382e27" : "#74695a"}>{measured || state.show ? cost : "?"}</text>
-          </g>;
+          const { x, base, top } = place(cell);
+          const near = map.legal.includes(cell), seen = lit(cell);
+          return <Press key={cell} label={`${nameOf(cell)}, ${seen || shown ? `height ${cost}` : "in fog"}: ${does(cell)}`} onPress={() => press(cell)}>
+            <rect x={x} y={Math.max(0, base - lane)} width={w} height={lane} fill="transparent" />
+            {seen || shown ? <g opacity={seen ? 1 : .82}>
+              <rect x={x + 1} y={top} width={w - 2} height={base - top} fill={seen ? "#8a6a45" : "#5c6a5f"} />
+              <rect x={x + 1} y={top} width={w - 2} height={rows > 1 ? 7 : 12} fill={seen ? "#a9bf68" : "#83947d"} />
+              {!seen && <rect x={x + 3} y={top + 2} width={w - 6} height={base - top - 4} fill="none" stroke="#dfe8e0" strokeWidth="1.5" strokeDasharray="6 5" />}
+            </g> : <Fog x={x + 1} base={base} w={w - 2} h={rows > 1 ? lane * .52 : lane * .62} />}
+            {near && !seen && !shown && <rect x={x + 5} y={base - (rows > 1 ? lane * .52 : lane * .62) + 5} width={w - 10} height={(rows > 1 ? lane * .52 : lane * .62) - 10} rx="6" fill="none" stroke="#7a5310" strokeWidth="2.5" strokeDasharray="8 6" />}
+            <text x={x + w / 2} y={base - (rows > 1 ? 10 : narrow ? 14 : 20)} textAnchor="middle" className="is-strong" style={{ fill: seen || shown ? "#fffaf0" : "#20353a", fontSize: rows > 1 ? undefined : narrow ? 17 : 26 }}>
+              {nameOf(cell)}: {seen || shown ? cost : "?"}</text>
+          </Press>;
         })}
-      </svg>
-      <div className="nb-row"><span>◉ Current</span><span>✓ Measured</span><span>Dashed edge = legal probe</span></div>
-      <p>Accepted path: {map.moves.map((move, i) => `${i ? move.restarted ? " ↦ " : " → " : ""}${cellLabel(move.cell)}`).join("")}</p>
-      <figcaption>Evaluated in order: {map.evaluated.map(cell => `${cellLabel(cell)}=${grid.costs[cell]}`).join(", ")}.</figcaption>
-    </figure>
-  </Notebook>;
+        <g className="ls-glide" style={{ transform: `translate(${stand.x + w / 2}px, ${stand.top}px)`, pointerEvents: "none" }}>
+          <ellipse cy={-size * .2} rx={w * (state.reach + 1.35)} ry={Math.min(lane * .7, w * 1.1)} fill={`url(#${glow})`} />
+          <g transform={`scale(${size / 64}) translate(0 -15)`}>
+            <path d="M-8-15a8 9 0 0 1 16 0" fill="none" stroke="#f4dfae" strokeWidth="3" />
+            <rect x="-11" y="-15" width="22" height="26" rx="3" fill="#ffe08a" stroke="#4a3517" strokeWidth="3" /><path d="M0 7q-6-4 0-14 6 10 0 14Z" fill="#e2682a" /><path d="M-13 12h26" stroke="#4a3517" strokeWidth="5" />
+          </g>
+        </g>
+      </g>
+      <text x={wide - 12} y={narrow ? 21 : 30} textAnchor="end" style={{ fill: "#fffaf0", pointerEvents: "none" }}>{map.evaluated.length} of {probeBudget} looks used</text>
+    </Figure>
+    <div className="ls-below">
+      <div className="ls-row">
+        {step}
+        <button type="button" aria-pressed={shown} onClick={() => set({ show: 1 - state.show })}>{shown ? "Let the fog back" : "Lift the fog"}</button>
+      </div>
+      <Says>{!free.length ? <p>This page keeps no more than {logKeys.length} moves. Undo one or press Reset.</p>
+        : map.stopped ? <p>{listed(beside)}. None is lower than {height}, so the search stops on {nameOf(here)}.{" "}
+          {!shown ? "Is this the lowest place of all? Lift the fog." : height === lowest ? "This time nothing anywhere is lower." : <>But {nameOf(grid.costs.indexOf(lowest))} is <strong>{lowest}</strong>. The search stopped at the lowest place nearby, a <strong>local minimum</strong>. Press {nameOf(grid.costs.indexOf(lowest))} to start again there.</>}</p>
+        : map.best !== null && !map.unexplored.length ? <p>{listed(beside)}. {nameOf(map.best)} is lower than {height}, so you can walk down.</p>
+        : beside.length ? <p>{listed(beside)}. Look at {listed(map.unexplored.map(nameOf))} too before you pick a step.</p>
+        : <p>You stand on {nameOf(here)}, at height {height}. The dashed places are as far as the lantern reaches.{shown && " With the fog lifted you see the rest, but the search does not use it."}</p>}</Says>
+    </div>
+    <More>
+      <Choices label="Ground" options={["Four places", "Five places", "A field of twelve"]} value={state.caseId} onChange={caseId => begin({ caseId, reach: state.reach })} />
+      <Choices label="Lantern reach" options={["One step", "Two steps"]} value={state.reach} onChange={reach => begin({ reach })} />
+      <button type="button" disabled={!history.length} onClick={() => set({ [history.at(-1)!]: 0 })}>Undo the last move</button>
+    </More>
+  </Lesson>;
 }

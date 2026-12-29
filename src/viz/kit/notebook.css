@@ -1,4 +1,12 @@
-html:has(.nb-page) :is(.site-header, .site-footer) { display: none; }
+html:has(.nb-page) .site-footer { display: none; }
+
+.interactive-lesson .lesson-purpose {
+  font: 400 clamp(1rem, 1.35vw, 1.12rem)/1.45 var(--face-book);
+  max-width: 87ch;
+  margin: .4rem 0 .7rem;
+  color: var(--color-ink-muted);
+  text-wrap: pretty;
+}
 .nb-page {
   --nb-ink: #382e27;
   --nb-muted: #624f3f;

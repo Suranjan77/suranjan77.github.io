@@ -13,6 +13,13 @@ export function optimum(rewards:number[],beta:number) {
   const total = mass.reduce((a,b)=>a+b);
   return mass.map(n=>n/total);
 }
+/** How fast the penalty grows as mass moves to the first reply, with the other two keeping their proportions. */
+export function leashPull([a, b, c]:number[], beta:number) {
+  if (beta===0) return 0;
+  const rest = b+c;
+  const others = rest===0 ? Math.log(1e-12) : [b,c].reduce((sum,p,i)=>sum+(p===0 ? 0 : p/rest*Math.log(p/reference[i+1])),0);
+  return beta*(Math.log(Math.max(a,1e-12)/reference[0])-others);
+}
 export function redistribute(a:number,bShare:number) {
   return [a,(1-a)*bShare,(1-a)*(1-bShare)];
 }

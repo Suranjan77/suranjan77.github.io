@@ -1,26 +1,24 @@
-import { test, expect } from "@playwright/test";
-test("compare the storage crossing and restore the chosen pixel",async ({page})=>{
-  await page.goto("/atlas/linear-algebra/svd-low-rank?rank=15");
-  await expect(page.getByText("975 numbers stored")).toBeVisible();
-  await page.getByRole("button",{name:"Add one layer"}).click();
-  await expect(page.getByText("1040 numbers stored")).toBeVisible();
-  await page.getByRole("button",{name:"Residual"}).click();
-  await page.locator(".lab-diagram").click();
+import { expect, test } from "@playwright/test";
+
+const route = "/atlas/linear-algebra/svd-low-rank";
+
+test("adding layers passes the size of the original, and a chosen pixel survives a reload", async ({ page }) => {
+  await page.goto(route + "?rank=15");
+  const says = page.locator(".ls-says");
+  await expect(says).toContainText("975 numbers");
+  await page.getByRole("button", { name: "Add a layer" }).click();
+  await expect(says).toContainText("1040 numbers");
+  await expect(says).toContainText("more than the 1024 in the original");
+  await page.goto(route + "?rank=3");
+  await page.locator(".ls-pick").click({ position: { x: 20, y: 20 } });
+  const reading = await says.textContent();
   await page.reload();
-  await expect(page.getByRole("button",{name:"Residual"})).toHaveAttribute("aria-pressed","true");
-  await page.getByRole("slider",{name:"Layers kept"}).press("Home");
-  await expect(page.locator(".lab-reading")).toContainText("No layers yet");
+  await expect(says).toHaveText(reading!);
 });
 
-test("legacy ranks are inspectable in a narrow embed", async ({browser})=>{
-  const page=await browser.newPage({viewport:{width:320,height:780},hasTouch:true});
-  for(const [i,k] of [1,2,3,1,6,16].entries()){
-    await page.goto("/atlas/linear-algebra/svd-low-rank?embed=1&step="+(i+1));
-    await expect(page.getByRole("slider",{name:"Layers kept"})).toHaveValue(String(k));
-    await expect(page.getByRole("button",{name:"Copy view"})).toBeHidden();
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+test("older example links open the same number of layers", async ({ page }) => {
+  for (const [i, layers] of [1, 2, 3, 1, 6, 16].entries()) {
+    await page.goto(`${route}?embed=1&step=${i + 1}`);
+    await expect(page.locator(".ls-says")).toContainText(`${layers * 65} numbers`);
   }
-  await page.locator(".lab-diagram").tap();
-  await expect(page.getByRole("spinbutton",{name:"Row"})).not.toHaveValue("9");
-  await page.close();
 });

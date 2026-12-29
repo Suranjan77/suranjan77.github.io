@@ -1,214 +1,95 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import CopyButton from "@/components/cosmos/CopyButton";
-import { cancelPendingUrl, replaceUrl, useHydrated } from "@/viz/kit/urlStore";
-import { Diagram, fmt } from "./Diagram";
-import { examples, projection, readExperiment, writeExperiment, type Experiment } from "./experiment";
-import { polar, queryAtAngle, rankByDot, rankBySimilarity } from "./model";
-import "./explorer.css";
+import { Arrow } from "@/viz/kit/Arrow";
+import { Choices, Figure, Handle, Lesson, More, Says, useNarrow } from "@/viz/kit/Lesson";
+import { useView } from "@/viz/kit/useView";
+import { examples, projection, readExperiment } from "./experiment";
+import { polar, queryAtAngle, rankByDot, rankBySimilarity, words } from "./model";
 
-type Change = (patch: Partial<Experiment>) => void;
-
-function Slider({label,value,min,max,unit="",onChange}: {
-  label:string; value:number; min:number; max:number; unit?:string; onChange:(value:number)=>void;
-}) {
-  const display = unit ? value + unit : fmt(value);
-  return <label className="vector-control">
-    <span>{label}</span>
-    <input type="range" min={min} max={max} step={unit?1:.05} value={value}
-      aria-label={label} aria-valuetext={display} onChange={event=>onChange(event.currentTarget.valueAsNumber)} />
-    <span>{display}</span>
-  </label>;
-}
-
-function Working({state,change,pinned}: {state:Experiment;change:Change;pinned:Experiment|null}) {
-  const {shadow,dot,cosine} = projection(state);
-  const reason = !state.length ? "The zero vector has no direction. Its dot product is zero, but cosine is undefined."
-    : state.angle === 90 ? "At a right angle the shadow vanishes, whatever the lengths."
-    : shadow < 0 ? "The shadow falls opposite b, so the dot product is negative."
-    : "The shadow points along b, so the dot product is positive.";
-  return <div className="vector-working">
-    <h2>How much of <i>a</i> points along <i>b</i>?</h2>
-    <p>{reason}</p>
-    <div className="vector-formula">
-      <span><small>Signed shadow</small><b>{fmt(shadow)}</b></span>
-      <span>×</span><span><small>Length of b</small><b>{fmt(state.base)}</b></span>
-      <span>≈</span><span><small>Dot product</small><b>{fmt(dot)}</b></span>
-    </div>
-    {pinned && <div className="vector-baseline">
-      <span>Copy</span> {fmt(projection(pinned).shadow)} × {fmt(pinned.base)} ≈ {fmt(projection(pinned).dot)}
-      {state.base !== pinned.base && pinned.length === state.length && pinned.angle === state.angle &&
-        <small>Only the length of b changed. The signed shadow stays fixed.</small>}
-    </div>}
-    <div className="vector-controls">
-      <Slider label={state.length ? "Angle θ" : "Direction setting"} value={state.angle} min={0} max={180} unit="°" onChange={angle=>change({angle})} />
-      <Slider label="Length of a" value={state.length} min={0} max={2.5} onChange={length=>change({length})} />
-      <Slider label="Length of b" value={state.base} min={.5} max={2.5} onChange={base=>change({base})} />
-    </div>
-    <span className="sr-only" role="status">Signed projection {fmt(shadow)}, dot product {fmt(dot)}, cosine {fmt(cosine)}.</span>
-    <div className="vector-cos">
-      <span>Cosine similarity</span><strong>{fmt(cosine)}</strong>
-    </div>
-    <p>{!state.length ? "Give a some length to compare directions."
-      : pinned ? "The dashed lines mark your copy. Compare the two scores below or swap the arrows."
-      : "Pin a copy, then change one length. The cosine stays fixed for nonzero vectors at the same angle."}</p>
-  </div>;
-}
-
-function Comparison({state,change}: {state:Experiment;change:Change}) {
-  const query = queryAtAngle(state.angle);
-  const reach = rankByDot(query), direction = rankBySimilarity(query);
-  const best = reach[0], closest = direction[0];
-  return <div className="vector-working">
-    <h2>Which word matches the query?</h2>
-    <p aria-live="polite">{best.word===closest.word ?
-      <>Both scores favour <strong>{best.word}</strong>. Try 100° to separate them.</> :
-      <><strong>{best.word}</strong> has the larger projection, but <strong>{closest.word}</strong> is closer in direction.</>}</p>
-    <Slider label="Query angle" value={state.angle} min={0} max={180} unit="°" onChange={angle=>change({angle})} />
-    <div className="vector-ranks">
-      {[reach,direction].map((list,i)=><section key={i}>
-        <h3>{i ? "Cosine" : "Dot product"}</h3>
-        <ol>{list.map(item=><li key={item.word}><span>{item.word}</span><span>{(i?item.cosine:item.dot).toFixed(i?4:3).replace("-","−")}</span></li>)}</ol>
-      </section>)}
-    </div>
-  </div>;
-}
+const read = (params: URLSearchParams) => readExperiment(params.toString());
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
+const step = (n: number, by: number) => Math.round(n / by) * by;
 
 export default function Explorer() {
-  const hydrated = useHydrated();
-  const [local, setLocal] = useState<{ state: Experiment; pinned: Experiment | null } | null>(null);
-  const initial = useMemo(() => {
-    const searchStr = hydrated ? window.location.search : "";
-    const saved = new URLSearchParams(searchStr).get("compare");
-    return {
-      state: readExperiment(searchStr),
-      pinned: saved ? readExperiment(saved) : null,
-    };
-  }, [hydrated]);
-  const { state, pinned } = local ?? initial;
-  const latest = useRef<{ state: Experiment; pinned: Experiment | null } | null>(null);
-  const other = useRef<Experiment | null>(null);
+  const narrow = useNarrow();
+  const [state, set] = useView(read);
+  const search = state.mode === "search";
+  const { shadow, dot, cosine } = projection(state);
+  const query = queryAtAngle(state.angle), reach = rankByDot(query), nearest = rankBySimilarity(query)[0];
+  const best = reach[0], along = best.dot / 1.5;
 
-  useEffect(() => {
-    const restore = () => {
-      cancelPendingUrl();
-      const saved = new URLSearchParams(window.location.search).get("compare");
-      const next = {
-        state: readExperiment(window.location.search),
-        pinned: saved ? readExperiment(saved) : null,
-      };
-      latest.current = next;
-      setLocal(next);
-    };
-    window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
-  }, []);
+  const s = search ? narrow ? { w: 360, h: 276, x: 160, y: 154, u: 60 } : { w: 1000, h: 446, x: 450, y: 250, u: 100 }
+    : narrow ? { w: 360, h: 290, x: 172, y: 176, u: 66 } : { w: 1000, h: 414, x: 380, y: 334, u: 128 };
+  const at = (p: readonly [number, number]): [number, number] => [s.x + p[0] * s.u, s.y - p[1] * s.u];
+  const tip = search ? at(query) : at(polar(state.angle, state.length));
+  const turn = (to: { x: number; y: number }) => {
+    const dx = (to.x - s.x) / s.u, dy = (s.y - to.y) / s.u;
+    const angle = Math.max(0, Math.min(180, dy < 0 ? dx < 0 ? 180 : 0 : Math.atan2(dy, dx) * 180 / Math.PI));
+    set(search ? { angle: Math.round(angle) } : { angle: Math.abs(angle - 90) < 2 ? 90 : Math.round(angle), length: Math.max(0, Math.min(2.5, step(Math.hypot(dx, Math.max(0, dy)), .05))) });
+  };
+  const foot = at([shadow, 0]), end = at([state.base, 0]), landing = at([query[0] / 1.5 * along, query[1] / 1.5 * along]), under = narrow ? 9 : 14;
+  const right = Math.abs(shadow) < 1e-9;
+  // The shadow of the best word lies along the query, on the side away from the word.
+  const away = (query[0] * best.vector[1] - query[1] * best.vector[0] > 0 ? 1 : -1) * under / 1.5;
+  const beside = ([x, y]: readonly [number, number]) => [x + query[1] * away, y + query[0] * away] as const;
 
-  const search = state.mode==="search";
-  const pair = projection(state);
-  function change(patch: Partial<Experiment>, reference?: Experiment | null) {
-    const current = latest.current ?? { state, pinned };
-    const ref = reference === undefined ? current.pinned : reference;
-    const cur = current.state;
-    const next = {...cur,...patch};
-    if (ref === current.pinned && next.mode === cur.mode && next.angle === cur.angle && next.length === cur.length && next.base === cur.base) return;
-    latest.current = { state: next, pinned: ref };
-    setLocal(latest.current);
-    replaceUrl((url) => {
-      url.searchParams.delete("step");
-      url.search = writeExperiment(next, url.search);
-      if (ref) url.searchParams.set("compare", writeExperiment(ref, ""));
-      else url.searchParams.delete("compare");
-    });
-  }
-  function switchView() {
-    const cur = (latest.current ?? { state, pinned }).state;
-    const next = other.current ?? examples[cur.mode === "search" ? 0 : 5];
-    other.current = cur;
-    change(next);
-  }
-  return <div data-scene-ready={hydrated ? "true" : undefined}>
-    <div className="vector-toolbar">
-      <div role="group" aria-label="View">
-        <button aria-pressed={!search} onClick={()=>{if(search) switchView();}}>Projection</button>
-        <button aria-pressed={search} onClick={()=>{if(!search) switchView();}}>Word search</button>
-      </div>
-      <div>
-        {!search && <button aria-pressed={!!pinned} onClick={()=>change({},pinned?null:state)}>{pinned?"Unpin":"Pin copy"}</button>}
-        <button onClick={()=>change(examples[search?5:0], search ? pinned : null)}>↺ Reset</button>
-      </div>
-    </div>
-    <div className="vector-spread">
-      <figure>
-        <div className="vector-invite"><span aria-hidden="true" />{search?"Drag the coral ring to turn the query":"Drag the ring to turn or stretch a"}</div>
-        <Diagram state={state} change={change} pinned={pinned} />
-        <figcaption>{search ? "Ten hand-placed word vectors. The query has length 1.5." :
-          <><span className="vector-red">Signed shadow</span> = {state.length ? <>‖a‖ cos θ ≈ <b>{fmt(pair.shadow)}</b></> : "0"}</>}</figcaption>
-      </figure>
-      {search ? <Comparison state={state} change={change} /> : <Working state={state} change={change} pinned={pinned} />}
-    </div>
-    {!search && pinned && <div className="vector-pinned">
-      <strong>Dashed copy</strong>
-      <span>Shadow {fmt(projection(pinned).shadow)}</span>
-      <span>Dot product {fmt(projection(pinned).dot)}</span>
-      <span>Cosine {fmt(projection(pinned).cosine)}</span>
-      <button onClick={()=>change(pinned,state)}>Swap with copy ⇄</button>
-    </div>}
-    <div className="vector-presets" role="group" aria-label="Examples">
-      <strong>Try</strong>
-      {search ? <>
-        <button onClick={()=>change({angle:120})}>Same winner · 120°</button>
-        <button onClick={()=>change({angle:100})}>Different winners · 100°</button>
+  return (
+    <Lesson reset={() => set(examples[search ? 5 : 0])} ask={search ? "Each dot is a word. Turn the red query arrow. Each word casts a shadow on it, and the word with the longest shadow scores highest." : "Light falls straight down on the red arrow. Turn the arrow and watch the length of its shadow."}
+      working={search ? <>
+        <table><thead><tr><th>Word</th><th>Dot product</th><th>Cosine</th></tr></thead><tbody>{reach.slice(0, 5).map(word => <tr key={word.word}><th scope="row">{word.word}</th><td>{say(word.dot)}</td><td>{say(word.cosine)}</td></tr>)}</tbody></table>
+        <p>The dot product is the word&apos;s shadow on the query line times the query&apos;s length, 1.5. A long word arrow casts a long shadow. The cosine divides both lengths out, so only the angle is left. The ten word positions are made up for this example.</p>
       </> : <>
-        <button onClick={()=>change({angle:0,length:state.length||1.8})}>Aligned</button>
-        <button onClick={()=>change({angle:90,length:state.length||1.8})}>Right angle</button>
-        <button onClick={()=>change({angle:130,length:state.length||1.8})}>Negative</button>
-        <button onClick={()=>change({length:state.length===1?2:1})}>{state.length===1?"Double a":"Unit length a"}</button>
-      </>}
-    </div>
-    <details className="vector-reference">
-      <summary>{search ? "Compare the leading scores" : "Check the calculation by components"}</summary>
-      <div className="vector-columns">
-        {search ? <ScoreDetails angle={state.angle} /> : <>
-          <p>Along the horizontal axis, the signed shadow is the first component of <i>a</i>. The vertical component contributes nothing because <i>b</i> points right.</p>
-          <div>
-            <p><i>a</i> ≈ ({fmt(pair.shadow)}, {fmt(polar(state.angle,state.length)[1])}) &nbsp; <i>b</i> = ({fmt(state.base)}, 0)</p>
-            <p><i>a</i> · <i>b</i> ≈ ({fmt(pair.shadow)} × {fmt(state.base)}) + ({fmt(polar(state.angle,state.length)[1])} × 0) ≈ <strong>{fmt(pair.dot)}</strong></p>
-            <p className="vector-note">Values are rounded after computing with full precision.</p>
-          </div>
+        <p>The shadow is {say(state.length)} × cos {say(state.angle)}° = {say(shadow)}. The dot product is {say(shadow)} × {say(state.base)} = {say(dot)}.</p>
+        <p>From coordinates: a = ({say(shadow)}, {say(polar(state.angle, state.length)[1])}) and b = ({say(state.base)}, 0). Multiply matching parts and add: {say(shadow)} × {say(state.base)} + {say(polar(state.angle, state.length)[1])} × 0 = {say(dot)}.</p>
+        <p>{state.length ? `Divide the dot product by both lengths and only the angle is left. This is the cosine similarity, here ${say(cosine)}. It runs from −1 to 1.` : "An arrow of length 0 points nowhere, so its cosine similarity is not defined."}</p>
+      </>}>
+      <Figure size={[s.w, s.h]} label={search ? `Ten words and a query at ${state.angle} degrees. ${best.word} has the highest dot product and ${nearest.word} is closest in direction.` : `Red arrow of length ${say(state.length)} at ${state.angle} degrees above a green arrow of length ${say(state.base)}. Its shadow is ${say(shadow)}.`}>
+        {search ? <>
+          <path d={`M${at([-query[0] * 1.1, -query[1] * 1.1])}L${at([query[0] * 1.2, query[1] * 1.2])}`} stroke="#c9a79a" strokeWidth="2" strokeDasharray="6 7" />
+          <path d={`M${at(best.vector)}L${beside(landing)}`} stroke="#8a7a68" strokeWidth="2.5" strokeDasharray="5 6" />
+          <path d={`M${beside(at([0, 0]))}L${beside(landing)}`} stroke="#382e27" strokeOpacity=".82" strokeWidth={narrow ? 7 : 11} />
+          {words.map(({ word, vector }) => { const top = word === best.word, close = word === nearest.word, [x, y] = at(vector), out = (top ? vector[0] < 0 : query[0] * vector[1] - query[1] * vector[0] > 0) ? -1 : 1, crowded = Math.hypot(x - at(best.vector)[0], y - at(best.vector)[1]) < s.u * .5 && x < at(best.vector)[0], below = vector[1] < -.5 ? Math.hypot(...vector) > 1.16 : crowded || Math.hypot(...vector) < 1.16; return <g key={word}>
+            {(top || close) && <path d={`M${at([0, 0])}L${x} ${y}`} stroke={top ? "#382e27" : "#25594e"} strokeWidth={narrow ? 2.5 : 4} />}
+            <circle cx={x} cy={y} r={narrow ? 5 : 8} fill={top ? "#382e27" : close ? "#25594e" : "#fffaf0"} stroke="#382e27" strokeWidth="2" />
+            <text x={top || close ? x + out * (narrow ? 11 : 17) : x} y={top || close ? y + (narrow ? 1 : 5) : y + (below ? narrow ? 18 : 27 : narrow ? -10 : -15)} textAnchor={top || close ? out < 0 ? "end" : "start" : "middle"} className={(top || close ? "is-strong" : "is-quiet") + " ls-halo"}>{word}</text>
+          </g>; })}
+          <Arrow from={at([0, 0])} to={tip} color="#b6472f" width={narrow ? 5 : 8} />
+        </> : <>
+          <circle cx={narrow ? 28 : 52} cy={narrow ? 26 : 44} r={narrow ? 13 : 22} fill="#f0b64b" stroke="#8a5a14" strokeWidth="2" />
+          {[-.75, -.25, .25, .75].map(n => <path key={n} d={`M${tip[0] + n * s.u * .5} ${Math.max(6, tip[1] - s.u * .75)}v${narrow ? 16 : 28}`} stroke="#d9a441" strokeWidth="3" strokeLinecap="round" />)}
+          <path d={`M${narrow ? 4 : 40} ${s.y}H${narrow ? 356 : 712}`} stroke="#cdbda5" strokeWidth="2" />
+          <Arrow from={at([0, 0])} to={end} color="#25594e" width={narrow ? 5 : 8} />
+          <path d={`M${s.x} ${s.y + under}H${foot[0]}`} stroke="#382e27" strokeOpacity=".82" strokeWidth={narrow ? 8 : 13} />
+          <path d={`M${tip[0]} ${tip[1]}V${s.y}`} stroke="#8a7a68" strokeWidth="2.5" strokeDasharray="5 6" />
+          <Arrow from={at([0, 0])} to={tip} color="#b6472f" width={narrow ? 6 : 9} />
+          <text x={(s.x + foot[0]) / 2} y={s.y + (narrow ? 32 : 46)} textAnchor="middle" className="is-strong">{right ? "no shadow" : `shadow ${say(shadow)}`}</text>
+          <Handle x={end[0]} y={end[1]} axis="x" label="Length of the green arrow" text={say(state.base)} now={state.base} min={.5} max={2.5}
+            onDrag={to => set({ base: Math.max(.5, Math.min(2.5, step((to.x - s.x) / s.u, .05))) })} onStep={dx => set({ base: Math.max(.5, Math.min(2.5, step(state.base + dx * .05, .05))) })}>
+            <circle r={narrow ? 7 : 10} fill="#fffaf0" stroke="#25594e" strokeWidth="4" /><text x={narrow ? 0 : 4} y={narrow ? -13 : -18} textAnchor="middle" className="is-strong" style={{ fill: "#25594e" }}>{say(state.base)}</text>
+          </Handle>
+          <g transform={narrow ? "translate(180 262)" : "translate(860 180)"} textAnchor="middle">
+            {narrow ? <text className="is-strong" style={{ fontSize: 19 }}>{say(shadow)} × {say(state.base)} = {say(dot)}</text> : <>
+              <text y="-44" className="is-quiet">shadow × green length</text><text y="-8" style={{ fontSize: 27 }}>{say(shadow)} × {say(state.base)}</text>
+              <path d="M-90 14H90" stroke="#382e27" strokeWidth="2" /><text y="66" className="is-strong" style={{ fontSize: 50, fill: dot < 0 ? "#a3432f" : "#25594e" }}>{say(dot)}</text><text y="98" className="is-strong">dot product</text></>}
+          </g>
         </>}
-      </div>
-    </details>
-    <details className="vector-reference site-chrome">
-      <summary>Embed this view</summary>
-      <div className="vector-columns">
-        <p>Include the current settings and any pinned comparison in a page of your own.</p>
-        <CopyButton
-          label="Copy embed code"
-          getText={() => {
-            const embed = new URL(window.location.href);
-            embed.search = writeExperiment(state, "?embed=1");
-            if (pinned) embed.searchParams.set("compare", writeExperiment(pinned, ""));
-            embed.hash = "";
-            return `<iframe src="${embed.href.replaceAll("&", "&amp;")}" title="Vectors and the dot product" width="100%" height="780" style="border:0" loading="lazy"></iframe>`;
-          }}
-        />
-      </div>
-    </details>
-  </div>;
-}
-
-function ScoreDetails({angle}: {angle:number}) {
-  const q = queryAtAngle(angle);
-  const ranked = rankByDot(q);
-  const nearest = rankBySimilarity(q)[0];
-  const second = nearest.word === ranked[0].word ? ranked[1] : nearest;
-  return <>
-    <p>The query is approximately ({fmt(q[0])}, {fmt(q[1])}). Its length is 1.5. For each word, divide the dot product by both lengths to compare directions alone.</p>
-    <div>{[ranked[0],second].map(({word,vector,dot,cosine})=>
-      <p key={word}><strong>{word}</strong> = ({fmt(vector[0])}, {fmt(vector[1])})<br />
-        Cosine ≈ {dot.toFixed(4)} / (1.5 × {Math.hypot(...vector).toFixed(4)}) ≈ {cosine.toFixed(4)}
-      </p>)}</div>
-  </>;
+        <Handle x={tip[0]} y={tip[1]} label={search ? "Query arrow" : "Tip of the red arrow"} text={search ? `${state.angle} degrees` : `length ${say(state.length)}, ${state.angle} degrees`} now={state.angle} min={0} max={180}
+          onDrag={turn} onStep={(dx, dy) => set({ angle: Math.max(0, Math.min(180, Math.round(state.angle - dx * 5))), ...(!search && { length: Math.max(0, Math.min(2.5, step(state.length + dy * .1, .05))) }) })}>
+          <circle r={narrow ? 9 : 13} fill="#fffaf0" stroke="#b6472f" strokeWidth="4" />
+        </Handle>
+      </Figure>
+      <Says>
+        {search ? best.word === nearest.word ? <p><strong>{best.word}</strong> casts the longest shadow on the query and also points in the most similar direction. Turn the query to about 100° to see the two come apart.</p>
+          : <p><strong>{best.word}</strong> has the longest shadow, so it wins the dot product. But <strong>{nearest.word}</strong> points in a more similar direction. A longer arrow can win without being a better match.</p>
+          : !state.length ? <p>An arrow with no length has no shadow and no direction.</p>
+          : right ? <p>At a right angle the light leaves <strong>no shadow at all</strong>. The dot product is 0, however long the arrows are.</p>
+          : shadow < 0 ? <p>The shadow now falls <strong>behind</strong> the starting point. That makes the dot product negative: the arrows point more apart than together.</p>
+          : <p>The shadow falls the same way as the green arrow, so the dot product is positive. It is <strong>{say(shadow)} × {say(state.base)} = {say(dot)}</strong>.{state.angle > 60 && " It is nearly gone: what happens at a right angle?"}</p>}
+      </Says>
+      <More>
+        <Choices label="What to compare" options={["Two arrows", "A query and ten words"]} value={search ? 1 : 0} onChange={i => set(examples[i ? 5 : 0])} />
+        {!search && <button type="button" onClick={() => set({ angle: 90, length: state.length || 1.8 })}>Turn to a right angle</button>}
+      </More>
+    </Lesson>
+  );
 }

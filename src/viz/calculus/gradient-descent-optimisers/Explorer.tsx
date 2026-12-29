@@ -1,71 +1,99 @@
 "use client";
 
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import type { Vec2 } from "@/viz/kit/math/vec";
-import { bounded, clearHistory, lossAt, replay, suggest, type Method } from "./experiment";
+import { useMemo } from "react";
+import { Figure, Lesson, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import { bottom, error, inside, methods, replay, slope, step } from "./experiment";
+import styles from "./valley.module.css";
 
-const methods: Method[] = ["gradient", "momentum", "adam"];
-const labels = ["Descent", "Momentum", "Adam"];
-const colors = ["#65594a", "#9f3e2b", "#355e5a"];
-const spec = { selected: [1, 0, 2, 1], count: [1, 0, 24, 1], a: [0.05, 0.01, 0.2, 0.005], b: [0.05, 0.01, 0.2, 0.005], c: [0.05, 0.01, 0.2, 0.005], clear: [1, 0, 1, 1] } as const;
-const fmt = (n: number) => Number(n.toFixed(4));
-const pair = (p: Vec2) => `(${fmt(p[0])}, ${fmt(p[1])})`;
+const most = 60;
+const spec = { selected: [0, 0, 2, 1], count: [0, 0, most, 1], rate: [0.4, 0.1, 2, 0.1] } as const;
+const presets = [{}, { count: 20 }, { selected: 1, count: 6 }, { selected: 2, count: 8 }, { rate: 2, count: 16 }];
+const cards = [["Plain", "follows only the slope here"], ["Momentum", "adds the speed it already has"], ["Adam", "evens out steep and flat"]] as const;
+const push = "#a4532b", kept = "#1f5f86";
+const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{ count: 0 }, {}, { selected: 0, a: 0.1 }, { selected: 2, count: 0 }, { selected: 0, a: 0.2, count: 3 }]);
-  const rates = [state.a, state.b, state.c];
-  const trails = methods.map((method, i) => replay(method, state.count, rates[i]));
-  const current = trails.map((trail) => trail[trail.length - 1]);
-  const selected = state.selected;
-  const snapshot = current[selected];
-  const kept = suggest(methods[selected], snapshot, rates[selected]);
-  const cleared = suggest(methods[selected], clearHistory(snapshot.point), rates[selected]);
-  const extent = Math.max(1.15, ...current.flatMap(({ point }) => point.map(Math.abs)), ...trails.flatMap((trail) => trail.flatMap(({ point }) => point.map(Math.abs))));
-  const n = Math.max(extent, ...[kept.next.point, cleared.next.point].filter(bounded).flatMap((p) => p.map(Math.abs)));
-  const xx = (v: number) => 195 + v * 161 / n;
-  const yy = (v: number) => 153 - v * 101 / n;
-  const points = ([x, y]: Vec2) => `${xx(x)},${yy(y)}`;
-  const arrow = (p: Vec2) => `M${points(snapshot.point)} L${points(p)}`;
-  const rateKey = ["a", "b", "c"][selected];
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const { selected, count, rate } = state;
+  const method = methods[selected];
+  const runs = useMemo(() => methods.map((m) => replay(m, count, rate)), [count, rate]);
+  const trail = runs[selected], now = trail[trail.length - 1], { at } = now;
+  const next = step(method, now, rate), gone = !inside(next.next.at) || trail.length <= count;
+  const steps = trail.length - 1, last = steps ? at - trail[steps - 1].at : 0;
+  const flat = at > 2.2 && at < 6.2, there = Math.abs(at - bottom) < .12 && Math.abs(next.move) < .1;
+  const jumping = steps > 2 && rate > .9 && !there && Math.sign(last) !== Math.sign(next.move) && Math.abs(last) > .25;
+  const past = at > bottom + .4;
+
+  const W = narrow ? 360 : 1000, H = narrow ? 262 : 372, pad = narrow ? 8 : 24, floor = H - (narrow ? 34 : 46);
+  const x = (v: number) => pad + (v / 10.4) * (W - 2 * pad), y = (v: number) => floor - (narrow ? 14 : 22) - error(v) * (floor - (narrow ? 84 : 110)) / error(0);
+  const ground = Array.from({ length: 131 }, (_, i) => { const v = i * .08; return `${x(v).toFixed(1)} ${y(v).toFixed(1)}`; }).join("L");
+  const r = narrow ? 9 : 15;
+  /** A hop from one place to the next, higher when the step is longer. */
+  const hop = (from: number, to: number) => {
+    const a = x(from), b = x(to), top = Math.min(y(from), y(to)) - r - 4 - Math.min(narrow ? 40 : 74, Math.abs(b - a) * .32);
+    return `M${a} ${y(from) - r}Q${(a + b) / 2} ${top * 2 - (y(from) + y(to)) / 2 + r} ${b} ${y(to) - r}`;
+  };
+  // The slope under the ball, as a line that lies on the ground.
+  const tilt = Math.atan2(y(at + .01) - y(at - .01), x(at + .01) - x(at - .01)), long = narrow ? 32 : 58;
+  const target = Math.max(-.6, Math.min(10.9, next.next.at)), arrow = y(at) - r * 2.7, tip = x(target), way = Math.sign(next.move), big = Math.abs(tip - x(at)) > (narrow ? 9 : 14);
+  // Speed and push in opposite directions lie one above the other, so that both can be seen.
+  const against = selected === 1 && next.kept * (next.move - next.kept) < 0 ? (narrow ? 8 : 14) : 0;
+  const own = x(Math.max(-.6, Math.min(10.9, at + next.kept)));
 
   return (
-    <Notebook question="At the same point and gradient, what does clearing memory change?" reset={reset}
-      controls={<>
-        <Choices label="Inspect an optimiser" options={labels} value={selected} onChange={(index) => set({ selected: index })} />
-        <div className="nb-row">
-          <button disabled={!state.count} onClick={() => set({ count: state.count - 1 })}>Previous</button>
-          <button disabled={state.count >= 24} onClick={() => set({ count: state.count + 1 })}>Advance once</button>
-          <button disabled={state.count >= 24} onClick={() => set({ count: Math.min(24, state.count + 4) })}>Advance four</button>
+    <Lesson reset={reset} ask="Get the ball to the lowest point. It cannot see the valley: it only feels how steep the ground is where it stands."
+      working={<>
+        <p>The ball is at {say(at)}. The slope there is g = {say(slope(at))} and the step size is η = {say(rate)}.</p>
+        {selected === 0 && <p>Plain step: −η × g = −{say(rate)} × {say(slope(at))} = {say(next.move)}.</p>}
+        {selected === 1 && <p>Momentum keeps nine tenths of its last move, {say(next.kept)}, and adds the push from the slope, {say(next.move - next.kept)}. The next step is {say(next.move)}.</p>}
+        {selected === 2 && <p>Adam divides an average of the recent slopes by their usual size. On the first step the two are equal, so it moves exactly η. The next step is {say(next.move)}.</p>}
+        <table><thead><tr><th>Method</th><th>Steps taken</th><th>Error</th></tr></thead><tbody>
+          {runs.map((run, i) => <tr key={i}><th scope="row">{cards[i][0]}</th><td>{run.length - 1}</td><td>{say(error(run[run.length - 1].at))}</td></tr>)}</tbody></table>
+      </>}>
+      <Figure size={[W, H]} label={`A valley seen from the side. The ball has taken ${steps} steps. Its error is ${say(error(at))}, and the lowest possible is 0.`}>
+        <path d={`M${ground}L${W - pad} ${floor}L${pad} ${floor}Z`} fill="#c9d6c4" />
+        <path d={`M${ground}`} fill="none" stroke="#382e27" strokeWidth={narrow ? 2.4 : 3.5} strokeLinejoin="round" />
+        <g className="is-quiet"><path d={`M${x(bottom)} ${y(bottom) + 3}V${floor + 6}`} stroke="#28584e" strokeWidth="2" strokeDasharray="3 4" />
+          <text x={x(bottom)} y={floor + (narrow ? 22 : 30)} textAnchor="middle" className="is-strong" style={{ fill: "#28584e" }}>lowest error</text>
+          <text x={pad} y={floor + (narrow ? 22 : 30)} className="is-quiet">{narrow ? "a setting →" : "one setting of the model →"}</text></g>
+        <text x={pad} y={narrow ? 14 : 22} className="is-quiet">↑ error</text>
+        {trail.slice(1).map((s, i) => <path key={i} d={hop(trail[i].at, s.at)} fill="none" stroke={push} strokeWidth={i === steps - 1 ? 3 : 2} opacity={i === steps - 1 ? .9 : .4} />)}
+        {trail.slice(0, -1).map((s, i) => <circle key={i} cx={x(s.at)} cy={y(s.at) - 1} r={narrow ? 2.6 : 4} fill={push} opacity=".6" />)}
+        <path d={`M${x(at) - long * Math.cos(tilt)} ${y(at) - long * Math.sin(tilt)}L${x(at) + long * Math.cos(tilt)} ${y(at) + long * Math.sin(tilt)}`} stroke="#d49a2a" strokeWidth={narrow ? 4 : 7} strokeLinecap="round" />
+        {!there && <g>
+          {selected === 1 && <path d={`M${x(at)} ${arrow - against}H${own}`} stroke={kept} strokeWidth={narrow ? 5 : 9} />}
+          <path d={`M${selected === 1 ? own : x(at)} ${arrow}H${big ? tip - way * (narrow ? 6 : 11) : tip}`} stroke={push} strokeWidth={narrow ? 5 : 9} />
+          {big && <path d={`M${tip} ${arrow}l${-way * (narrow ? 10 : 18)} ${narrow ? -7 : -12}v${narrow ? 14 : 24}Z`} fill={push} />}
+          {big && !gone && <><path d={`M${tip} ${arrow}V${y(target) - r}`} stroke="#6d6257" strokeWidth="1.5" strokeDasharray="3 4" /><circle cx={tip} cy={y(target) - r} r={r} fill="none" stroke={push} strokeWidth="2" strokeDasharray="4 4" /></>}
+          <text x={Math.max(narrow ? 34 : 60, Math.min(W - 60, (x(at) + tip) / 2))} y={arrow - against - (narrow ? 11 : 18)} textAnchor="middle" className="is-strong ls-halo" style={{ fill: push }}>next step</text>
+        </g>}
+        <g className="ls-glide" style={{ transform: `translate(${x(at)}px, ${y(at) - r}px)`, transitionDuration: ".35s" }}><circle r={r} fill="#28584e" stroke="#14312b" strokeWidth="2" /></g>
+      </Figure>
+      <div className="ls-below">
+        <div className="ls-row">
+          <button type="button" className="is-main" disabled={count >= most || gone} onClick={() => set({ count: count + 1 })}>Take a step</button>
+          <button type="button" disabled={count >= most || gone} onClick={() => set({ count: Math.min(most, count + 10) })}>Take ten</button>
+          <button type="button" disabled={!count} onClick={() => set({ count: 0 })}>Start again</button>
+          <Range label="Step size" value={rate} min={.1} max={2} step={.1} onChange={(value) => set({ rate: value })} />
         </div>
-        <button onClick={() => set({ clear: state.clear ? 0 : 1 })}>{state.clear ? "Hide cleared copy" : "Clear history on one copy"}</button>
-        <Range label={`${labels[selected]} learning rate`} value={rates[selected]} min={0.01} max={0.2} step={0.005} onChange={(rate) => set({ [rateKey]: rate })} />
-      </>}
-      reading={<>
-        <p>{labels[selected]} · update {snapshot.time} · loss {fmt(lossAt(snapshot.point))}. At {pair(snapshot.point)} the gradient is {pair(kept.gradient)}. The kept history proposes {pair(kept.displacement)}. {!!state.clear && `Clearing it proposes ${pair(cleared.displacement)}.`} {!bounded(kept.next.point) && "The next step would leave the ±5 domain. The trail stops here."}</p>
-        <p>Stored first moment {pair(snapshot.first)}{selected === 2 && <> · second moment {pair(snapshot.second)}</>}.</p>
-      </>}
-      working={<p>Gradient g = (x, 20y). Momentum stores v ← 0.9v + g and subtracts ηv. Adam stores m ← 0.9m + 0.1g and s ← 0.999s + 0.001g². At update t use m/(1−0.9ᵗ) divided by √[s/(1−0.999ᵗ)] + 10⁻⁸ per coordinate. Clearing the copy resets both accumulators and the clock.</p>}>
-      <svg viewBox="0 0 390 306" role="img" aria-label="Three optimiser trails in the same quadratic valley. Solid and dashed arrows from one shared point show the kept and cleared next updates.">
-        <defs>
-          <clipPath id="optimiser-domain"><rect x="19" y="31" width="352" height="242" /></clipPath>
-          <marker id="kept-step" orient="auto" markerWidth="5" markerHeight="5" refX="4" refY="2.5"><path d="M0 0L5 2.5L0 5Z" fill="#9f3e2b" /></marker>
-          <marker id="cleared-step" orient="auto" markerWidth="5" markerHeight="5" refX="4" refY="2.5"><path d="M0 0L5 2.5L0 5Z" fill="#382e27" /></marker>
-        </defs>
-        <text x="18" y="20" fontSize="16">f = (x² + 20y²)/2</text>
-        <text x="370" y="20" fontSize="16" textAnchor="end">Axes ±{fmt(n)}</text>
-        <g clipPath="url(#optimiser-domain)">
-          <path d="M18 153H372 M195 32V273" stroke="#bbaa98" />
-          {[0.25, 0.5, 1, 2].map((r) => <ellipse key={r} cx="195" cy="153" rx={161*r} ry={101*r/Math.sqrt(20)} fill="none" stroke="#a99887" />)}
-          {trails.map((trail, i) => <g key={i} stroke={colors[i]} strokeWidth={selected === i ? 3 : 1.5}>
-            <polyline points={trail.map(({ point }) => points(point)).join(" ")} fill="none" strokeDasharray={i === 0 ? "3 4" : i === 2 ? "7 3" : undefined} />
-            <circle cx={xx(current[i].point[0])} cy={yy(current[i].point[1])} r={selected === i ? 7 : 4} fill="#f3eadb" />
-          </g>)}
-          {bounded(kept.next.point) && <path d={arrow(kept.next.point)} stroke="#9f3e2b" strokeWidth="3.5" markerEnd="url(#kept-step)" />}
-          {!!state.clear && bounded(cleared.next.point) && <path d={arrow(cleared.next.point)} stroke="#382e27" strokeWidth="3" strokeDasharray="4 3" markerEnd="url(#cleared-step)" />}
-        </g>
-        <text x="18" y="295" fontSize="16" fill="#9f3e2b">━ Kept history</text>
-        {!!state.clear && <text x="191" y="295" fontSize="16">– – Cleared history</text>}
-      </svg>
-    </Notebook>
+        <Says>
+          {gone ? <p><strong>The next step leaves the valley.</strong> Each one is bigger than the last. Make the step size smaller.</p>
+            : there ? <p><strong>At the lowest point after {steps} steps.</strong> The ground is flat here, so there is no push any more.</p>
+            : jumping ? <p><strong>The steps are too big.</strong> The ball jumps over the lowest point, feels the slope on the other side, and jumps back.</p>
+            : steps === 0 ? <p>The ground goes down to the right, so the next step goes right. {selected === 2 ? "Adam’s first step is exactly the step size." : "The steeper it is, the longer the step."}</p>
+            : selected === 0 ? <p>{flat ? <>The ground is almost flat here, so there is hardly any push. <strong>The steps are tiny,</strong> and the lowest point is still far away.</> : past ? "It has gone past the lowest point, so the slope now sends it back." : "A plain step is the slope times the step size: long where it is steep, short where it is flat."}</p>
+            : selected === 1 ? <p>{past ? <><strong>It was going too fast to stop.</strong> The slope now pushes back and slows it down.</> : flat ? <>The slope gives almost no push here, but the ball <strong style={{ color: kept }}>keeps most of its speed</strong> (blue) and rolls on.</> : <>The next step is <strong style={{ color: kept }}>the speed it has</strong> (blue) plus the push from the slope.</>}</p>
+            : <p>{past ? "It has gone past the lowest point. The average turns round after a few steps." : <>Adam compares the slope with the slopes it has met so far. <strong>Steep or flat, its steps stay about the same size.</strong></>}</p>}
+        </Says>
+      </div>
+      <div className={styles.methods} role="group" aria-label="How it steps">
+        {cards.map(([name, how], i) => {
+          const run = runs[i], place = run[run.length - 1].at;
+          return <button key={name} type="button" aria-pressed={i === selected} onClick={() => set({ selected: i })} style={{ "--way": `${Math.max(1, 100 * (1 - Math.min(1, error(place) / error(.4))))}%` } as React.CSSProperties}>
+            <b>{name}</b><small>{how}</small><i aria-hidden="true" /><small>error {error(place).toFixed(1)} after {run.length - 1} {run.length === 2 ? "step" : "steps"}</small></button>;
+        })}
+      </div>
+    </Lesson>
   );
 }

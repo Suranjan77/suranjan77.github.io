@@ -1,0 +1,6 @@
+.rank { border: 0; padding: 0; margin: 0; }
+.rank legend { margin-bottom: 4px; }
+.rank button { display: grid; grid-template-columns: 4.5em 1fr 3.4em; gap: 10px; align-items: center; width: 100%; text-align: left; border-width: 0 0 1px; min-height: 44px; padding: 4px 6px; }
+.rank button > span:last-child { text-align: right; }
+.bar { height: 10px; background: #e4d6bd; position: relative; }
+.bar i { position: absolute; inset-block: 0; background: #28584e; }

@@ -1,66 +1,79 @@
 "use client";
 
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
-import { useReducedMotion } from "@/viz/kit/hooks";
-import HeightsFigure from "./HeightsFigure";
-import { GROUP_IDS, GROUP_LABELS, LINE_SIZE, MAX_PICKS, drawPlaces, groups, personAt, personHeight, quarterCuts } from "./model";
+import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import { BIN_WIDTH, GROUP_IDS, GROUP_LABELS, HEIGHT_RANGE, drawPlaces, groups } from "./model";
 
-const spec = {
-  group: [2, 0, 2, 1],
-  picks: [0, 0, MAX_PICKS, 1],
-  place: [0.61, 0, 0.999, 0.001],
-  quarters: [0, 0, 1, 1],
-  prev: [0, 0, MAX_PICKS, 1],
-} as const;
-
-const steps = [
-  { picks: 1, prev: 0 },
-  { picks: 500, prev: 0 },
-  { picks: 10, prev: 0 },
-  { picks: 500, quarters: 1 },
-  { group: 0, picks: 500 },
-  { place: 0.5 },
-];
-
+const MOST = 500;
+const spec = { group: [2, 0, 2, 1], picks: [60, 0, MOST, 20], lo: [164, 140, 200, 1], hi: [180, 140, 200, 1] } as const;
+const presets = [{}, { picks: 500 }, { picks: 500, lo: 180, hi: 196 }, { picks: 500, lo: 150, hi: 166 }, { group: 0, picks: 500 }, { lo: 140, hi: 200, picks: 100 }];
 const CDC = "https://www.cdc.gov/nchs/data/series/sr_03/sr03-050.pdf";
+const percent = (n: number) => `${Math.round(n * 100)}%`;
+const [low, high] = HEIGHT_RANGE;
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, steps);
-  const reduced = useReducedMotion();
-  const id = GROUP_IDS[state.group];
-  const g = groups[id];
-  const places = drawPlaces(state.picks);
-  const person = personAt(state.place);
-  const height = personHeight(g, person);
-  const edges = [personHeight(g, 0), ...quarterCuts(g), personHeight(g, LINE_SIZE - 1)];
-  const widths = edges.slice(1).map((e, k) => (e - edges[k]).toFixed(1));
-  const pick = (n: number) => set({ prev: state.picks, picks: Math.min(MAX_PICKS, state.picks + n) });
-  const full = state.picks >= MAX_PICKS;
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const group = groups[GROUP_IDS[state.group]], n = state.picks;
+  const lo = Math.min(state.lo, state.hi), hi = Math.max(state.lo, state.hi);
+  const heights = drawPlaces(n).map(place => group.quantile(place));
+  const inside = heights.filter(h => h >= lo && h < hi).length;
+  const share = group.cdf(hi) - group.cdf(lo);
+
+  const s = narrow ? { w: 360, h: 262, x: 8, base: 176, tall: 160, half: 94 } : { w: 1000, h: 366, x: 40, base: 256, tall: 240, half: 128 };
+  const u = (s.w - 2 * s.x) / (190 - 140), px = (cm: number) => s.x + (cm - 140) * u;
+  // People stand in columns 2 cm wide, so a column can be compared with the number the curve expects there.
+  const columns = Array.from({ length: (high - low) / BIN_WIDTH }, () => 0);
+  const people = heights.map(h => { const k = Math.floor((h - low) / BIN_WIDTH), from = low + k * BIN_WIDTH; return { x: from + 1, level: columns[k]++, in: h >= lo && h < hi }; });
+  const expected = (cm: number) => Math.max(n, 20) * (group.cdf(cm + 1) - group.cdf(cm - 1));
+  const peak = Math.max(...Array.from({ length: 26 }, (_, i) => expected(140 + i * 2)));
+  const tall = Math.min(s.tall / Math.max(peak * 1.06, ...columns), BIN_WIDTH * u * .92);
+  const wide = tall < 9 ? BIN_WIDTH * u * .62 : Math.min(tall, BIN_WIDTH * u - 2);
+  const curve = Array.from({ length: 101 }, (_, i) => 140 + i / 2);
+  const outline = (from: number, to: number) => curve.filter(cm => cm >= from && cm <= to).map(cm => `${px(cm).toFixed(1)},${(s.base - expected(cm) * tall).toFixed(1)}`).join(" ");
+  const mid = Math.max(s.half, Math.min(s.w - s.half, px(lo) / 2 + px(hi) / 2));
 
   return (
-    <Notebook question="If you pick one adult at random, how tall will they be?" reset={reset}
-      controls={<>
-        <div className="nb-row">
-          {[1, 10, 500].map((n) => <button type="button" key={n} disabled={full} onClick={() => pick(n)}>{`Pick ${n}`}</button>)}
-        </div>
-        <Range label="Place in the line" value={state.place} min={0} max={0.999} step={0.001}
-          format={(v) => `${(v * 100).toFixed(1)}%`} onChange={(place) => set({ place })} />
-        <Choices label="Group" options={GROUP_IDS.map((g) => GROUP_LABELS[g])} value={state.group} onChange={(group) => set({ group })} />
-        <div className="nb-row">
-          <button type="button" aria-pressed={state.quarters === 1} onClick={() => set({ quarters: state.quarters ? 0 : 1 })}>Split into quarters</button>
-          <button type="button" disabled={state.picks === 0} onClick={() => set({ picks: 0, prev: 0 })}>Clear picks</button>
-        </div>
-      </>}
-      reading={<p>
-        {`Place ${(state.place * 100).toFixed(1)}% → person ${person + 1} of 1,000, ${height.toFixed(1)} cm.`}
-        {state.picks > 0 && ` ${state.picks} picked so far.`}
-        {state.quarters === 1 && ` Quarters span ${widths[0]}, ${widths[1]}, ${widths[2]} and ${widths[3]} cm.`}
-      </p>}
+    <Lesson reset={reset} ask="People are picked at random and lined up by height. Drag the two red gates and see how many people stand between them."
       working={<>
-        <p>Everyone in the group stands in a line from shortest to tallest. A random place u between 0 and 1 picks the person standing there, and their height is F⁻¹(u), the inverse of the cumulative curve F. Where the line rises slowly, many people share similar heights, so random places land there often. That is why the pile’s bars are longest where the outline bulges out furthest.</p>
-        <p>Heights for adults aged 20 and over come from the <a href={CDC}>CDC&apos;s national survey, August 2021–August 2023</a> (Table 7): women average 161.2 cm and men 175.1 cm. Each is drawn as a normal curve whose spread (7.1 cm and 7.6 cm) best fits the published percentiles. &ldquo;Everyone&rdquo; mixes equal numbers of each.</p>
+        <p>The curve is a prediction made before anyone is picked. The whole area under it stands for everyone, 100%. The gold part between {lo} and {hi} cm is {(share * 100).toFixed(1)}% of it.</p>
+        <p>With {n} people that means about {(share * n).toFixed(1)}. The real count is {inside}. A random count is usually off by a few, and the share gets steadier as more people are picked.</p>
+        <p>A curve cannot tell you the chance of being exactly 170 cm. The area above a single point is zero. Ask about a range instead.</p>
+        <p>To pick someone, a random number between 0 and 1 is turned into a height with the inverse of the running total under the curve. The heights follow the <a href={CDC}>CDC&apos;s survey of US adults, 2021 to 2023</a> (Table 7): women average 161.2 cm and men 175.1 cm. Each group is drawn as a normal curve. &ldquo;Everyone&rdquo; is half of each.</p>
       </>}>
-      <HeightsFigure group={id} places={places} newFrom={reduced ? state.picks : state.prev} place={state.place} quarters={state.quarters === 1} />
-    </Notebook>
+      <Figure size={[s.w, s.h]} label={`${n} people lined up by height. ${inside} of them are between ${lo} and ${hi} centimetres. The curve expects ${percent(share)}.`}>
+        <defs><clipPath id="height-frame"><rect width={s.w} height={s.h} /></clipPath></defs>
+        <polygon points={`${px(lo)},${s.base} ${outline(lo, hi)} ${px(hi)},${s.base}`} fill="#f0c668" fillOpacity=".75" clipPath="url(#height-frame)" />
+        <g clipPath="url(#height-frame)">
+          {people.map((person, i) => { const x = px(person.x), y = s.base - person.level * tall, small = tall < 9; return <g key={i} fill={person.in ? "#8d3f28" : "#8b8276"}>
+            {small ? <rect x={x - wide / 2} y={y - tall + .8} width={wide} height={Math.max(1, tall - 1.4)} rx="1.5" />
+              : <><circle cx={x} cy={y - tall * .74} r={tall * .19} /><path d={`M${x - wide * .29} ${y - 1}v${-tall * .28}a${wide * .29} ${tall * .22} 0 0 1 ${wide * .58} 0v${tall * .28}Z`} /></>}
+          </g>; })}
+        </g>
+        <polyline points={outline(140, 190)} fill="none" stroke="#25594e" strokeWidth={narrow ? 3 : 4.5} />
+        <path d={`M${px(140)} ${s.base}H${px(190)}`} stroke="#382e27" strokeWidth="3" />
+        {[140, 150, 160, 170, 180, 190].map(cm => <g key={cm}><path d={`M${px(cm)} ${s.base}v8`} stroke="#382e27" strokeWidth="2" /><text x={px(cm)} y={s.base + (narrow ? 22 : 28)} textAnchor={cm === 140 ? "start" : cm === 190 ? "end" : "middle"} className="is-quiet">{cm}{cm === 190 && !narrow && " cm"}</text></g>)}
+        {([["lo", state.lo, "First gate"], ["hi", state.hi, "Second gate"]] as const).map(([key, cm, label]) => <Handle key={key} x={px(Math.min(190, cm))} y={s.base + (narrow ? 48 : 58)} axis="x" label={label} text={`${cm} cm`} now={cm} min={140} max={190}
+          onDrag={to => set({ [key]: Math.max(140, Math.min(190, Math.round((to.x - s.x) / u + 140))) })} onStep={dx => set({ [key]: Math.max(140, Math.min(190, cm + dx)) })}>
+          <path d={`M0 -14V${-(s.base + (narrow ? 48 : 58)) + 12}`} stroke="#913e28" strokeWidth={narrow ? 3 : 4} />
+          <rect x={narrow ? -21 : -30} y={narrow ? -14 : -18} width={narrow ? 42 : 60} height={narrow ? 27 : 35} rx="6" fill="#fffaf0" stroke="#913e28" strokeWidth="3" />
+          <text y={narrow ? 5 : 7} textAnchor="middle" className="is-strong">{cm}</text>
+        </Handle>)}
+        <text x={mid} y={s.h - (narrow ? 8 : 10)} textAnchor="middle" className="is-strong" style={{ fill: "#8d3f28" }}>{inside} {inside === 1 ? "person" : "people"} between the gates</text>
+      </Figure>
+      <div className="ls-below">
+        <div className="ls-row">
+          <button type="button" className="is-main" disabled={n >= MOST} onClick={() => set({ picks: n + 20 })}>Pick 20 more</button>
+          <button type="button" disabled={n >= MOST} onClick={() => set({ picks: MOST })}>Pick {MOST} in all</button>
+        </div>
+        <Says>
+          {!n ? <p>Nobody has been picked yet. The gold area already says what to expect: <strong>{percent(share)}</strong> of people between the gates.</p>
+            : <p>The gold area is <strong>{percent(share)}</strong> of the curve, so expect about {Math.round(share * n)} of {n} people. The count is {inside}, which is {percent(inside / n)}. {n < 200 ? "Pick more people and compare again." : "With many people the two shares stay close."}</p>}
+        </Says>
+      </div>
+      <More>
+        <Choices label="Who is being picked" options={GROUP_IDS.map(id => GROUP_LABELS[id])} value={state.group} onChange={next => set({ group: next })} />
+        <button type="button" disabled={!n} onClick={() => set({ picks: 0 })}>Send everyone away</button>
+      </More>
+    </Lesson>
   );
 }

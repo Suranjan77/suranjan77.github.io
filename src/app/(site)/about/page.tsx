@@ -15,7 +15,7 @@ const sections = [
     id: "how",
     title: "How it is built",
     body: [
-      "Each example pairs a drawing with a mathematical model. We check the calculations against known answers and use repeatable random draws so you can compare settings.",
+      "Behind each picture is a small model that does the real calculation. We check the results against known answers and use repeatable random draws so you can compare settings.",
       "Where a lesson simplifies something, it says so. Where a result comes from a paper or textbook, the lesson links to it.",
       "KaTeX typesets the reference equations. Open the working to connect the symbols with the current example.",
     ],
@@ -33,14 +33,14 @@ const sections = [
     title: "Privacy",
     body: [
       "Thopa is an optional notebook pet. If you enable Memory, Thopa keeps lesson visit counts, the last lesson, any saved outfit, the nap preference and the Calmer Thopa setting in this browser. Without Memory, Calmer Thopa lasts only until you close the tab. These stay on the device until you choose Forget everything below Meet Thopa or clear site data. Anyone sharing the browser can see them. The student quiz never uses this memory.",
-      "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. The address bar records settings so you can share a particular view. Text entered in the tokenisation example stays after the # in the address. Anyone you send that link to can read it.",
+      "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. Programming activities keep work in the current tab for the session. The address bar records settings so you can share a particular view. Text entered in the tokenisation example stays after the # in the address. Anyone you send that link to can read it.",
     ],
   },
   {
     id: "embed",
     title: "Embedding",
     body: [
-      "Every lesson has a “Copy embed code” button. Adding ?embed=1 to a lesson's address hides the header and footer and shows only the visualisation, which suits slides and course pages.",
+      "Every lesson has a “Copy embed code” button. Adding ?embed=1 to a lesson’s address hides the header and footer, which suits slides and web pages.",
     ],
   },
 ];
@@ -51,7 +51,7 @@ export default function AboutPage() {
       <header className="bk-title-block">
         <span className="bk-label">About</span>
         <h1 className="bk-h1">About this site</h1>
-        <p className="bk-sub">maths you can play with</p>
+        <p className="bk-sub">Explore a computer program one change at a time.</p>
       </header>
       <div style={{ margin: "2.25rem 0 0" }}>
         <Fleuron />
@@ -64,7 +64,10 @@ export default function AboutPage() {
               What this is
             </h2>
             <p className="first flush">
-              {siteConfig.author} makes {siteConfig.name}, a collection of interactive visualisations of the maths behind AI. Open any technique alongside a lecture, paper or notebook. Change an input, compare the result and inspect the calculation.
+              {siteConfig.author} makes {siteConfig.name}. Each lesson lets you inspect something a computer usually does out of sight, from looking up a step count to predicting the next word in a sentence. You can start with any example. Change one input and compare the result with the starting point.
+            </p>
+            <p>
+              <Link href="/atlas" className="bk-link">All lessons</Link> brings five subjects together: data structures and algorithms, high-performance computing, maths, AI and software engineering. They meet in every program you use. Most lessons are one picture that you can change. Three are longer sessions where you write Python in your browser.
             </p>
           </section>
           {sections.map((section) => (
@@ -80,10 +83,11 @@ export default function AboutPage() {
 
           <section id="pip" aria-labelledby="pip-title">
             <h2 id="pip-title" className="bk-h3">Meet Thopa</h2>
-            <p>Thopa (थोपा, Nepali for “drop”) is a drop of ink with a head for maths and two unreliable feet. Give him a moment on the homepage. He’s rehearsing a scientific demonstration, and gravity has a speaking part.</p>
+            <p>Thopa (थोपा, Nepali for “drop”) is a drop of ink with a head for maths and two unreliable feet. Find him by the line graph on the homepage. He’s rehearsing a scientific demonstration, and gravity has a speaking part.</p>
             <p>Pat his glasses or tap a coral dot to play catch. Lift him to the top edge to see how well those feet can hold on. Drop him on a control, graph or link and he’ll take a closer look. He can point things out, but you make the changes.</p>
-            <p>Focus Thopa and press Enter for a pat. Hold him still for a second and release, or press Escape while he has focus, to put him to sleep. Another pat wakes him. He respects your device’s reduced motion setting. He livens up when you leave the page alone and settles down while you work. Choose Calmer Thopa below for fewer, slower tricks.</p>
-            <p>Thopa reacts to the experiment in your browser. He uses the visible controls and readings. He never sends the page or your words anywhere.</p>
+            <p>Focus Thopa and press Enter for a pat. Hold him still for a second and release, or press Escape while he has focus, to put him to sleep. Another pat wakes him. He respects your device’s reduced motion setting. On the home page and in the lists he livens up when you leave the page alone and settles down while you work. Choose Calmer Thopa below for fewer, slower tricks.</p>
+            <p>In a lesson he waits beside the task with a tip. Press him to get one. Now and then he offers one himself: something to try, which he sets up only if you say so. Send him away and he keeps his tips to himself. With Calmer Thopa he waits to be asked.</p>
+            <p>He never sends the page or your words anywhere.</p>
             <PipPreferences />
           </section>
           <section id="credits" aria-labelledby="credits-title">

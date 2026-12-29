@@ -12,6 +12,6 @@ describe("LessonCodex — the one codex (C)", () => {
   });
   it("carries every step's claim and the codex paragraphs, server-rendered", () => {
     for (const s of lesson.steps!) expect(html).toContain(s.claim!.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
-    expect(html).toContain("The floor plan uses column vectors in two dimensions.");
+    expect(html).toContain("you know where everything goes.");
   });
 });

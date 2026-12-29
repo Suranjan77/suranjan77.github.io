@@ -1,6 +1,6 @@
 import type { LessonSlug, TrackId } from "./slugs";
 
-export type Technique = "svg" | "canvas" | "webgl";
+export type Technique = "svg" | "canvas" | "webgl" | "session";
 export type LessonStatus = "live" | "planned";
 export type GlyphKind =
   | "bell"
@@ -20,7 +20,8 @@ export interface Track {
   tagline: string;
   /** A short paragraph for the track page. */
   intro: string;
-  glyph: GlyphKind;
+  /** Drawn by scripts/render-book.mjs. The four computing topics have their own script. */
+  glyph?: GlyphKind;
 }
 
 export interface Reference {
@@ -50,6 +51,8 @@ export interface Lesson {
   /** Position inside the track (1-based). */
   order: number;
   title: string;
+  /** Plain-language context shown before the first question, including on direct links. */
+  purpose: string;
   /** The question the lesson answers. */
   question: string;
   summary: string;
@@ -60,11 +63,13 @@ export interface Lesson {
   status: LessonStatus;
   /** Delivery phase (1 = foundation pilots). */
   phase: 1 | 2 | 3 | 4 | 5 | 6;
-  /** Where the idea shows up in modern AI. */
+  /** Where the idea is used outside the lesson. In maths and AI lessons, that is in AI. */
   inAI: string;
   minutes: number;
   tags: readonly string[];
   featured?: boolean;
+  /** A programming session has several parts and its own page layout. Other lessons are one picture. */
+  parts?: readonly (readonly [id: string, name: string])[];
   /** Filled in when the lesson goes live. */
   maths?: readonly MathLine[];
   steps?: readonly LessonStep[];

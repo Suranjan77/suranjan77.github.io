@@ -1,0 +1,4 @@
+.do { display: flex; flex-wrap: wrap; gap: 8px; }
+.main { background: #28584e !important; border-color: #28584e !important; color: #fffaf0 !important; font-weight: 650 !important; }
+.main:hover:not(:disabled) { background: #1e453d !important; }
+.wide { grid-column: 1 / -1; }

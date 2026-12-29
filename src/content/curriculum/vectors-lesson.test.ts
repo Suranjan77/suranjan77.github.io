@@ -18,7 +18,6 @@ describe("vectors-and-dot-product standalone experiment", () => {
     expect(lesson.slug).toBe("vectors-and-dot-product");
     expect(lesson.title).toBe("Vectors and dot-product similarity");
     expect(lesson.interaction).toMatch(/drag the tip/i);
-    expect(lesson.interaction).toMatch(/angle and length inputs/i);
     expect(lesson.interaction).toMatch(/ranked by dot product and cosine/i);
   });
 
@@ -28,7 +27,7 @@ describe("vectors-and-dot-product standalone experiment", () => {
     expect(claims).toContain("30°");
     expect(lesson.steps![1].prompt).toContain("90°");
     expect(claims).toContain("130°");
-    expect(claims).toContain("from 1 to 2");
+    expect(claims).toContain("From 1 to 2");
     expect(lesson.steps![4].prompt).toContain("120°");
     expect(lesson.steps![5].prompt).toContain("100°");
     for (const step of lesson.steps!) {

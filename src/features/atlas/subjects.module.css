@@ -1,0 +1,34 @@
+.index { margin-block:clamp(1.7rem,3.8vw,3rem); }
+.index h2, .index h3 { font-family:var(--face-roman); font-weight:550; letter-spacing:-.025em; line-height:1.12; }
+.index h2 { font-size:clamp(2rem,3.25vw,2.55rem); }
+.intro { font-size:1.18rem; line-height:1.45; margin:.5rem 0 1rem; max-width:56ch; text-wrap:pretty; }
+.story { list-style:none; margin:0; padding:0; }
+.story > li { border-top:1px solid var(--color-line-strong); padding-block:clamp(1.1rem,2vw,1.6rem); }
+.story > li:last-child { border-bottom:1px solid var(--color-line-strong); }
+.story section { display:grid; grid-template-columns:minmax(0,19rem) minmax(0,1fr) minmax(0,1.15fr); grid-template-areas:"picture words topics" "picture example topics"; grid-template-rows:auto 1fr; column-gap:clamp(1.4rem,3vw,2.8rem); align-items:start; }
+.picture { grid-area:picture; }
+.picture svg { display:block; width:100%; height:auto; }
+.picture text { font-family:var(--face-book); fill:var(--color-ink); }
+.words { grid-area:words; }
+.words h3 { font-size:clamp(1.3rem,1.7vw,1.5rem); }
+.words h3 span { display:block; color:#a3432f; font-size:clamp(1.75rem,2.5vw,2.15rem); font-style:italic; margin-bottom:.18em; }
+.words p { font-size:1.1rem; line-height:1.45; margin-top:.5rem; text-wrap:pretty; }
+.index .example { grid-area:example; font-size:1.1rem; text-decoration:underline; }
+.topics { grid-area:topics; }
+.index summary { display:grid; grid-template-columns:2.9rem 1fr auto; align-items:center; gap:.85rem; padding:.25rem 0; min-height:3.6rem; cursor:pointer; font:520 1.1rem/1.25 var(--face-roman); list-style:none; }
+.index summary::-webkit-details-marker { display:none; }
+.index summary img { width:100%; height:auto; mix-blend-mode:multiply; }
+.index details + details { border-top:1px solid #74634d55; }
+.index details[open] summary svg { transform:rotate(180deg); }
+.index a { min-height:44px; display:flex; align-items:center; gap:.5rem; line-height:1.3; padding-block:.35rem; color:#205446; text-underline-offset:.22em; }
+.index summary:hover, .index a:hover, .index summary:focus-visible { text-decoration:underline; text-underline-offset:.22em; }
+.index ul { list-style:none; margin:0; padding:0; }
+.index ul li + li { border-top:1px solid #74634d40; }
+.index .more { font-style:italic; padding-bottom:.95rem; }
+@media(max-width:62rem) {
+  .story section { grid-template-columns:minmax(0,17rem) minmax(0,1fr); grid-template-areas:"picture words" "picture example" "topics topics"; }
+}
+@media(max-width:40rem) {
+  .story section { grid-template-columns:minmax(0,1fr); grid-template-areas:"words" "picture" "example" "topics"; }
+  .picture svg { max-width:22rem; margin:.4rem auto; }
+}

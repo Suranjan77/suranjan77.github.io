@@ -1,13 +1,6 @@
-.att-strip {display:flex;min-height:34px;color:#fffaf0;text-align:center}
-.att-strip span {overflow:hidden;line-height:34px;font-size:15px}
-.att .lab-diagram {display:block;max-width:425px;margin:auto;width:100%;font:16px var(--face-book)}
-.att-handle {cursor:grab;touch-action:none}
-.att-axis {display:grid;grid-template-columns:62px minmax(0,1fr) 52px;gap:8px;align-items:center}
-.att-axis b {text-align:right}
-.att-value {margin-bottom:12px}
-.att .lab-row {margin-top:12px}
-.att .lab-controls button {padding-inline:8px}
-@media(max-width:810px){.att .lab-diagram {max-width:300px}.att .lab-grid {gap:6px}.att .lab-controls button {padding-inline:5px}}
-
-.att-note {font-size:15px;max-width:78ch;margin:12px 0}
-.att-strip span {font-size:14px;overflow:hidden;white-space:nowrap}
+.att-numbers { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px 36px; align-items: start; }
+.att-numbers svg { display: block; width: 100%; }
+.att-numbers svg text { font: 14px/1 var(--face-book); }
+.att-ranges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 4px 24px; }
+.att-scroll { overflow-x: auto; }
+@media (max-width: 700px) { .att-numbers { grid-template-columns: minmax(0, 1fr); } .att-numbers svg { max-width: 280px; margin: auto; } }

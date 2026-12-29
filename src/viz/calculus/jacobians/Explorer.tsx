@@ -1,77 +1,85 @@
 "use client";
 
-import { Choices, Notebook, Range, useExperiment } from "@/viz/kit/Notebook";
+import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { det } from "@/viz/kit/math/mat2";
-import { add, type Vec2 } from "@/viz/kit/math/vec";
-import { squareBoundary } from "./model";
+import type { Vec2 } from "@/viz/kit/math/vec";
 import { stampPoint } from "./experiment";
+import { squareBoundary } from "./model";
 
-const spec = { x: [1, -1, 1, 0.05], y: [1, -1, 1, 0.05], power: [0, 0, 5, 1], fold: [0, 0, 1, 1], view: [0, 0, 1, 1], notch: [0, 0, 3, 1], column: [0, 0, 2, 1] } as const;
-const notches = [[1, 0], [1, 1], [0, 1], [-1, -1]] as const;
-const format = (n: number) => Number(n.toFixed(6)).toString();
-const pair = (v: Vec2) => `(${format(v[0])}, ${format(v[1])})`;
+const spec = { x: [0.5, -0.6, 0.6, 0.05], y: [0, -0.6, 0.6, 0.05], power: [0, 0, 5, 1], fold: [0, 0, 1, 1], column: [0, 0, 1, 1] } as const;
+const presets = [{}, { power: 1 }, { power: 3 }, { fold: 1, x: 0, y: 0 }, { column: 1 }];
+const say = (n: number) => String(Number(n.toFixed(4))).replace("-", "−");
+const fraction = (power: number) => ["½", "¼", "⅛", "1/16", "1/32", "1/64"][power];
 
 export default function Explorer() {
-  const { state, set, reset } = useExperiment(spec, [{}, { power: 1 }, { notch: 1 }, { fold: 1, y: 0, notch: 1 }, { view: 1 }]);
-  const radius = 0.5 / (2 ** state.power);
-  const point: Vec2 = [state.x, state.y];
-  const fold = !!state.fold;
-  const [nx, ny] = notches[state.notch];
-  const offset: Vec2 = [nx * radius, ny * radius];
-  const focal = stampPoint(point, offset, fold);
-  const boundary = squareBoundary([0, 0], 2 * radius, 20);
-  const points = boundary.map((d) => stampPoint(point, d, fold));
-  const toX = (x: number) => 197 + x * 32 / radius;
-  const toY = (y: number) => 139 - y * 32 / radius;
-  const coordinates = ([x, y]: Vec2) => `${toX(x)},${toY(y)}`;
-  const exact = state.view ? offset : focal.actual;
-  const predicted = state.view ? offset : focal.predicted;
-  const basisOffset: Vec2 = state.column === 1 ? [radius, 0] : [0, radius];
-  const columnPoint = stampPoint(point, basisOffset, fold);
-  const arrow = state.view ? basisOffset : columnPoint.predicted;
-  const column: Vec2 = [columnPoint.predicted[0] / radius, columnPoint.predicted[1] / radius];
-  const selectMap = (value: number) => set({ fold: value, ...(value ? { y: 0, notch: 1 } : { y: 1, notch: 0 }) });
+  const narrow = useNarrow();
+  const { state, set, reset } = useExperiment(spec, presets);
+  const { x, y, power } = state;
+  const fold = !!state.fold, r = .5 / 2 ** power, at: Vec2 = [x, y];
+  const bend = ([a, b]: Vec2): Vec2 => fold ? [a, b * b] : [a, b + a * a];
+  const edge = squareBoundary([0, 0], 2 * r, 32).map(offset => stampPoint(at, offset, fold));
+  const { jacobian, anchor } = edge[0];
+  const gap = Math.max(...edge.map(point => point.error));
+
+  // The bent sheet, drawn to scale.
+  const s = narrow ? { x: 180, y: 186, u: 78 } : { x: 230, y: 270, u: 112 };
+  const px = (a: number) => s.x + a * s.u, py = (b: number) => s.y - b * s.u;
+  const plot = (points: Vec2[]) => points.map(([a, b]) => `${px(a).toFixed(1)},${py(b).toFixed(1)}`).join(" ");
+  const lines = Array.from({ length: 11 }, (_, i) => -1.1 + i * .22);
+  const print = edge.map(({ actual }): Vec2 => [anchor[0] + actual[0], anchor[1] + actual[1]]);
+
+  // The same print, always enlarged to the same width.
+  const e = narrow ? { x: 180, y: 402, u: 52, w: 340, h: 196, l: 10, t: 298 } : { x: 735, y: 214, u: 88, w: 470, h: 392, l: 500, t: 6 };
+  const big = (p: Vec2) => `${(e.x + p[0] / r * e.u).toFixed(1)},${(e.y - p[1] / r * e.u * (narrow ? .62 : .84)).toFixed(1)}`;
+
   return (
-    <Notebook question="When you halve the stamp, how much does the true error shrink?" reset={reset}
-      controls={<>
-        <div className="nb-row">
-          <button disabled={state.power >= 5} onClick={() => set({ power: state.power + 1 })}>Halve the stamp</button>
-          <button disabled={state.power === 0} onClick={() => set({ power: state.power - 1 })}>Double the stamp</button>
-        </div>
-        <Choices label="Map" options={["Shear by x²", "Fold by y²"]} value={state.fold} onChange={selectMap} />
-        <Choices label="Inspect" options={["Output stamp", "Source stamp"]} value={state.view} onChange={(view) => set({ view })} />
-        <Choices label="Mark a source location" options={["Right edge", "Top right", "Top edge", "Bottom left"]} value={state.notch} onChange={(notch) => set({ notch })} />
-        <Choices label="Trace a Jacobian column" options={["Stamp only", "Horizontal input", "Vertical input"]} value={state.column} onChange={(next) => set({ column: next })} />
-        <details><summary>Move the stamp centre</summary>
-          <Range label="Centre x" value={state.x} min={-1} max={1} step={0.05} onChange={(x) => set({ x })} />
-          <Range label="Centre y" value={state.y} min={-1} max={1} step={0.05} onChange={(y) => set({ y })} />
-        </details>
-      </>}
-      reading={<p>Half-width {format(radius)}. The selected source offset is {pair(offset)}. Its exact image is {pair(add(focal.anchor, focal.actual))}, and its predicted image is {pair(add(focal.anchor, focal.predicted))}. The vertical miss is +{format(focal.error)}. The local area factor is {format(Math.abs(det(focal.jacobian)))}. {!!state.column && <>Column {state.column} is {pair(column)}. Along that input axis the half-width predicts an output displacement {pair(columnPoint.predicted)}.</>}</p>}
-      working={<p>For the shear F(x, y) = (x, y + x²), J has columns (1, 2x) and (0, 1). The exact displacement at offset (h, k) adds (0, h²) to J(h, k). For the fold F(x, y) = (x, y²) the columns are (1, 0), (0, 2y), and the residual is (0, k²). The plot expands by 1/radius as you shrink the stamp. The error ruler always uses output-coordinate units.</p>}>
-      <svg viewBox="0 0 400 314" role="img" aria-label="Exact and linearised stamp with matched notches, shown magnified. Separate fixed ruler shows the matching notch error in output units.">
-        <defs><marker id="jacobian-column-arrow" orient="auto" markerWidth="5" markerHeight="5" refX="4" refY="2.5"><path d="M0 0L5 2.5L0 5Z" fill="#382e27" /></marker></defs>
-        <path d="M17 139H383 M197 26V254" stroke="#cbbcaa" />
-        <text x="15" y="18" fontSize="16">{state.view ? "Source · centred at p" : "Output · centred at F(p)"}</text>
-        <text x="385" y="18" fontSize="16" textAnchor="end">{(1 / radius)}×</text>
-        <polygon points={(state.view ? boundary : points.map((p) => p.actual)).map(coordinates).join(" ")} fill="#d4836440" stroke="#9f3e2b" strokeWidth="3" />
-        {!state.view && <polygon points={points.map((p) => coordinates(p.predicted)).join(" ")} fill="none" stroke="#355e5a" strokeWidth="3" strokeDasharray="6 4" />}
-        <line x1={toX(exact[0])} y1={toY(exact[1])} x2={toX(predicted[0])} y2={toY(predicted[1])} stroke="#382e27" strokeWidth="2" />
-        <circle cx={toX(exact[0])} cy={toY(exact[1])} r="5" fill="#f3eadb" stroke="#9f3e2b" strokeWidth="2" />
-        {!state.view && <rect x={toX(predicted[0]) - 3} y={toY(predicted[1]) - 3} width="6" height="6" fill="#355e5a" />}
-        {!!state.column && (arrow[0] === 0 && arrow[1] === 0
-          ? <circle cx={toX(0)} cy={toY(0)} r="6" fill="#f3eadb" stroke="#382e27" strokeWidth="2" />
-          : <line x1={toX(0)} y1={toY(0)} x2={toX(arrow[0])} y2={toY(arrow[1])} stroke="#382e27" strokeWidth="3" markerEnd="url(#jacobian-column-arrow)" />)}
-        <g fontSize="15">
-          <text x="15" y="249" fill="#9f3e2b">○ Exact</text>
-          <text x="99" y="249" fill="#355e5a">■ Linear prediction</text>
-          <text x="15" y="276">Fixed error ruler</text>
+    <Lesson reset={reset} ask="The red shape is the print of a square stamp on a bent sheet. Halve the stamp and compare its real print with the dashed guess, which has straight sides."
+      working={<>
+        <p>The sheet sends (x, y) to {fold ? "(x, y²)" : "(x, y + x²)"}. At ({say(x)}, {say(y)}) its Jacobian is the grid of slopes [{jacobian.map(say).join(", ")}], read row by row. A small step right moves the print by the first column, ({say(jacobian[0])}, {say(jacobian[2])}). A small step up moves it by the second, ({say(jacobian[1])}, {say(jacobian[3])}).</p>
+        <p>The straight-sided guess uses only those two columns. Its largest miss is {say(gap)}, the square of half the stamp&apos;s width ({say(r)}). Half the stamp has a quarter of the miss, so even after enlarging, the miss is halved.</p>
+        <p>The guess has {say(Math.abs(det(jacobian)))} times the area of the stamp. That number is the size of the determinant.</p>
+      </>}>
+      <Figure size={narrow ? [360, 500] : [1000, 404]} label={`A stamp ${say(2 * r)} wide pressed on a bent sheet. Largest gap from the straight-sided guess: ${say(gap)}.`}>
+        {lines.map(n => <g key={n} fill="none" stroke="#a9987f" strokeWidth={n === 0 ? 2 : 1}>
+          <polyline points={plot(Array.from({ length: 41 }, (_, i) => bend([-1.1 + i * .055, n * (fold ? 1.28 : 1.02)])))} />
+          <polyline points={plot(Array.from({ length: 41 }, (_, i) => bend([n, (-1.1 + i * .055) * (fold ? 1.28 : 1.02)])))} />
+        </g>)}
+        <polygon points={plot(print)} fill="#c4573a" fillOpacity=".75" stroke="#7d2f1c" strokeWidth="2" strokeLinejoin="round" />
+        <path d={narrow ? `M${px(anchor[0])} ${py(anchor[1])}L${e.l + 40} ${e.t}M${px(anchor[0])} ${py(anchor[1])}L${e.l + e.w - 40} ${e.t}` : `M${px(anchor[0])} ${py(anchor[1])}L${e.l} ${e.t + 40}M${px(anchor[0])} ${py(anchor[1])}L${e.l} ${e.t + e.h - 40}`} stroke="#8a7a68" strokeDasharray="4 6" strokeWidth="1.5" />
+        <Handle x={px(anchor[0])} y={py(anchor[1])} label="Stamp" text={`at ${say(x)} across, ${say(y)} up on the flat sheet`}
+          onDrag={to => { const a = Math.max(-.6, Math.min(.6, (to.x - s.x) / s.u)), b = (s.y - to.y) / s.u; set({ x: a, y: fold ? Math.sqrt(Math.max(0, b)) : b - a * a }); }}
+          onStep={(dx, dy) => set({ x: x + dx * .05, y: y + dy * .05 })}>
+          <circle r="5" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+        </Handle>
+
+        <rect x={e.l} y={e.t} width={e.w} height={e.h} fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+        <text x={e.l + 14} y={e.t + (narrow ? 20 : 28)} className="is-strong">the print, enlarged {power > 0 && `× ${2 ** power}`}</text>
+        <polygon points={edge.map(p => big(p.actual)).join(" ")} fill="#c4573a" fillOpacity=".3" stroke="#a3432f" strokeWidth={narrow ? 4 : 6} strokeLinejoin="round" />
+        <polygon points={edge.map(p => big(p.predicted)).join(" ")} fill="none" stroke="#25594e" strokeWidth={narrow ? 3 : 4} strokeDasharray="10 7" />
+        {state.column === 1 && [[jacobian[0], jacobian[2], "right"], [jacobian[1], jacobian[3], "up"]].map(([a, b, name]) => {
+          const [bx, by] = big([Number(a) * r, Number(b) * r]).split(",").map(Number);
+          return <g key={name}><path d={`M${e.x} ${e.y}L${bx} ${by}`} stroke="#382e27" strokeWidth="5" strokeLinecap="round" /><circle cx={bx} cy={by} r="7" fill="#382e27" /><text x={bx + (name === "up" ? -14 : 14)} y={by - 10} textAnchor={name === "up" ? "end" : "start"} className="is-strong">{name}</text></g>;
+        })}
+        <g transform={`translate(${e.l + 14} ${e.t + e.h - (narrow ? 12 : 18)})`}>
+          <path d="M0 -5H26" stroke="#a3432f" strokeWidth="6" /><text x="34">real print</text>
+          <path d={`M${narrow ? 130 : 170} -5h30`} stroke="#25594e" strokeWidth="4" strokeDasharray="8 5" /><text x={narrow ? 168 : 210}>straight guess</text>
         </g>
-        <rect x="146" y="263" width="236" height="14" fill="none" stroke="#a5998b" />
-        <rect x="146" y="263" width={944 * focal.error} height="14" fill="#9f3e2b" />
-        {Array.from({ length: 5 }, (_, i) => <line key={i} x1={146+i*59} x2={146+i*59} y1="277" y2="284" stroke="#a5998b" />)}
-        <text x="146" y="303" fontSize="15">0</text><text x="382" y="303" fontSize="15" textAnchor="end">0.25 output units</text>
-      </svg>
-    </Notebook>
+      </Figure>
+      <div className="ls-below">
+        <div className="ls-row">
+          <button type="button" className="is-main" disabled={power >= 5} onClick={() => set({ power: power + 1 })}>Halve the stamp</button>
+          <button type="button" disabled={!power} onClick={() => set({ power: power - 1 })}>Double it</button>
+        </div>
+        <Says>
+          {power === 0 ? <p>This stamp is so wide that the sheet bends under it. The real print has curved edges and the straight guess misses by {say(gap)}.</p>
+            : <p>The stamp is {fraction(power - 1)} of its first width and the miss is only <strong>{say(gap)}</strong>. {power < 3 ? "Each time you halve the stamp, the miss drops to a quarter." : "Close up, the bent sheet looks straight: one small grid of slopes describes it here. That grid is the Jacobian."}</p>}
+          {fold && Math.abs(y) < .03 && <p>On the fold itself, the straight guess is flattened to a line.</p>}
+        </Says>
+      </div>
+      <More>
+        <Choices label="How the sheet is bent" options={["Curved upwards", "Folded over"]} value={state.fold} onChange={next => set({ fold: next, y: next ? .5 : 0, x: next ? 0 : .5 })} />
+        <button type="button" aria-pressed={state.column === 1} onClick={() => set({ column: 1 - state.column })}>Show where “right” and “up” go</button>
+      </More>
+    </Lesson>
   );
 }

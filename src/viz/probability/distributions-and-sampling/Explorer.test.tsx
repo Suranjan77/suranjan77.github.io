@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import Explorer from "./Explorer";
+import { drawPlaces, groups } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 window.matchMedia ??= ((query: string) => ({
@@ -20,56 +21,40 @@ function open(search: string) {
   root = createRoot(host);
   act(() => root!.render(<Explorer />));
 }
-const reading = () => host.querySelector(".nb-reading")!.textContent ?? "";
-const button = (name: string) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent === name)!;
+const says = () => host.querySelector(".ls-says")!.textContent ?? "";
+const button = (name: string) => Array.from(host.querySelectorAll("button")).find(b => b.textContent === name)!;
+const count = (n: number, lo: number, hi: number) => drawPlaces(n).map(u => groups.everyone.quantile(u)).filter(h => h >= lo && h < hi).length;
 
-afterEach(() => {
-  act(() => root?.unmount());
-  root = null;
-  host?.remove();
-});
+afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); });
 
-describe("Distributions and sampling explorer", () => {
-  it("reads the default place", () => {
+describe("Distributions and sampling", () => {
+  it("counts the people between the gates and compares them with the area", () => {
     open("");
-    expect(reading()).toContain("Place 61.0% → person 611 of 1,000, 171.1 cm.");
+    expect(says()).toContain("51%");
+    expect(says()).toContain(`The count is ${count(60, 164, 180)},`);
   });
 
-  it("caps picks at 2000", () => {
-    open("?v.picks=1800");
-    act(() => button("Pick 500").click());
-    expect(reading()).toContain("2000 picked so far");
-    for (const name of ["Pick 1", "Pick 10", "Pick 500"]) expect(button(name).disabled).toBe(true);
+  it("adds people without changing the ones already there", () => {
+    open("?v.picks=80&v.lo=150&v.hi=166");
+    act(() => button("Pick 20 more").click());
+    expect(says()).toContain(`The count is ${count(100, 150, 166)},`);
   });
 
-  it("adds picks and clears them", () => {
+  it("stops at 500 people and can send them away", () => {
     open("");
-    act(() => button("Pick 10").click());
-    expect(reading()).toContain("10 picked so far");
-    act(() => button("Clear picks").click());
-    expect(reading()).not.toContain("picked so far");
+    act(() => button("Pick 500 in all").click());
+    expect(button("Pick 20 more").disabled).toBe(true);
+    act(() => button("Send everyone away").click());
+    expect(says()).toContain("Nobody has been picked yet");
   });
 
-  it("ignores the old page's URL keys", () => {
-    open("?v.law=2&v.u=0.5&v.count=128&v.start=0.75");
-    expect(reading()).toContain("Place 61.0% → person 611 of 1,000, 171.1 cm.");
+  it("works with the gates dragged past each other, and ignores the old page's settings", () => {
+    open("?v.lo=180&v.hi=164&v.place=0.5&v.quarters=1");
+    expect(says()).toContain("51%");
   });
 
-  it("step 6 lands on the middle of the line", () => {
-    open("?step=6");
-    expect(reading()).toContain("person 501 of 1,000, 167.9 cm");
-  });
-
-  it("cites the CDC centimetre table, Table 7, and describes the sideways pile", () => {
+  it("names its data source", () => {
     open("");
-    const working = host.querySelector(".nb-working")!.textContent ?? "";
-    expect(working).toContain("Table 7");
-    expect(working).not.toContain("Table 8");
-    expect(working).toContain("bars are longest");
-  });
-
-  it("quarters reading lists the four widths", () => {
-    open("?v.quarters=1");
-    expect(reading()).toContain("21.4, 7.2, 7.6 and 23.1 cm");
+    expect(host.querySelector(".nb-working")!.textContent).toContain("Table 7");
   });
 });

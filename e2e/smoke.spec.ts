@@ -1,3 +1,4 @@
+import { entries } from "../src/content/library";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -9,6 +10,8 @@ function sitemapPaths(): string[] {
 
 const paths = sitemapPaths();
 const lessons = paths.filter((p) => p.split("/").length === 4 && p.startsWith("/atlas/"));
+/** Longer sessions have numbered parts where a picture has examples. */
+const sessions = new Set(entries.filter(item => item.parts).map(item => item.href));
 const quiz = ["/play", "/play/host", "/play/privacy"];
 
 function watchErrors(page: Page) {
@@ -47,18 +50,18 @@ for (const path of lessons) {
       const errors = watchErrors(page);
       await page.goto(path);
       await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
+      await expect(page.locator(".lesson-purpose")).toBeVisible();
+      await expect(page.locator(".site-header .bk-head-site")).toHaveText("How Computers Work");
       await expect(page.locator(".field-canvas")).toHaveCount(0);
       expect(errors).toEqual([]);
       await context.close();
     }
   });
 
-  // The five original experiments have their own state and keyboard specs.
-  const pilots = ["/atlas/linear-algebra/vectors-and-dot-product", "/atlas/probability/bayes-rule", "/atlas/calculus/gradients", "/atlas/linear-algebra/svd-low-rank", "/atlas/llms/self-attention"];
-  if (!pilots.includes(path)) test(`${path} opens an example by keyboard, reloads and resets`, async ({ page }) => {
+  if (!sessions.has(path)) test(`${path} opens an example by keyboard, reloads and resets`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto(path);
-    const bench = page.locator(".nb-workbench");
+    const bench = page.locator("[data-scene-ready]");
     await expect(bench).toBeVisible({ timeout: 15_000 });
     const fingerprint = () => bench.evaluate(el => [
       el.textContent,
@@ -74,11 +77,12 @@ for (const path of lessons) {
     await page.reload();
     await expect(bench).toBeVisible({ timeout: 15_000 });
     expect(await fingerprint()).toEqual(example);
-    await page.locator(".nb-question button").press("Enter");
+    await bench.getByRole("button", {name: "Reset", exact: true}).press("Enter");
     await expect(page).not.toHaveURL(/[?&]step=/);
     expect(await fingerprint()).toEqual(original);
-    await page.locator(".nb-working summary").press("Enter");
-    await expect(page.locator(".nb-working > div")).toBeVisible();
+    const workings = bench.locator("details").last();
+    await workings.locator("summary").press("Enter");
+    await expect(workings).toHaveAttribute("open", "");
     await page.getByText("Equations & assumptions", { exact: true }).press("Enter");
     await expect(page.locator(".nb-reference .katex").first()).toBeVisible();
     expect(errors).toEqual([]);
@@ -88,7 +92,11 @@ for (const path of lessons) {
     await page.goto(`${path}?embed=1`);
     await expect(page.locator("[data-scene-ready]")).toBeAttached({ timeout: 15_000 });
     await expect(page.locator("header.site-chrome").first()).toBeHidden();
-    await expect(page.locator("footer")).toBeHidden();
+    await expect(page.locator("footer.site-footer")).toBeHidden();
+    await expect(page.locator(".site-chrome:visible")).toHaveCount(0);
+    if (await page.locator(".bn-foot").count()) {
+      await expect(page.getByRole("button", { name: "Save my work" })).toBeVisible();
+    }
   });
 }
 

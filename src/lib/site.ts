@@ -1,12 +1,19 @@
 export const siteConfig = {
-  name: "Noise to Meaning",
-  title: "Noise to Meaning: the maths behind AI, made interactive",
+  name: "How Computers Work",
+  title: "How Computers Work · Algorithms, parallel computing, maths and AI you can try",
   description:
-    "Interactive visualisations of the probability, linear algebra and calculus behind AI, and the models built on them: classical machine learning, deep learning, diffusion models and large language models.",
-  shortDescription: "Interactive lessons on the maths behind AI",
+    "Follow what a computer does: how it stores and finds things, shares work, learns from examples and stays reliable when it changes. Interactive lessons in your browser. Start anywhere.",
+  shortDescription: "Algorithms, high-performance computing, maths, AI and software engineering, one experiment at a time",
   author: "Suranjan Poudel",
   locale: "en_GB",
   keywords: [
+    "computer science",
+    "data structures",
+    "algorithms",
+    "parallel computing",
+    "high-performance computing",
+    "GPU",
+    "software engineering",
     "machine learning",
     "deep learning",
     "probability",

@@ -1,15 +1,15 @@
 import { expect, it } from "vitest";
+import { likelihoodComparison } from "@/viz/probability/maximum-likelihood/experiment";
 import { getLesson } from "./index";
 
-it("compares both fits on the same observations and documents the coincident-data limit", () => {
-  const lesson = getLesson("maximum-likelihood")!;
-  expect(lesson.technique).toBe("svg");
-  expect(lesson.steps?.map(({ title }) => title)).toEqual([
-    "Point contributions", "Widen the curve", "Add a distant point", "All observations coincide",
-  ]);
-  expect(lesson.interaction).toContain("both on the same points");
-  expect(lesson.steps?.[0].claim).toContain("2/3");
-  expect(lesson.steps?.[1].observe).toContain("falls");
-  expect(lesson.steps?.[2].observe).toContain("central points lose");
-  expect(lesson.steps?.[3].claim).toContain("No Gaussian with finite positive width");
+it("quotes the scores the page shows", () => {
+  const lesson = getLesson("maximum-likelihood");
+  const buses = [-1, 0, 1, 5], score = (mu: number, width: number) => likelihoodComparison(buses, [mu, width], [0, 1]).total.toFixed(2).replace("-", "−");
+  expect(lesson.steps?.[0].observe).toContain(score(0, 1));
+  expect(lesson.steps?.[1].observe).toContain(score(0, 2));
+  expect(lesson.steps?.[2].observe).toContain(score(1.25, 2.28));
+  const { optimum } = likelihoodComparison(buses, [0, 1], [0, 1]);
+  expect(optimum.mu).toBe(1.25);
+  expect(optimum.sigma).toBeCloseTo(2.28, 2);
+  expect(lesson.assumptions?.join(" ")).toContain("no upper limit");
 });

@@ -1,6 +1,6 @@
 # Development plan
 
-**All 46 topics now have standalone SVG prototypes.** Independent learner evidence is pending.
+The [current plan](one-site.md) brings all 58 lessons into one collection. All of them now have [their own design](lesson-designs.md). Independent learner evidence is pending. The 46-entry inventory below records the original maths and AI work. The three programming sessions have [their own guide](workbench.md).
 
 [Jump to the topic index](#lesson-inventory) · [Review protocol](#review-protocol) · [Pilot sequence](#five-reference-experiences)
 

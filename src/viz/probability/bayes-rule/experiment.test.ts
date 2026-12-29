@@ -107,7 +107,10 @@ describe("Bayes state in shared URLs", () => {
     expect(readFrame("?frame=affected")).toBe("affected");
     expect(readInputs("?step=5").prevalence).toBe(20);
     expect(readInputs("?step=6").round).toBe(2);
-    expect(readInputs("?step=4")).toEqual(defaultInputs);
+    expect(readFrame("?step=2")).toBe("affected");
+    expect(readInputs("?step=2")).toEqual(defaultInputs);
+    expect(readInputs("?step=3").prevalence).toBe(5);
+    expect(readInputs("?step=4").falsePositiveRate).toBe(1);
   });
 
   it("lets explicit valid inputs override legacy presets and ignores invalid values", () => {
