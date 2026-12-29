@@ -31,6 +31,15 @@ async function noOverlap(page: Page) {
 }
 
 
+/** Thopa follows reduced motion only once the reader has ticked "Keep Thopa still". */
+async function keepStill(page: Page) {
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.evaluate(() => {
+    localStorage.setItem("noise-to-meaning.pip.still", "1");
+    window.dispatchEvent(new Event("pip:motion"));
+  });
+}
+
 test("petting Pip gets a physical reaction, with no chat or menu", async ({page}) => {
   const pet = await enter(page);
   const rover = page.locator(".pip-rover:not(.pip-sibling)");
@@ -43,7 +52,7 @@ test("petting Pip gets a physical reaction, with no chat or menu", async ({page}
   await expect(rover).not.toHaveAttribute("data-alive","");
   await pet.press("Enter");
   await expect(rover).toHaveAttribute("data-alive","");
-  await page.emulateMedia({reducedMotion:"reduce"});
+  await keepStill(page);
   await page.clock.fastForward(60000);
   await expect(pet).toHaveAttribute("data-action","idle");
   expect(await pet.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
@@ -103,7 +112,7 @@ test("the ball starts at the chosen dot and never edits the chart or the tilt", 
   expect(await plot.innerHTML()).toBe(before);
   await page.locator(".bk-fit-handle").click();
   await expect(pet).toHaveAttribute("data-action","ball");
-  await page.emulateMedia({reducedMotion:"reduce"});
+  await keepStill(page);
   await expect(page.locator(".pip-ball")).toHaveCount(0);
   await expect(pet).toHaveAttribute("data-action","idle");
   await source.click();

@@ -1,6 +1,4 @@
 import { LessonNav, RelatedLesson } from "@/features/lesson/LessonNav";
-import "katex/dist/katex.min.css";
-import "@/viz/kit/notebook.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CopyButton from "@/components/cosmos/CopyButton";

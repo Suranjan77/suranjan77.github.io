@@ -15,7 +15,7 @@
 .pip-body[data-action=compress] .pip-arm-front { transform: rotate(-34deg); }
 .pip-body[data-action=compress] .pip-arm-back { transform: rotate(76deg); }
 
-@media (prefers-reduced-motion: no-preference) {
+:root:not([data-pip-still]) {
   .pip-body[data-action=divide] .pip-original { animation: pip-split-left 2s ease-in-out both; }
   .pip-body[data-action=divide] .pip-twin { animation: pip-split-right 2s ease-in-out both; }
   .pip-body[data-action=shutters] .pip-shutters > g { transform-box: fill-box; transform-origin: 50% 0; animation: pip-shut 1.65s ease both; }

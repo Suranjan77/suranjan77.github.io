@@ -1,5 +1,9 @@
 import { icons, paper, preview } from "@/lib/branding";
 import type { Metadata, Viewport } from "next";
+// Lesson styles (KaTeX, the notebook) live here, not in the lesson page: prefetching a
+// lesson from another page would otherwise preload a stylesheet that page never applies.
+import "katex/dist/katex.min.css";
+import "@/viz/kit/notebook.css";
 import "./site.css";
 import "@/components/book/book.css";
 import { fontVariables } from "./fonts";

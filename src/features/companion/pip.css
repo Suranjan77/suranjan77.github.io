@@ -94,7 +94,7 @@ body:has(.pip-rover[data-quiz=false] .pip-body:not([data-action=sleep])) .bk-sam
   .bk-head-row .bk-search-trigger svg { display: none; }
 }
 @media print { .pip-slot, .pip-rover, .pip-aside, .pip-effects, .pip-target, .pip-doodle-mark { display: none; } }
-@media (prefers-reduced-motion: reduce) {
+:root[data-pip-still] {
   /* The site's short transition override mustn't interpolate the initial position. */
   .pip-rover, .pip-rover *, .pip-target, .pip-aside { transition-property: none !important; }
 }
@@ -173,14 +173,14 @@ body:has(.pip-rover[data-quiz=false] .pip-body:not([data-action=sleep])) .bk-sam
   border-radius: 50%;
   opacity: var(--shadow);
 }
-@media (prefers-reduced-motion: no-preference) {
+:root:not([data-pip-still]) {
   .pip-face {
     translate: var(--gaze-x, 0) var(--gaze-y, 0);
     transition: translate 160ms ease-out;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+:root:not([data-pip-still]) {
   .pip-body[data-action=held] .pip-art {
     transform: perspective(320px) translateZ(85px) rotateY(var(--yaw)) rotateX(var(--pitch));
     transform-origin: 50% 40%;
@@ -190,10 +190,10 @@ body:has(.pip-rover[data-quiz=false] .pip-body:not([data-action=sleep])) .bk-sam
   .pip-body[data-action=held] .pip-glasses { translate: 0 -3px; }
   .pip-body[data-action=held] .pip-foot-front { animation: pip-kick 420ms ease-in-out infinite alternate; }
   .pip-body[data-action=held] .pip-foot-back { animation: pip-kick 420ms ease-in-out infinite alternate-reverse; }
-  @keyframes pip-kick {
-    from { transform: rotate(-26deg); }
-    to { transform: rotate(26deg); }
-  }
+}
+@keyframes pip-kick {
+  from { transform: rotate(-26deg); }
+  to { transform: rotate(26deg); }
 }
 
 .pip-doodle-mark {

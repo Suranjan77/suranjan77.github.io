@@ -96,7 +96,7 @@
 .pip-body:is([data-action="dance"], [data-action="delight"]) .pip-sparkles,
 .pip-art[data-mood="glee"] .pip-sparkles { opacity: 1; }
 
-@media (prefers-reduced-motion: no-preference) {
+:root:not([data-pip-still]) {
   .pip-torso, .pip-arm, .pip-foot, .pip-glasses, .pip-brows { transition: transform 150ms ease-out; }
   .pip-shadow { transition: opacity 150ms ease-out; }
   .pip-pupil { transition: transform 80ms ease-out; }

@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Inkling from "@/features/companion/Inkling";
 import { readCalm } from "@/features/companion/memory";
+import { stillness } from "@/features/companion/stillness";
 import "./lesson.css";
 
 export type Tip = { title: string; prompt: string; observe: string };
@@ -32,6 +33,13 @@ export function Ask({ children, reset }: { children: ReactNode; reset: () => voi
   const open = stage !== "closed", tip = steps[index], many = steps.length;
   const opened = useRef(open);
   useEffect(() => { opened.current = open; }, [open]);
+  // "Keep Thopa still", from the About page, holds here as well.
+  useEffect(() => {
+    if (typeof matchMedia === "undefined") return;
+    const page = new AbortController();
+    stillness(page.signal);
+    return () => page.abort();
+  }, []);
 
   useEffect(() => {
     if (!many) return;
