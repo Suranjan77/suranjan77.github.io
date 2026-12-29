@@ -47,7 +47,7 @@ import {
   type Player,
   type Round,
 } from "./game";
-import { DEFAULT_QUESTION_SECONDS, PICTURE_EXTRA_SECONDS, questionSeconds, type Question, type QuestionSet } from "./types";
+import { DEFAULT_QUESTION_SECONDS, PICTURE_EXTRA_SECONDS, SESSION_QUESTION_SECONDS, questionSeconds, type Question, type QuestionSet } from "./types";
 
 const set: QuestionSet = {
   id: "test",
@@ -721,5 +721,69 @@ describe("the plain style (Levels 4 to 6)", () => {
     const old = { ...newGame(big, seeded()), style: undefined };
     expect(isStarRound(old, 2)).toBe(true);
     expect(playAll("classroom").stars.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a session set (questions spread through a lesson)", () => {
+  const spread: QuestionSet = {
+    ...set,
+    session: true,
+    seconds: undefined,
+    questions: Array.from({ length: 5 }, (_, i) => ({
+      id: `s${i}`,
+      prompt: `Question ${i}?`,
+      choices: [{ text: "right" }, { text: "wrong" }, { text: "also wrong" }],
+      answer: 0,
+      explanation: "Because.",
+      ...(i === 0 ? { askTwice: true as const } : {}),
+    })),
+  };
+  const start = (seed = 3) => {
+    const random = seeded(seed);
+    return advance(["a", "b", "c"].reduce((s, pid) => joinPlayer(s, pid, random), newGame(spread, random, "session")), spread, 0);
+  };
+
+  it("asks the questions once each, in the order written, whatever the shuffle", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const plan = newGame(spread, seeded(seed), "session").plan;
+      expect(plan.map((r) => r.question)).toEqual([0, 1, 2, 3, 4]);
+      expect(plan.some((r) => r.repeat)).toBe(false);
+    }
+  });
+
+  it("gives longer to answer than a game does, because phones have been asleep", () => {
+    expect(shownQuestion(start(), spread)!.seconds).toBe(SESSION_QUESTION_SECONDS);
+    expect(questionSeconds(spread.questions[0], { ...spread, session: undefined })).toBe(DEFAULT_QUESTION_SECONDS);
+  });
+
+  it("scores and ranks nobody", () => {
+    let state = start();
+    state = submitAnswer(state, spread, "a", 0, shownQuestion(state, spread)!.answer, 0);
+    state = closeRound(submitAnswer(state, spread, "b", 0, (shownQuestion(state, spread)!.answer + 1) % 3, 500), spread, seeded());
+    for (const player of Object.values(state.players)) expect(player).toMatchObject({ score: 0, lastGained: 0, lastAward: null, star: false });
+    expect(topPlaces(state)).toEqual([]);
+    expect(risers(state)).toEqual([]);
+    expect(viewFor(state, spread, "a", 0)).toMatchObject({ phase: "reveal", session: true, outcome: "correct", award: null, place: null, behind: null });
+    expect(viewFor(state, spread, "b", 0)).toMatchObject({ outcome: "wrong" });
+    expect(viewFor(finish(state), spread, "a", 0)).toMatchObject({ phase: "final", session: true, place: null, score: 0 });
+  });
+
+  it("waits for a phone that has gone to sleep, and counts it as not having answered", () => {
+    let state = leavePlayer(start(), "c");
+    const right = shownQuestion(state, spread)!.answer;
+    for (const pid of ["a", "b"]) state = submitAnswer(markSeen(state, pid, 0), spread, pid, 0, right, 1000);
+    expect(everyoneAnswered(state, SEEN_GRACE_MS + 1000)).toBe(false);
+    expect(awaited(state, SEEN_GRACE_MS + 1000)).toHaveLength(3);
+    expect(closeRound(state, spread, seeded()).results[0]).toMatchObject({ correct: 2, players: 3 });
+    state = submitAnswer(joinPlayer(state, "c"), spread, "c", 0, right, 20_000);
+    expect(everyoneAnswered(state, 20_000)).toBe(true);
+  });
+
+  it("holds at the answer until the teacher asks the next question", () => {
+    const state = closeRound(start(), spread, seeded());
+    const later = 40 * 60_000;
+    expect(viewFor(state, spread, "a", later)).toMatchObject({ phase: "reveal" });
+    const next = advance(state, spread, later);
+    expect(next).toMatchObject({ phase: "question", index: 1, deadline: later + SESSION_QUESTION_SECONDS * 1000 });
   });
 });

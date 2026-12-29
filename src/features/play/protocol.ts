@@ -48,6 +48,8 @@ export type PlayerView =
       streak: number;
       /** The plain style (Levels 4 to 6): no bonuses, stars or streaks to show. */
       plain?: true;
+      /** A session question: no points, score or place to show. */
+      session?: true;
     }
   | {
       phase: "reveal";
@@ -73,8 +75,10 @@ export type PlayerView =
       /** The next round is in the final stretch. */
       nextDouble: boolean;
       plain?: true;
+      /** A session question: no points, score or place to show. */
+      session?: true;
     }
-  | { phase: "final"; name: string; score: number; place: number | null; bestStreak: number; plain?: true };
+  | { phase: "final"; name: string; score: number; place: number | null; bestStreak: number; plain?: true; session?: true };
 
 export type HostToPlayer =
   | { t: "view"; view: PlayerView }

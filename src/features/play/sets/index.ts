@@ -51,8 +51,20 @@ export const courses: readonly Course[] = [
     level: 3,
     qualification: "T Level Digital Production, Design and Development",
     unit: "Core · Data",
-    scope: "Entity–relationship diagrams, and controlling access to data: RBAC, RuBAC and least privilege",
-    load: () => import("./l3-dsd").then((m) => m.sections),
+    scope: "The exam sessions on data, with their questions in order; entity–relationship diagrams; controlling access to data",
+    load: () =>
+      Promise.all([import("./l3-dsd"), import("./l3-dsd-sessions")]).then(([m, s]) => [
+        { title: "Exam sessions", sets: s.sessionSets },
+        ...m.sections,
+      ]),
+  },
+  {
+    id: "city2117",
+    level: 5,
+    qualification: "University of Plymouth, at City College Plymouth",
+    unit: "CITY2117 · Data structures and algorithms",
+    scope: "Four questions for each of the ten sessions, one before every task",
+    load: () => import("./city2117").then((m) => [{ title: "Topics 1 to 10", sets: m.sessionSets }]),
   },
   {
     id: "city2161",
@@ -76,8 +88,9 @@ export function courseOfSet(setId: string): Course | undefined {
   return courses.find((course) => setId.startsWith(`${course.id}-`));
 }
 
-/** How a set is played, from its course's level. */
+/** How a set is played: as a session set if it is marked one, otherwise from its course's level. */
 export function styleOfSet(setId: string): QuizStyle {
+  if (findSet(setId)?.session) return "session";
   return styleForLevel(courseOfSet(setId)?.level ?? 1);
 }
 

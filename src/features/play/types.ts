@@ -38,8 +38,13 @@ export type QuestionSet = {
   title: string;
   /** Specification reference the set checks, e.g. "A1". */
   spec: string;
-  /** Time allowed for questions that do not set their own. Defaults to DEFAULT_QUESTION_SECONDS. */
+  /** Time allowed for questions that do not set their own. Defaults to DEFAULT_QUESTION_SECONDS, or SESSION_QUESTION_SECONDS for a session set. */
   seconds?: number;
+  /**
+   * Asked one at a time through a taught session, each before a pair task on
+   * the same idea, not played as a game: see the "session" style.
+   */
+  session?: true;
   questions: Question[];
 };
 
@@ -68,12 +73,14 @@ export type Course = {
 };
 
 export const DEFAULT_QUESTION_SECONDS = 20;
+/** A session question's time: longer, because phones have been face down and nobody is racing. */
+export const SESSION_QUESTION_SECONDS = 45;
 /** Extra time for a question with a picture, beside it or as its choices: the room has to look before it can answer. */
 export const PICTURE_EXTRA_SECONDS = 15;
 
 /** The time a question is given in the game. */
 export function questionSeconds(question: Question, set: QuestionSet): number {
-  const base = question.seconds ?? set.seconds ?? DEFAULT_QUESTION_SECONDS;
+  const base = question.seconds ?? set.seconds ?? (set.session ? SESSION_QUESTION_SECONDS : DEFAULT_QUESTION_SECONDS);
   const pictures = !!question.image || question.choices.some((choice) => choice.image);
   return base + (pictures ? PICTURE_EXTRA_SECONDS : 0);
 }
@@ -85,8 +92,10 @@ export const CHOICE_LABELS = ["A", "B", "C", "D"] as const;
  * scoring, stars, streaks, the final stretch and repeated questions.
  * "plain" (Levels 4 to 6) is a straight quiz: every question once, points for
  * a right answer (more for a faster one) and the leaderboard, nothing else.
+ * "session" (a set marked `session`, at any level) is a few questions spread
+ * through a lesson: asked in the order written, with no points or places.
  */
-export type QuizStyle = "classroom" | "plain";
+export type QuizStyle = "classroom" | "plain" | "session";
 
 export function styleForLevel(level: number): QuizStyle {
   return level >= 4 ? "plain" : "classroom";

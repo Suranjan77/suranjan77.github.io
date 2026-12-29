@@ -21,7 +21,7 @@ export function SetPreview({ set, chosen, onChoose, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [answers, setAnswers] = useState(false);
   const course = courseOfSet(set.id);
-  const plain = styleOfSet(set.id) === "plain";
+  const style = styleOfSet(set.id);
 
   useEffect(() => {
     const element = dialog.current;
@@ -67,7 +67,7 @@ export function SetPreview({ set, chosen, onChoose, onClose }: {
 
         <div className="flex-1 overflow-y-auto px-5 py-5">
           <p className="mb-5 text-sm text-[color:var(--quiz-muted)]">
-            In the game, the choices are shuffled, so the letters here are not the ones the room will see.{plain ? " Every question is asked once." : " Questions marked “asked twice” come back later in the game, reshuffled."}
+            In the game, the choices are shuffled, so the letters here are not the ones the room will see.{style === "session" ? " The questions come in this order, and wait for you to ask each one." : style === "plain" ? " Every question is asked once." : " Questions marked “asked twice” come back later in the game, reshuffled."}
             {!answers && " Answers are hidden in case this screen is on the projector."}
           </p>
           <ol className="space-y-4">

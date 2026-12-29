@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { userExperience } from "../src/features/play/sets/aaq-u3";
 import { referencingSources } from "../src/features/play/sets/l1-a4";
 import { formulasFunctions } from "../src/features/play/sets/l2-u9";
+import { sessionSets } from "../src/features/play/sets/city2117";
 import { mlCheck } from "../src/features/play/sets/city2161";
 import { roundCount, type QuestionSet } from "../src/features/play/types";
 
@@ -430,6 +431,48 @@ test("a Level 5 set plays plain: every question once, speed points and the leade
   await expect(ana.getByRole("heading", { name: "You came first" })).toBeVisible();
   await expect(ana.getByText("Best streak")).toHaveCount(0);
 
+  await teacher.getByRole("button", { name: "End session and delete everything" }).click();
+  await expect(ana.getByText("Session ended")).toBeVisible();
+});
+
+test("a session set runs through a lesson: its questions in order, no points or places, and a task between them", async ({ browser }) => {
+  const set = sessionSets[0];
+  const teacher = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await teacher.goto("/play/host");
+  await chooseSet(teacher, /CITY2117/, /Topic 1 ·/);
+  await teacher.getByLabel("Teacher passcode").fill(TEACHER_PASSCODE);
+  await teacher.getByRole("button", { name: "Start session" }).click();
+  const code = ((await teacher.getByTestId("room-code").textContent()) ?? "").replace(/\D/g, "");
+  const ana = await joinAsStudent(browser, code);
+  const ben = await joinAsStudent(browser, code);
+  await expect(teacher.getByRole("heading", { name: "2 students joined" })).toBeVisible();
+
+  await teacher.getByRole("button", { name: "Start the quiz" }).click();
+  for (const [i, expected] of set.questions.entries()) {
+    if (i > 0) await teacher.getByRole("button", { name: "Next question" }).click();
+    await expect(teacher.getByRole("heading", { level: 1 })).toHaveText(expected.prompt);
+    const key = await answerKey(teacher, set);
+    await ana.waitForTimeout(150);
+    await choose(ana, key.right);
+    await choose(ben, key.wrong);
+    await expect(teacher.getByText("1 of 2 chose the right answer")).toBeVisible();
+    await expect(teacher.getByText(expected.explanation)).toBeVisible();
+    await expect(teacher.getByRole("heading", { name: /Leaderboard|Top 5/ })).toHaveCount(0);
+    await expect(ana.getByRole("heading", { name: "Correct" })).toBeVisible();
+    await expect(ana.getByText(/put your phone face down/)).toBeVisible();
+    for (const phonePage of [ana, ben]) await expect(phonePage.getByText(/Your score|points|on the screen, up/)).toHaveCount(0);
+    if (i === 1) {
+      // Half an hour of pair work: a phone sleeps, and comes back to the same room.
+      await ben.reload();
+      await expect(ben.getByText(/put your phone face down/)).toBeVisible();
+    }
+  }
+
+  await teacher.getByRole("button", { name: "See the results" }).click();
+  await expect(teacher.getByRole("heading", { name: "Today's questions, hardest first" })).toBeVisible();
+  await expect(teacher.getByText("50% correct")).toHaveCount(set.questions.length);
+  await expect(teacher.locator(".quiz-confetti")).toHaveCount(0);
+  await expect(ben.getByRole("heading", { name: "That was the last question" })).toBeVisible();
   await teacher.getByRole("button", { name: "End session and delete everything" }).click();
   await expect(ana.getByText("Session ended")).toBeVisible();
 });

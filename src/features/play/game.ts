@@ -20,6 +20,12 @@ import { CHOICE_LABELS, asksTwice, questionSeconds, type Choice, type Question, 
  * A game in the plain style (Levels 4 to 6, see `QuizStyle`) asks every
  * question once, scores a right answer on speed alone and shows the
  * leaderboard: no catch-up, streaks, stars, final stretch or repeats.
+ *
+ * A session set (see `QuizStyle`) is a few questions asked through a lesson,
+ * each before a task on the same idea. They come in the order written, earn no
+ * points and rank nobody, so a slow, careful answer loses nothing. The room
+ * waits for everyone who has joined, because phones have been asleep since the
+ * last question.
  */
 
 export const MAX_REROLLS = 3;
@@ -172,7 +178,9 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
   return copy;
 }
 
-const isPlain = (state: Pick<GameState, "style">) => state.style === "plain";
+const isSession = (state: Pick<GameState, "style">) => state.style === "session";
+/** No bonuses: the plain style, and session questions, which have no points at all. */
+const isPlain = (state: Pick<GameState, "style">) => state.style === "plain" || isSession(state);
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
@@ -206,7 +214,8 @@ export function buildPlan(set: QuestionSet, random: () => number = Math.random, 
   const orders = set.questions.map((q) => choiceOrders(q, random));
   const seen = new Set<number>();
   const twice = set.questions.flatMap((q, i) => (asksTwice(q, style) ? [i] : []));
-  return questionOrder(set.questions.length, twice, random).map((question) => {
+  const sequence = style === "session" ? range(set.questions.length) : questionOrder(set.questions.length, twice, random);
+  return sequence.map((question) => {
     const repeat = seen.has(question);
     seen.add(question);
     return { question, order: orders[question][repeat ? 1 : 0], repeat };
@@ -443,8 +452,13 @@ export function submitAnswer(
  * The students the room is waiting for this round: connected, and their phone
  * has shown the question, or answered it. In the first seconds of a round,
  * every connected student, so a slow phone is not passed over.
+ *
+ * In a session, everyone who has joined, connected or not: a phone that slept
+ * through the last task needs time to wake, and the teacher needs to see who
+ * has not answered. The clock, or the teacher, ends the wait.
  */
 export function awaited(state: GameState, now: number): Player[] {
+  if (isSession(state)) return Object.values(state.players);
   const connected = Object.values(state.players).filter((p) => p.connected);
   // No phone has said it is showing the question (an older page, say): wait for everyone, as before.
   if (now - state.startedAt < SEEN_GRACE_MS || state.seen.length === 0) return connected;
@@ -520,6 +534,7 @@ export function revealAnswer(state: GameState, set: QuestionSet): GameState {
       return { ...player, lastGained: 0, lastOutcome: answer ? "wrong" : "none", lastAward: null, streak: 0, missed };
     }
     correct += 1;
+    if (isSession(state)) return { ...player, lastGained: 0, lastOutcome: "correct", lastAward: null, missed };
     const award = awardFor(player, { elapsedMs: answer.at - state.startedAt, limitMs, leader, question: shown.question, repeat: shown.repeat, double: shown.double, plain: isPlain(state) });
     const streak = player.streak + 1;
     return {
@@ -543,7 +558,7 @@ export function revealAnswer(state: GameState, set: QuestionSet): GameState {
     repeat: shown.repeat,
     counts,
     correct,
-    players: Object.values(state.players).filter((p) => p.connected || state.answers[p.pid]).length,
+    players: Object.values(state.players).filter((p) => isSession(state) || p.connected || state.answers[p.pid]).length,
   };
   return {
     ...state,
@@ -689,7 +704,8 @@ export function viewFor(state: GameState, set: QuestionSet, pid: string, now: nu
   const total = state.plan.length;
   const shown = shownQuestion(state, set);
   const plain = isPlain(state);
-  const style = plain ? { plain: true as const } : {};
+  const session = isSession(state);
+  const style = { ...(plain ? { plain: true as const } : {}), ...(session ? { session: true as const } : {}) };
   const streak = plain ? 0 : player.streak;
 
   switch (state.phase) {
@@ -738,7 +754,7 @@ export function viewFor(state: GameState, set: QuestionSet, pid: string, now: nu
         streak,
         place,
         climbed: player.previousRank && player.rank ? player.previousRank - player.rank : 0,
-        behind: behindTop(state, pid),
+        behind: session ? null : behindTop(state, pid),
         newStar: currentStars(state).includes(pid),
         star: player.star,
         nextDouble: isFinalStretch(state, state.index + 1),

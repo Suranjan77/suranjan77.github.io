@@ -21,6 +21,7 @@ export function aboutMinutes(set: QuestionSet): number {
 
 export function setDetails(set: QuestionSet): string {
   const style = styleOfSet(set.id);
+  if (style === "session") return `${set.spec} · ${set.questions.length} questions, one at a time through the session · no points`;
   const twice = set.questions.filter((q) => asksTwice(q, style)).length;
   const repeats = style === "plain" ? "each asked once" : `${twice} asked twice`;
   return `Spec ${set.spec} · ${set.questions.length} questions, ${repeats} · about ${aboutMinutes(set)} min`;

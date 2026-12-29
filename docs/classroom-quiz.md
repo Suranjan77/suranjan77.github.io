@@ -1,7 +1,7 @@
 # Classroom quiz
 
 Status: v1 built
-Updated: 2026-11-26
+Updated: 2026-12-25
 
 A live quiz for Level 1 to Level 6: classroom courses (Level 3 and below)
 and higher education (Levels 4 to 6, see "The plain style"). A teacher starts a session on the projector,
@@ -169,6 +169,36 @@ Everything else (privacy, the passcode, staying connected) is the same.
 Levels 4 to 6 appear in the teacher's level filter once a course at that
 level is added to `courses`.
 
+## The session style (a question before each task)
+
+A set marked `session: true` is not a game to play in one go. Its questions
+are spread through a taught lesson: teach a short part, ask one question, set
+a pair task on the same idea, and come back for the next. It can belong to a
+course at any level, and it always plays in this style (`styleOfSet`).
+
+- The questions come in the order they were written, each once, because each
+  belongs to the part just taught. The choices are still shuffled.
+- There are no points, places, streaks or stars: the question is there to
+  show the teacher and the room what is understood before the task starts.
+- The answer screen says how many chose the right answer, shows the split and
+  the reason, and then waits. A task may take half an hour. **Next question**
+  brings every phone back; a phone that slept rejoins by itself. The room
+  stays open for up to four hours, as long as the teacher's tab stays open.
+- A question gets 45 seconds, because phones have been face down.
+- The results list every question, hardest first, to decide what to go over.
+
+Session sets are not written here. They come from academic-materials, where
+each topic's `quiz.json` makes both the vote slides in its deck and the set on
+this site:
+
+```
+npm run quiz:export -- <module> <course id> <this repo>/src/features/play/sets/<course id>.ts
+```
+
+The file it writes is generated: change a question in `quiz.json` and export
+again. The same questions are on the slides, so the lesson also runs with a
+show of hands if the phones do not work.
+
 Not in v1: solo practice, more game modes, drag-and-drop or tap-the-spot
 questions, saved results or exports, accounts.
 
@@ -269,6 +299,7 @@ to `courses`. `sets.test.ts` picks it up from there.
 | 2 | Year 11 taster day, Data analytics | 2 sets: 24 to open, 16 to close | Written for the taster day |
 | 3 | BTEC AAQ IT, Unit 3 Website development | 20 sets of 16 | The unit's lecture notes and decks |
 | 3 | T Level Digital Production, Design and Development, core: data | 2 sets of 16 | The entity–relationship diagrams deck; access control written for the course |
+| 5 | CITY2117 Data structures and algorithms | 10 session sets of 4, one for each topic | Generated from academic-materials (`npm run quiz:export`) |
 | 5 | CITY2161 Data modelling and machine learning for cyber security | 1 knowledge check of 30 | The module's Lecture Companions, Topics 4–10 |
 
 **Unit A4 (Level 1)** covers Task 2, the presentation that summarises
@@ -403,7 +434,8 @@ qualification requires them.
 `sets/sets.test.ts` checks every course and set: each course loads, its
 sections have sets, every set id names its course, 12 to 16 questions with 3
 to 6 asked twice and no more than 22 rounds (at Levels 4 to 6, 12 to 30
-questions and none asked twice), no picture in two questions of a
+questions and none asked twice; for a session set, 4 to 8 questions and none
+asked twice), no picture in two questions of a
 set, two to four choices of one kind, a valid answer, an explanation, alt text on every
 picture, and that each picture file exists. It also measures the contrast
 questions' colours from the figure source, so a question cannot drift from
@@ -417,7 +449,8 @@ its picture.
   and the teacher finds sets by level, course and search. Another test checks
   that the answer is shown the moment the last student answers, and that a
   phone that has gone quiet does not hold the room until the clock runs out.
-  Needs `npm --prefix relay ci` and `npm run build` first.
+  One more plays a session set through, with a phone that drops out during a
+  task. Needs `npm --prefix relay ci` and `npm run build` first.
 - `npm --prefix relay test`: the relay on its own (rooms, reconnects, expiry,
   limits, origin checks).
 

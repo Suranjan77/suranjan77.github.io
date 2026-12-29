@@ -936,6 +936,8 @@ function RevealScreen({ set, game, onNext, onFinish }: { set: QuestionSet; game:
   const stars = currentStars(game);
   const rising = risers(game);
   const nextDouble = !last && shownQuestion(game, set, game.index + 1)?.double && !question.double;
+  const session = game.style === "session";
+  const result = game.results.find((r) => r.round === game.index);
   return (
     <div className="grid flex-1 gap-6 px-4 py-5 sm:px-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
       <div className="flex flex-col gap-5">
@@ -949,7 +951,10 @@ function RevealScreen({ set, game, onNext, onFinish }: { set: QuestionSet; game:
           </span>
           <p className="text-lg leading-relaxed"><span className="font-semibold">Answer {CHOICE_LABELS[question.answer]}. </span>{question.explanation}</p>
         </div>
-        <section className="quiz-card px-4 pb-4 pt-3" aria-labelledby="top-heading">
+        {session && result && (
+          <p className="quiz-card px-5 py-4 text-xl font-semibold">{result.correct} of {result.players} chose the right answer</p>
+        )}
+        {!session && <section className="quiz-card px-4 pb-4 pt-3" aria-labelledby="top-heading">
           <h2 id="top-heading" className="mb-2 font-headline text-2xl font-medium">{game.style === "plain" ? "Leaderboard" : `Top ${TOP_PLACES}`}</h2>
           <Leaderboard key={game.index} game={game} />
           {rising.length > 0 && (
@@ -965,7 +970,7 @@ function RevealScreen({ set, game, onNext, onFinish }: { set: QuestionSet; game:
               </ul>
             </div>
           )}
-        </section>
+        </section>}
         {stars.length > 0 && (
           <p className="quiz-rise flex items-center gap-3 rounded-[18px] bg-[color:var(--quiz-star-soft)] px-4 py-3 text-base leading-snug" role="status">
             <StarMark size={32} className="quiz-shine shrink-0" />
@@ -988,6 +993,7 @@ function RevealScreen({ set, game, onNext, onFinish }: { set: QuestionSet; game:
             </button>
           )}
         </div>
+        {session && !last && <p className="px-1 text-sm text-[color:var(--quiz-muted)]">Start the task now. The room waits here until you ask the next question.</p>}
       </aside>
     </div>
   );
@@ -1043,13 +1049,14 @@ function Podium({ standings }: { standings: Standing[] }) {
 }
 
 function FinalScreen({ set, game, onEnd }: { set: QuestionSet; game: GameState; onEnd: () => void }) {
-  const hardest = hardestQuestions(game);
+  const session = game.style === "session";
+  const hardest = hardestQuestions(game, session ? set.questions.length : undefined);
   const top = topPlaces(game);
   const plain = game.style === "plain";
   return (
-    <div className="relative grid flex-1 items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      {!plain && <Confetti />}
-      <section className="quiz-card relative p-6 sm:p-8">
+    <div className={`relative grid flex-1 items-start gap-6 px-4 py-6 sm:px-6 ${session ? "" : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"}`}>
+      {!plain && !session && <Confetti />}
+      {!session && <section className="quiz-card relative p-6 sm:p-8">
         <h1 className={`font-headline text-4xl font-medium ${plain ? "" : "text-center"}`}>{plain ? "Leaderboard" : `Top ${TOP_PLACES}`}</h1>
         {top.length === 0 ? (
           <p className="mt-6 text-center text-[color:var(--quiz-muted)]">No points scored yet.</p>
@@ -1061,10 +1068,10 @@ function FinalScreen({ set, game, onEnd }: { set: QuestionSet; game: GameState; 
             {top.length > 3 && <div className="mt-6"><TopList standings={top} start={3} /></div>}
           </>
         )}
-      </section>
+      </section>}
       <section className="relative">
-        <h2 className="font-headline text-3xl font-medium">What the room found hardest</h2>
-        <ol className="mt-5 space-y-3">
+        <h2 className="font-headline text-3xl font-medium">{session ? "Today's questions, hardest first" : "What the room found hardest"}</h2>
+        <ol className={session ? "mt-5 grid gap-3 lg:grid-cols-2" : "mt-5 space-y-3"}>
           {hardest.map((summary) => {
             const question = set.questions[summary.question];
             const answer = question.choices[question.answer];

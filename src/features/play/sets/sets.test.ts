@@ -33,6 +33,9 @@ const SET_SHAPES: Record<string, typeof WEEKLY_SET> = {
  * questions, e.g. a knowledge check of a whole module.
  */
 const PLAIN_SET = { questions: [12, 30], twice: [0, 0], rounds: 30 };
+/** A session set is spread through one taught lesson: a question before each task, asked once. */
+const SESSION_SET = { questions: [4, 8], twice: [0, 0], rounds: 8 };
+const SHAPE_OF_STYLE = { classroom: WEEKLY_SET, plain: PLAIN_SET, session: SESSION_SET };
 const loadedCourses =await Promise.all(courses.map(async (course) => ({ course, sections: await loadCourse(course) })));
 const questionSets = loadedCourses.flatMap(({ sections }) => sections.flatMap((section) => section.sets));
 
@@ -79,7 +82,7 @@ describe("question sets", () => {
 
   for (const set of questionSets) {
     describe(set.title, () => {
-      const shape = SET_SHAPES[set.id] ?? (styleOfSet(set.id) === "plain" ? PLAIN_SET : WEEKLY_SET);
+      const shape = SET_SHAPES[set.id] ?? SHAPE_OF_STYLE[styleOfSet(set.id)];
       it(`has ${shape.questions.join(" to ")} questions with unique ids, and asks ${shape.twice.join(" to ")} of them twice`, () => {
         expect(set.questions.length).toBeGreaterThanOrEqual(shape.questions[0]);
         expect(set.questions.length).toBeLessThanOrEqual(shape.questions[1]);

@@ -469,10 +469,12 @@ function PhoneView({ view, pending, secondsLeft, onAnswer, onReroll, onPick, onT
             {view.award && !view.plain && <Breakdown award={view.award} />}
             <p className={`mt-4 text-lg ${right ? "text-white/90" : ""}`}>The answer was {view.correctLabel}.</p>
           </div>
-          <p className="quiz-card flex items-center justify-between px-5 py-4 text-lg">
+          {!view.session && <p className="quiz-card flex items-center justify-between px-5 py-4 text-lg">
             Your score: <span className="font-mono text-2xl font-medium tabular-nums">{formatPoints(view.score)}</span>
-          </p>
-          {view.place !== null ? (
+          </p>}
+          {view.session ? (
+            <Note tone="plain">Look at the screen, then put your phone face down. Leave this page open for the next question.</Note>
+          ) : view.place !== null ? (
             <Note tone="green">You&apos;re {ORDINALS[view.place]} on the screen{view.climbed > 0 ? `, up ${view.climbed}` : ""}.</Note>
           ) : (
             <>
@@ -496,7 +498,7 @@ function PhoneView({ view, pending, secondsLeft, onAnswer, onReroll, onPick, onT
           )}
           {view.streak >= 2 && <Note tone="plain"><FlameMark size={22} /> {view.streak} right in a row.</Note>}
           {view.nextDouble && <Note tone="hot">Final stretch next: double points.</Note>}
-          <p className="mt-2 text-[color:var(--quiz-muted)]">Look at the screen for why.</p>
+          {!view.session && <p className="mt-2 text-[color:var(--quiz-muted)]">Look at the screen for why.</p>}
         </div>
       );
     }
@@ -506,11 +508,11 @@ function PhoneView({ view, pending, secondsLeft, onAnswer, onReroll, onPick, onT
         <div aria-live="polite" className="flex flex-col items-center text-center">
           <span className="quiz-pop mt-4"><span className={view.place ? "quiz-bob inline-block" : "inline-block"}><Avatar name={view.name} size={150} /></span></span>
           <h1 className="mt-5 font-headline text-4xl font-medium">
-            {view.place ? `You came ${PLACES[view.place]}` : "Quiz finished"}
+            {view.session ? "That was the last question" : view.place ? `You came ${PLACES[view.place]}` : "Quiz finished"}
           </h1>
-          <p className="quiz-card mt-6 flex w-full items-center justify-between px-5 py-4 text-lg">
+          {!view.session && <p className="quiz-card mt-6 flex w-full items-center justify-between px-5 py-4 text-lg">
             Your score: <span className="font-mono text-2xl font-medium tabular-nums">{formatPoints(view.score)}</span>
-          </p>
+          </p>}
           {view.bestStreak >= 2 && (
             <p className="quiz-card mt-3 flex w-full items-center justify-between px-5 py-4 text-lg">
               Best streak <span className="flex items-center gap-1 font-mono text-2xl font-medium"><FlameMark size={22} />{view.bestStreak}</span>
