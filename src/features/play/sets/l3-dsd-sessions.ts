@@ -5,7 +5,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s02",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 2 · What data is worth",
+    "title": "Session 2 · What is data?",
     "spec": "6.1.1–6.1.5",
     "session": true,
     "questions": [
@@ -82,7 +82,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s03",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 3 · Changing data",
+    "title": "Session 3 · Working with data",
     "spec": "6.2.1–6.3.6",
     "session": true,
     "questions": [
@@ -233,7 +233,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s05",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 5 · Repairing files",
+    "title": "Session 5 · Fixing broken files",
     "spec": "6.5.1–6.6.4",
     "session": true,
     "questions": [
@@ -387,7 +387,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s07",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 7 · Cleaning a messy table",
+    "title": "Session 7 · Cleaning up messy data",
     "spec": "6.8.1–6.8.2",
     "session": true,
     "questions": [
@@ -461,7 +461,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s08",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 8 · Stopping errors early",
+    "title": "Session 8 · Stopping typing mistakes",
     "spec": "6.8.3–6.8.8",
     "session": true,
     "questions": [
@@ -538,7 +538,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s10",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 10 · Charts that tell the truth",
+    "title": "Session 10 · Making honest charts",
     "spec": "6.9.1–6.9.2",
     "session": true,
     "questions": [
@@ -612,7 +612,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s11",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 11 · One parent, or many?",
+    "title": "Session 11 · Trees and networks",
     "spec": "6.10.1–6.10.4",
     "session": true,
     "questions": [
@@ -763,7 +763,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s13",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 13 · Who may see it?",
+    "title": "Session 13 · Who can see what?",
     "spec": "6.11.1–6.11.3",
     "session": true,
     "questions": [
@@ -840,7 +840,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s14",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 14 · From store to decision",
+    "title": "Session 14 · Turning data into decisions",
     "spec": "6.12.1–6.12.3",
     "session": true,
     "questions": [
@@ -914,7 +914,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s15",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 15 · Six-mark answers",
+    "title": "Session 15 · Writing six-mark answers",
     "spec": "6.1–6.12",
     "session": true,
     "questions": [
@@ -991,7 +991,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "l3-dsd-s17",
     "course": "T Level DSD · Core: Data",
-    "title": "Session 17 · Your three strands",
+    "title": "Session 17 · Practise your weakest topics",
     "spec": "6.1–6.12",
     "session": true,
     "questions": [

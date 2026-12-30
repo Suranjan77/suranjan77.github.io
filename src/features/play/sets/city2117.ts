@@ -5,7 +5,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t01",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 1 · How the work grows",
+    "title": "Topic 1 · Why is it so slow?",
     "spec": "LO3",
     "session": true,
     "questions": [
@@ -85,26 +85,26 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t02",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 2 · Arrays that grow",
+    "title": "Topic 2 · How does a list keep growing?",
     "spec": "LO1, LO2",
     "session": true,
     "questions": [
       {
-        "id": "go-straight-there",
-        "prompt": "Why can a computer go straight to item 5,000 of an array?",
+        "id": "index-and-value",
+        "prompt": "A watch stores 12, 26 and 18 steps in that order. What does steps[1] give, and why?",
         "choices": [
           {
-            "text": "The items are in sorted order"
+            "text": "12, the first count"
           },
           {
-            "text": "Every item is the same size, so its place is a sum"
+            "text": "26, the count at index 1"
           },
           {
-            "text": "It remembers where every item is"
+            "text": "1, the index itself"
           }
         ],
         "answer": 1,
-        "explanation": "The items sit end to end and are all one size, so one calculation gives the place. Sorting has nothing to do with it."
+        "explanation": "The first count is at index 0. Index 1 is the second slot and holds 26 steps."
       },
       {
         "id": "full-array",
@@ -128,50 +128,50 @@ export const sessionSets: QuestionSet[] = [
       },
       {
         "id": "which-rule",
-        "prompt": "32 appends copied 31 items in all. What is the average cost of one append?",
+        "prompt": "The first 16 appends copied 15 old items. Append 17 copies 16 more. How many old items were copied per append on average?",
         "choices": [
           {
-            "text": "About 1 copy"
+            "text": "About 2"
           },
           {
-            "text": "About 16 copies"
+            "text": "About 16"
           },
           {
-            "text": "About 31 copies"
+            "text": "About 31"
           }
         ],
         "answer": 0,
-        "explanation": "31 copies shared between 32 appends is about one each. A few appends are expensive, and the cheap ones make up for them."
+        "explanation": "The total is 15 + 16 = 31 copies. Divide by all 17 appends to get about 1.82 copies each. The last append alone copied 16."
       },
       {
         "id": "price-of-doubling",
-        "prompt": "Doubling makes appends cheap. What does it cost?",
+        "prompt": "Doubling means less copying. What do you pay for it?",
         "choices": [
           {
             "text": "Reading an item is slower"
           },
           {
-            "text": "Up to half of the places can be empty"
+            "text": "Up to half of the slots can be empty"
           },
           {
             "text": "The items get out of order"
           }
         ],
         "answer": 1,
-        "explanation": "Just after growing from 8 to 16 there are 9 items and 7 empty places. Memory is spent to save time."
+        "explanation": "Just after growing from 8 to 16 there are 9 items and 7 empty slots. You use more memory to save time."
       }
     ]
   },
   {
     "id": "city2117-t03",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 3 · Linked lists and the cache",
+    "title": "Topic 3 · How does Undo know what to undo?",
     "spec": "LO1, LO2",
     "session": true,
     "questions": [
       {
         "id": "who-goes",
-        "prompt": "A cache holds two keys. The requests are 1, 2, 1, and then 3 arrives. Which key is dropped?",
+        "prompt": "There's room for two files. You open 1, then 2, then 1 again, and then 3. Which one goes?",
         "choices": [
           {
             "text": "1"
@@ -184,11 +184,11 @@ export const sessionSets: QuestionSet[] = [
           }
         ],
         "answer": 1,
-        "explanation": "Key 1 was asked for again, so it is newer than 2. The key that has gone longest without being used is 2."
+        "explanation": "You opened 1 again, so it's newer than 2. The file you used longest ago is 2."
       },
       {
         "id": "unlink",
-        "prompt": "You take one node out of a doubly linked ring. How many links in its neighbours change?",
+        "prompt": "You take one box out of the middle. How many links in the other boxes change?",
         "choices": [
           {
             "text": "1"
@@ -201,11 +201,11 @@ export const sessionSets: QuestionSet[] = [
           }
         ],
         "answer": 1,
-        "explanation": "The node before must point past it, and so must the node after. No other node is touched, however long the ring is."
+        "explanation": "The box before it needs a new next, and the box after it needs a new prev. It doesn't matter how many boxes there are."
       },
       {
         "id": "oldest",
-        "prompt": "In our ring the newest item is root.next. Where is the oldest?",
+        "prompt": "The newest file is at root.next. Where is the oldest?",
         "choices": [
           {
             "text": "root.prev"
@@ -218,7 +218,7 @@ export const sessionSets: QuestionSet[] = [
           }
         ],
         "answer": 0,
-        "explanation": "It is a ring, so going backwards from the root reaches the far end in one step. That is why nothing needs to be searched."
+        "explanation": "The boxes make a ring, so one step back from root reaches the far end. You never have to search for it."
       },
       {
         "id": "side-by-side",
@@ -242,7 +242,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t04",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 4 · Stacks and queues",
+    "title": "Topic 4 · Who comes out first?",
     "spec": "LO1, LO2",
     "session": true,
     "questions": [
@@ -282,7 +282,7 @@ export const sessionSets: QuestionSet[] = [
       },
       {
         "id": "how-many-waiting",
-        "prompt": "A ring's counters say 12 items have been added and 9 removed. How many are waiting?",
+        "prompt": "12 people have joined a line and 9 have been served. How many are waiting?",
         "choices": [
           {
             "text": "3"
@@ -298,7 +298,7 @@ export const sessionSets: QuestionSet[] = [
           }
         ],
         "answer": 0,
-        "explanation": "Whatever was added and not yet removed is still waiting: 12 − 9 = 3. That is true whatever the size of the ring."
+        "explanation": "Everybody who came and hasn't left is still waiting: 12 − 9 = 3. It doesn't matter how many seats there are."
       },
       {
         "id": "printer",
@@ -322,7 +322,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t05",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 5 · Recursion and strategies",
+    "title": "Topic 5 · Why does it do the same work twice?",
     "spec": "LO1, LO3",
     "session": true,
     "questions": [
@@ -345,7 +345,7 @@ export const sessionSets: QuestionSet[] = [
       },
       {
         "id": "worth-a-memo",
-        "prompt": "When does it help to write answers down in a memo?",
+        "prompt": "When does it help to save the answers you've worked out?",
         "choices": [
           {
             "text": "When every call is different"
@@ -362,7 +362,7 @@ export const sessionSets: QuestionSet[] = [
       },
       {
         "id": "half-the-length",
-        "prompt": "Multiplying on paper takes n × n products. For numbers half as long, how many are needed?",
+        "prompt": "Long multiplication takes n × n products. For numbers half as long, how many are needed?",
         "choices": [
           {
             "text": "Half as many"
@@ -399,7 +399,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t06",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 6 · Searching",
+    "title": "Topic 6 · How do you find one thing in a million?",
     "spec": "LO1, LO3",
     "session": true,
     "questions": [
@@ -479,7 +479,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t07",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 7 · Simple sorts",
+    "title": "Topic 7 · Which sort would win a race?",
     "spec": "LO1, LO3",
     "session": true,
     "questions": [
@@ -559,7 +559,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t08",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 8 · Efficient sorts",
+    "title": "Topic 8 · Why does the nightly sort crash?",
     "spec": "LO1, LO3",
     "session": true,
     "questions": [
@@ -636,7 +636,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t09",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 9 · Search trees",
+    "title": "Topic 9 · Can you build the tallest tree?",
     "spec": "LO2, LO3",
     "session": true,
     "questions": [
@@ -716,7 +716,7 @@ export const sessionSets: QuestionSet[] = [
   {
     "id": "city2117-t10",
     "course": "CITY2117 · Data Structures and Algorithms",
-    "title": "Topic 10 · Graphs",
+    "title": "Topic 10 · One map, three questions",
     "spec": "LO2, LO3",
     "session": true,
     "questions": [

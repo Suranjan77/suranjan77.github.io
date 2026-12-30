@@ -41,7 +41,7 @@ export type QuestionSet = {
   /** Time allowed for questions that do not set their own. Defaults to DEFAULT_QUESTION_SECONDS, or SESSION_QUESTION_SECONDS for a session set. */
   seconds?: number;
   /**
-   * Asked one at a time through a taught session, each before a pair task on
+   * Asked one at a time through a taught session, each before a task on
    * the same idea, not played as a game: see the "session" style.
    */
   session?: true;

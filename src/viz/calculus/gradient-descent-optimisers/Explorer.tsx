@@ -34,7 +34,8 @@ export default function Explorer() {
     const a = x(from), b = x(to), top = Math.min(y(from), y(to)) - r - 4 - Math.min(narrow ? 40 : 74, Math.abs(b - a) * .32);
     return `M${a} ${y(from) - r}Q${(a + b) / 2} ${top * 2 - (y(from) + y(to)) / 2 + r} ${b} ${y(to) - r}`;
   };
-  // The slope under the ball, as a line that lies on the ground.
+  // The slope under the ball, as a line that lies on the ground. Its ends are rounded, because a browser and the
+  // build can disagree about the last digit of a sine.
   const tilt = Math.atan2(y(at + .01) - y(at - .01), x(at + .01) - x(at - .01)), long = narrow ? 32 : 58;
   const target = Math.max(-.6, Math.min(10.9, next.next.at)), arrow = y(at) - r * 2.7, tip = x(target), way = Math.sign(next.move), big = Math.abs(tip - x(at)) > (narrow ? 9 : 14);
   // Speed and push in opposite directions lie one above the other, so that both can be seen.
@@ -60,7 +61,7 @@ export default function Explorer() {
         <text x={pad} y={narrow ? 14 : 22} className="is-quiet">↑ error</text>
         {trail.slice(1).map((s, i) => <path key={i} d={hop(trail[i].at, s.at)} fill="none" stroke={push} strokeWidth={i === steps - 1 ? 3 : 2} opacity={i === steps - 1 ? .9 : .4} />)}
         {trail.slice(0, -1).map((s, i) => <circle key={i} cx={x(s.at)} cy={y(s.at) - 1} r={narrow ? 2.6 : 4} fill={push} opacity=".6" />)}
-        <path d={`M${x(at) - long * Math.cos(tilt)} ${y(at) - long * Math.sin(tilt)}L${x(at) + long * Math.cos(tilt)} ${y(at) + long * Math.sin(tilt)}`} stroke="#d49a2a" strokeWidth={narrow ? 4 : 7} strokeLinecap="round" />
+        <path d={`M${(x(at) - long * Math.cos(tilt)).toFixed(1)} ${(y(at) - long * Math.sin(tilt)).toFixed(1)}L${(x(at) + long * Math.cos(tilt)).toFixed(1)} ${(y(at) + long * Math.sin(tilt)).toFixed(1)}`} stroke="#d49a2a" strokeWidth={narrow ? 4 : 7} strokeLinecap="round" />
         {!there && <g>
           {selected === 1 && <path d={`M${x(at)} ${arrow - against}H${own}`} stroke={kept} strokeWidth={narrow ? 5 : 9} />}
           <path d={`M${selected === 1 ? own : x(at)} ${arrow}H${big ? tip - way * (narrow ? 6 : 11) : tip}`} stroke={push} strokeWidth={narrow ? 5 : 9} />

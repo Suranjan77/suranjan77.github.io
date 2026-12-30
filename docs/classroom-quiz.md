@@ -1,7 +1,7 @@
 # Classroom quiz
 
 Status: v1 built
-Updated: 2026-12-25
+Updated: 2026-12-30
 
 A live quiz for Level 1 to Level 6: classroom courses (Level 3 and below)
 and higher education (Levels 4 to 6, see "The plain style"). A teacher starts a session on the projector,
@@ -173,7 +173,7 @@ level is added to `courses`.
 
 A set marked `session: true` is not a game to play in one go. Its questions
 are spread through a taught lesson: teach a short part, ask one question, set
-a pair task on the same idea, and come back for the next. It can belong to a
+a task on the same idea, and come back for the next. It can belong to a
 course at any level, and it always plays in this style (`styleOfSet`).
 
 - The questions come in the order they were written, each once, because each
@@ -298,9 +298,11 @@ to `courses`. `sets.test.ts` picks it up from there.
 | 2 | Level 2 IT, Unit 9 Spreadsheet development | 8 sets of 15, Tasks 1–5 | The Assignment 2 guide |
 | 2 | Year 11 taster day, Data analytics | 2 sets: 24 to open, 16 to close | Written for the taster day |
 | 3 | BTEC AAQ IT, Unit 3 Website development | 20 sets of 16 | The unit's lecture notes and decks |
-| 3 | T Level Digital Production, Design and Development, core: data | 2 sets of 16 | The entity–relationship diagrams deck; access control written for the course |
+| 3 | T Level Digital Production, Design and Development, core: data | 14 session sets, one for each exam session with a quiz, and 2 sets of 16 | The sessions, generated from academic-materials; the entity–relationship diagrams deck; access control written for the course |
 | 5 | CITY2117 Data structures and algorithms | 10 session sets of 4, one for each topic | Generated from academic-materials (`npm run quiz:export`) |
-| 5 | CITY2161 Data modelling and machine learning for cyber security | 1 knowledge check of 30 | The module's Lecture Companions, Topics 4–10 |
+| 5 | CITY2160 Advanced software engineering | 10 session sets of 4, one for each topic | Generated from academic-materials |
+| 5 | CITY2161 Data modelling and machine learning for cyber security | 7 session sets of 4, Topics 4–10, and 1 knowledge check of 30 | The sets are generated from academic-materials; the check is from the module's Lecture Companions |
+| 6 | CITY3112 High-performance computing | 9 session sets of 4, one for each topic | Generated from academic-materials |
 
 **Unit A4 (Level 1)** covers Task 2, the presentation that summarises
 research findings (B.P3, B.M3, B.D3): planning for the audience of new
@@ -377,7 +379,7 @@ rule-based access control (time and place rules that apply whatever the role,
 and telling the two apart), discretionary access, access control lists, audit
 logs, separation of duties and why UK GDPR asks for it. It has no pictures.
 
-**CITY2161 (Level 5)** has one set, "Machine learning · knowledge check": 30
+**CITY2161 (Level 5)** has a session set for each topic, and one longer set, "Machine learning · knowledge check": 30
 questions across the module's machine learning topics, written from the
 Lecture Companions in academic-materials
 (`modules/data-modelling-and-machine-learning`) and in their terms and

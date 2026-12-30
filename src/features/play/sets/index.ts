@@ -63,16 +63,36 @@ export const courses: readonly Course[] = [
     level: 5,
     qualification: "University of Plymouth, at City College Plymouth",
     unit: "CITY2117 · Data structures and algorithms",
-    scope: "Four questions for each of the ten sessions, one before every task",
+    scope: "Four questions for each of the ten sessions",
     load: () => import("./city2117").then((m) => [{ title: "Topics 1 to 10", sets: m.sessionSets }]),
+  },
+  {
+    id: "city2160",
+    level: 5,
+    qualification: "University of Plymouth, at City College Plymouth",
+    unit: "CITY2160 · Advanced software engineering",
+    scope: "Four questions for each of the ten sessions",
+    load: () => import("./city2160").then((m) => [{ title: "Topics 1 to 10", sets: m.sessionSets }]),
   },
   {
     id: "city2161",
     level: 5,
     qualification: "University of Plymouth, at City College Plymouth",
     unit: "CITY2161 · Data modelling and machine learning for cyber security",
-    scope: "A knowledge check of the machine learning topics, 4 to 10",
-    load: () => import("./city2161").then((m) => m.sections),
+    scope: "Four questions for each of the machine learning sessions, 4 to 10, and a knowledge check of them all",
+    load: () =>
+      Promise.all([import("./city2161"), import("./city2161-sessions")]).then(([m, s]) => [
+        { title: "Topics 4 to 10", sets: s.sessionSets },
+        ...m.sections,
+      ]),
+  },
+  {
+    id: "city3112",
+    level: 6,
+    qualification: "University of Plymouth, at City College Plymouth",
+    unit: "CITY3112 · High-performance computing",
+    scope: "Four questions for each of the nine sessions",
+    load: () => import("./city3112").then((m) => [{ title: "Topics 1 to 9", sets: m.sessionSets }]),
   },
 ];
 
