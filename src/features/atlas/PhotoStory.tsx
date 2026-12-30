@@ -16,7 +16,7 @@ function Drop({ x, y, size, mood = "idle", flip, card }: { x: number; y: number;
   const w = card ? card.length * 9 + 14 : 0;
   return <g transform={`translate(${x} ${y})`}>
     <svg x={-size / 2} y={-size * .958} width={size} height={size * 1.033} viewBox="0 0 120 124" overflow="visible">
-      <g transform={flip ? "translate(120 0) scale(-1 1)" : undefined}><Inkling mood={mood} accessory="Plain" treat="π" /></g>
+      <g transform={flip ? "translate(120 0) scale(-1 1)" : undefined}><Inkling mood={mood} accessory="Plain" /></g>
     </svg>
     {card && <g transform={`translate(${(flip ? -1 : 1) * (size * .4 + w / 2)} ${-size * .8})`}>
       <rect x={-w / 2} y="-13" width={w} height="26" rx="2" fill="#fffaf0" stroke="#232127" strokeWidth="2" /><text textAnchor="middle" y="6" fontSize="17" fontWeight="700">{card}</text></g>}

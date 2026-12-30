@@ -87,8 +87,8 @@ function Expression() {
 }
 
 /** `load` is what he carries in his front hand, such as the number on a card. */
-export default function Inkling({ mood, accessory, treat, act, load }: {
-  mood: Mood; accessory: Accessory; treat: string; act?: Act; load?: string;
+export default function Inkling({ mood, accessory, act, load }: {
+  mood: Mood; accessory: Accessory; act?: Act; load?: string;
 }) {
   const id = useId();
   return (
@@ -154,7 +154,7 @@ export default function Inkling({ mood, accessory, treat, act, load }: {
           {accessory === "Crown" && <path d="M65 22l4-19 7 12 12-9-1 14 14-5-10 18Z" fill="#efbd52" strokeWidth="2.7" />}
           {mood === "snack" && <g className="pip-treat">
             <circle cx="96" cy="89" r="15" strokeWidth="2.6" fill="#edbd64" />
-            <text className="pip-upright" x="96" y="95" textAnchor="middle" stroke="none" fill="#3d2614" fontSize="24">{treat}</text>
+            <text className="pip-upright" x="96" y="95" textAnchor="middle" stroke="none" fill="#3d2614" fontSize="24">π</text>
           </g>}
         </g>
       </g>

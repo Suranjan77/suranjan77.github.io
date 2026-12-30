@@ -10,12 +10,12 @@ import Session, { argued } from "./Session";
 import { fresh, useWork, type Work } from "./store";
 import { till } from "./till";
 
-const Choose = dynamic(() => import("./Choose"), { loading: () => <p role="status">Loading the comparison…</p> });
+const Choose = dynamic(() => import("./Choose"), { loading: () => <p role="status">Loading…</p> });
 const MysteryBoxes = dynamic(() => import("./MysteryBoxes"));
 const BreakIt = dynamic(() => import("./BreakIt"));
 const OneWord = dynamic(() => import("./OneWord"));
 const CodeDesk = dynamic(() => import("./CodeDesk"), {
-  loading: () => <p role="status">Loading the code editor…</p>,
+  loading: () => <p role="status">Loading…</p>,
 });
 
 function asText(work: Work) {
@@ -33,7 +33,7 @@ function asText(work: Work) {
 
 const goals = {
   pairs: "A game checks its shop catalogue for duplicate items as it loads. Counting comparisons explains why a bigger shop can make players wait.",
-  "pairs-code": "A duplicate search needs to cover every pair. Two loops can do that without comparing a card with itself or checking a pair twice.",
+  "pairs-code": "Two loops can cover every pair without comparing a card with itself or checking a pair twice.",
   break: "Testing a search means looking for matches it misses. A single unchecked pair can let a duplicate slip through.",
   boxes: "Measuring how the step count changes when the input doubles helps predict whether a program can handle a much larger job.",
   trays: "Grouping numbers by their last digit cuts down the search for duplicates. Two equal numbers always land in the same group.",

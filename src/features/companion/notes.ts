@@ -4,8 +4,10 @@ export const notes: Record<LessonSlug, [string, string, string]> = {
   arrays: ["An array keeps values in numbered slots, so the number takes you straight to the value.", "A numbered row of lockers: you never open the others to find yours.", "Fill the block, then count how many readings have to move."],
   "linked-lists": ["Each item only knows its neighbours. Taking one out means changing the arrow on each side.", "A treasure hunt: each clue tells you where the next one is.", "Move one arrow and play the list in both directions."],
   "search-trees": ["At each step a search tree asks “earlier or later?” and forgets the other side.", "Opening a dictionary in the middle beats reading from page one.", "Add the same alarms in two orders and compare the number of levels."],
+  "hash-tables": ["A fixed rule turns a code into a shelf number, so there is only one shelf to look on.", "A cloakroom ticket: the number tells you which hook, and nobody searches the coats.", "Change what the rule multiplies by and watch the fullest shelf."],
   "counting-work": ["If every item meets every other, twice as many items means about four times as much work.", "Everyone at a party shaking hands with everyone else.", "Count the comparisons for a few cards, then double them."],
   graphs: ["A graph is a set of places and the links between them. Checking near places first finds the fewest links.", "Ripples from a stone reach near things before far ones.", "Check the stops in two orders and compare the first route each finds."],
+  sorting: ["How much work a sort does depends on how mixed up the cards are when it starts.", "Putting one book back on a tidy shelf is quicker than sorting the whole shelf.", "Drag card 1 to the end and compare insertion with bubble."],
   workers: ["A shared job is finished when the busiest worker is finished.", "Dinner is ready when the slowest dish is ready.", "Move a file away from the longest queue."],
   pixels: ["Memory arrives in whole lines, so reading neighbours is nearly free.", "If you go to the shop for milk, bring the bread as well.", "Read the photo along the rows, then down the columns."],
   "pixel-threads": ["Threads on a graphics chip work in groups, and a group follows one instruction at a time.", "A rowing crew is only fast if everybody pulls on the same call.", "Sort the pixels so that each group agrees."],
@@ -122,6 +124,11 @@ export const notes: Record<LessonSlug, [string, string, string]> = {
     "A random forest votes across trees trained with different samples and feature choices. Copies tend to repeat the same errors.",
     "A panel of tasters can catch one person's mistake. Giving one taster another ballot adds weight to the same opinion.",
     "Compare Copy first tree with Add one independent tree. Watch the votes and the error marks.",
+  ],
+  "k-means": [
+    "Pixels pick the nearest colour, then each colour moves to the middle of its pixels. Repeat until nothing moves.",
+    "Ice cream vans that park in the middle of their customers, while the customers walk to the nearest van.",
+    "Drag colour 2 onto the sun and run it again.",
   ],
   "universal-approximation": [
     "Each ReLU unit adds a hinge that changes the curve's slope. With enough hinges the sum can approximate a continuous curve.",

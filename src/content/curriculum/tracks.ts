@@ -12,9 +12,9 @@ export const tracks: readonly Track[] = [
   {
     id: "search-algorithms",
     order: 2,
-    title: "Search algorithms",
-    tagline: "Finding things without checking everything",
-    intro: "Checking for a duplicate and finding a bus route are both searches. Which possibilities must the program look at, and which can it safely skip?",
+    title: "Searching and sorting",
+    tagline: "Finding things and putting them in order",
+    intro: "Checking for a duplicate and finding a bus route are both searches, and sorting makes many searches quicker. What must the program look at, and what can it safely skip?",
   },
   {
     id: "parallel-computing",

@@ -69,7 +69,7 @@ test("topic menu and the public sitemap cover the entire collection", async ({ p
 test("a former collection bookmark opens a shareable filter that survives Back", async ({ page }) => {
   await page.goto("/bench");
   await expect(page).toHaveURL("/atlas?subject=computing");
-  await expect(page.locator("#lessons li a")).toHaveCount(12);
+  await expect(page.locator("#lessons li a")).toHaveCount(14);
   const search = page.getByRole("searchbox");
   await search.fill("undo and redo");
   await expect(page.locator("#lessons li a")).toHaveCount(1);
@@ -99,5 +99,5 @@ test("all five subjects have an example and the former name still finds computin
   await expect(page.getByRole("option").first()).toContainText("Computing");
   await search.press("Enter");
   await expect(page).toHaveURL("/atlas?subject=computing");
-  await expect(page.locator("#lessons li a")).toHaveCount(12);
+  await expect(page.locator("#lessons li a")).toHaveCount(14);
 });

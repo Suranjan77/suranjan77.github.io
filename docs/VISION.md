@@ -14,7 +14,7 @@ This is the product direction. The [development plan](PLAN.md) distinguishes the
 
 State what knowledge each example assumes. Link background concepts without blocking entry. Support phone, keyboard and classroom display use.
 
-The public directory covers 58 lessons in five subjects: data structures and algorithms, high-performance computing, maths, AI and software engineering. Each lesson belongs to one of 12 topics. All lessons can be filtered to a subject and the filtered URL is shareable. Visitors can find a familiar task such as editing a playlist or search for a technical term such as linked lists.
+The public directory covers 61 lessons in five subjects: data structures and algorithms, high-performance computing, maths, AI and software engineering. Each lesson belongs to one of 12 topics. All lessons can be filtered to a subject and the filtered URL is shareable. Visitors can find a familiar task such as editing a playlist or search for a technical term such as linked lists.
 
 ## The promise of a visualization
 

@@ -24,8 +24,10 @@ export const lessonSlugs = [
   "arrays",
   "linked-lists",
   "search-trees",
+  "hash-tables",
   "counting-work",
   "graphs",
+  "sorting",
   // High-performance computing
   "workers",
   "pixels",
@@ -61,6 +63,7 @@ export const lessonSlugs = [
   "support-vector-machines",
   "decision-trees",
   "random-forests",
+  "k-means",
   // Deep learning
   "universal-approximation",
   "backpropagation",

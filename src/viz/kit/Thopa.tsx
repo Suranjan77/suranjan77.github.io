@@ -91,7 +91,7 @@ export function Thopa({ x, y, size = 74, mood = "idle", gait = "hop", via, ms, f
         ["--gaze-y" as string]: `${(gaze[1] / far * 5).toFixed(1)}px`, ["--facing" as string]: matrix ? 1 : facing }}>
       <g className="th-pose" style={{ transform: `rotate(${tilt}deg) matrix(${m.join(",")},0,0)` }}>
         <svg x={-size / 2} y={-size * 115 / 120} width={size} height={size * 124 / 120} viewBox="0 0 120 124" overflow="visible">
-          <Inkling mood={mood} accessory={accessory} treat="π" act={act} />
+          <Inkling mood={mood} accessory={accessory} act={act} />
         </svg>
         {load && matrix && <Card x={size * .66} y={-size * .62} width={wide} size={size}>{load}</Card>}
       </g>

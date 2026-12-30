@@ -94,7 +94,7 @@ export default function Companion({ path, quiz, room }: { path: string; quiz?: Q
         <div className="pip-body" ref={actor} tabIndex={0} role="button"
           aria-label={memory.quiet ? "Wake Thopa" : "Pet Thopa. Escape to nap. Drag onto something to inspect it."}
           aria-keyshortcuts="Enter Space Escape">
-          <Inkling mood={memory.quiet ? "sleep" : mood} accessory={memory.accessory} treat="π" act={act} />
+          <Inkling mood={memory.quiet ? "sleep" : mood} accessory={memory.accessory} act={act} />
         </div>
       </div>
       {aside && <div ref={caption} className="pip-aside">{aside}</div>}

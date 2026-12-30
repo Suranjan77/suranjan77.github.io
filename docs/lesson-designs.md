@@ -70,6 +70,7 @@ He is a helper, and most of the time he is not in the way.
 | support-vector-machines | Only the points on the edge hold the gap in place. | Drag a point. | A road between two crowds. |
 | decision-trees | Each cut should leave cleaner groups. | Drag a cut across the plot. | Plot and tree, joined. |
 | random-forests | Trees that saw different rows make different mistakes. | Swap a copied tree for a new one. | A row of small trees with votes. |
+| k-means | Pixels pick a colour, colours move to their pixels, and the start can decide the end. | Press One round. Drag a colour somewhere else. | A small sunset redrawn in a few colours, beside a map of its pixels. |
 | universal-approximation | Each unit adds one bend. | Press the curve to add a bend. | A target and a wire bent to follow it. |
 | backpropagation | The blame for an error is shared out backwards. | Press a weight. | A small network with loss at the right. |
 | convolutions | The same pattern gives the same score anywhere. | Move the stencil. | Picture, stencil, result. |
@@ -98,8 +99,10 @@ He is a helper, and most of the time he is not in the way.
 | arrays | A slot number takes you straight there. A full block means moving everything. | Pick a minute. Fill the block. Sketch how the copying grows. | Numbered slots, and a bigger block below them. |
 | linked-lists | Undo and Redo follow links. One changed link loses everything after it. | Type words, undo, redo, and type something else. | A small text editor above its history: boxes with an arrow to the next and to the previous one. |
 | search-trees | The order you add things decides how deep the tree gets. | Add the alarms. Look one up. | A shelf of alarms and the tree they make. |
+| hash-tables | The code itself says which shelf, and a poor rule puts everything on one. | Change a digit. Change what the rule multiplies by. | A code worked out digit by digit, above ten shelves of parcels. |
 | counting-work | Twice the cards means about four times the comparisons, unless you sort first. | Compare cards in pairs. Drop them into trays. Do the same in Python. | Cards with an arc for every comparison made. Ten trays. |
 | graphs | The first route found is not always the shortest. | Explore the bus map. | A bus map. |
+| sorting | Insertion skips work when the cards are nearly in order. Selection never does. | Drag a card to another place. | Eight cards above three triangles of dots, one dot for each compare. |
 
 ## Software engineering
 

@@ -4,7 +4,7 @@ An interactive guide to data structures and algorithms, high-performance computi
 array indexing. A second example shows how a line can predict values from
 measurements. Each opens with enough context to try it on its own.
 
-The public [lesson directory](src/content/library.ts) brings together 58 lessons
+The public [lesson directory](src/content/library.ts) brings together 61 lessons
 in 12 topics across five subjects. See the [design of each lesson](docs/lesson-designs.md) and the [guide to the programming sessions](docs/workbench.md). Existing lesson addresses
 and bookmarks stay valid when the directory changes.
 

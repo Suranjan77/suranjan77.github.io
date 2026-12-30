@@ -78,7 +78,7 @@ export function Ask({ children, reset }: { children: ReactNode; reset: () => voi
     requestAnimationFrame(() => him.current?.focus());
   }
 
-  const face = <svg viewBox="0 0 120 124" aria-hidden="true"><Inkling mood={stage === "offer" && came ? "wave" : stage === "see" ? "proud" : "idle"} accessory="Plain" treat="π" /></svg>;
+  const face = <svg viewBox="0 0 120 124" aria-hidden="true"><Inkling mood={stage === "offer" && came ? "wave" : stage === "see" ? "proud" : "idle"} accessory="Plain" /></svg>;
   return (
     <div ref={line} className="ls-ask" data-tip={open || undefined} onKeyDown={(event) => { if (open && event.key === "Escape") close(); }}>
       {open && <span className="ls-tip-face">{face}</span>}
