@@ -1,0 +1,24 @@
+namespace tidefall
+
+@export("scene")
+pub fn scene(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id < 200 { geometry(id,a,old,t) }
+    else if id < 400 { learning(id,a,old,t) }
+    else if id < 600 { stochastic(id,a,old,t) }
+    else if id < 800 { computing(id,a,old,t) }
+    else { language(id,a,old,t) }
+}
+
+// Travel, pour and settle have different rhythms. Small controls should
+// stay under the hand. A journey needs time to follow the route.
+@export("duration")
+pub fn duration(id: u32) -> f64 {
+    if id == 642 || id == 612 || id == 651 || id == 720 || id == 722 { return 790.0 }
+    if id >= 820 && id <= 823 || id >= 510 && id <= 512 { return 680.0 }
+    if id >= 841 && id <= 844 || id >= 850 && id <= 855 || id == 108 { return 680.0 }
+    if id == 110 || id == 111 || id == 112 || id == 681 || id == 685 || id == 693 || id == 691 || id == 692 { return 620.0 }
+    if id == 700 { return 710.0 }
+    if id == 630 || id == 670 || id == 710 || id == 291 { return 265.0 }
+    if id == 601 || id == 605 || id == 250 || id == 260 || id == 281 || id == 282 || id == 695 || id == 721 { return 550.0 }
+    460.0
+}

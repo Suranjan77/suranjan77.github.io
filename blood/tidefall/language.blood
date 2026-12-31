@@ -1,0 +1,1467 @@
+namespace tidefall
+
+// The eight language-model lessons. Painted objects carry the story, and every mark
+// that carries a quantity keeps its exact edge, tip or level.
+// Motion always runs between two states of the model, so t = 1 is the still picture.
+// Textures 64 to 71 only ever lie over solid pigment, so a scene is complete without them.
+
+// ---- shared by these eight scenes ----
+
+fn lang_ease(t: f64) -> f64 {
+    let rest = 1.0 - std.num.clamp(t, 0.0, 1.0)
+    1.0 - rest * rest * rest
+}
+
+// Progress of one part of a motion that starts and ends inside the whole.
+fn lang_part(t: f64, start: f64, end: f64) -> f64 { lang_ease((t - start) / (end - start)) }
+
+// Something with weight runs a little past its place, then comes to rest on it.
+fn lang_settle(t: f64) -> f64 {
+    let u = std.num.clamp(t, 0.0, 1.0)
+    let rest = (1.0 - u) * (1.0 - u)
+    1.0 - rest * rest * (5.0 * u).cos()
+}
+
+fn lang_go(a: [f64], old: [f64], i: u64, k: f64) -> f64 { mix(old[i], a[i], k) }
+
+// A hop is as high as the journey is long, so a slow drag stays on the ground.
+fn lang_hop(distance: f64, full: f64, t: f64) -> f64 { pulse(t) * std.num.clamp(distance.abs() / full, 0.0, 1.0) }
+
+// One rise and fall for every step of a walk. It is zero at both ends.
+fn lang_stride(distance: f64, step: f64, t: f64) -> f64 { pulse(t) * (lang_ease(t) * distance / step * 3.14159265).sin().abs() }
+
+fn lang_bezier(p: f64, q: f64, r: f64, s: f64, u: f64) -> f64 {
+    let v = 1.0 - u
+    v * v * v * p + 3.0 * v * v * u * q + 3.0 * v * u * u * r + u * u * u * s
+}
+
+// A square-edged piece. Its front face is exactly x, y, w, h.
+fn lang_slab(x: f64, y: f64, w: f64, h: f64, depth: f64, color: u32) needs { Paint } {
+    if w < 0.3 || h < 0.3 { return }
+    let dx = depth * 0.46
+    let u = x + w
+    let v = y + h
+    rect(x + dx, v, w, depth * 1.4, 0.0, 0x253632, 0.13)
+    quad(x, v, u, v, u + dx, v + depth, x + dx, v + depth, shade(color, 0.56), 1.0)
+    quad(u, y, u + dx, y + depth, u + dx, v + depth, u, v, shade(color, 0.72), 1.0)
+    rect(x, y, w, h, 0.0, color, 1.0)
+    rect(x, y, w, std.num.min(2.0, h * 0.2), 0.0, 0xfff8da, 0.6)
+}
+
+fn lang_timber(x: f64, y: f64, w: f64, h: f64, depth: f64, color: u32) needs { Paint } {
+    lang_slab(x, y, w, h, depth, color)
+    inlay(64, x, y, w, h, 0.55)
+}
+
+// Thick paper that lies on the ground, or hangs above it when lifted.
+fn lang_sheet(x: f64, y: f64, w: f64, h: f64, lift: f64, color: u32) needs { Paint } {
+    if w < 1.0 || h < 1.0 { return }
+    rect(x + lift * 0.6, y + lift * 1.3, w, h, 4.0, 0x3a2b18, 0.22)
+    rect(x, y + 1.8, w, h, 3.0, shade(color, 0.62), 1.0)
+    rect(x, y, w, h, 3.0, color, 1.0)
+    inlay(65, x + 1.0, y + 1.0, w - 2.0, h - 2.0, 0.34)
+}
+
+// Dyed cloth. Both ends are exact, and the folds are only light on its face.
+fn lang_cloth(x: f64, y: f64, w: f64, h: f64, depth: f64, color: u32) needs { Paint } {
+    if w < 0.3 { return }
+    rect(x + depth * 0.5, y + depth, w, h, 0.0, 0x3a2b18, 0.2)
+    rect(x, y + h - 1.0, w, depth * 0.6 + 1.0, 0.0, shade(color, 0.58), 1.0)
+    rect(x, y, w, h, 0.0, color, 1.0)
+    inlay(65, x, y, w, h, 0.36)
+    let folds = std.num.min(16.0, w / 54.0).to_u64()
+    for i in 0..folds {
+        let fold = x + w * (i.to_f64() + 0.5) / folds.to_f64()
+        stroke(fold, y + h * 0.1, fold - 3.0, y + h * 0.95, 5.0, shade(color, 0.6), 0.1)
+        stroke(fold - 6.0, y + h * 0.1, fold - 9.0, y + h * 0.95, 4.0, 0xfffbe6, 0.18)
+    }
+    rect(x, y, w, h * 0.07, 0.0, 0xfffbe6, 0.4)
+    rect(x, y + h * 0.9, w, h * 0.1, 0.0, shade(color, 0.6), 0.2)
+}
+
+fn lang_person(id: u32, x: f64, foot: f64, h: f64) needs { Paint } {
+    oval(x + h * 0.07, foot - h * 0.01, h * 0.24, h * 0.055, 0x2d2a1c, 0.32)
+    sprite(id, x, foot - h * 0.5, h * 0.47, h, 0.0, 1.0)
+}
+
+fn lang_frame(x: f64, y: f64, w: f64, h: f64, width: f64, color: u32) needs { Paint } {
+    stroke(x, y, x + w, y, width, color, 1.0)
+    stroke(x + w, y, x + w, y + h, width, color, 1.0)
+    stroke(x + w, y + h, x, y + h, width, color, 1.0)
+    stroke(x, y + h, x, y, width, color, 1.0)
+}
+
+fn lang_dash(x: f64, y: f64, u: f64, v: f64, dash: f64, gap: f64, width: f64, color: u32) needs { Paint } {
+    let dx = u - x
+    let dy = v - y
+    let length = (dx * dx + dy * dy).sqrt()
+    if length < 1.0 { return }
+    let count = (length / (dash + gap)).to_u64() + 1
+    for i in 0..count {
+        let start = i.to_f64() * (dash + gap)
+        let end = std.num.min(start + dash, length)
+        if start < length {
+            stroke(x + dx * start / length, y + dy * start / length, x + dx * end / length, y + dy * end / length, width, color, 1.0)
+        }
+    }
+}
+
+// A bent cord or a stream. Whole passes keep the light in one unbroken line.
+fn lang_cord(x: f64, y: f64, x1: f64, y1: f64, x2: f64, y2: f64, u: f64, v: f64, width: f64, color: u32, reach: f64) needs { Paint } {
+    if reach <= 0.01 || width < 0.4 { return }
+    for coat in 0..4 {
+        let shift: f64 = match coat {
+            0 => 0.3
+            1 => 0.0
+            2 => -0.07
+            _ => -0.22
+        }
+        let wide: f64 = match coat {
+            0 => 1.0
+            1 => 1.0
+            2 => 0.74
+            _ => 0.16
+        }
+        let ink: u32 = match coat {
+            0 => 0xdccaa3
+            1 => shade(color, 0.6)
+            2 => color
+            _ => blend(color, 0xfff3cf, 0.65)
+        }
+        for i in 0..16 {
+            let p = reach * i.to_f64() / 16.0
+            let q = reach * (i + 1).to_f64() / 16.0
+            let ax = lang_bezier(x, x1, x2, u, p) + shift * width * 0.6
+            let ay = lang_bezier(y, y1, y2, v, p) + shift * width
+            let bx = lang_bezier(x, x1, x2, u, q) + shift * width * 0.6
+            let by = lang_bezier(y, y1, y2, v, q) + shift * width
+            stroke(ax, ay, bx, by, wide * width, ink, 1.0)
+        }
+    }
+}
+
+// The strands of a twisted rope, laid across a cord that is already painted.
+fn lang_twist(x: f64, y: f64, x1: f64, y1: f64, x2: f64, y2: f64, u: f64, v: f64, width: f64, color: u32, turns: u64) needs { Paint } {
+    if width < 3.0 { return }
+    for i in 0..turns {
+        let p = (i.to_f64() + 0.5) / turns.to_f64()
+        let q = p + 0.4 / turns.to_f64()
+        let ax = lang_bezier(x, x1, x2, u, p)
+        let ay = lang_bezier(y, y1, y2, v, p)
+        let bx = lang_bezier(x, x1, x2, u, q)
+        let by = lang_bezier(y, y1, y2, v, q)
+        let dx = bx - ax
+        let dy = by - ay
+        let length = (dx * dx + dy * dy).sqrt()
+        if length > 0.01 {
+            let nx = dy / length * width * 0.34
+            let ny = 0.0 - dx / length * width * 0.34
+            stroke(ax - nx, ay - ny, bx + nx, by + ny, std.num.max(1.0, width * 0.15), shade(color, 0.5), 0.7)
+        }
+    }
+}
+
+fn lang_arrow(x: f64, y: f64, u: f64, v: f64, width: f64, color: u32) needs { Paint } {
+    let dx = u - x
+    let dy = v - y
+    let length = (dx * dx + dy * dy).sqrt()
+    if length < 1.0 { return }
+    let tip = std.num.min(width * 3.2, length * 0.7)
+    let ux = dx / length
+    let uy = dy / length
+    let bx = u - ux * tip
+    let by = v - uy * tip
+    let half = tip * 0.5
+    let drop = width * 0.32
+    stroke(x, y + drop, bx, by + drop, width, shade(color, 0.55), 1.0)
+    tri(u, v + drop, bx - uy * half, by + ux * half + drop, bx + uy * half, by - ux * half + drop, shade(color, 0.55), 1.0)
+    stroke(x, y, bx, by, width, color, 1.0)
+    tri(u, v, bx - uy * half, by + ux * half, bx + uy * half, by - ux * half, color, 1.0)
+    stroke(x, y - width * 0.2, bx, by - width * 0.2, width * 0.2, 0xffedbb, 0.6)
+}
+
+fn lang_plank(a: [f64]) needs { Paint } {
+    lang_timber(a[0], a[2] - a[3] / 2.0, a[1] - a[0], a[3], a[3] * 0.7, 0x9b7040)
+}
+
+// 856: painting, width, height, where to look across it and down it.
+// The small svg around this mark cuts the painting, so its trees and stones are never stretched.
+fn lang_place(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let wide = std.num.max(a[1], a[2] * 1.7778)
+    let high = wide * 0.5625
+    let across = lang_go(a, old, 3, lang_ease(t))
+    world(a[0].to_u32(), (a[1] - wide) * across, (a[2] - high) * a[4], wide, high)
+    lang_frame(1.5, 1.5, a[1] - 3.0, a[2] - 3.0, 3.0, 0x8a6238)
+}
+
+// A wooden board with a pale face. The words on it belong to the figure.
+fn lang_board(x: f64, y: f64, w: f64, h: f64, edge: f64, frame: u32, face: u32) needs { Paint } {
+    lang_slab(x, y, w, h, edge * 0.8, frame)
+    inlay(64, x, y, w, h, 0.3)
+    rect(x + edge, y + edge, w - edge * 2.0, h - edge * 2.0, 1.5, face, 1.0)
+    inlay(65, x + edge, y + edge, w - edge * 2.0, h - edge * 2.0, 0.34)
+    rect(x + edge, y + edge, w - edge * 2.0, 2.0, 0.0, 0x4a3016, 0.26)
+}
+
+// ---- tokenisation-bpe: oak letter tiles that are glued into longer planks ----
+
+fn lang_piece(x: f64, y: f64, w: f64, h: f64, letters: u64) needs { Paint } {
+    let r = h * 0.13
+    rect(x + 2.5, y + h * 0.09, w, h, r, 0x2c2213, 0.24)
+    if letters == 1 {
+        sprite(33, x + w * 0.5, y + h * 0.5, w, h, 0.0, 1.0)
+    } else {
+        rect(x, y, w, h, r, 0x85511f, 1.0)
+        rect(x + 1.4, y + 1.0, w - 2.8, h - 5.0, r, 0xd59d48, 1.0)
+        // One run of grain crosses every glued joint.
+        inlay(64, x + r * 0.5, y + r * 0.5, w - r, h - r - 3.0, 0.7)
+        stroke(x + r, y + 2.4, x + w - r, y + 2.4, 1.8, 0xffe2a3, 0.75)
+    }
+    // Worn pale where fingers have been, which also keeps the letter easy to read.
+    rect(x + w * 0.05 + 1.0, y + h * 0.14, w * 0.9 - 2.0, h * 0.68, r, 0xfff0cd, 0.4)
+}
+
+// 800: tile, height, inset, letters, then x, y, left end, right end for each letter.
+fn lang_letters(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let tile = a[0]
+    let high = a[1]
+    let inset = a[2]
+    let count = a[3].to_u64()
+    let before: f64 = 0.0
+    let after: f64 = 0.0
+    for i in 0..count {
+        before += old[6 + i * 4]
+        after += a[6 + i * 4]
+    }
+    // The old pieces slide until they touch. From then on they are one piece of wood.
+    let joining = after < before
+    let apart = joining && t < 0.55
+    let k = if joining { lang_part(t, 0.0, 0.55) } else { lang_ease(t) }
+    let first: u64 = 0
+    for i in 0..count {
+        let p = 4 + i * 4
+        let ends = if apart { old[p + 3] > 0.5 } else { a[p + 3] > 0.5 }
+        let wraps = if i + 1 == count { true } else { a[p + 5] != a[p + 1] }
+        if ends || wraps {
+            let q = 4 + first * 4
+            let x = a[q] + inset * lang_go(a, old, q + 2, k)
+            let end = a[p] + tile - inset * lang_go(a, old, p + 3, k)
+            lang_piece(x, a[p + 1], end - x, high, i + 1 - first)
+            first = i + 1
+        }
+    }
+    for i in 0..count {
+        let p = 4 + i * 4
+        if i > 0 && a[p + 2] < 0.5 {
+            if a[p + 1] == a[p - 3] {
+                let set = if old[p + 2] > 0.5 { lang_part(t, 0.4, 0.8) } else { 1.0 }
+                stroke(a[p], a[p + 1] + high * 0.09, a[p], a[p + 1] + high * 0.87, 2.0, 0xa9640f, 0.6 * set)
+                // Glue is squeezed out while the two ends close on it.
+                if old[p + 2] > 0.5 {
+                    let bead = pulse(t) * high * 0.1
+                    oval(a[p], a[p + 1] + high + bead * 0.4, bead, bead * 1.3, 0xb8730f, 1.0)
+                    oval(a[p] - bead * 0.2, a[p + 1] + high + bead * 0.2, bead * 0.6, bead * 0.8, 0xf3bd55, 1.0)
+                    oval(a[p], a[p + 1] + 1.0, bead * 0.8, bead * 0.6, 0xe5a22f, 1.0)
+                }
+            }
+        }
+    }
+}
+
+// 801: state (0 other pair, 1 can be glued, 2 letter already used), height, dot radius.
+fn lang_seam(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let high = a[1]
+    let fresh = old[0] != a[0]
+    let run = if fresh { lang_part(t, 0.0, 0.7) } else { 1.0 }
+    let land = if fresh { lang_settle((t - 0.4) / 0.6) } else { 1.0 }
+    if a[0] < 0.5 {
+        ball(0.0, high + 13.0, a[2], 0xa58b69)
+        return
+    }
+    if a[0] < 1.5 {
+        // Glue runs down the gap and gathers into one amber drop.
+        let foot = -1.0 + (high + 3.0) * run
+        stroke(0.0, -1.0, 0.0, foot, 5.6, 0x96600d, 1.0)
+        stroke(0.0, -1.0, 0.0, foot, 3.8, 0xe5a733, 1.0)
+        stroke(-0.9, 1.0, -0.9, std.num.max(1.0, foot - 3.0), 1.1, 0xfff0bd, 0.9)
+        let y = high + 9.0
+        tri(0.0, high - 1.0, -5.6 * land, y - 3.5, 5.6 * land, y - 3.5, 0xc0790f, 1.0)
+        oval(2.0, y + 8.6, 7.0 * land, 2.4 * land, 0x2d2a1c, 0.26)
+        oval(0.0, y, 8.2 * land, 8.2 * land, 0xb8730f, 1.0)
+        sprite(41, 0.0, y, 19.0 * land, 14.0 * land, -6.0, 1.0)
+        return
+    }
+    lang_dash(0.0, -1.0, 0.0, high * run, 5.0, 6.0, 3.0, 0xa3361f)
+    let y = high + 14.0
+    let r = 7.5 * land
+    stroke(-r, y - r + 2.0, r, y + r + 2.0, 5.0, 0x5f1d10, 1.0)
+    stroke(r, y - r + 2.0, -r, y + r + 2.0, 5.0, 0x5f1d10, 1.0)
+    stroke(-r, y - r, r, y + r, 4.6, 0xb7402a, 1.0)
+    stroke(r, y - r, -r, y + r, 4.6, 0xb7402a, 1.0)
+    stroke(-r, y - r - 1.0, 0.0, y - 1.0, 1.2, 0xffd9b8, 0.7)
+}
+
+// ---- embeddings: walk round a meadow where every word stands on its own post ----
+
+fn lang_word_color(role: f64) -> u32 {
+    if role > 1.5 { return 0x25594e }
+    if role > 0.5 { return 0xa44a34 }
+    0x8b745c
+}
+
+// A rock, flowers and a tuft keep their places in both pictures, so it is clear that the visitor moves.
+fn lang_land_across(i: u64) -> f64 {
+    match i {
+        0 => -1.7
+        1 => 1.6
+        _ => -1.1
+    }
+}
+
+fn lang_land_back(i: u64) -> f64 {
+    match i {
+        0 => 0.3
+        1 => 1.4
+        _ => -1.4
+    }
+}
+
+fn lang_landmark(i: u64, x: f64, foot: f64, size: f64) needs { Paint } {
+    oval(x + size * 0.1, foot, size * 0.46, size * 0.1, 0x2f4a1d, 0.26)
+    match i {
+        0 => sprite(10, x, foot - size * 0.35, size, size * 0.81, 0.0, 1.0)
+        1 => sprite(9, x, foot - size * 0.36, size * 0.8, size * 0.75, 0.0, 1.0)
+        _ => sprite(8, x, foot - size * 0.28, size * 0.9, size * 0.67, 0.0, 1.0)
+    }
+}
+
+fn lang_cat(x: f64, y: f64, s: f64, color: u32) needs { Paint } {
+    let dark = shade(color, 0.6)
+    let pale = blend(color, 0xffe6bd, 0.42)
+    stroke(x - 9.0 * s, y - 4.0 * s, x - 17.0 * s, y - 10.0 * s, 4.4 * s, dark, 1.0)
+    stroke(x - 17.0 * s, y - 10.0 * s, x - 16.0 * s, y - 21.0 * s, 4.0 * s, dark, 1.0)
+    stroke(x - 17.0 * s, y - 12.0 * s, x - 16.6 * s, y - 21.0 * s, 1.6 * s, pale, 0.8)
+    oval(x - 1.0 * s, y - 12.0 * s, 11.4 * s, 12.2 * s, dark, 1.0)
+    oval(x - 2.0 * s, y - 13.0 * s, 10.0 * s, 11.0 * s, color, 1.0)
+    oval(x - 5.0 * s, y - 16.0 * s, 5.0 * s, 6.6 * s, pale, 0.6)
+    stroke(x + 5.0 * s, y - 11.0 * s, x + 6.0 * s, y - 3.0 * s, 5.0 * s, shade(color, 0.86), 1.0)
+    oval(x + 7.4 * s, y - 2.0 * s, 4.6 * s, 2.2 * s, pale, 1.0)
+    tri(x - 3.6 * s, y - 31.0 * s, x - 2.0 * s, y - 43.0 * s, x + 4.0 * s, y - 36.0 * s, dark, 1.0)
+    tri(x + 6.0 * s, y - 36.0 * s, x + 12.4 * s, y - 43.0 * s, x + 13.6 * s, y - 31.0 * s, dark, 1.0)
+    tri(x - 2.0 * s, y - 33.0 * s, x - 1.2 * s, y - 40.0 * s, x + 2.6 * s, y - 36.0 * s, pale, 0.9)
+    oval(x + 5.0 * s, y - 29.0 * s, 9.6 * s, 8.4 * s, dark, 1.0)
+    oval(x + 4.4 * s, y - 29.8 * s, 8.8 * s, 7.5 * s, color, 1.0)
+    oval(x + 1.4 * s, y - 32.6 * s, 4.4 * s, 2.8 * s, pale, 0.6)
+    oval(x + 6.4 * s, y - 26.0 * s, 3.9 * s, 2.6 * s, 0xffeccb, 1.0)
+    oval(x + 1.8 * s, y - 30.0 * s, 1.3 * s, 1.8 * s, 0x1d1712, 1.0)
+    oval(x + 9.6 * s, y - 30.0 * s, 1.3 * s, 1.8 * s, 0x1d1712, 1.0)
+    oval(x + 6.4 * s, y - 27.4 * s, 1.3 * s, 0.9 * s, 0x55281d, 1.0)
+}
+
+fn lang_dog(x: f64, y: f64, s: f64, color: u32) needs { Paint } {
+    let dark = shade(color, 0.6)
+    let pale = blend(color, 0xffe6bd, 0.42)
+    stroke(x - 12.0 * s, y - 19.0 * s, x - 18.0 * s, y - 28.0 * s, 3.6 * s, dark, 1.0)
+    stroke(x - 7.0 * s, y - 12.0 * s, x - 7.0 * s, y - 2.0 * s, 4.4 * s, dark, 1.0)
+    stroke(x + 10.0 * s, y - 13.0 * s, x + 10.0 * s, y - 2.0 * s, 4.4 * s, dark, 1.0)
+    oval(x - 1.0 * s, y - 16.0 * s, 14.6 * s, 8.4 * s, dark, 1.0)
+    oval(x - 1.6 * s, y - 17.0 * s, 13.4 * s, 7.2 * s, color, 1.0)
+    oval(x - 5.0 * s, y - 20.0 * s, 7.6 * s, 2.8 * s, pale, 0.6)
+    stroke(x - 11.0 * s, y - 13.0 * s, x - 11.6 * s, y - 2.0 * s, 4.6 * s, color, 1.0)
+    stroke(x + 6.0 * s, y - 13.0 * s, x + 6.0 * s, y - 2.0 * s, 4.6 * s, color, 1.0)
+    stroke(x + 8.0 * s, y - 19.0 * s, x + 11.0 * s, y - 25.0 * s, 7.0 * s, color, 1.0)
+    oval(x + 12.0 * s, y - 28.0 * s, 7.8 * s, 6.8 * s, dark, 1.0)
+    oval(x + 11.5 * s, y - 28.8 * s, 7.0 * s, 6.0 * s, color, 1.0)
+    oval(x + 18.0 * s, y - 26.0 * s, 5.0 * s, 3.4 * s, pale, 1.0)
+    oval(x + 7.4 * s, y - 26.6 * s, 3.0 * s, 6.4 * s, dark, 1.0)
+    oval(x + 13.6 * s, y - 30.0 * s, 1.3 * s, 1.6 * s, 0x1d1712, 1.0)
+    oval(x + 22.0 * s, y - 27.4 * s, 1.7 * s, 1.4 * s, 0x1d1712, 1.0)
+}
+
+fn lang_wheel(x: f64, y: f64, r: f64) needs { Paint } {
+    oval(x, y, r, r, 0x2b241c, 1.0)
+    oval(x - 0.1 * r, y - 0.1 * r, 0.56 * r, 0.56 * r, 0xc99a4b, 1.0)
+    oval(x - 0.2 * r, y - 0.22 * r, 0.22 * r, 0.22 * r, 0xffefc1, 1.0)
+}
+
+fn lang_car(x: f64, y: f64, s: f64, color: u32) needs { Paint } {
+    let dark = shade(color, 0.6)
+    let pale = blend(color, 0xffe6bd, 0.42)
+    quad(x - 14.0 * s, y - 14.0 * s, x - 8.0 * s, y - 26.0 * s, x + 6.0 * s, y - 26.0 * s, x + 13.0 * s, y - 14.0 * s, dark, 1.0)
+    quad(x - 11.0 * s, y - 15.0 * s, x - 6.6 * s, y - 23.6 * s, x - 1.4 * s, y - 23.6 * s, x - 1.4 * s, y - 15.0 * s, 0xcfe4dc, 1.0)
+    quad(x + 1.0 * s, y - 15.0 * s, x + 1.0 * s, y - 23.6 * s, x + 5.0 * s, y - 23.6 * s, x + 10.0 * s, y - 15.0 * s, 0xb4d2c9, 1.0)
+    rect(x - 22.0 * s, y - 15.6 * s, 44.0 * s, 12.0 * s, 4.6 * s, dark, 1.0)
+    rect(x - 21.4 * s, y - 15.6 * s, 42.4 * s, 9.4 * s, 4.2 * s, color, 1.0)
+    stroke(x - 17.0 * s, y - 13.8 * s, x + 15.0 * s, y - 13.8 * s, 1.9 * s, pale, 0.9)
+    oval(x + 20.0 * s, y - 10.6 * s, 2.0 * s, 2.4 * s, 0xffe2a0, 1.0)
+    lang_wheel(x - 12.0 * s, y - 5.0 * s, 5.2 * s)
+    lang_wheel(x + 12.0 * s, y - 5.0 * s, 5.2 * s)
+}
+
+fn lang_lorry(x: f64, y: f64, s: f64, color: u32) needs { Paint } {
+    let dark = shade(color, 0.6)
+    let pale = blend(color, 0xffe6bd, 0.42)
+    rect(x - 24.0 * s, y - 32.0 * s, 30.0 * s, 27.0 * s, 2.0 * s, dark, 1.0)
+    rect(x - 23.0 * s, y - 32.0 * s, 28.0 * s, 24.0 * s, 1.6 * s, color, 1.0)
+    inlay(64, x - 22.0 * s, y - 31.0 * s, 26.0 * s, 22.0 * s, 0.4)
+    stroke(x - 21.0 * s, y - 30.4 * s, x + 3.0 * s, y - 30.4 * s, 1.8 * s, pale, 0.9)
+    rect(x + 6.6 * s, y - 23.0 * s, 16.0 * s, 18.0 * s, 3.4 * s, dark, 1.0)
+    rect(x + 7.0 * s, y - 23.0 * s, 14.6 * s, 15.6 * s, 3.0 * s, pale, 1.0)
+    rect(x + 11.4 * s, y - 20.4 * s, 8.4 * s, 7.0 * s, 1.2 * s, 0xcfe4dc, 1.0)
+    lang_wheel(x - 15.0 * s, y - 5.0 * s, 5.2 * s)
+    lang_wheel(x - 3.0 * s, y - 5.0 * s, 5.2 * s)
+    lang_wheel(x + 14.0 * s, y - 5.0 * s, 5.2 * s)
+}
+
+fn lang_toy(word: u64, x: f64, y: f64, s: f64, color: u32) needs { Paint } {
+    match word {
+        0 => lang_cat(x, y, s, color)
+        1 => lang_car(x, y, s, color)
+        2 => lang_cat(x, y, s * 0.74, color)
+        3 => lang_lorry(x, y, s, color)
+        4 => lang_dog(x, y, s, color)
+        _ => sprite(34, x, y - 12.0 * s, 25.0 * s, 25.0 * s, 0.0, 1.0)
+    }
+}
+
+// 810: up, across, back, degrees, centre, zero height, unit across, unit up, role, word,
+// foot below zero height, how much lower one step nearer stands, size, sign, half its width, half its height.
+// The turn itself is animated, so each post follows its true path across the view.
+fn lang_stand(a: [f64], old: [f64], t: f64, lettering: bool) needs { Paint } {
+    let k = lang_ease(t)
+    let turn = lang_go(a, old, 3, k) * 0.0174532925
+    let right = lang_go(a, old, 1, k)
+    let back = lang_go(a, old, 2, k)
+    let x = a[4] + (right * turn.cos() + back * turn.sin()) * a[6]
+    let y = a[5] - lang_go(a, old, 0, k) * a[7]
+    // Heads may land on one spot, but the nearer post is planted lower in the grass.
+    let foot = a[5] + a[10] + (right * turn.sin() - back * turn.cos()) * a[11]
+    let s = lang_go(a, old, 12, k)
+    let color = lang_word_color(a[8])
+    // Draw every sign after the posts. A nearer pole can otherwise
+    // cross the letters of a lower word when the viewing angle changes.
+    if lettering {
+        // The sign is pegged to the edge of the table.
+        let sign = lang_go(a, old, 13, k)
+        lang_board(x + sign - a[14], y - 2.0 - a[15], a[14] * 2.0, a[15] * 2.0, a[15] * 0.17, if a[8] > 0.5 { color } else { 0xa9793f }, 0xfff3d3)
+        let end = a[3] * 0.0174532925
+        carry(x + sign - a[13] - a[4] - (a[1] * end.cos() + a[2] * end.sin()) * a[6], y - a[5] + a[0] * a[7], 0.0)
+        return
+    }
+    let tall = foot - y
+    stroke(x, foot, x + tall * 0.28, foot + tall * 0.05, 4.0 * s, 0x2f4a1d, 0.24)
+    oval(x + tall * 0.28, foot + tall * 0.05, 15.0 * s, 4.4 * s, 0x2f4a1d, 0.24)
+    oval(x, foot, 9.0 * s, 3.0 * s, 0x5b4420, 0.8)
+    rope(x, foot, x, y + 1.0, 3.4 * s, 0xb98745)
+    sprite(8, x, foot - 3.0 * s, 19.0 * s, 14.0 * s, 0.0, 1.0)
+    let offset = lang_go(a, old, 13, k)
+    stroke(x, y + 1.0, x + offset, y + 1.0, 3.0, 0x6b4a25, 1.0)
+    // The middle of the little table is the exact place of the word.
+    oval(x, y + 2.0 * s, 15.0 * s, 4.0 * s, shade(color, 0.6), 1.0)
+    oval(x, y, 15.0 * s, 3.6 * s, 0xd8a85c, 1.0)
+    oval(x - 3.0 * s, y - 0.6, 8.0 * s, 1.5 * s, 0xffe9b6, 0.7)
+    lang_toy(a[9].to_u64(), x, y, s, color)
+}
+
+// 813: degrees, centre, ground, unit across, how much lower one step nearer stands, size.
+fn lang_field(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let turn = lang_go(a, old, 0, lang_ease(t)) * 0.0174532925
+    for i in 0..3 {
+        let right = lang_land_across(i)
+        let back = lang_land_back(i)
+        lang_landmark(i, a[1] + (right * turn.cos() + back * turn.sin()) * a[3], a[2] + (right * turn.sin() - back * turn.cos()) * a[4], a[5])
+    }
+}
+
+// 811: degrees, centre x, centre y, unit, narrow, chosen across and back, other across and back.
+fn lang_plan(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let turn = lang_go(a, old, 0, k) * 0.0174532925
+    let s = turn.sin()
+    let c = turn.cos()
+    let px = a[1]
+    let py = a[2]
+    let u = a[3]
+    let small = a[4] > 0.5
+    // A worn track leads from the front of the field to its side.
+    for coat in 0..2 {
+        let wide = (if small { 15.0 } else { 24.0 }) - coat.to_f64() * 4.0
+        for i in 0..14 {
+            let p = i.to_f64() * 0.11219974
+            let q = p + 0.11219974
+            stroke(px + 2.75 * u * p.sin(), py + 2.75 * u * p.cos(), px + 2.75 * u * q.sin(), py + 2.75 * u * q.cos(), wide, if coat == 0 { 0x9a9448 } else { 0xdfc88e }, 1.0)
+        }
+    }
+    for i in 0..9 {
+        let p = i.to_f64() * 0.19634954
+        let x = px + 2.75 * u * p.sin()
+        let y = py + 2.75 * u * p.cos()
+        let r = if small { 3.8 } else { 6.0 }
+        oval(x + 0.8, y + 1.8, r, r * 0.76, 0x4d3514, 0.34)
+        oval(x, y, r, r * 0.76, 0x9c927a, 1.0)
+        oval(x - r * 0.2, y - r * 0.2, r * 0.66, r * 0.4, 0xd3cab0, 1.0)
+    }
+    for i in 0..3 {
+        lang_landmark(i, px + lang_land_across(i) * u, py - lang_land_back(i) * u, if small { 24.0 } else { 38.0 })
+    }
+    let ax = px + (s * 2.2 - c * 2.05) * u
+    let ay = py + (c * 2.2 + s * 2.05) * u
+    let bx = px + (s * 2.2 + c * 2.05) * u
+    let by = py + (c * 2.2 - s * 2.05) * u
+    let tall = if small { 8.0 } else { 14.0 }
+    quad(ax, ay, bx, by, bx, by - tall, ax, ay - tall, 0x8fc4bb, 0.42)
+    stroke(ax, ay - tall, bx, by - tall, if small { 1.6 } else { 2.4 }, 0xf4fff4, 0.95)
+    rope(ax, ay, bx, by, if small { 3.0 } else { 5.0 }, 0x8a6238)
+    for i in 0..2 {
+        // The other word first, so the chosen line stays on top.
+        let at: u64 = if i == 0 { 7 } else { 5 }
+        let color = lang_word_color(if i == 0 { 2.0 } else { 1.0 })
+        let across = lang_go(a, old, at, k)
+        let back = lang_go(a, old, at + 1, k)
+        let x = px + across * u
+        let y = py - back * u
+        let seen = across * c + back * s
+        let gx = px + (s * 2.2 + c * seen) * u
+        let gy = py + (c * 2.2 - s * seen) * u
+        stroke(x, y, gx, gy, 5.4, 0xfff6d8, 0.72)
+        if i == 0 { lang_dash(x, y, gx, gy, 6.0, 7.0, 2.8, color) } else { stroke(x, y, gx, gy, 2.8, color, 1.0) }
+        ball(gx, gy, if small { 5.0 } else { 7.0 }, color)
+    }
+}
+
+// 814: role, word, size. The middle of the feet is the exact place of the word in the field.
+fn lang_pawn(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let s = lang_go(a, old, 2, lang_ease(t))
+    oval(5.0 * s, 1.5 * s, 21.0 * s, 5.6 * s, 0x2f4a1d, 0.3)
+    oval(0.0, 0.0, 15.0 * s, 4.6 * s, 0xcdb878, 0.85)
+    lang_toy(a[1].to_u64(), 0.0, 1.5 * s, s, lang_word_color(a[0]))
+}
+
+// 812: degrees, distance from the middle of the room, scale. Drawn from where the visitor now stands.
+fn lang_viewer(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let end = a[0] * 0.0174532925
+    let turn = lang_go(a, old, 0, lang_ease(t)) * 0.0174532925
+    let s = turn.sin()
+    let c = turn.cos()
+    let x = (s - end.sin()) * a[1]
+    let y = (c - end.cos()) * a[1]
+    let r = 20.0 * a[2]
+    // What the visitor faces, then the visitor, who takes real steps round the stones.
+    tri(x, y, x - (s * 2.1 + c) * r, y - (c * 2.1 - s) * r, x - (s * 2.1 - c) * r, y - (c * 2.1 + s) * r, 0xf2c863, 0.36)
+    oval(x, y + r * 0.62, r * 0.86, r * 0.3, 0x1f5548, 1.0)
+    let walked = (old[0] - a[0]) * 0.0174532925 * a[1]
+    lang_person(5, x, y + r * 0.7 - 3.0 * lang_stride(walked, r, t), r * 2.7)
+}
+
+// ---- self-attention: glazed pails with valves pour one word's cup ----
+
+fn lang_glaze(i: u64) -> u32 {
+    match i {
+        0 => 0xa34326
+        1 => 0x206458
+        2 => 0x685484
+        _ => 0x7d5b06
+    }
+}
+
+// 820: chosen word, top, bottom, then from, to, width for each pail.
+fn lang_streams(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let fresh = old[0] != a[0]
+    let k = lang_ease(t)
+    let reach = if fresh { lang_part(t, 0.1, 0.65) } else { 1.0 }
+    let top = a[1]
+    let foot = a[2]
+    let middle = (top + foot) / 2.0
+    for i in 0..4 {
+        let p = 3 + i * 3
+        let wide = if fresh { a[p + 2] } else { lang_go(a, old, p + 2, k) }
+        let x = a[p]
+        let to = if fresh { a[p + 1] } else { lang_go(a, old, p + 1, k) }
+        lang_cord(x, top, x, middle, to, middle - 10.0, to, foot, wide, lang_glaze(i), reach)
+        if wide > 2.0 {
+            // Light rides down with the water and rests once the pouring settles.
+            for j in 0..4 {
+                let at = j.to_f64() * 0.25 + 0.04 + 0.22 * lang_ease(t)
+                let next = at + 0.09
+                if next < reach {
+                    let side = wide * (if j % 2 == 0 { 0.2 } else { -0.05 })
+                    let ax = lang_bezier(x, x, to, to, at) + side
+                    let ay = lang_bezier(top, middle, middle - 10.0, foot, at)
+                    let bx = lang_bezier(x, x, to, to, next) + side
+                    let by = lang_bezier(top, middle, middle - 10.0, foot, next)
+                    stroke(ax, ay, bx, by, std.num.max(1.0, wide * 0.09), 0xfff3d6, 0.5)
+                }
+            }
+            if reach > 0.95 {
+                oval(to, foot, wide * (0.5 + 0.25 * pulse(t)), 2.0 + 2.0 * pulse(t), 0xfff3d6, 0.5 * pulse(t))
+            }
+        }
+    }
+}
+
+// 821: width, height, shelf, open, chosen, narrow, word.
+fn lang_jug(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let open = lang_go(a, old, 3, lang_ease(t))
+    let shelf = a[2]
+    let small = a[5] > 0.5
+    let word = a[6].to_u64()
+    let tall = a[1] + 4.0
+    let wide = std.num.min(a[0], tall * 1.16)
+    let half = wide / 2.0
+    let pail: u32 = match word {
+        0 => 52
+        1 => 53
+        2 => 54
+        _ => 55
+    }
+    oval(6.0, shelf - 1.0, half * 0.78, if small { 3.6 } else { 5.6 }, 0x2d2a1c, 0.34)
+    if a[4] > 0.5 {
+        // The chosen word stands in lamplight.
+        let edge = if small { 8.0 } else { 11.0 }
+        let rim = shelf - tall * 0.86
+        stroke(-half + 1.0, rim, -half * 0.68, shelf - 5.0, edge, 0xf2bd4b, 1.0)
+        stroke(half - 1.0, rim, half * 0.68, shelf - 5.0, edge, 0xf2bd4b, 1.0)
+        oval(0.0, rim, half + edge * 0.4, tall * 0.15 + edge * 0.4, 0xf2bd4b, 1.0)
+    }
+    sprite(pail, 0.0, shelf - tall * 0.5, wide, tall, 0.0, 1.0)
+    // A plain patch of glaze keeps the word and its share easy to read.
+    rect(-half * 0.7, shelf - a[1] * 0.73, half * 1.4, a[1] * 0.61, half * 0.18, blend(0xeadcbe, lang_glaze(word), open), 0.84)
+    // A shut pail keeps its lid on.
+    if open < 0.98 {
+        let lid = wide * 0.42
+        sprite(57, open * 5.0, shelf - tall * 0.72 - lid * 0.5 - open * 14.0, wide * 0.99, lid, open * 9.0, 1.0 - open)
+    }
+    let pipe = if small { 20.0 } else { 26.0 }
+    rope(0.0, shelf + 3.0, 0.0, shelf + pipe, if small { 9.0 } else { 12.0 }, 0xa9713a)
+    let wheel = if small { 19.0 } else { 26.0 }
+    oval(2.0, shelf + pipe * 0.56, wheel * 0.5, wheel * 0.5, 0x2d2a1c, 0.24)
+    sprite(22, 0.0, shelf + pipe * 0.48, wheel, wheel, open * 144.0, 1.0)
+}
+
+// 822: cup place, chosen word, width, height, narrow, then the four shares. The origin is the foot of the cup.
+fn lang_cup(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let fresh = old[1] != a[1]
+    let k = lang_ease(t)
+    let away = old[0] - a[0]
+    let x = away * (1.0 - lang_part(t, 0.0, 0.4))
+    carry(x, 0.0, 0.0)
+    let half = a[2] / 2.0
+    let h = a[3]
+    let inner = h - 16.0
+    let edge = if a[4] > 0.5 { 3.0 } else { 5.0 }
+    oval(x + 8.0, 3.0, half * 0.96, 7.0, 0x2d2a1c, 0.28)
+    quad(x - half, -h, x + half, -h, x + half - 10.0, 0.0, x - half + 10.0, 0.0, 0xf3f6ea, 0.66)
+    let low: f64 = 0.0
+    for i in 0..4 {
+        let share = if fresh { a[5 + i] * lang_part(t, 0.3, 1.0) } else { lang_go(a, old, 5 + i, k) }
+        if share > 0.0005 {
+            let high = low + share
+            let p = half - 12.0 + low * 9.0
+            let q = half - 12.0 + high * 9.0
+            let y = -2.0 - low * inner
+            let v = -2.0 - high * inner
+            let color = lang_glaze(i)
+            quad(x - p, y, x + p, y, x + q, v, x - q, v, color, 1.0)
+            quad(x - p, y, x - p * 0.72, y, x - q * 0.72, v, x - q, v, 0xfff0cd, 0.13)
+            quad(x + p * 0.74, y, x + p, y, x + q, v, x + q * 0.74, v, 0x14100c, 0.2)
+            stroke(x - q + 1.0, v, x + q - 1.0, v, 1.4, 0xfff0cd, 0.62)
+            low = high
+        }
+    }
+    // The surface rocks while it fills, then lies on the exact level of the last share.
+    let level = -2.0 - low * inner
+    let reach = half - 12.0 + low * 9.0
+    let rock = if fresh { 3.0 * pulse(t) * (t * 16.0).sin() } else { 0.0 }
+    quad(x - reach, level + rock, x + reach, level - rock, x + reach, level + 2.4, x - reach, level + 2.4, 0xfff3d6, 0.5)
+    rope(x - half, -h, x - half + 10.0, 0.0, edge, 0x8fb5ab)
+    rope(x + half, -h, x + half - 10.0, 0.0, edge, 0x6a958b)
+    rope(x - half + 10.0, 0.0, x + half - 10.0, 0.0, edge * 1.7, 0x8fb5ab)
+    stroke(x - half, -h, x + half, -h, 2.2, 0xd9ebe2, 0.95)
+    quad(x - half + 11.0, -h + 8.0, x - half + 17.0, -h + 8.0, x - half + 22.0, -14.0, x - half + 18.0, -14.0, 0xffffff, 0.46)
+    stroke(x + half - 12.0, -h + 14.0, x + half - 17.0, -h * 0.5, 2.0, 0xffffff, 0.3)
+}
+
+// ---- multi-head-positional: two readers, two cords, two compasses on every word ----
+
+fn lang_reader(i: u64) -> u32 { if i == 0 { 0xa3452e } else { 0x2c6a5d } }
+
+// 830: reader, then for each other word eight numbers of the curve, width and whether it is looked at most,
+// then where the reader stands, the reader's feet and height.
+fn lang_looks(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let reader = a[0].to_u64()
+    let color = lang_reader(reader)
+    let changed: f64 = 0.0
+    for coat in 0..2 {
+        for i in 0..3 {
+            let p = 1 + i * 10
+            let most = a[p + 9] > 0.5
+            if most == (coat == 1) {
+                changed += (a[p + 9] - old[p + 9]).abs()
+                let wide = lang_go(a, old, p + 8, k)
+                let ink = if most { color } else { blend(color, 0xf5e7c8, 0.5) }
+                let x = lang_go(a, old, p, k)
+                let y = lang_go(a, old, p + 1, k)
+                let x1 = lang_go(a, old, p + 2, k)
+                let y1 = lang_go(a, old, p + 3, k)
+                let x2 = lang_go(a, old, p + 4, k)
+                let y2 = lang_go(a, old, p + 5, k)
+                let u = lang_go(a, old, p + 6, k)
+                let v = lang_go(a, old, p + 7, k)
+                lang_cord(x, y, x1, y1, x2, y2, u, v, wide, ink, 1.0)
+                // Reader 1 holds a twisted rope, reader 2 a smooth cord.
+                if reader == 0 { lang_twist(x, y, x1, y1, x2, y2, u, v, wide, ink, 26) }
+                ball(u, v, std.num.max(4.0, wide * 0.62), ink)
+            }
+        }
+    }
+    // A reader starts a little when another word becomes the favourite.
+    let start = if changed > 0.5 { 5.0 * pulse(t) } else { 0.0 }
+    lang_person(if reader == 0 { 6 } else { 5 }, a[31], a[32] - start, a[33])
+}
+
+// Quarter turns go the short way, and a half turn always goes forwards.
+fn lang_swing(was: f64, now: f64, k: f64) -> f64 {
+    let by = now - was
+    if by < -91.0 { by += 360.0 }
+    if by > 181.0 { by -= 360.0 }
+    (now - by * (1.0 - k)) * 0.0174532925
+}
+
+// The gold bead is what "cats" asks for, the needle is this word's answer.
+// The painted face sits 0.092 of the height below the middle of its picture, under the ring.
+fn lang_dial(x: f64, y: f64, r: f64, key: f64, size: f64, ask: f64, color: u32) needs { Paint } {
+    let tall = r * 2.44
+    oval(x + 1.4, y + 2.4, r + 1.0, r + 0.6, 0x2d2a1c, 0.3)
+    oval(x, y, r + 1.6, r + 1.6, color, 1.0)
+    sprite(28, x, y - tall * 0.092, r * 2.04, tall, 0.0, 1.0)
+    let reach = r * (0.12 + 0.36 * size)
+    let bx = x + ask.cos() * r * 0.68
+    let by = y - ask.sin() * r * 0.68
+    oval(bx, by, r * 0.22, r * 0.22, 0x4a2f08, 1.0)
+    oval(bx, by, r * 0.15, r * 0.15, 0xffc64a, 1.0)
+    let tx = x + key.cos() * reach
+    let ty = y - key.sin() * reach
+    let sx = key.sin() * r * 0.17
+    let sy = key.cos() * r * 0.17
+    tri(tx, ty + 1.0, x - sx, y - sy + 1.0, x + sx, y + sy + 1.0, 0x2d2a1c, 0.35)
+    tri(tx, ty, x - sx, y - sy, x + sx, y + sy, color, 1.0)
+    tri(x - key.cos() * r * 0.26, y + key.sin() * r * 0.26, x - sx, y - sy, x + sx, y + sy, shade(color, 0.55), 1.0)
+    oval(x, y, r * 0.13, r * 0.13, 0xe5b659, 1.0)
+}
+
+// 831: x, y, width, height, kind (1 cats, 2 chase), narrow, then needle, its length and the asked angle for both readers.
+fn lang_card(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let small = a[5] > 0.5
+    let away = (old[0] - a[0]).abs() + (old[1] - a[1]).abs()
+    let lift = 12.0 * lang_hop(away, 60.0, t)
+    let k = lang_ease(t)
+    let x = lang_go(a, old, 0, k)
+    let y = lang_go(a, old, 1, k) - lift
+    carry(x - a[0], y - a[1], 0.0)
+    let w = a[2]
+    let h = a[3]
+    let rest = if small { 3.0 } else { 5.0 }
+    lang_sheet(x, y, w, h, rest + lift, if a[4] == 1.0 { 0xf3d793 } else { 0xfff3d8 })
+    if a[4] == 2.0 {
+        // The movable word hangs from two worn finger marks.
+        for i in 0..3 {
+            let gx = x + w / 2.0 + (i.to_f64() - 1.0) * 8.0
+            oval(gx, y + 4.6, 2.4, 1.8, 0x7e5730, 1.0)
+            oval(gx - 0.4, y + 5.2, 1.5, 1.0, 0xd8b27a, 1.0)
+        }
+    }
+    let r = if small { 10.5 } else { 14.5 }
+    let pad = if small { 14.5 } else { 19.5 }
+    // The needles lag behind the card and then find their mark.
+    let turn = lang_settle(t)
+    for i in 0..2 {
+        let p = 6 + i * 3
+        let dx = if small && i == 1 { x + w - pad } else { x + pad }
+        let dy = if !small && i == 1 { y + h - pad } else { y + pad }
+        lang_dial(dx, dy, r, lang_swing(old[p], a[p], turn), lang_go(a, old, p + 1, k), lang_swing(old[p + 2], a[p + 2], turn), lang_reader(i))
+    }
+}
+
+// 832: how many blank words stand in front, narrow.
+fn lang_front(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let small = a[1] > 0.5
+    let count = std.num.min(8.0, a[0]).to_u64()
+    for i in 0..count {
+        let n = i.to_f64()
+        let late = if a[0] > old[0] && n >= old[0] { 16.0 * (1.0 - lang_settle(t)) } else { 0.0 }
+        if small { lang_sheet(136.0 + n * 3.0 + late, 26.0 - n * 3.0, 66.0, 15.0, 1.2, 0xe6cf9d) } else { lang_sheet(62.0 - n * 7.0 - late, 236.0 - n * 9.0, 30.0, 20.0, 2.0, 0xe6cf9d) }
+    }
+}
+
+// 833: an empty place that a word can be put into.
+fn lang_well(a: [f64]) needs { Paint } {
+    rect(a[0], a[1], a[2], a[3], 5.0, 0xcdb27c, 0.32)
+    rect(a[0], a[1], a[2], 4.0, 2.0, 0x5c4320, 0.24)
+    rect(a[0], a[1], 3.0, a[3], 1.5, 0x5c4320, 0.18)
+    rect(a[0] + 2.0, a[1] + a[3] - 2.0, a[2] - 4.0, 2.0, 1.0, 0xfffbe8, 0.9)
+}
+
+// ---- transformer-block: a house cut open, where parcels of news fall through one-way hatches ----
+
+// 840: left, top, right, bottom, stairwell, its width, narrow, eaves, ridge.
+fn lang_house(a: [f64]) needs { Paint } {
+    let small = a[6] > 0.5
+    let depth = if small { 3.0 } else { 9.0 }
+    let w = a[2] - a[0]
+    let h = a[3] - a[1]
+    let wall = if small { 3.0 } else { 9.0 }
+    quad(a[0] - wall, a[3], a[2] + wall, a[3], a[2] + wall * 3.0, a[3] + depth * 1.6, a[0] + wall, a[3] + depth * 1.6, 0x2f4a1d, 0.32)
+    // Rows of clay tiles step out from the ridge to the eaves.
+    let over = if small { 0.0 } else { 20.0 }
+    let slope = if small { 26.0 } else { 74.0 }
+    let deep = (a[7] - a[8]) / 3.0
+    for row in 0..3 {
+        let p = row.to_f64() / 3.0
+        let q = p + 0.3334
+        let y = a[8] + deep * row.to_f64()
+        let l = mix(a[0] + slope, a[0] - over, p)
+        let r = mix(a[2] - slope, a[2] + over, p)
+        let l2 = mix(a[0] + slope, a[0] - over, q)
+        let r2 = mix(a[2] - slope, a[2] + over, q)
+        quad(l, y, r, y, r2, y + deep, l2, y + deep, 0xb9562f, 1.0)
+        quad(l, y, r, y, r, y + deep * 0.3, l, y + deep * 0.3, 0x5f2413, 0.34)
+        let tiles: u64 = if small { 14 } else { 30 }
+        for i in 0..tiles {
+            let u = (i.to_f64() + (if row % 2 == 0 { 0.5 } else { 0.1 })) / tiles.to_f64()
+            stroke(mix(l, r, u), y + deep * 0.3, mix(l2, r2, u), y + deep * 0.9, 1.4, 0x6e2a15, 0.55)
+        }
+        stroke(l2 + 1.0, y + deep - 0.8, r2 - 1.0, y + deep - 0.8, 1.6, 0xe79a63, 0.85)
+    }
+    rope(a[0] + slope, a[8], a[2] - slope, a[8], if small { 3.0 } else { 6.0 }, 0xc9693c)
+    // A pale beam under the eaves carries the names of the rooms.
+    rect(a[0], a[7], w, a[1] - a[7], 0.0, 0xf0d9a6, 1.0)
+    inlay(64, a[0], a[7], w, a[1] - a[7], 0.34)
+    rect(a[0], a[7], w, if small { 2.5 } else { 5.0 }, 0.0, 0x3d2a14, 0.34)
+    // Plaster rooms on both sides of a deep stairwell.
+    quad(a[2], a[7], a[2] + depth * 0.7, a[7] + depth, a[2] + depth * 0.7, a[3] + depth * 0.7, a[2], a[3], 0x5e4023, 1.0)
+    rect(a[0], a[1], w, h, 0.0, 0xf6e6c0, 1.0)
+    inlay(65, a[0], a[1], w, h, 0.5)
+    let x = a[4]
+    let u = a[4] + a[5]
+    let side = if small { 7.0 } else { 20.0 }
+    rect(x, a[1], a[5], h, 0.0, 0x9d7d4b, 1.0)
+    inlay(71, x, a[1], a[5], h, 0.3)
+    rect(x, a[1], side, h, 0.0, 0x34220f, 0.5)
+    rect(u - side, a[1], side, h, 0.0, 0xd9b679, 0.9)
+    stroke(x + side, a[1], x + side, a[3], 1.4, 0x34220f, 0.5)
+    stroke(u - side, a[1], u - side, a[3], 1.4, 0x34220f, 0.4)
+    for i in 0..2 {
+        let post = if i == 0 { a[0] } else { a[2] - wall }
+        rect(post, a[1], wall, h, 0.0, 0x8a6238, 1.0)
+        inlay(71, post, a[1], wall, h, 0.5)
+    }
+    lang_timber(a[0], a[1] - 3.0, w, if small { 4.0 } else { 7.0 }, if small { 2.0 } else { 4.0 }, 0x9c7244)
+}
+
+// One leaf of a hatch. It turns rigidly about its hinge at x, y.
+fn lang_leaf(x: f64, y: f64, dx: f64, dy: f64, wide: f64) needs { Paint } {
+    let length = std.num.max(1.0, (dx * dx + dy * dy).sqrt())
+    let nx = (0.0 - dy) / length * wide * 0.5
+    let ny = dx / length * wide * 0.5
+    quad(x + nx + 3.0, y + ny + 4.0, x + dx + nx + 3.0, y + dy + ny + 4.0, x + dx - nx + 3.0, y + dy - ny + 4.0, x - nx + 3.0, y - ny + 4.0, 0x1f1308, 0.32)
+    quad(x + nx, y + ny, x + dx + nx, y + dy + ny, x + dx - nx, y + dy - ny, x - nx, y - ny, 0x8f4527, 1.0)
+    quad(x + nx * 0.7, y + ny * 0.7, x + dx + nx * 0.7, y + dy + ny * 0.7, x + dx - nx * 0.8, y + dy - ny * 0.8, x - nx * 0.8, y - ny * 0.8, 0xb9653a, 1.0)
+    // Boards, and an iron strap with nails, laid along the turned leaf.
+    for i in 1..5 {
+        let p = i.to_f64() * 0.2
+        stroke(x + dx * p + nx, y + dy * p + ny, x + dx * p - nx, y + dy * p - ny, 1.4, 0x4a1e10, 0.75)
+    }
+    stroke(x, y, x + dx * 0.86, y + dy * 0.86, wide * 0.24, 0x3b3530, 1.0)
+    for i in 0..4 {
+        let p = 0.1 + i.to_f64() * 0.2
+        oval(x + dx * p, y + dy * p, wide * 0.09, wide * 0.09, 0xf0d6a8, 1.0)
+    }
+    ball(x, y, wide * 0.42, 0xd9a441)
+}
+
+// The top of a floor as it runs back to the wall, and its front beam. The height y is exact.
+fn lang_floor(x: f64, u: f64, y: f64, thick: f64) needs { Paint } {
+    let back = thick * 1.7
+    rect(x, y - back, u - x, back, 0.0, 0xc99a5c, 1.0)
+    inlay(64, x, y - back, u - x, back, 0.5)
+    rect(x, y - back, u - x, thick * 0.4, 0.0, 0x4a3016, 0.3)
+    lang_timber(x, y - thick * 0.5, u - x, thick, thick * 0.6, 0x8a6238)
+}
+
+// 841: kind (0 solid, 1 hatch, 2 ladder, 3 ground), floor, left, stairwell, its width, right, narrow, storey,
+// hatch open, news stopped here, where the worker starts, where they stop, whether they work, news in this room.
+fn lang_storey(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let y = a[1]
+    let small = a[6] > 0.5
+    let thick = if small { 4.0 } else { 8.0 }
+    let left = a[3]
+    let right = left + a[4]
+    let middle = left + a[4] / 2.0
+    lang_floor(a[2], left, y, thick)
+    lang_floor(right, a[5], y, thick)
+    if a[12] > 0.5 {
+        // The worker of this floor carries the mixed numbers on, and never leaves the room.
+        let p = if old[13] != a[13] { lang_part(t, 0.4, 1.0) } else { 1.0 }
+        let x = mix(a[10], a[11], p)
+        let h = a[7] * 0.64
+        let step = (p * 9.42477796).sin().abs() * pulse(t)
+        oval(x + h * 0.08, y - thick * 0.7, h * 0.28, h * 0.05, 0x2d2a1c, 0.34)
+        sprite(4, x, y - thick * 0.7 - h * 0.5 - 3.0 * step, h * 0.71, h, 2.0 * step, 1.0)
+    }
+    let fresh = old[0] != a[0]
+    if a[0] < 0.5 || a[0] > 2.5 {
+        lang_floor(left, right, y, thick)
+        return
+    }
+    if a[0] < 1.5 {
+        // Two leaves hang from the walls. Only news from above can push them open.
+        let open = mix(old[8], a[8], lang_settle((t - 0.15) / 0.85))
+        let knock = if a[9] > old[9] || (fresh && a[9] > 0.5) { pulse(lang_part(t, 0.4, 1.0)) * 4.0 } else { 0.0 }
+        let angle = open * 1.22
+        let leaf = a[4] / 2.0 - 2.0
+        let dx = leaf * angle.cos()
+        let dy = leaf * angle.sin() - knock
+        let wide = if small { 8.0 } else { 14.0 }
+        if a[9] > 0.5 { stroke(left, y, right, y, wide * 1.7, 0xd4542f, 0.24) }
+        lang_leaf(left, y, dx, dy, wide)
+        lang_leaf(right, y, 0.0 - dx, dy, wide)
+        if open < 0.2 {
+            let px = right - (if small { 13.0 } else { 26.0 })
+            lang_arrow(px, y + 11.0, px, y + (if small { 27.0 } else { 36.0 }), 3.0, 0x913e28)
+        }
+        return
+    }
+    // The ladder stands wide enough for a parcel to pass between its rails.
+    let reach = if fresh { lang_settle(t) } else { 1.0 }
+    let top = y - 20.0
+    let foot = mix(top, y + a[7] - thick, reach)
+    let rail = if small { 4.0 } else { 7.0 }
+    let half = a[4] * 0.33
+    for i in 0..6 {
+        let rung = y - 6.0 + i.to_f64() * a[7] / 6.0
+        if rung < foot { rope(middle - half, rung, middle + half, rung, rail * 0.75, 0xc58d3c) }
+    }
+    rope(middle - half, top, middle - half, foot, rail, 0xb27c2e)
+    rope(middle + half, top, middle + half, foot, rail, 0xb27c2e)
+}
+
+// 842: x, y, width, height, changed, zero line, unit, block width, narrow, last shelf, four values, four values before the news.
+fn lang_result(a: [f64], old: [f64], t: f64) needs { Paint } {
+    // The news needs time to arrive, so the numbers move last.
+    let k = lang_part(t, 0.4, 1.0)
+    let news = lang_go(a, old, 4, k)
+    let small = a[8] > 0.5
+    let x = a[0]
+    let y = a[1]
+    let w = a[2]
+    let zero = a[5]
+    rect(x, y, w, a[3], 7.0, 0xffcf72, 0.42 * news)
+    // The lamp over the last shelf shows at a glance which words came out different.
+    if a[9] > 0.5 {
+        let tall = if small { 20.0 } else { 36.0 }
+        let at = x + (if small { 6.0 } else { 15.0 })
+        let glass = y + tall * 0.5 - 2.0
+        stroke(at, y - (if small { 14.0 } else { 18.0 }), at, y, 1.8, 0x4a3016, 1.0)
+        oval(at, glass + tall * 0.14, tall * 0.66, tall * 0.66, 0xffdc70, 0.55 * news)
+        sprite(62, at, glass, tall * 0.7, tall, 180.0, 1.0 - news)
+        sprite(61, at, glass, tall * 0.7, tall, 180.0, news)
+    }
+    // A shelf at zero. Blocks stand on it, or hang under it when they are negative.
+    let thick = if small { 4.0 } else { 6.0 }
+    for i in 0..2 {
+        let peg = x + w * (if i == 0 { 0.07 } else { 0.93 })
+        rope(peg, zero, peg, zero + thick * 2.4, thick * 0.7, 0x6b4a25)
+    }
+    lang_timber(x + 2.0, zero - thick * 0.5, w - 4.0, thick, thick * 0.6, 0xa87842)
+    let color = blend(0x4f7a6b, 0xa9442a, news)
+    for i in 0..4 {
+        let value = lang_go(a, old, 10 + i, k)
+        let left = x + w * (0.2 + i.to_f64() * 0.2) - a[7] * 0.5
+        let size = std.num.max(1.5, value.abs() * a[6])
+        let top = zero - std.num.max(0.0, value) * a[6]
+        lang_slab(left, top, a[7], size, if small { 2.0 } else { 4.0 }, color)
+        if size > 7.0 { inlay(69, left, top, a[7], size, 0.3) }
+        if news > 0.5 {
+            let was = zero - a[14 + i] * a[6]
+            stroke(left - 3.0, was, left + a[7] + 3.0, was, 4.4, 0xfff3d0, 0.9)
+            stroke(left - 3.0, was, left + a[7] + 3.0, was, 2.0, 0x231b16, 1.0)
+        }
+    }
+}
+
+// How far the news has come on its way to one floor. A longer fall takes longer.
+fn lang_arrive(a: [f64], old: [f64], i: u64, t: f64) -> f64 {
+    let kept = old[0] == a[0] && old[1] == a[1] && old[5 + i] > 0.5
+    if kept { return 1.0 }
+    let floors = (i.to_f64() - a[1]).abs()
+    lang_settle((t - 0.3) / (0.1 + 0.3 * floors))
+}
+
+// 843: edited, source, shaft, source height, storey, three floors reached, stopped, height of the stop sign,
+// parcel width, parcel height, narrow, where the parcel starts.
+fn lang_news(a: [f64], old: [f64], t: f64) needs { Paint } {
+    if a[0] < 0.5 { return }
+    let small = a[12] > 0.5
+    let mid = a[2]
+    let y = a[3]
+    // Every floor that hears the news gets its own parcel, let down or pulled up on one rope.
+    for i in 0..3 {
+        if a[5 + i] > 0.5 && i.to_f64() != a[1] {
+            let p = lang_arrive(a, old, i, t)
+            rope(mid, y, mid, y + (i.to_f64() - a[1]) * a[4] * p, if small { 3.0 } else { 5.0 }, 0xd8ac62)
+        }
+    }
+    for i in 0..3 {
+        if a[5 + i] > 0.5 && i.to_f64() != a[1] {
+            let p = lang_arrive(a, old, i, t)
+            let way = if i.to_f64() > a[1] { 1.0 } else { -1.0 }
+            let to = y + (i.to_f64() - a[1]) * a[4] * p
+            let w = a[10] * 0.72
+            oval(mid + 5.0, to + a[11] * 0.42, w * 0.46, a[11] * 0.1, 0x1f1308, 0.34)
+            sprite(44, mid, to, w, a[11] * 0.72, 5.0 * pulse(t) * way, 1.0)
+            if p > 0.98 {
+                // A pointer on the rope keeps the direction clear when nothing moves.
+                let tip = to - way * a[4] * 0.36
+                let r = if small { 6.0 } else { 10.0 }
+                tri(mid, tip + way * (r + 2.0), mid - r - 2.0, tip - way * (r + 1.0), mid + r + 2.0, tip - way * (r + 1.0), 0x4a250b, 1.0)
+                tri(mid, tip + way * r, mid - r, tip - way * r, mid + r, tip - way * r, 0xf2b23f, 1.0)
+            }
+        }
+    }
+    let fresh = old[0] != a[0] || old[1] != a[1]
+    if a[8] > 0.5 {
+        // The hatch above stays shut from below.
+        let p = if fresh || old[8] < 0.5 { lang_settle((t - 0.4) / 0.4) } else { 1.0 }
+        let r = (if small { 8.0 } else { 11.0 }) * p
+        ball(mid, a[9], r, 0xb23a22)
+        rect(mid - r * 0.62, a[9] - r * 0.2, r * 1.24, r * 0.4, 0.0, 0xfff3d8, 1.0)
+    }
+    // The parcel with the new word leaves its own room and hangs in the shaft.
+    let slide = if fresh { lang_part(t, 0.0, 0.32) } else { 1.0 }
+    let x = mix(a[13], mid, slide)
+    let tilt = if fresh { -8.0 * pulse(lang_part(t, 0.0, 0.5)) } else { 0.0 }
+    oval(x + 6.0, y + a[11] * 0.56, a[10] * 0.46, a[11] * 0.1, 0x1f1308, 0.36)
+    sprite(44, x, y, a[10], a[11], tilt, 1.0)
+    carry(x - mid, 0.0, 0.0)
+}
+
+// 844: x, y, width, height, changed, ceiling. A sign that hangs from the ceiling and dips when it is pressed.
+fn lang_word(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let news = lang_go(a, old, 4, lang_ease(t))
+    let dip = a[2] * 0.05 * pulse(t) * (a[4] - old[4]).abs()
+    carry(0.0, dip, 0.0)
+    let y = a[1] + dip
+    let edge = a[2] * 0.045
+    for i in 0..2 {
+        let x = a[0] + a[2] * (if i == 0 { 0.17 } else { 0.83 })
+        rope(x, a[5], x, y + edge, edge * 0.5, 0xc3965a)
+    }
+    rect(a[0] + edge, y + a[3] * 0.08, a[2], a[3], 2.0, 0x3a2b18, 0.2)
+    lang_board(a[0], y, a[2], a[3], edge, blend(0x28584e, 0xa03f26, news), blend(0xfff5dc, 0xf7cf8c, news))
+}
+
+// ---- next-token-training: boards on a bridge. Raise a blind, and a weight sinks by the cost of the word ----
+
+// 850: x, y, width, height, open, blank, chosen, next, first, narrow.
+fn lang_guess(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let edge = if a[9] > 0.5 { 4.0 } else { 7.0 }
+    let frame: u32 = if a[6] > 0.5 { 0xa03f26 } else if a[7] > 0.5 { 0x28584e } else { 0xa1733d }
+    let face: u32 = if a[5] > 0.5 { 0xd9cba9 } else if a[8] > 0.5 { 0xf3d793 } else { 0xfff5dc }
+    lang_board(a[0], a[1], a[2], a[3], edge, frame, face)
+    if a[5] > 0.5 || a[8] > 0.5 { return }
+    // A roller blind hides the word. The roll grows thicker as the linen winds up.
+    let bare = lang_go(a, old, 4, lang_ease(t * 1.7))
+    let x = a[0] + edge
+    let y = a[1] + edge
+    let w = a[2] - edge * 2.0
+    let drop = (a[3] - edge * 2.0) * (1.0 - bare)
+    if drop > 2.0 {
+        rect(x, y, w, drop, 0.0, 0xdcb271, 1.0)
+        inlay(65, x, y, w, drop, 0.36)
+        rect(x, y, w * 0.06, drop, 0.0, 0xfff3d2, 0.4)
+        rect(x + w * 0.92, y, w * 0.08, drop, 0.0, 0x6e4a1c, 0.2)
+        rope(x + 3.0, y + drop - edge * 0.5, x + w - 3.0, y + drop - edge * 0.5, edge * 0.8, 0x7d5529)
+        // The ring asks for a pull.
+        oval(x + w * 0.5, y + drop - edge * 1.7, edge * 0.8, edge * 0.8, 0x5e3f12, 1.0)
+        oval(x + w * 0.5, y + drop - edge * 1.8, edge * 0.7, edge * 0.7, 0xe0ad42, 1.0)
+        oval(x + w * 0.5, y + drop - edge * 1.75, edge * 0.36, edge * 0.36, 0xb88b48, 1.0)
+    }
+    rope(x + 1.0, y + edge * 0.4, x + w - 1.0, y + edge * 0.4, edge * (1.1 + bare * 0.6), 0xcf9f58)
+}
+
+// 851: x, width, underside of the bridge, depth, chosen, opening depth or -1, one nat, narrow.
+fn lang_cost(a: [f64], old: [f64], t: f64) needs { Paint } {
+    // The blind goes up first. Then the weight falls, pulls its rope tight and rests on the exact cost.
+    let start: f64 = if old[3] < 0.01 { 0.3 } else { 0.0 }
+    let depth = mix(old[3], a[3], lang_settle((t - start) / (1.0 - start)))
+    let small = a[7] > 0.5
+    let size = if small { 46.0 } else { 84.0 }
+    let mid = a[0] + a[1] * 0.5
+    let top = a[2]
+    // It swings from the bridge, so a long rope swings wider than a short one.
+    let swing = 7.0 * lang_hop(a[3] - old[3], 60.0, t) * (t * 12.0).sin() * std.num.clamp(depth / size, 0.0, 1.0)
+    let phi = swing * 0.0174532925
+    // The number hangs under whichever is lower, the weight or the opening mark.
+    carry(phi.sin() * depth, std.num.max(depth, a[5]) - std.num.max(a[3], a[5]), 0.0)
+    if a[5] >= 0.0 {
+        stroke(a[0], top + a[5], a[0] + a[1], top + a[5], 6.0, 0xfff3d0, 0.9)
+        stroke(a[0], top + a[5], a[0] + a[1], top + a[5], 2.8, 0x231b16, 1.0)
+    }
+    if depth <= 0.3 { return }
+    let cord = depth - size * 0.95
+    if cord > 0.0 {
+        let line = if small { 3.4 } else { 5.6 }
+        let color = blend(0xc3965a, 0xb5512f, a[4])
+        rope(mid, top - 2.0, mid + phi.sin() * cord, top + phi.cos() * cord, line, color)
+        // One knot for every whole unit of cost.
+        let knots = (cord / a[6]).to_u64()
+        for i in 0..knots {
+            let at = (i + 1).to_f64() * a[6]
+            ball(mid + phi.sin() * at, top + phi.cos() * at, line * 0.95, color)
+        }
+    }
+    // The tip of the brass is the exact cost. What is not needed yet stays up behind the board.
+    let middle = depth - size * 0.5
+    sprite(30, mid + phi.sin() * middle, top + phi.cos() * middle, size * 0.473, size, 0.0 - swing, 1.0)
+}
+
+// 852: left, right, top, underside, ground, narrow.
+fn lang_bridge(a: [f64]) needs { Paint } {
+    let small = a[5] > 0.5
+    let wide = if small { 7.0 } else { 14.0 }
+    let lip = if small { 3.0 } else { 5.0 }
+    for i in 0..2 {
+        let x = if i == 0 { a[0] + wide * 0.5 } else { a[1] - wide * 0.5 }
+        let brace = if i == 0 { wide * 2.0 } else { 0.0 - wide * 2.0 }
+        oval(x + wide * 0.8, a[4], wide * 2.2, wide * 0.4, 0x2f4a1d, 0.3)
+        rope(x, a[3], x, a[4], wide, 0x8a6238)
+        inlay(71, x - wide * 0.4, a[3], wide * 0.8, a[4] - a[3], 0.4)
+        rope(x, a[3] + wide * 2.0, x + brace, a[3], wide * 0.5, 0x7d5529)
+        sprite(10, x, a[4] - wide * 0.5, wide * 2.7, wide * 2.2, 0.0, 1.0)
+    }
+    lang_timber(a[0] - 2.0, a[2], a[1] - a[0] + 4.0, a[3] - a[2] - lip, lip, 0xa87842)
+}
+
+// 853: left, right, height, shown. The average is a cord pulled level across all the costs.
+fn lang_average(a: [f64], old: [f64], t: f64) needs { Paint } {
+    if a[3] < 0.5 { return }
+    let k = lang_ease(t)
+    let fresh = old[3] < 0.5
+    let y = if fresh { a[2] } else { lang_go(a, old, 2, k) }
+    let right = if fresh { mix(a[0], a[1], lang_part(t, 0.4, 1.0)) } else { lang_go(a, old, 1, k) }
+    stroke(a[0], y, right, y, 6.4, 0x173f36, 1.0)
+    lang_dash(a[0], y, right, y, 9.0, 8.0, 2.6, 0xfff0c4)
+    ball(a[0], y, 6.0, 0x2c6a5d)
+    ball(right, y, 6.0, 0x2c6a5d)
+}
+
+// 854: x, y, width, height, chance, whether this word really came.
+// The model bets its coins on the next word. The felt under them ends at the exact chance.
+fn lang_chance(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let h = a[3]
+    lang_slab(x - 4.0, y - 4.0, a[2] + 8.0, h + 8.0, h * 0.16, 0x94673a)
+    inlay(64, x - 4.0, y - 4.0, a[2] + 8.0, h + 8.0, 0.4)
+    rect(x, y, a[2], h, 0.0, 0x5f4123, 1.0)
+    inlay(71, x, y, a[2], h, 0.3)
+    let reach = a[2] * lang_go(a, old, 4, lang_ease(t))
+    rect(x, y, reach, h, 0.0, if a[5] > 0.5 { 0xb04a31 } else { 0x7f9a86 }, 1.0)
+    rect(x, y, a[2], 3.0, 0.0, 0x2a190a, 0.4)
+    let r = h * 0.47
+    if reach < r * 2.0 { return }
+    // Whole coins only, packed against the pusher.
+    let gap = r * 1.2
+    let count = ((reach - r * 2.0) / gap).to_u64() + 1
+    for i in 0..count {
+        let place = (count - 1 - i).to_f64()
+        let at = x + reach - r - place * gap
+        oval(at + 1.6, y + h * 0.5 + 1.8, r, r * 0.96, 0x24140a, 0.36)
+        sprite(if a[5] > 0.5 { 16 } else { 77 }, at, y + h * 0.5, r * 2.0, r * 2.0, 0.0, 1.0)
+    }
+}
+
+// 855: x, radius. The left side of the paddle is the exact chance, and pushes the coins.
+fn lang_pusher(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = (old[0] - a[0]) * (1.0 - lang_ease(t))
+    let r = a[1]
+    rect(x + r * 0.3, 3.0 - r * 1.8, r * 0.62, r * 3.7, r * 0.2, 0x24140a, 0.3)
+    lang_timber(x, 0.0 - r * 1.8, r * 0.6, r * 3.6, r * 0.22, 0xc48c46)
+    ball(x + r * 0.3, 0.0, r, 0xa94a33)
+}
+
+// ---- sampling-and-decoding: dyed cloth slides under a pin that stays put ----
+
+fn lang_dye(i: u64) -> u32 {
+    match i {
+        0 => 0xe3b66f
+        1 => 0xb1c8ae
+        2 => 0xa0bfd2
+        3 => 0xf0a37e
+        _ => 0xcfbcd8
+    }
+}
+
+// 860: x, width, top, height, kept, stretched left, stretched right, foot of the upper strip, word.
+fn lang_before(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let x = lang_go(a, old, 0, k)
+    let w = lang_go(a, old, 1, k)
+    let kept = lang_go(a, old, 4, k)
+    let color = lang_dye(a[8].to_u64())
+    if kept > 0.02 {
+        let left = lang_go(a, old, 5, k)
+        let right = lang_go(a, old, 6, k)
+        quad(x, a[2], left, a[7], right, a[7], x + w, a[2], color, 0.3 * kept)
+        stroke(x, a[2], left, a[7], 1.2, shade(color, 0.62), 0.4 * kept)
+    }
+    // What the scissors cut off falls out of line and loses its colour.
+    let fall = 7.0 * mix(1.0 - old[4], 1.0 - a[4], lang_settle(t))
+    carry(x + w / 2.0 - a[0] - a[1] / 2.0, fall, 0.0)
+    lang_cloth(x, a[2] + fall, w, a[3], 3.0, blend(0xddd0b6, color, kept))
+    if kept < 0.5 { lang_dash(x, a[2] + fall, x, a[2] + fall + a[3], 3.0, 3.0, 1.4, 0x7a6a50) }
+}
+
+// 861: x, width, top, height, word, narrow.
+fn lang_after(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let x = lang_go(a, old, 0, k)
+    let w = lang_go(a, old, 1, k)
+    let color = lang_dye(a[4].to_u64())
+    carry(x + w / 2.0 - a[0] - a[1] / 2.0, 0.0, 0.0)
+    lang_cloth(x, a[2], w, a[3], if a[5] > 0.5 { 4.0 } else { 7.0 }, color)
+    // A sewn seam starts each word at its exact place.
+    stroke(x, a[2], x, a[2] + a[3], 1.4, 0x382e27, 0.75)
+    if w > 12.0 { lang_dash(x + 4.0, a[2] + 5.0, x + 4.0, a[2] + a[3] - 4.0, 4.0, 4.0, 1.2, shade(color, 0.62)) }
+}
+
+// 862: x, width, top, height, narrow.
+fn lang_chosen(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let x = lang_go(a, old, 0, k)
+    let w = lang_go(a, old, 1, k)
+    let edge = if a[4] > 0.5 { 4.4 } else { 6.6 }
+    lang_frame(x, a[2] + 1.5, w, a[3], edge, 0x571b0e)
+    lang_frame(x, a[2], w, a[3], edge * 0.8, 0xa8432b)
+    stroke(x, a[2] - edge * 0.18, x + w, a[2] - edge * 0.18, edge * 0.2, 0xffd3a6, 0.9)
+}
+
+// 863: place, length, head. The origin is the head at its final place.
+// The tip is the middle of the picture's lower edge, and the head is 0.28 of the way down.
+fn lang_pin(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let away = old[0] - a[0]
+    let x = away * (1.0 - lang_ease(t))
+    let lift = 16.0 * lang_hop(away, 80.0, t)
+    let tall = a[1] / 0.72
+    oval(x + 4.0 + lift * 0.5, a[1] + 1.0, 6.5, 2.4, 0x2d2a1c, 0.4)
+    sprite(42, x, a[1] - lift - tall * 0.5, tall * 0.56, tall, 0.0, 1.0)
+}
+
+// 864: place, strip height, narrow, sideways room.
+fn lang_scissors(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let away = old[0] - a[0]
+    let x = away * (1.0 - lang_ease(t))
+    let small = a[2] > 0.5
+    lang_dash(x, 0.0 - a[1] / 2.0 - 6.0, x, a[1] / 2.0 + 6.0, 4.0, 6.0, 3.0, 0x231b16)
+    // They bite up into the cloth and rock back, once for every move.
+    let snip = lang_hop(away, 50.0, t)
+    let h = if small { 37.0 } else { 50.0 }
+    let y = a[1] / 2.0 - 4.0 + h * 0.5 - snip * h * 0.3
+    oval(x + a[3] + 3.0, y + h * 0.48, h * 0.4, 3.0, 0x2d2a1c, 0.22)
+    sprite(43, x + a[3], y, h * 0.88, h, 13.0 * snip * (t * 12.0).sin(), 1.0)
+}
+
+// ---- rlhf: a traveller on a reward hill, roped to the post where the walk began ----
+
+// 870: left, its height, right, its height, bottom, narrow.
+fn lang_slope(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let y = lang_go(a, old, 1, k)
+    let v = lang_go(a, old, 3, k)
+    let small = a[5] > 0.5
+    let depth = if small { 4.0 } else { 9.0 }
+    let turf = if small { 8.0 } else { 14.0 }
+    // A very steep hill dips under the usual foot, so the foot goes down with it.
+    let foot = std.num.max(a[4], y + turf)
+    let base = std.num.max(a[4], v + turf)
+    quad(a[2], v, a[2] + depth, v + depth * 0.7, a[2] + depth, base + depth * 0.7, a[2], base, 0x8b6a3d, 1.0)
+    quad(a[0], foot, a[2], base, a[2] + depth, base + depth * 0.7, a[0] + depth, foot + depth * 0.7, 0x80633a, 1.0)
+    quad(a[0], y, a[2], v, a[2], base, a[0], foot, 0xe6d1a1, 1.0)
+    // Bands of earth follow the hill and stay behind the words.
+    for i in 1..4 {
+        let p = i.to_f64() * 0.25
+        let q = p + 0.1
+        quad(a[0], mix(y + turf, foot, p), a[2], mix(v + turf, base, p), a[2], mix(v + turf, base, q), a[0], mix(y + turf, foot, q), if i == 2 { 0xfff0c8 } else { 0xb98d50 }, 0.22)
+    }
+    quad(a[0], y + turf, a[2], v + turf, a[2], v + turf * 1.5, a[0], y + turf * 1.5, 0x6b4a25, 0.2)
+    quad(a[2], v, a[2] + depth, v + depth * 0.7, a[2] + depth, v + depth * 0.7 + turf, a[2], v + turf, 0x4f7140, 1.0)
+    quad(a[0], y, a[2], v, a[2], v + turf, a[0], y + turf, 0x6d9449, 1.0)
+    quad(a[0], y, a[2], v, a[2], v + turf * 0.5, a[0], y + turf * 0.5, 0x97bb5c, 1.0)
+    stroke(a[0], y + 1.0, a[2], v + 1.0, if small { 2.0 } else { 3.0 }, 0xc8dc86, 1.0)
+    // A little growth, clear of the post and the flag.
+    let h = if small { 13.0 } else { 24.0 }
+    for i in 0..4 {
+        let p: f64 = match i {
+            0 => 0.07
+            1 => 0.27
+            2 => 0.69
+            _ => 0.87
+        }
+        let x = mix(a[0], a[2], p)
+        let ground = mix(y, v, p)
+        sprite(if i == 1 { 9 } else { 8 }, x, ground - h * 0.3, h * 1.3, h, 0.0, 0.95)
+    }
+}
+
+// 871: x, y, which way the reward points, scale.
+// The foot of the painted pole is 0.45 of the width left of the middle.
+fn lang_flag(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let same = old[2] == a[2]
+    let y = if same { lang_go(a, old, 1, lang_ease(t)) } else { a[1] }
+    let h = 65.0 * a[3]
+    let w = h * 0.84
+    let flutter = if same { 4.0 * lang_hop(old[1] - a[1], 12.0, t) } else { 7.0 * pulse(t) }
+    oval(a[0] + 5.0 * a[3], y + 1.0, 11.0 * a[3], 3.6 * a[3], 0x2d2a1c, 0.32)
+    sprite(15, a[0] - a[2] * w * 0.45, y - h * 0.5 + 3.0 * a[3], 0.0 - a[2] * w, h, flutter, 1.0)
+}
+
+// 872: post x, post foot, post top, walker x, walker y, slack, leash strength, narrow, radius.
+fn lang_leash(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let small = a[7] > 0.5
+    let x = a[0]
+    let foot = lang_go(a, old, 1, k)
+    let top = lang_go(a, old, 2, k)
+    let wide = if small { 7.0 } else { 12.0 }
+    oval(x + wide * 0.5, foot + 1.0, wide * 1.3, wide * 0.42, 0x2d2a1c, 0.32)
+    rope(x, foot, x, top, wide, 0x8a6238)
+    inlay(64, x - wide * 0.42, top, wide * 0.84, foot - top, 0.6)
+    oval(x, top - wide * 0.28, wide * 0.42, wide * 0.24, 0xe3c08a, 1.0)
+    let beta = lang_go(a, old, 6, k)
+    if beta < 0.01 { return }
+    // The rope is tied round the walker's waist.
+    let u = lang_go(a, old, 3, k)
+    let v = lang_go(a, old, 4, k) - a[8] * 0.4
+    let y = top + 4.0
+    let bend_x = (x + u) / 2.0
+    let bend_y = (y + v) / 2.0 + lang_go(a, old, 5, k) * 2.0
+    let line = 1.5 + beta * (if small { 1.3 } else { 2.0 })
+    let x1 = x + (bend_x - x) * 0.6667
+    let y1 = y + (bend_y - y) * 0.6667
+    let x2 = u + (bend_x - u) * 0.6667
+    let y2 = v + (bend_y - v) * 0.6667
+    lang_cord(x, y, x1, y1, x2, y2, u, v, line, 0xb5512f, 1.0)
+    lang_twist(x, y, x1, y1, x2, y2, u, v, line, 0xb5512f, 22)
+    // The loop that holds the leash to the starting place.
+    stroke(x - wide * 0.55, y + 1.5, x + wide * 0.55, y + 1.5, line + 1.5, 0x5f1d10, 1.0)
+    stroke(x - wide * 0.55, y, x + wide * 0.55, y, line, 0xb5512f, 1.0)
+}
+
+// 873: start, height, end, width, kind.
+fn lang_force(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let x = lang_go(a, old, 0, k)
+    let y = lang_go(a, old, 1, k)
+    carry(x - a[0], y - a[1], 0.0)
+    lang_arrow(x, y, lang_go(a, old, 2, k), y, a[3], if a[4] < 0.5 { 0xb0751c } else { 0xa9432b })
+}
+
+// 874: x, y, radius, reward, pull of the leash. The middle of the feet is the exact place on the hill.
+fn lang_walker(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let rest = 1.0 - lang_ease(t)
+    let x = (old[0] - a[0]) * rest
+    let y = (old[1] - a[1]) * rest
+    let r = a[2]
+    let h = r * 3.0
+    let ground = y + r + 1.0
+    let walked = old[0] - a[0]
+    let step = lang_stride(walked, r * 1.1, t)
+    // The walker always faces the reward and leans into the rope that holds them back.
+    let facing = if a[3] < 0.0 { -1.0 } else { 1.0 }
+    let lean = std.num.clamp(a[3] * 3.0 + a[4] * 2.6, -13.0, 13.0) + facing * 3.0 * step
+    let phi = lean * 0.0174532925
+    oval(x + r * 0.2, ground, r * (1.0 - 0.15 * step), r * 0.2, 0x22331d, 0.38)
+    sprite(4, x + phi.sin() * h * 0.5, ground - phi.cos() * h * 0.5 - step * r * 0.13, facing * h * 0.71, h, lean, 1.0)
+}
+
+// 875: x, y, width, height, the three shares.
+fn lang_replies(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let k = lang_ease(t)
+    let x = a[0]
+    for i in 0..3 {
+        let w = a[2] * lang_go(a, old, 4 + i, k)
+        let color: u32 = match i {
+            0 => 0xdb8a67
+            1 => 0xa5c4b0
+            _ => 0xe8cd92
+        }
+        lang_cloth(x, a[1], w, a[3], a[3] * 0.12, color)
+        if i > 0 && w > 1.0 { stroke(x, a[1], x, a[1] + a[3], 1.2, 0x5c4b3c, 0.8) }
+        x += w
+    }
+}
+
+test "language scenes rest exactly on the model and turn the short way" {
+    assert lang_ease(0.0) == 0.0 && lang_ease(1.0) == 1.0
+    assert lang_part(0.2, 0.3, 1.0) == 0.0 && lang_part(1.0, 0.3, 1.0) == 1.0
+    assert lang_hop(100.0, 60.0, 1.0) == 0.0
+    // From 180 to -90 degrees is one quarter turn forwards, not three back.
+    assert (lang_swing(180.0, -90.0, 0.0) + 3.14159265).abs() < 0.0001
+    assert (lang_swing(180.0, -90.0, 1.0) + 1.57079633).abs() < 0.0001
+}
+
+test "weight overshoots a little on the way and never at rest" {
+    assert lang_settle(-0.5) == 0.0 && lang_settle(0.0) == 0.0 && lang_settle(1.0) == 1.0
+    for i in 1..20 {
+        let on_the_way = lang_settle(i.to_f64() / 20.0)
+        assert on_the_way > 0.0 && on_the_way < 1.07
+    }
+    assert lang_settle(0.45) > 1.0
+    assert lang_stride(300.0, 26.0, 0.0) == 0.0 && lang_stride(300.0, 26.0, 1.0) == 0.0
+}
+
+fn language(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    match id {
+        800 => lang_letters(a, old, t)
+        801 => lang_seam(a, old, t)
+        810 => lang_stand(a, old, t, false)
+        815 => lang_stand(a, old, t, true)
+        811 => lang_plan(a, old, t)
+        812 => lang_viewer(a, old, t)
+        813 => lang_field(a, old, t)
+        814 => lang_pawn(a, old, t)
+        820 => lang_streams(a, old, t)
+        821 => lang_jug(a, old, t)
+        822 => lang_cup(a, old, t)
+        823 => lang_plank(a)
+        830 => lang_looks(a, old, t)
+        831 => lang_card(a, old, t)
+        832 => lang_front(a, old, t)
+        833 => lang_well(a)
+        840 => lang_house(a)
+        841 => lang_storey(a, old, t)
+        842 => lang_result(a, old, t)
+        843 => lang_news(a, old, t)
+        844 => lang_word(a, old, t)
+        850 => lang_guess(a, old, t)
+        851 => lang_cost(a, old, t)
+        852 => lang_bridge(a)
+        853 => lang_average(a, old, t)
+        854 => lang_chance(a, old, t)
+        855 => lang_pusher(a, old, t)
+        856 => lang_place(a, old, t)
+        860 => lang_before(a, old, t)
+        861 => lang_after(a, old, t)
+        862 => lang_chosen(a, old, t)
+        863 => lang_pin(a, old, t)
+        864 => lang_scissors(a, old, t)
+        870 => lang_slope(a, old, t)
+        871 => lang_flag(a, old, t)
+        872 => lang_leash(a, old, t)
+        873 => lang_force(a, old, t)
+        874 => lang_walker(a, old, t)
+        875 => lang_replies(a, old, t)
+        _ => ()
+    }
+}

@@ -1,0 +1,1014 @@
+namespace tidefall
+
+fn learn_at(a: [f64], old: [f64], i: u64, t: f64) -> f64 {
+    mix(old[i], a[i], t)
+}
+
+fn learn_color(a: [f64], old: [f64], i: u64, t: f64) -> u32 {
+    blend(old[i].to_u32(), a[i].to_u32(), t)
+}
+
+// Smooth arrival without overshooting the values read at the control.
+fn learn_ease(t: f64) -> f64 { t*t*(3.0-2.0*t) }
+
+fn learn_contact(x: f64, y: f64, w: f64, opacity: f64) needs { Paint } {
+    oval(x+w*0.08,y,w*0.58,w*0.17,0x514a36,opacity*0.48)
+    oval(x,y-w*0.02,w*0.38,w*0.11,0x493b2b,opacity*0.24)
+}
+
+fn learn_post(x: f64, y: f64, r: f64) needs { Paint } {
+    learn_contact(x,y+r*0.39,r,0.54)
+    inlay(71,x-r*0.48,y-r*1.3,r*0.96,r*1.72,1.0)
+    oval(x,y-r*1.3,r*0.52,r*0.21,0xc9ad79,0.95)
+}
+
+fn learn_mailroom(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let w = a[2]
+    let h = a[3]
+    world(90,x,y,w,h)
+    let scale = std.num.min(w*0.19,h*0.22)
+    let gate = learn_at(a,old,4,learn_ease(t))
+    if a[5] == 1.0 {
+        rect(x,y,w,gate-y,0.0,0xe9ad8e,0.42)
+        rect(x,gate,w,y+h-gate,0.0,0xafcdb4,0.51)
+        sprite(93,x+w*0.16,y+h*0.27,scale*0.81,scale*0.81,0.0,0.73)
+        sprite(94,x+w*0.81,y+h*0.75,scale*0.93,scale*0.93,0.0,0.71)
+    } else {
+        rect(x,a[6],w,a[7]-a[6],0.0,0xfff8e5,0.75)
+    }
+}
+
+fn learn_regression(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 200 {
+        let x = a[0]
+        let end = a[1]
+        let y = learn_at(a,old,2,learn_ease(t))
+        let w = a[3]
+        for i in 0..7 {
+            let post = mix(x+w,end-w,i.to_f64()/6.0)
+            learn_post(post,y,w)
+        }
+        learn_contact(x+w*0.55,y+w*0.92,w*3.0,0.64)
+        learn_contact(end-w*0.55,y+w*0.92,w*3.0,0.64)
+        rect(x,y-w*0.46,end-x,w*0.96,w*0.18,0x6f533a,0.95)
+        inlay(64,x,y-w*0.46,end-x,w*0.75,0.95)
+        stroke(x,y-w*0.29,end,y-w*0.29,w*0.14,0xf2d29a,0.7)
+    }
+    if id == 201 {
+        for i in 1..((a.len()-1)/2) {
+            let j = i*2-1
+            let next = j+2
+            let x0 = learn_at(a,old,j,t)
+            let y0 = learn_at(a,old,j+1,t)
+            let x1 = learn_at(a,old,next,t)
+            let y1 = learn_at(a,old,next+1,t)
+            stroke(x0,y0+3.0,x1,y1+3.0,a[0]+2.0,0x3d3c29,0.25)
+            stroke(x0,y0,x1,y1,a[0]+1.25,0x214b40,1.0)
+            stroke(x0,y0-0.18*a[0],x1,y1-0.18*a[0],a[0]*0.42,0x9da76c,1.0)
+        }
+    }
+    if id == 202 {
+        let s = a[0]
+        let flipped = a[2] != old[2]
+        let swing = if flipped { pulse(t) } else { 0.0 }
+        let letter = if a[1] == 1.0 { 25 } else { 26 }
+        learn_contact(0.0,s*0.3,s*0.63,0.57)
+        sprite(letter,0.0,0.0,s*1.03,s*0.72,0.0,1.0)
+        if a[2] != 2.0 {
+            let seal = if a[2] == 1.0 { 0xa65035 } else { 0x497b64 }
+            let r = s*(0.109+swing*0.033)
+            oval(-s*0.30,s*0.12,r,r*0.94,seal,0.88)
+            oval(-s*0.32,s*0.09,r*0.42,r*0.28,0xffdba2,0.62)
+        }
+        let y = -s*0.10*swing
+        if a[3] == 1.0 {
+            let x = s*0.44
+            let r = s*0.16
+            oval(x,y+s*0.23,r,r,0x9b4635,1.0)
+            stroke(x,y+s*0.15,x,y+s*0.24,s*0.036,0xffffdf,1.0)
+            oval(x,y+s*0.29,s*0.023,s*0.023,0xffffdf,1.0)
+        }
+    }
+}
+
+fn learn_slice(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let ease = learn_ease(t)
+    let x = learn_at(a,old,0,ease)
+    let rail = a[1]-9.0
+    let up = learn_at(a,old,4,ease)
+    let down = learn_at(a,old,5,ease)
+    let target = learn_at(a,old,6,ease)
+    let mean = learn_at(a,old,7,ease)
+    let indicator = if rail-x < 37.0 { 15.0 } else { 21.0 }
+    quad(x,up,rail,up,rail,down,x,down,0xd4c184,0.20)
+    stroke(x,a[2]+1.0,x,a[3]-1.0,3.4,0x514b36,0.83)
+    stroke(x-0.7,a[2]+1.0,x-0.7,a[3]-1.0,1.0,0xd8bd80,0.91)
+    stroke(rail,up,rail,down,2.1,0x916f42,0.84)
+    stroke(x,target,rail,target,1.5,0x437c65,0.6)
+    for i in 8..a.len() {
+        let y = learn_at(a,old,i,ease)
+        let gold = if i%2 == 0 { 0xa17147 } else { 0xb07d58 }
+        stroke(x,y,rail,y,1.0,gold,0.47)
+        oval(x,y,1.9,1.8,gold,1.0)
+    }
+    let moved = if a[0] != old[0] { pulse(t) } else { 0.0 }
+    sprite(30,x,mean,indicator,indicator*1.38,12.0*moved,1.0)
+}
+
+fn learn_weather(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 214 && a[4] == 0.0 {
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let h = a[3]
+        world(89,x,y,w,h)
+        rect(x,y,w,h,0.0,0xf8ebcf,0.24)
+    }
+    if id == 216 {
+        world(88,a[0],a[1],a[2],a[3])
+        rect(a[0],a[1],a[2],a[3],0.0,0xf4edcd,0.34)
+    }
+    if id == 215 {
+        let x = a[0]
+        let y = learn_at(a,old,1,learn_ease(t))
+        let r = a[2]
+        let glass: u32 = if a[3] == 1.0 { 40 } else { 41 }
+        learn_contact(x,y+r*0.65,r*1.4,0.38)
+        sprite(glass,x,y,r*1.85,r*1.85,0.0,0.92)
+    }
+}
+
+fn learn_orchard(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 223 {
+        world(88,a[0],a[1],a[2],a[2])
+        rect(a[0],a[1],a[2],a[2],0.0,0xf2e9ce,if a[3] == 1.0 { 0.64 } else { 0.40 })
+    }
+    if id == 220 {
+        let x = learn_at(a,old,0,t)
+        let y = learn_at(a,old,1,t)
+        let rx = learn_at(a,old,2,t)
+        let ry = learn_at(a,old,3,t)
+        oval(x,y,rx,ry,0xe7d09b,0.30)
+        for i in 0..28 {
+            let p0 = 6.2831853*i.to_f64()/28.0
+            let p1 = p0+0.15
+            let x0 = x+rx*p0.cos()
+            let x1 = x+rx*p1.cos()
+            let y0 = y+ry*p0.sin()
+            let y1 = y+ry*p1.sin()
+            stroke(x0,y0+1.4,x1,y1+1.4,2.85,0x5b633f,0.51)
+            stroke(x0,y0,x1,y1,1.9,0x87754a,0.98)
+            if i%4 == 0 {
+                oval(x0,y0,2.4,1.5,0x788d50,0.96)
+            }
+        }
+        for i in 0..((a.len()-4)/4) {
+            let j = 4+i*4
+            let reveal = learn_at(a,old,j+3,t)
+            if reveal > 0.0 {
+                let u = learn_at(a,old,j,t)
+                let v = learn_at(a,old,j+1,t)
+                let c = if a[j+2] == 1.0 { 0xad6848 } else { 0x45785b }
+                stroke(x,y,u,v,1.5+0.65*reveal,c,reveal*0.71)
+                if a[j+3] == 1.0 && old[j+3] == 0.0 {
+                    let travel = learn_ease(t)
+                    let arc = 7.0*pulse(t)
+                    sprite(if a[j+2] == 1.0 { 73 } else { 72 },mix(u,x,travel),mix(v,y,travel)-arc,8.0,8.0,0.0,pulse(t)*0.94)
+                }
+            }
+        }
+    }
+    if id == 221 {
+        let r = learn_at(a,old,1,learn_ease(t))
+        let uplift = if a[1] != old[1] { pulse(t)*r*0.21 } else { 0.0 }
+        learn_contact(0.0,r*0.84,r,0.54)
+        if a[0] == 1.0 {
+            sprite(73,0.0,-uplift,r*1.79,r*2.14,8.0,1.0)
+        } else {
+            sprite(72,0.0,-uplift,r*2.09,r*2.27,-4.0,1.0)
+        }
+    }
+    if id == 222 {
+        let r = a[1]
+        learn_contact(0.0,r*0.85,r*1.2,0.56)
+        sprite(28,0.0,0.0,r*2.22,r*2.22,0.0,1.0)
+        oval(0.0,0.0,r*0.55,r*0.55,0xf3d995,0.93)
+    }
+}
+
+fn learn_road(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = learn_at(a,old,0,t)
+    let y = learn_at(a,old,1,t)
+    let angle = learn_at(a,old,2,t)
+    let h = learn_at(a,old,3,t)
+    if h < 0.07 { return }
+    let w = a[4]
+    let c = angle.cos()
+    let s = angle.sin()
+    let ux = c*h
+    let uy = s*h
+    let vx = s*w
+    let vy = -c*w
+    quad(x-ux+vx,y-uy+vy,x+ux+vx,y+uy+vy,x+ux-vx,y+uy-vy,x-ux-vx,y-uy-vy,0xbaaa85,1.0)
+    let degrees = angle*57.2957795
+    for i in 0..7 {
+        let length = w*2.0/7.0
+        let distance = (i.to_f64()+0.5)*length-w
+        sprite(67,x+s*distance,y-c*distance,h*2.0,length+0.3,degrees,0.24)
+    }
+    let edge = std.num.min(3.5,h*0.32)
+    if h > 8.0 {
+        stroke(x-ux*0.91+vx,y-uy*0.91+vy,x-ux*0.91-vx,y-uy*0.91-vy,edge*0.64,0xd9c698,0.74)
+        stroke(x+ux*0.91+vx,y+uy*0.91+vy,x+ux*0.91-vx,y+uy*0.91-vy,edge*0.64,0x74634b,0.57)
+        let count: u64 = if a[5] == 1.0 { 41 } else { 61 }
+        for i in 0..count {
+            let center_along = mix(-w,w,((i*23)%count).to_f64()/count.to_f64())
+            let from_edge = if i%2 == 0 { 1.0 } else { -1.0 }
+            let across = from_edge*(0.67+0.16*((i*13)%11).to_f64()/10.0)
+            let px = x+ux*across+s*center_along
+            let py = y+uy*across-c*center_along
+            let length = 1.6+1.9*((i*17)%7).to_f64()/6.0
+            stroke(px,py,px+s*length,py-c*length,1.5,0xf0deaf,0.48)
+        }
+    }
+    stroke(x-ux+vx,y-uy+vy,x-ux-vx,y-uy-vy,edge,0x5d5c44,1.0)
+    stroke(x+ux+vx,y+uy+vy,x+ux-vx,y+uy-vy,edge,0x5b5844,1.0)
+    let step = if a[5] == 1.0 { 22.0 } else { 42.0 }
+    for i in 0..((2.0*w/step).to_u64()) {
+        let d = i.to_f64()*step-w
+        let e = d+step*0.54
+        stroke(x+s*d,y-c*d,x+s*e,y-c*e,edge,0xf9e8b4,0.95)
+    }
+}
+
+fn learn_building(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let s = a[1]/40.0
+    let slack = learn_at(a,old,4,t)
+    let support = learn_at(a,old,3,t)
+    let touched = pulse(t)*(a[3]-old[3])
+    let signed_gap = support*(if a[0] == 0.0 { -1.0 } else { 1.0 })
+    let dx = if a.len() == 8 && a[7] == 0.0 { s*10.0*signed_gap*a[5] } else { 0.0 }
+    let dy = if a.len() == 8 && a[7] == 0.0 { s*10.0*signed_gap*a[6] } else { 0.0 }
+    learn_contact(dx,dy+s*14.4,s*20.0,0.62)
+    oval(dx,dy+s*16.0,s*17.0,s*5.0,0xa94e35,slack*0.45)
+    if a[0] == 0.0 {
+        sprite(0,dx,dy-s*4.2,s*36.0,s*39.0,0.0,1.0)
+    } else {
+        if a[2] == 1.0 {
+            sprite(37,dx,dy+s*14.9,s*16.0,s*10.0,0.0,1.0)
+        }
+        sprite(2,dx,dy-s*6.7,s*32.0,s*38.0,-7.0*touched,1.0)
+    }
+    if support > 0.0 {
+        oval(0.0,0.0,s*3.8,s*3.0,0x754f30,support)
+        oval(-s*0.7,-s*0.7,s*1.87,s*1.25,0xf6d8a1,support)
+    }
+}
+
+fn learn_verge(a: [f64]) needs { Paint } {
+    brush(0.0,0.0,a[0],a[1],0xc7cca4)
+    inlay(66,0.0,0.0,a[0],a[1],0.39)
+}
+
+fn learn_day_mark(a: [f64]) needs { Paint } {
+    let id = if a[0] == 1.0 { 20 } else { 74 }
+    sprite(id,0.0,a[1]*0.05,a[1],a[1],0.0,1.0)
+}
+
+fn learn_treeplot(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 246 {
+        world(88,a[0],a[1],a[2],a[2])
+    }
+    if id == 244 {
+        let n = a[2]
+        let x = learn_at(a,old,0,learn_ease(t))-a[0]
+        let y = learn_at(a,old,1,learn_ease(t))-a[1]
+        let moved = a[0] != old[0] || a[1] != old[1]
+        let hop = if moved { pulse(t)*n*0.19 } else { 0.0 }
+        learn_contact(x,y+n*0.17,n*0.73,0.63)
+        sprite(5,x,y-n*0.80-hop,n*1.36,n*1.36,if moved { pulse(t)*6.0 } else { 0.0 },1.0)
+    }
+    if id == 245 {
+        let changed = a[1] != old[1] || a[8] != old[8] || a[9] != old[9]
+        if changed && t > 0.0 && t < 1.0 && a[1] > 1.0 {
+            let length = a[1]-1.0
+            let phase = std.num.min(length-0.001,learn_ease(t)*length)
+            let step = phase.to_u64()
+            let i = 2+step*2
+            let u = phase-step.to_f64()
+            let x = mix(a[i],a[i+2],u)
+            let y = mix(a[i+1]+14.0,a[i+3]-13.0,u)
+            sprite(4,x,y,a[0],a[0],0.0,pulse(t))
+        }
+    }
+    if id == 240 {
+        let x = learn_at(a,old,0,t)
+        let y = learn_at(a,old,1,t)
+        let w = learn_at(a,old,2,t)
+        let h = learn_at(a,old,3,t)
+        let gini = learn_at(a,old,5,t)
+        let color = if a[4] == 1.0 { 0xc88556 } else { 0x659575 }
+        let ground = blend(0xf3e9c9,color,0.35+0.46*(1.0-2.0*gini))
+        rect(x,y,w,h,0.0,ground,0.43+0.18*(1.0-gini))
+        if a[4] == 1.0 {
+            inlay(67,x,y,w,h,0.24+0.14*(1.0-gini))
+        }
+        rect(x,y,w,std.num.min(h,2.1),0.0,0xfff1c9,0.49)
+    }
+    if id == 241 {
+        let x0 = learn_at(a,old,0,t)
+        let y0 = learn_at(a,old,1,t)
+        let x1 = learn_at(a,old,2,t)
+        let y1 = learn_at(a,old,3,t)
+        let w = a[4]
+        for i in 0..6 {
+            let u = i.to_f64()/5.0
+            learn_post(mix(x0,x1,u),mix(y0,y1,u),0.85*w)
+        }
+        rope(x0,y0,x1,y1,w,0x9d754a)
+        stroke(x0,y0-w*0.26,x1,y1-w*0.26,w*0.21,0xd6bc83,0.78)
+    }
+    if id == 242 {
+        let w = a[0]
+        let h = learn_at(a,old,1,t)
+        let grown = learn_at(a,old,3,t)
+        let c = if a[2] == 1.0 { 0xe7bd99 } else { 0xbdd3a2 }
+        block(-w/2.0,-17.0,w,h,2.8,c)
+        inlay(64,-w/2.0+1.3,-15.7,w-2.6,h-2.6,0.24)
+        stroke(-w/2.0+4.0,-15.0,w/2.0-4.0,-15.0,2.1+grown,blend(0x896e54,0xddae63,grown),1.0)
+    }
+}
+
+fn learn_woodland(a: [f64]) needs { Paint } {
+    world(89,0.0,0.0,a[0],a[1]+12.0)
+    rect(0.0,0.0,a[0],a[1]+12.0,0.0,0xf5ebd2,0.27)
+    let x = a[2]
+    let w = a[3]
+    oval(x+w*0.5,a[1],w*0.5,7.0,0x788956,0.52)
+}
+
+fn learn_forest(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = learn_at(a,old,0,learn_ease(t))
+    let y = a[1]
+    let ground = a[2]
+    let r = learn_at(a,old,3,t)
+    let bag = a[5].to_u64()
+    let swapped = a[5] != old[5]
+    let kick = if swapped { pulse(t) } else { 0.0 }
+    let grown = if swapped { learn_ease(t) } else { 1.0 }
+    let height = std.num.min(ground-y+r,3.2*r)
+    let z = 0.95-0.04*(bag%4).to_f64()
+    let tree = if a[4] > 0.5 { 3 } else { 2 }
+    let side = if bag%2 == 0 { 1.0 } else { -1.0 }
+    let width = r*1.98*z*side
+    let rise = r*0.40*kick
+    learn_contact(x,ground-0.3,r*1.21,0.60-kick*0.25)
+    if swapped && grown < 1.0 {
+        sprite(if old[4] > 0.5 { 3 } else { 2 },x,ground-height/2.0+rise,width,height,7.0*kick,1.0-grown)
+    }
+    sprite(tree,x,ground-height/2.0-rise,width,height,-8.0*kick,grown)
+    if a[7] > 0.0 {
+        rect(x-r*0.43,ground-r*0.35,r*0.86,r*0.24,r*0.08,0xe0ba70,1.0)
+    }
+}
+
+fn learn_vote(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let r = a[1]
+    let y = a[2]
+    let swapped = if a[3] != old[3] { pulse(t) } else { 0.0 }
+    let x = r*(0.59+0.17*swapped)
+    let sign = if a[0] > 0.5 { 0xe9c59a } else { 0xd9dcb2 }
+    let id = if a[0] > 0.5 { 20 } else { 74 }
+    rope(0.0,y-r*0.48,x,y-r*0.2,1.5,0xac8554)
+    oval(x,y,r*0.35,r*0.33,sign,0.95)
+    sprite(id,x,y,r*0.66,r*0.66,15.0*swapped,1.0)
+}
+
+fn learn_mosaic(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 264 {
+        world(90,0.0,0.0,a[0],a[1])
+        rect(0.0,0.0,a[0],a[1],0.0,0xf7ead2,0.37)
+    }
+    if id == 260 {
+        let cell = a[2]
+        let cols = a[3].to_u64()
+        let row_count = (a.len()-4)/cols
+        let width = cell*a[3]
+        let height = cell*row_count.to_f64()
+        oval(a[0]+width*0.51,a[1]+height+2.3,width*0.47,2.9,0x5a4a37,0.32)
+        block(a[0],a[1],width,height,2.7,0x8a6e4f)
+        inlay(71,a[0],a[1],width,height,0.96)
+        for i in 4..a.len() {
+            let r = i-4
+            let x = a[0]+(r%cols).to_f64()*cell
+            let y = a[1]+(r/cols).to_f64()*cell
+            let delay = ((r*11)%13).to_f64()*0.011
+            let age = std.num.clamp((t-delay)/(1.0-delay),0.0,1.0)
+            let lift = if a[i] == old[i] { 0.0 } else { pulse(age) }
+            let rise = cell*0.17*lift
+            let color = learn_color(a,old,i,learn_ease(age))
+            rect(x+0.32,y+0.32-rise,cell-0.64,cell-0.64,cell*0.085,color,1.0)
+            stroke(x+cell*0.12,y+cell*0.11-rise,x+cell*0.84,y+cell*0.11-rise,cell*0.048,0xffedca,0.32)
+            stroke(x+cell*0.16,y+cell*0.91-rise,x+cell*0.88,y+cell*0.91-rise,cell*0.045,0x332a29,0.36)
+        }
+    }
+    if id == 261 {
+        let x = a[0]
+        let y = a[1]
+        let u = learn_at(a,old,2,t)
+        let v = learn_at(a,old,3,t)
+        let c = learn_color(a,old,4,t)
+        let moved = old[2] != a[2] || old[3] != a[3]
+        let wake = if moved { pulse(t) } else { 0.0 }
+        stroke(x,y,u,v,0.93,c,0.12+wake*0.25)
+        if a.len() > 5 && a[5] == 1.0 && moved {
+            let p = learn_ease(t)
+            let xx = mix(x,u,p)
+            let yy = mix(y,v,p)-7.0*wake
+            oval(xx+0.8,yy+2.0,3.2,1.4,0x4a3631,wake*0.45)
+            oval(xx,yy,2.6,2.6,c,wake*0.98)
+            oval(xx-0.6,yy-0.75,0.75,0.6,0xffe7be,wake*0.78)
+        }
+    }
+    if id == 262 {
+        let r = a[0]
+        let c = learn_color(a,old,1,t)
+        let moved = a.len() == 5 && (a[3] != old[3] || a[4] != old[4])
+        let ripple = if moved || a[2] != old[2] { pulse(t) } else { 0.0 }
+        let x = if moved { learn_at(a,old,3,learn_ease(t))-a[3] } else { 0.0 }
+        let y = if moved { learn_at(a,old,4,learn_ease(t))-a[4] } else { 0.0 }
+        learn_contact(x,y+r*0.99,r*1.64,0.69-ripple*0.19)
+        sprite(55,x,y+r*(0.39-0.14*ripple),r*2.27,r*2.16,ripple*7.0,1.0)
+        oval(x,y-r*0.11,r*0.76,r*0.49,shade(c,0.63),1.0)
+        oval(x,y-r*0.08,r*(0.69+0.09*ripple),r*0.44,c,1.0)
+        oval(x-r*0.20,y-r*0.22,r*0.37,r*0.07,0xfff6d7,0.31)
+    }
+    if id == 263 {
+        let r = if a[3] == 1.0 { 3.0 } else { 4.0 }
+        block(a[0]-r,a[1]-r,a[2]+2.0*r,a[2]+2.0*r,2.5,0x9d754a)
+        inlay(64,a[0]-r,a[1]-r,a[2]+2.0*r,a[2]+2.0*r,0.83)
+        world(90,a[0],a[1],a[2],a[2])
+        rect(a[0],a[1],a[2],a[2],0.0,0xf4e8d0,0.44)
+    }
+}
+
+fn learn_brass(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let r = a[0]
+    // Earlier hosts append five hinge records after the polyline. The grid
+    // of 121 independently sampled x values remains the same in both hosts.
+    let count: u64 = 121
+    let corner_start = count*2+2
+    if t >= 1.0 {
+        let corner_count = a[corner_start-1].to_u64()
+        for i in 1..corner_count {
+            let j = corner_start+(i-1)*2
+            rope(a[j],a[j+1],a[j+2],a[j+3],r,0x9c673f)
+        }
+    } else {
+        for i in 1..count {
+            let j = i+1
+            let x0 = learn_at(a,old,i,t)
+            let x1 = learn_at(a,old,j,t)
+            let y0 = learn_at(a,old,i+count,t)
+            let y1 = learn_at(a,old,j+count,t)
+            stroke(x0,y0,x1,y1,r,0x664433,1.0)
+            stroke(x0,y0-r*0.18,x1,y1-r*0.18,r*0.34,0xcc9b53,1.0)
+        }
+    }
+}
+
+fn learn_anchor(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let size = a[0]
+    let changed = a[2] != old[2] || a[3] != old[3]
+    let pressed = if changed { pulse(t) } else { 0.0 }
+    let u = learn_at(a,old,2,learn_ease(t))-a[2]
+    let v = learn_at(a,old,3,learn_ease(t))-a[3]
+    learn_contact(u,v+size*0.65,size*1.25,0.68-pressed*0.23)
+    sprite(16,u,v-size*0.23*pressed,size*2.0,size*1.79,pressed*17.0,if a[1] == 1.0 { 1.0 } else { 0.86 })
+
+}
+
+fn learn_arc(a: [f64]) needs { Paint } {
+    let count = (a.len()-1)/2
+    let w = a[0]
+    for i in 1..count {
+        let x0 = a[i]
+        let x1 = a[i+1]
+        let y0 = a[i+count]
+        let y1 = a[i+count+1]
+        stroke(x0+1.4,y0+w*0.25,x1+1.4,y1+w*0.25,w*0.92,0x5d6749,0.29)
+        stroke(x0,y0,x1,y1,w,0x779767,1.0)
+        if i%5 == 0 {
+            sprite(8,x0,y0-w*0.43,w*1.57,w*1.19,0.0,0.96)
+        }
+    }
+}
+
+fn learn_wire_world(a: [f64]) needs { Paint } {
+    let w = a[0]
+    let h = a[1]
+    world(89,0.0,0.0,w,h)
+    rect(0.0,0.0,w,h,0.0,0xf3e9cf,0.22)
+}
+
+fn learn_pipes(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 280 {
+        let x = a[0]
+        let y = a[1]
+        let r = learn_at(a,old,2,learn_ease(t))
+        if r > 0.1 {
+            oval(x+1.0,y+2.0,r*1.02,r*0.257,0x376d6b,0.76)
+            oval(x,y,r,r*0.24,0x639c9d,0.94)
+            oval(x-r*0.06,y-r*0.03,r*0.83,r*0.145,0x92c1b4,0.73)
+            stroke(x-r*0.75,y-r*0.035,x-r*0.29,y-r*0.074,r*0.017,0xe9eee0,0.72)
+            let rush = a[2] != old[2] || a[3] != old[3] || a[4] != old[4]
+            if rush {
+                let fall = t*t
+                let alpha = pulse(t)
+                sprite(24,x-0.11*r,y-r*0.29*(1.0-fall),r*0.11,r*0.16,-8.0,alpha)
+                oval(x+r*0.11,y,r*0.52*fall,r*0.11*fall,0xe1e9d0,alpha*0.68)
+            }
+        }
+    }
+    if id == 281 || id == 282 {
+        let water = learn_at(a,old,1,t)
+        let w = learn_at(a,old,0,t)
+        let flowing = water > 0.00001
+        let count = (a.len()-4)/2
+        for i in 0..(count-1) {
+            let j = 4+i*2
+            let x = a[j]
+            let y = a[j+1]
+            let u = a[j+2]
+            let v = a[j+3]
+            if id == 281 {
+                rope(x,y,u,v,w+5.0,0x5d6d63)
+                rope(x,y,u,v,w*0.72,blend(0xa3aaa0,0x5e9eae,water))
+            } else {
+                let ink = if flowing { 0xc18157 } else { 0x9d8870 }
+                rope(x,y,u,v,w,ink)
+            }
+            if flowing && (a[1] != old[1] || a[2] != old[2] || a[3] != old[3]) {
+                let stagger = 0.16*i.to_f64()
+                let progress = std.num.clamp((t-stagger)/(1.0-stagger),0.0,1.0)
+                let d = progress
+                if id == 281 {
+                    sprite(24,mix(x,u,d),mix(y,v,d),w*0.42,w*0.52,if x == u { 0.0 } else { -90.0 },pulse(progress))
+                } else {
+                    oval(mix(x,u,d),mix(y,v,d),w*0.36,w*0.27,0xffd68b,pulse(progress))
+                }
+            }
+        }
+    }
+    if id == 283 {
+        let r = a[0]
+        let turn = learn_at(a,old,1,learn_ease(t))
+        let pick = learn_at(a,old,2,t)
+        oval(0.0,0.0,r*1.19,r*1.19,0xd2a863,pick*0.65)
+        learn_contact(0.0,r*0.66,r*1.41,0.67)
+        sprite(22,0.0,0.0,r*2.14,r*2.14,turn,1.0)
+    }
+}
+
+fn learn_convolution(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 292 {
+        world(90,0.0,0.0,a[0],a[1])
+        rect(0.0,0.0,a[0],a[1],0.0,0xf7eed8,0.60)
+    }
+    if id == 290 {
+        let z = learn_at(a,old,0,t)
+        let is_dark = a[0] != 0.0
+        let base = if a[0] > 0.0 { 0x365b4c } else if a[0] < 0.0 { 0x89432e } else { 0xe4d4b1 }
+        let tile = shade(base,0.91+std.num.min(z.abs(),3.0)*0.062)
+        let changed = if a[0] == old[0] && a[4] == old[4] { 0.0 } else { pulse(t) }
+        let rise = 2.7*changed
+        let top = 2.4-rise
+        rect(0.0,0.0,24.0,24.0,0.0,0x7d735a,1.0)
+        block(1.4,top,19.5,19.0,2.15+rise,tile)
+        if a[1] == 1.0 {
+            stroke(4.0,18.0,17.0,5.0,0.7,0x8a7655,0.61)
+            stroke(8.0,20.0,20.0,8.0,0.7,0x8a7655,0.61)
+        }
+        if a[2] == 1.0 {
+            tri(17.0,21.5,21.0,16.0,21.0,21.5,0xffc86f,1.0)
+        }
+        if a[3] == 1.0 || a[4] == 1.0 {
+            let accent = if is_dark { 0xf2d089 } else { 0x8c612a }
+            stroke(4.0,top+3.0,8.0,top+3.0,1.2,accent,1.0)
+            stroke(4.0,top+3.0,4.0,top+7.0,1.2,accent,1.0)
+            stroke(18.0,top+15.0,14.0,top+15.0,1.2,accent,1.0)
+            stroke(18.0,top+15.0,18.0,top+11.0,1.2,accent,1.0)
+        }
+    }
+    if id == 291 {
+        let x = learn_at(a,old,0,learn_ease(t))
+        let y = learn_at(a,old,1,learn_ease(t))
+        let metal = if a[2] == 1.0 { 0xd9ad68 } else { 0xaa9c84 }
+        let pressed = if a.len() == 6 && a[5] != old[5] { pulse(t) } else { 0.0 }
+        let r = 68.0
+        let u = x+2.0
+        let v = y+2.0
+        rect(u-0.7,v+r+1.0,r+1.4,2.3+2.2*pressed,0.8,0x483a27,0.33)
+        inlay(64,u,v-0.5,r,3.1+pressed,0.97)
+        inlay(64,u,v+r-1.8,r,3.1,0.97)
+        inlay(64,u-0.3,v,2.8,r,0.97)
+        inlay(64,u+r-1.45,v,2.8,r,0.97)
+        for i in 0..4 {
+            let sx = if i%2 == 0 { 1.0 } else { -1.0 }
+            let sy = if i/2 == 0 { 1.0 } else { -1.0 }
+            let cx = if sx > 0.0 { u } else { u+r }
+            let cy = if sy > 0.0 { v } else { v+r }
+            stroke(cx,cy,cx+sx*6.5,cy,2.8,metal,0.95)
+            stroke(cx,cy,cx,cy+sy*6.5,2.8,metal,0.95)
+            oval(cx,cy,1.32,1.32,0x79603d,0.88)
+        }
+        let index = a[4].to_u64()
+        let cx = x+24.0*(index%3).to_f64()
+        let cy = y+24.0*(index/3).to_f64()
+        stroke(cx+5.0,cy+20.0,cx+19.0,cy+20.0,1.7,metal,1.0)
+        let dir = a[3].to_u64()
+        for i in 0..3 {
+            let k = 12.0+24.0*i.to_f64()
+            let dx = if dir%2 == 0 { if dir == 0 { 68.0 } else { 4.0 } } else { k }
+            let dy = if dir%2 == 1 { if dir == 1 { 68.0 } else { 4.0 } } else { k }
+            oval(x+dx,y+dy,1.1,1.1,metal,0.87)
+        }
+    }
+}
+
+fn learn_memory(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 300 {
+        let w = a[0]
+        let y = a[1]
+        let h = a[2]-y
+        let col = a[3]
+        brush(0.0,8.0,w,y-8.0,0xddb68c)
+        for i in 0..8 {
+            inlay(70,col*i.to_f64(),8.0,col+0.2,y-8.0,0.50)
+        }
+        rect(0.0,y,w,h,1.0,0x4b463c,1.0)
+        for i in 0..8 {
+            inlay(71,col*i.to_f64(),y,col+0.2,h,0.68)
+        }
+        rect(learn_at(a,old,4,t)*col,y,col,h,0.0,0x6d5a49,1.0)
+        for i in 0..8 {
+            let xx = i.to_f64()*col
+            rect(xx,y,3.0,h,0.0,0x312f2a,0.67)
+            rect(xx+3.0,y,2.0,h,0.0,0xb49d77,0.45)
+        }
+        inlay(64,0.0,y-3.0,w,5.0,1.0)
+    }
+    if id == 301 {
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let h = a[3]
+        let shut = learn_at(a,old,4,learn_ease(t))
+        let light = std.num.min(1.0,learn_at(a,old,5,t)*1.25)
+        let trim = blend(0x87674a,0xd6aa67,learn_at(a,old,6,t))
+        block(x-w/2.0-2.0,y-3.0,w+4.0,h+4.0,2.4,trim)
+        let glass = blend(0x353f3c,0xe4b774,light)
+        brush(x-w/2.0,y,w,h,glass)
+        oval(x,y+h*0.35,w*0.32,h*0.27,0xffd782,light*0.54)
+        sprite(60,x,y+h*0.47,w*0.95,h*0.94,0.0,light*0.91)
+        stroke(x,y,x,y+h,1.9,0x654c36,0.83)
+        stroke(x-w*0.5,y+h*0.47,x+w*0.5,y+h*0.47,1.9,0x654c36,0.83)
+        if shut > 0.0 {
+            let cover = w*0.5*shut
+            let edge = x+w/2.0-cover
+            brush(x-w/2.0,y,cover,h,0x405f51)
+            brush(edge,y,cover,h,0x405f51)
+            inlay(71,x-w/2.0,y,cover,h,0.55)
+            inlay(71,edge,y,cover,h,0.55)
+            for i in 0..5 {
+                let yy = y+(i.to_f64()+0.64)*h/5.8
+                stroke(x-w/2.0+1.0,yy,x-w/2.0+cover,yy,h*0.018,0xa69a69,0.71)
+                stroke(edge,yy,x+w/2.0-1.0,yy,h*0.018,0xa69a69,0.71)
+            }
+            oval(x-w/2.0+cover-1.5,y+h*0.48,1.65,1.65,0xcfa96a,0.95)
+            oval(edge+1.5,y+h*0.48,1.65,1.65,0xcfa96a,0.95)
+        }
+        rect(x-w*0.54,y+h-1.4,w*1.08,3.2,1.2,shade(trim,1.14),1.0)
+    }
+    if id == 302 {
+        let r = learn_at(a,old,2,t)
+        if r > 0.09 {
+            learn_contact(a[0],a[1]+r*0.81,r*1.32,0.65)
+            sprite(41,a[0],a[1],r*2.0,r*2.0,0.0,1.0)
+        }
+    }
+}
+
+fn learn_rail_site(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 313 {
+        world(88,0.0,0.0,a[0],a[1])
+        rect(0.0,0.0,a[0],a[1],0.0,0xf6eedb,0.38)
+    }
+    if id == 314 && t > 0.0 && t < 1.0 && (a[5] != old[5] || a[6] != old[6] || a[7] != old[7]) {
+        let u = learn_ease(t)
+        let target_y = if a[0] == 1.0 { a[4]-19.0 } else { a[4] }
+        let x = if a[0] == 1.0 { mix(a[1],a[3],std.num.clamp((u-0.57)/0.43,0.0,1.0)) } else { mix(a[1],a[3],u) }
+        let y = if a[0] == 1.0 { mix(a[2],target_y,std.num.min(1.0,u/0.57)) } else { mix(a[2],target_y,u) }
+        let r = if a[0] == 1.0 { 36.0 } else { 48.0 }
+        let alpha = pulse(t)
+        learn_contact(x,y,r*0.75,alpha*0.70)
+        sprite(7,x,y-r*0.38,if x < a[1] { -r } else { r },r,0.0,alpha)
+        let tall = std.num.min(18.0,2.0+a[5].abs()*3.1)
+        rect(x-r*0.13,y-r*0.70-tall,r*0.24,tall,1.7,0x5f9c75,alpha)
+    }
+}
+
+fn learn_rail(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 310 {
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let height = learn_at(a,old,3,t)
+        let tall = std.num.max(3.0,height.abs())
+        let top = if height < 0.0 { y+8.0 } else { y-tall }
+        let base = if height < 0.0 { 0xb66f51 } else { 0xb28a58 }
+        let color = blend(base,0x5b9a83,learn_at(a,old,4,t))
+        block(x-w/2.0,top,w,tall,3.6,color)
+        inlay(64,x-w/2.0+1.4,top+0.6,w-2.8,tall-1.2,0.29)
+        if tall > 12.0 {
+            let strap = shade(color,0.68)
+            rect(x-w*0.26,top+1.0,w*0.08,tall-2.0,0.6,strap,1.0)
+            rect(x+w*0.18,top+1.0,w*0.08,tall-2.0,0.6,strap,1.0)
+            oval(x+w*0.22,top+3.0,w*0.04,1.1,0xe9cf95,1.0)
+        }
+    }
+    if id == 311 {
+        let s = if a[0] == 1.0 { 0.64 } else { 1.0 }
+        let power = learn_at(a,old,1,t)
+        let worked = if a[1] != old[1] { pulse(t) } else { 0.0 }
+        learn_contact(0.0,28.0*s,62.0*s,0.52)
+        sprite(23,0.0,-13.0*s,109.0*s,92.0*s,0.0,1.0)
+        if power.abs() > 0.0001 {
+            sprite(22,36.0*s,-11.0*s,14.0*s,14.0*s,(power*36.0+worked*17.0),0.86)
+        }
+        rect(-40.0*s,-8.0*s,80.0*s,24.0*s,3.0*s,0xf0dbaf,0.98)
+        inlay(65,-38.0*s,-7.0*s,76.0*s,22.0*s,0.45)
+    }
+    if id == 312 {
+        let r = a[0]
+        let s = r/38.0
+        let shift = (learn_at(a,old,1,t)+learn_at(a,old,2,t)+learn_at(a,old,3,t))/3.0
+        let moving = a.len() == 6 && (a[4] != old[4] || a[5] != old[5])
+        let arc = if moving { pulse(t) } else { 0.0 }
+        // Follow the branch to the join before moving onto the output track.
+        let forward = a.len() == 6 && a[5] != (if r < 30.0 { 170.0 } else { 330.0 })
+        let u = if forward { learn_ease(t) } else { 1.0-learn_ease(t) }
+        let travel_x = if r < 30.0 {
+            if u < 0.53 { 270.0 } else { mix(270.0,180.0,std.num.clamp((u-0.53)/0.35,0.0,1.0)) }
+        } else if u < 0.50 {
+            mix(372.0,590.0,u/0.50)
+        } else if u < 0.88 {
+            mix(590.0,664.0,(u-0.50)/0.38)
+        } else { mix(664.0,728.0,(u-0.88)/0.12) }
+        let travel_y = if r < 30.0 {
+            if u < 0.53 { mix(170.0,320.0,u/0.53) }
+            else if u < 0.88 { 320.0 }
+            else { mix(320.0,360.0,(u-0.88)/0.12) }
+        } else if u < 0.50 { 330.0 }
+        else if u < 0.88 { mix(330.0,204.0,learn_ease((u-0.50)/0.38)) }
+        else { 204.0 }
+        let x = if moving { travel_x-a[4] } else { 0.0 }
+        let y = if moving { travel_y-a[5] } else { 0.0 }
+        learn_contact(x,y+30.0*s,52.0*s,0.69-arc*0.31)
+        sprite(47,x,y-8.2*arc,67.0*s,69.0*s,arc*5.0,1.0)
+        let dial = std.num.clamp(shift*5.0,-13.0,13.0)*s
+        rope(x-13.0*s,y-11.5*s,x+13.0*s,y-11.5*s,2.5*s,0xa2845b)
+        sprite(30,x+dial,y-2.8*s,8.8*s,18.0*s,0.0,0.94)
+    }
+}
+
+fn learn_latent(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 320 {
+        let x = learn_at(a,old,0,t)
+        let y = learn_at(a,old,1,t)
+        let rx = learn_at(a,old,2,t)
+        let ry = learn_at(a,old,3,t)
+        let u = learn_at(a,old,4,t)
+        let v = learn_at(a,old,5,t)
+        for i in 0..13 {
+            let r = 2.35-i.to_f64()*0.153
+            oval(x,y,rx*r,ry*r,0xd6b564,0.056+i.to_f64()*0.011)
+        }
+        for i in 0..20 {
+            let angle = i.to_f64()*0.314159
+            let radius = 0.24+((i*17)%19).to_f64()*0.091
+            let dx = x+angle.cos()*rx*radius
+            let dy = y+angle.sin()*ry*radius
+            oval(dx,dy,1.8,1.4,0x9b733c,0.35)
+        }
+        stroke(x,y,u,y,1.45,0x946a41,0.82)
+        stroke(u,y,u,v,1.45,0x946a41,0.82)
+        oval(x,y,4.2,3.4,0x876938,1.0)
+        oval(x-1.0,y-1.0,1.7,1.3,0xffe9a8,1.0)
+    }
+    if id == 321 {
+        let x = a[0]
+        let y = a[1]
+        let s = a[2]
+        let cell = s/16.0
+        let moving = a.len() == 261 && (a[259] != old[259] || a[260] != old[260])
+        let motion = if moving { pulse(t) } else { 0.0 }
+        oval(x+s*0.51,y+s+5.5,s*0.49,3.6,0x614d39,0.35)
+        block(x-5.0,y-5.0,s+10.0,s+10.0,3.0,0xae8357)
+        inlay(64,x-5.0,y-5.0,s+10.0,s+10.0,0.84)
+        inlay(69,x,y,s,s,1.0)
+        for i in 3..259 {
+            let p = i-3
+            let offset = (p%16).to_f64()*0.021
+            let ink_time = std.num.clamp((t-offset)/(1.0-offset),0.0,1.0)
+            let value = learn_at(a,old,i,learn_ease(ink_time))
+            if value > 0.012 {
+                let xx = x+(p%16).to_f64()*cell
+                let yy = y+(p/16).to_f64()*cell
+                rect(xx,yy,cell,cell,cell*0.062,0x4a6457,value)
+                stroke(xx+cell*0.14,yy+cell*0.18,xx+cell*0.86,yy+cell*0.18,cell*0.064,0xffefce,value*0.30)
+            }
+        }
+        if motion > 0.0 {
+            let light = x+s*learn_ease(t)
+            let width = std.num.min(s*0.055,std.num.min(light-x,x+s-light))
+            rect(light-width,y,width*2.0,s,0.0,0xffe4a5,motion*0.38)
+        }
+    }
+    if id == 322 {
+        let r = a[0]
+        let dx = learn_at(a,old,1,learn_ease(t))-a[1]
+        let dy = learn_at(a,old,2,learn_ease(t))-a[2]
+        let moved = if a[1] != old[1] || a[2] != old[2] { pulse(t) } else { 0.0 }
+        learn_contact(dx,dy+r*0.53,r*1.24,0.61-moved*0.28)
+        sprite(42,dx,dy-r*0.24-r*0.43*moved,r*1.66,r*2.04,-10.0*moved,1.0)
+    }
+    if id == 323 {
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let h = a[3]
+        block(x,y,w,h,2.2,0xad845d)
+        inlay(64,x,y,w,h,0.91)
+        world(90,x+2.5,y+2.5,w-5.0,h-5.0)
+        rect(x+2.5,y+2.5,w-5.0,h-5.0,0.0,0xf2e5c9,0.46)
+    }
+    if id == 325 {
+        world(90,0.0,0.0,a[0],a[1])
+        rect(0.0,0.0,a[0],a[1],0.0,0xf6edd6,0.36)
+        let x = a[2]
+        let y = a[3]
+        let s = a[4]
+        let device = if a[0] < 500.0 { 52.0 } else { 61.0 }
+        let origin_x = x-device*0.68
+        let origin_y = if a.len() == 6 && a[5] > 0.0 && a[0] > 500.0 { a[1]-39.0 } else { y+s*0.60 }
+        learn_contact(origin_x,origin_y+device*0.41,device*0.67,0.65)
+        sprite(101,origin_x,origin_y,device,device,0.0,1.0)
+        quad(origin_x+device*0.24,origin_y-device*0.13,x,y+s*0.30,x,y+s*0.68,origin_x+device*0.24,origin_y,0xf4d594,0.44)
+    }
+    if id == 324 {
+        let w = a[0]
+        let emphasis = learn_at(a,old,1,t)
+        learn_contact(w*0.52,w*0.96,w*0.68,0.40+emphasis*0.23)
+        sprite(34,w*0.50,w*0.50,w,w,0.0,1.0)
+        if emphasis > 0.0 {
+            oval(w*0.84,w*0.13,w*0.10,w*0.10,0xba8848,emphasis)
+        }
+    }
+}
+
+fn learn_stamps(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 333 {
+        world(90,0.0,0.0,a[0],a[1])
+        rect(0.0,0.0,a[0],a[1],0.0,0xf6ebd5,0.43)
+    }
+    if id == 330 {
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let h = a[3]
+        let empty = if a[4] == 2.0 { 0.0 } else { learn_at(a,old,4,t) }
+        let floor = if a[4] == 2.0 { 0xbdc299 } else { blend(0xe6cfab,0xe8ab8f,empty) }
+        block(x,y,w,h,3.0,0xb49361)
+        inlay(64,x,y,w,h,0.95)
+        brush(x+3.0,y+3.0,w-6.0,h-7.0,floor)
+        inlay(65,x+3.0,y+3.0,w-6.0,h-7.0,0.29)
+        stroke(x+4.0,y+3.0,x+w-4.0,y+3.0,2.2,blend(0x80684e,0xb55239,empty),0.95)
+    }
+    if id == 331 || id == 332 {
+        let forged = id == 331
+        let checked = if forged { learn_at(a,old,4,t) } else { 1.0 }
+        let reveal = if forged && a[4] == 1.0 && old[4] == 0.0 { pulse(t) } else { 0.0 }
+        let x = if forged { learn_at(a,old,0,learn_ease(t)) } else { 0.0 }
+        let y = if forged { learn_at(a,old,1,learn_ease(t)) } else { 0.0 }
+        let w = if forged { learn_at(a,old,2,learn_ease(t)) } else { a[0] }
+        let h = if forged { a[3] } else { a[1] }
+        let drop = if forged && (a[0] != old[0] || a[1] != old[1]) { pulse(t)*h*0.61 } else { 0.0 }
+        let yy = y-drop-h*0.28*reveal
+        let ink: u32 = 0x69563c
+        if forged && a[6] == 1.0 {
+            rect(x-w/2.0-2.0,yy-h/2.0-2.0,w+4.0,h+4.0,2.3,0xe2be66,0.77)
+        }
+        let tint = if forged { 0.61+0.39*checked } else { 0.96 }
+        learn_contact(x,y+h*0.42,w*0.66,0.56-drop*0.024)
+        let tile: u32 = 0xb29069
+        block(x-w*0.5,yy-h*0.5,w,h,h*0.10,tile)
+        rect(x-w*0.45,yy-h*0.41,w*0.90,h*0.82,h*0.10,0xe7d5a7,tint)
+        let inner = h*0.29
+        let peak = yy-inner*0.76
+        tri(x-inner,yy+inner*0.58,x,peak,x+inner,yy+inner*0.58,ink,tint)
+        tri(x-inner*0.64,yy+inner*0.40,x,peak+inner*0.34,x+inner*0.66,yy+inner*0.40,0xf4e1bb,tint)
+        for i in 1..5 {
+            let xx = x-w*0.5+w*i.to_f64()*0.20
+            oval(xx,yy-h*0.48,h*0.047,h*0.047,0xe7d5a7,tint)
+        }
+        if forged && a[6] == 1.0 && reveal > 0.0 {
+            sprite(29,x+w*0.12,yy+h*0.09,w*0.89,w*0.89,-6.0*(1.0-t),reveal*0.76)
+        }
+        if forged && checked > 0.0 {
+            let mark = x+w*0.5+h*0.49
+            let color = if a[5] < 0.0 { 0xa14e36 } else { 0x517b61 }
+            let sign = h*0.28
+            oval(mark,yy,sign*1.15,sign*1.03,color,checked)
+            if a[5] < 0.0 {
+                stroke(mark-sign*0.42,yy-sign*0.4,mark+sign*0.42,yy+sign*0.4,h*0.085,0xffefd1,checked)
+                stroke(mark+sign*0.42,yy-sign*0.4,mark-sign*0.42,yy+sign*0.4,h*0.085,0xffefd1,checked)
+            } else {
+                stroke(mark-sign*0.48,yy,mark-sign*0.13,yy+sign*0.42,h*0.085,0xffefd1,checked)
+                stroke(mark-sign*0.13,yy+sign*0.42,mark+sign*0.49,yy-sign*0.42,h*0.085,0xffefd1,checked)
+            }
+        }
+    }
+}
+
+fn learning(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id >= 200 && id <= 202 { learn_regression(id,a,old,t) }
+    if id == 203 { learn_mailroom(a,old,t) }
+    if id == 210 { learn_slice(a,old,t) }
+    if id == 211 {
+        // A brass weather station with a paper trace beside the glass.
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let h = a[3]
+        let body = a[4]
+        let r = if w < 300.0 { 12.0 } else { 19.0 }
+        inlay(64,x-4.0,y-4.0,w+8.0,h+8.0,1.0)
+        rect(x,y,w,h,0.0,0xfff4db,1.0)
+        inlay(65,x,y,w,h,0.46)
+        if a[7] == 0.0 {
+            rect(x,y,w,h*0.28,0.0,0xfcd583,0.12)
+            sprite(31,x+w*0.5,y+r*1.72,r*2.7,r*2.7,0.0,0.96)
+        }
+        inlay(64,body-r*1.23,y,r*2.46,h,0.69)
+        for i in 0..21 {
+            let at = y+h*i.to_f64()/20.0
+            let len = if i%5==0 { 1.21 } else { 0.92 }
+            stroke(body-r*len,at,body+r*len,at,1.3,0x735635,0.73)
+        }
+        stroke(body,y,body,y+h,r,0x674737,1.0)
+        stroke(body,y,body,y+h,r*0.73,0xfff8dd,1.0)
+        stroke(body-r*0.14,y,body-r*0.14,y+h,r*0.23,0x9abfc0,0.70)
+    }
+    if id == 212 {
+        let x = a[0]
+        let y = mix(old[1],a[1],settle(t))
+        let z = mix(old[2],a[2],settle(t))
+        let r = a[3]
+        stroke(x,y,x,z,r*0.59,0x9e361b,1.0)
+        stroke(x-r*0.14,y,x-r*0.14,z,r*0.13,0xffaf62,0.92)
+        for j in 0..2 {
+            let p = if j==0 { y } else { z }
+            stroke(x-r,p,x+r,p,r*0.33,0x84351b,1.0)
+            sprite(85,x+r*0.89,p,r*0.53,r*0.53,0.0,1.0)
+        }
+    }
+    if id == 213 {
+        let d = a[0]*2.75
+        sprite(77,0.0,0.0,d,d,360.0*mix(old[1],a[1],t),1.0)
+    }
+    if id >= 214 && id <= 216 { learn_weather(id,a,old,t) }
+    if id >= 220 && id <= 223 { learn_orchard(id,a,old,t) }
+    if id == 230 { learn_road(a,old,t) }
+    if id == 231 { learn_building(a,old,t) }
+    if id == 232 { learn_verge(a) }
+    if id >= 240 && id <= 246 && id != 243 { learn_treeplot(id,a,old,t) }
+    if id == 243 { learn_day_mark(a) }
+    if id == 250 { learn_forest(a,old,t) }
+    if id == 251 { learn_vote(a,old,t) }
+    if id == 252 { learn_woodland(a) }
+    if id >= 260 && id <= 264 { learn_mosaic(id,a,old,t) }
+    if id == 270 { learn_arc(a) }
+    if id == 271 { learn_brass(a,old,t) }
+    if id == 272 { learn_anchor(a,old,t) }
+    if id == 273 { learn_wire_world(a) }
+    if id >= 280 && id <= 283 { learn_pipes(id,a,old,t) }
+    if id >= 290 && id <= 292 { learn_convolution(id,a,old,t) }
+    if id >= 300 && id <= 302 { learn_memory(id,a,old,t) }
+    if id >= 310 && id <= 312 { learn_rail(id,a,old,t) }
+    if id == 313 || id == 314 { learn_rail_site(id,a,old,t) }
+    if id >= 320 && id <= 325 { learn_latent(id,a,old,t) }
+    if id >= 330 && id <= 333 { learn_stamps(id,a,old,t) }
+}

@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import "@/viz/kit/notebook.css";
 import "./site.css";
 import "@/components/book/book.css";
+import "@/features/tidefall/tidefall.css";
 import { fontVariables } from "./fonts";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
@@ -48,7 +49,7 @@ export const viewport: Viewport = {
 };
 
 /** Sets data-embed before first paint so ?embed=1 never flashes the site chrome. */
-const embedScript = `try{if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed=""}catch(e){}`;
+const embedScript = `try{if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed="";else if(sessionStorage.getItem("tidefall")==="on")document.documentElement.dataset.tidefall=""}catch(e){}`;
 
 export default function SiteRootLayout({
   children,

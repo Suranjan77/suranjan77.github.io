@@ -63,17 +63,23 @@ export default function Explorer() {
       <p>With as many real as forged stamps, the best possible checker answers real / (real + forged) at each size. Sizes that nobody prints have no answer.</p>
     </>}>
     <Figure size={[wide, high]} label={`${seen} of ${total} forged stamps checked. Small ${found[0]}, large ${found[1]}, neither ${odd}.`}>
+      <g data-tf={333} data-values={[wide, deck, shelf, tray, tall].join(" ")} />
       {[-2, 2].map((u, k) => <g key={u}>
         <text x={px(u)} y={shelf - 9} textAnchor="middle">{narrow ? k ? "real, large" : "real, small" : k ? "real large stamps" : "real small stamps"}</text>
-        <rect x={px(u) - trayWide / 2} y={shelf} width={trayWide} height={shelfTall} rx="6" fill="#e3eee4" stroke="#28584e" strokeWidth="2" />
-        <rect x={px(u) - trayWide / 2} y={tray} width={trayWide} height={trayTall} rx="6" fill={empty === k ? "#fbe3d3" : "#fffaf0"} stroke={empty === k ? "#913e28" : "#776656"} strokeWidth={empty === k ? 4 : 2} strokeDasharray={empty === k ? "8 6" : undefined} />
+        <g data-tf={330} data-values={[px(u) - trayWide / 2, shelf, trayWide, shelfTall, 2].join(" ")} />
+        <rect data-paper="" x={px(u) - trayWide / 2} y={shelf} width={trayWide} height={shelfTall} rx="6" fill="#e3eee4" stroke="#28584e" strokeWidth="2" />
+        <g data-tf={330} data-values={[px(u) - trayWide / 2, tray, trayWide, trayTall, Number(empty === k)].join(" ")} />
+        <rect data-paper="" x={px(u) - trayWide / 2} y={tray} width={trayWide} height={trayTall} rx="6" fill={empty === k ? "#fbe3d3" : "#fffaf0"} stroke={empty === k ? "#913e28" : "#776656"} strokeWidth={empty === k ? 4 : 2} strokeDasharray={empty === k ? "8 6" : undefined} />
       </g>)}
-      {realPoints.map((u, i) => <g key={i} transform={`translate(${lay(i > 8 ? 2 : -2, i % 9, 0).x + (narrow ? 3 : 6)} ${lay(0, i % 9, shelf + (narrow ? 13 : 19)).y})`}><Stamp width={sizeOf(u)} tall={tall} /></g>)}
+      {realPoints.map((u, i) => <g key={i} transform={`translate(${lay(i > 8 ? 2 : -2, i % 9, 0).x + (narrow ? 3 : 6)} ${lay(0, i % 9, shelf + (narrow ? 13 : 19)).y})`}><g data-tf={332} data-values={[sizeOf(u), tall].join(" ")} /><g data-paper=""><Stamp width={sizeOf(u)} tall={tall} /></g></g>)}
       <path d={`M${px(-3)} ${rule}H${px(3)}${[-3, -2, -1, 0, 1, 2, 3].map(u => `M${px(u)} ${rule - 5}v10`).join("")}`} stroke="#382e27" strokeWidth="2" />
       {[-2, 0, 2].map(u => <text key={u} x={px(u) + (narrow ? 0 : 0)} y={rule + (narrow ? 19 : 26)} textAnchor="middle" className="is-quiet">{mm(u)} mm</text>)}
-      {run.fake.map((u, i) => { const at = spot(i), checked = i < seen; return <g key={i} transform={`translate(${at.x} ${at.y})`} opacity={checked ? 1 : .35}>
-        {i === seen - 1 && !done && <rect x={-sizeOf(u) / 2 - 6} y={-tall / 2 - 6} width={sizeOf(u) + 12} height={tall + 12} fill="#f0b64b" />}
-        <Stamp width={sizeOf(u)} tall={tall} forged />{checked && <path transform={`translate(${sizeOf(u) / 2 + (narrow ? 7 : 11)} 0) scale(${narrow ? .7 : 1})`} d={kinds[i] < 0 ? "M-5-5L5 5M5-5L-5 5" : "M-6 0l4 5 8-10"} fill="none" stroke={kinds[i] < 0 ? "#913e28" : "#28584e"} strokeWidth="3.4" />}
+      {run.fake.map((u, i) => { const at = spot(i), checked = i < seen; return <g key={i}>
+        <g data-tf={331} data-values={[at.x, at.y, sizeOf(u), tall, Number(checked), kinds[i], Number(i === seen - 1 && !done)].join(" ")} />
+        <g data-paper="" transform={`translate(${at.x} ${at.y})`} opacity={checked ? 1 : .35}>
+          {i === seen - 1 && !done && <rect x={-sizeOf(u) / 2 - 6} y={-tall / 2 - 6} width={sizeOf(u) + 12} height={tall + 12} fill="#f0b64b" />}
+          <Stamp width={sizeOf(u)} tall={tall} forged />{checked && <path transform={`translate(${sizeOf(u) / 2 + (narrow ? 7 : 11)} 0) scale(${narrow ? .7 : 1})`} d={kinds[i] < 0 ? "M-5-5L5 5M5-5L-5 5" : "M-6 0l4 5 8-10"} fill="none" stroke={kinds[i] < 0 ? "#913e28" : "#28584e"} strokeWidth="3.4" />}
+        </g>
       </g>; })}
       {empty >= 0 && <text x={px(empty ? 2 : -2)} y={tray + (narrow ? 26 : 40)} textAnchor="middle" className="is-strong" style={{ fill: "#7d2f1b" }}>{narrow ? "none" : "none forged"}</text>}
       {graph && <>

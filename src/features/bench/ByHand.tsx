@@ -55,8 +55,9 @@ export function PairsByHand({ work, change, go }: { work: Work; change: Change; 
         const twin = !!found && !!deck.twins?.includes(card), lit = held === card || (!found && !!last?.includes(card));
         const face = <g data-lit={lit || undefined} data-twin={twin || undefined}>
           <rect className="bn-arc-hit" x={-gap / 2} y={top - 6} width={gap} height={H - top + 6} />
-          <rect className="bn-arc-card" x={-wide / 2} y={top} width={wide} height={tall} rx="4" />
-          <text y={top + tall / 2} textAnchor="middle" dominantBaseline="central" style={{ fontSize: twin ? wide * .4 : wide * .44 }} className={twin ? "is-strong" : "is-quiet"}>{twin ? value : "?"}</text>
+          <g data-tf={710} data-values={[wide, tall, top, +lit, +twin].join(" ")} />
+          <rect data-paper="" className="bn-arc-card" x={-wide / 2} y={top} width={wide} height={tall} rx="4" />
+          <text data-ride="" y={top + tall / 2} textAnchor="middle" dominantBaseline="central" style={{ fontSize: twin ? wide * .4 : wide * .44 }} className={twin ? "is-strong" : "is-quiet"}>{twin ? value : "?"}</text>
           <text y={H - 4} textAnchor="middle" className="is-quiet">{card}</text>
         </g>;
         return found ? <g key={card} transform={`translate(${x(card)} 0)`}>{face}</g>

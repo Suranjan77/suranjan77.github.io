@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Choices, Figure, Handle, Lesson, More, Press, Range, Says, pointIn, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { evaluate, sampleXs } from "./model";
 import { curve, interpolation, removeRectifiers, traceHinge } from "./hinges";
@@ -13,7 +14,7 @@ const cm = (v: number) => `${(Math.abs(v) * 10).toFixed(1)} cm`;
 const count = (n: number) => n === 0 ? "no bends" : n === 1 ? "one bend" : `${n} bends`;
 
 export default function Explorer() {
-  const narrow = useNarrow();
+  const narrow = useNarrow(), ridge = useId();
   const { state, set, reset } = useExperiment(spec, presets);
   const { offset, jump, probe, linear, error } = state;
   const inner = state.own ? [state.k1, state.k2, state.k3, state.k4, state.k5].slice(0, state.own).sort((a, b) => a - b)
@@ -63,15 +64,23 @@ export default function Explorer() {
       {any && <p>At {(probe * 10).toFixed(1)} cm bend {hinge + 1} adds {(ramp(probe) * 10).toFixed(2)} cm. The wire is {((wire(probe) - curve(probe)) * 10).toFixed(2)} cm above the curve there and {((wire(probe) - first(probe)) * 10).toFixed(2)} cm above the wire as first fitted.</p>}
     </>}>
     <Figure size={[wide, high]} label={`A wire with ${count(linear ? 0 : inner.length)} over a painted curve. The biggest gap is ${cm(gap)}.`}>
-      <polyline points={line(xs, curve)} fill="none" stroke="#a9cdb4" strokeWidth={narrow ? 13 : 22} strokeLinecap="round" />
+      <defs><clipPath id={ridge}><polygon points={`0,${py(curve(-3))} ${line(xs, curve)} ${wide},${py(curve(3))} ${wide},${high} 0,${high}`} /></clipPath></defs>
+      <g data-tf={273} data-values={[wide, high].join(" ")} />
+      <g clipPath={`url(#${ridge})`}><g data-tf={216} data-values={[0, 0, wide, high].join(" ")} /></g>
+      <g data-tf={270} data-values={[narrow ? 13 : 22, ...xs.map(x => px(x)), ...xs.map(x => py(curve(x)))].join(" ")} />
+      <polyline data-paper="" points={line(xs, curve)} fill="none" stroke="#a9cdb4" strokeWidth={narrow ? 13 : 22} strokeLinecap="round" />
       <path d={`M${line(xs, curve).replaceAll(" ", "L")}`} fill="none" stroke="transparent" strokeWidth="48" style={{ cursor: "copy" }}
         onClick={event => { const at = pointIn(event.currentTarget.ownerSVGElement!, event); if (at) add(Math.round(unpx(at.x) * 100) / 100); }} />
       {changed && <><polygon points={`${line(corners, wire)} ${line([-3, ...inner, 3].reverse(), first)}`} fill="#f0b64b" fillOpacity=".4" />
         <polyline points={line([-3, ...inner, 3], first)} fill="none" stroke="#6b5a49" strokeWidth="2.5" strokeDasharray="8 6" /></>}
       {error === 2 && any && <polyline points={line(corners, x => wire(x) - ramp(x))} fill="none" stroke="#913e28" strokeWidth="3" strokeDasharray="3 6" />}
       <path d={`M${px(worst)} ${py(wire(worst))}V${py(curve(worst))}`} stroke="#913e28" strokeWidth={narrow ? 3 : 4} />
-      <polyline points={line(corners, wire)} fill="none" stroke="#5f3517" strokeWidth={narrow ? 8 : 12} strokeLinejoin="round" strokeLinecap="round" />
-      <polyline points={line(corners, wire)} fill="none" stroke="#d48a4d" strokeWidth={narrow ? 4 : 7} strokeLinejoin="round" strokeLinecap="round" />
+      <g data-tf={271} data-values={[narrow ? 8 : 12, ...xs.map(x => px(x)), ...xs.map(x => py(wire(x))),
+        corners.length, ...Array.from({ length: 7 }, (_, i) => [px(corners[i] ?? 3), py(wire(corners[i] ?? 3))]).flat()].join(" ")} />
+      <g data-paper="">
+        <polyline points={line(corners, wire)} fill="none" stroke="#5f3517" strokeWidth={narrow ? 8 : 12} strokeLinejoin="round" strokeLinecap="round" />
+        <polyline points={line(corners, wire)} fill="none" stroke="#d48a4d" strokeWidth={narrow ? 4 : 7} strokeLinejoin="round" strokeLinecap="round" />
+      </g>
       {probing && <><path d={`M${px(probe)} ${py(wire(probe))}V${py(compared)}`} stroke="#28584e" strokeWidth={narrow ? 5 : 7} />
         <Handle x={px(probe)} y={py(wire(probe))} axis="x" label="Measuring place" text={`${(probe * 10).toFixed(1)} cm along, difference ${cm(wire(probe) - compared)}`} now={probe} min={-3} max={3} onDrag={to => set({ probe: unpx(to.x) })} onStep={dx => set({ probe: probe + dx * .25 })}>
           <circle r={narrow ? 9 : 12} fill="#fffaf0" stroke="#28584e" strokeWidth="4" />
@@ -80,7 +89,8 @@ export default function Explorer() {
         <circle r={narrow ? 21 : 24} fill="transparent" /><circle r={narrow ? 11 : 15} fill="#fffaf0" stroke="#28584e" strokeWidth="2.6" /><path d={narrow ? "M-6 0h12M0-6v12" : "M-8 0h16M0-8v16"} stroke="#28584e" strokeWidth="3" />
       </Press>)}
       {inner.map((x, i) => { const at = i === hinge ? t : x; return <Handle key={i} x={px(at)} y={py(wire(at))} axis="x" hit={narrow ? 20 : 24} label={`Bend ${i + 1}`} text={`${(at * 10).toFixed(1)} cm from the middle`} now={at} min={-3} max={3} onPress={() => set({ hinge: i, offset: 0, jump: 0 })} onDrag={to => move(i, Math.round(unpx(to.x) * 100) / 100)} onStep={dx => move(i, Math.round((x + dx * .1) * 100) / 100)}>
-        <circle r={narrow ? 8 : 11} fill={i === hinge ? "#f0b64b" : "#fffaf0"} stroke="#382e27" strokeWidth="3" />
+        <g data-tf={272} data-values={[narrow ? 8 : 11, Number(i === hinge), px(at), py(wire(at))].join(" ")} />
+        <circle data-paper="" r={narrow ? 8 : 11} fill={i === hinge ? "#f0b64b" : "#fffaf0"} stroke="#382e27" strokeWidth="3" />
       </Handle>; })}
       <text x={px(worst) + (worst > 2.2 ? -8 : worst < 0 ? 14 : -14)} y={Math.min(py(wire(worst)), py(curve(worst))) - (narrow ? 14 : 20)} textAnchor={worst > 2.2 || worst >= 0 ? "end" : "start"} className="is-strong ls-halo" style={{ fill: "#913e28" }}>gap {cm(gap)}</text>
     </Figure>

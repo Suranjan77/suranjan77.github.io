@@ -1,0 +1,752 @@
+namespace tidefall
+
+fn settle(t: f64) -> f64 { t*t*(3.0-2.0*t) }
+
+// Move a label with its carrier. Its hit area stays on the original plane.
+fn carry(x: f64, y: f64, degrees: f64) needs { Paint } {
+    Paint.emit(6,x,y,degrees,0.0,0.0,0.0,0.0,0.0,0,1.0)
+}
+
+fn ground_shadow(x: f64, y: f64, w: f64, h: f64) needs { Paint } {
+    oval(x+w*0.13,y+h*0.1,w,h,0x513622,0.11)
+    oval(x,y,w*0.81,h*0.7,0x422913,0.2)
+}
+
+fn parcel_shop(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    let w = a[0]
+    let h = a[1]
+    if id == 601 {
+        let u = 1.0-settle(t)
+        let lift = pulse(t)*h*0.38
+        carry((old[4]-a[4])*u,(old[5]-a[5])*u-lift,0.0)
+        ground_shadow(w*0.52,h+lift,w*0.47,2.0)
+        inlay(44,0.0,0.0,w,h,1.0)
+        let edge = if w < 45.0 { 0.083*w } else { 0.2*w }
+        let paper = if a[2]>0.0 { 0xffb82e } else if a[3]>0.0 { 0xffdc88 } else { 0xffefca }
+        rect(edge,h*0.24,w-edge*2.0,h*0.55,1.5,paper,0.94)
+        if a[2]>0.0 {
+            stroke(edge,h*0.87,w-edge,h*0.87,2.8,0xab371c,1.0)
+            if w > 45.0 { sprite(42,w*0.86,h*0.34,10.0,16.0,22.0,1.0) }
+        }
+    } else if id == 602 {
+        ground_shadow(w*0.52,w*0.97,w*0.48,3.5)
+        inlay(33,0.0,0.0,w,w,1.0)
+        inlay(34,w*0.125,w*0.04,w*0.75,w*0.9,1.0)
+        rect(w*0.15,w*(0.12+settle(t)*0.7),w*0.7,w*0.09,1.0,0x7c5326,pulse(t)*0.46)
+        for i in 0..2 {
+            sprite(85,w*(0.073+i.to_f64()*0.85),w*0.52,w*0.15,w*0.15,360.0*t,1.0)
+        }
+    } else {
+        let x = a[0]
+        let y = a[1]
+        let width = a[2]
+        let height = a[3]
+        let active = a[4]>0.0
+        let length = a[5]*(if width<45.0 { 25.0 } else { 34.0 })
+        if length>0.0 {
+            inlay(71,x,y+height,width,length+4.0,0.41)
+            inlay(64,x,y+height+length+1.0,width,4.0,0.95)
+        }
+        inlay(if active { 36 } else { 71 },x,y,width,height,1.0)
+        if active { stroke(x+2.0,y+height-1.0,x+width-2.0,y+height-1.0,2.0+pulse(t)*3.0,0xffb535,1.0) }
+        for i in 0..2 {
+            sprite(85,x+width*(0.13+0.74*i.to_f64()),y+height*0.5,height*0.22,height*0.22,0.0,1.0)
+        }
+    }
+}
+
+fn clock_shop(id: u32, a: [f64], t: f64) needs { Paint } {
+    if id == 613 {
+        let width = if a[4]>0.0 { a[5]*0.3 } else { a[5]*0.15 }
+        let ink = if a[4]>0.0 { 0xd8912d } else { 0x906443 }
+        rope(a[0],a[1],a[2],a[3],width,ink)
+    } else if id == 612 {
+        // Advance one comparison along each branch.
+        if a.len() >= 5 && t<1.0 {
+            let p = t*((a.len()-3)/2).to_f64()
+            let i = p.floor().to_u64()*2+1
+            let u = settle(p-p.floor())
+            let r = a[0]*0.74
+            sprite(16,mix(a[i],a[i+2],u),mix(a[i+1],a[i+3],u),r,r,p*160.0,pulse(t))
+        }
+    } else if id == 610 {
+        inlay(64,a[0],a[1],a[2],a[3],1.0)
+        stroke(a[0],a[1]+a[3],a[0]+a[2],a[1]+a[3],2.5,0x613820,1.0)
+        for i in 0..2 {
+            let x = a[0]+a[2]*(0.1+i.to_f64()*0.8)
+            tri(x-9.0,a[1]+a[3],x+9.0,a[1]+a[3],x,a[1]+a[3]*2.4,0x734424,1.0)
+        }
+    } else {
+        let r = a[0]
+        let p = (t*11.0).sin()*(1.0-t)*12.0
+        carry(0.0,0.0,p)
+        ground_shadow(0.0,r*0.94,r*0.82,r*0.18)
+        sprite(46,0.0,-r*0.12,r*2.0,r*2.28,0.0,1.0)
+        let face = a[1].to_u32()
+        if face != 0xfffaf0 {
+            oval(0.0,r*0.07,r*0.77,r*0.74,face,0.86)
+            if face==0xf0b64b {
+                for i in 0..2 {
+                    let side = if i==0 { -1.0 } else { 1.0 }
+                    stroke(side*r*1.04,-r*0.84,side*r*1.23,-r*0.98,r*0.105,0xb64d21,1.0)
+                }
+            }
+        }
+    }
+}
+
+fn history_desk(id: u32, a: [f64], t: f64) needs { Paint } {
+    if id == 621 {
+        for i in 0..2 {
+            let forward = i==0
+            let live = a[4+i]>0.0
+            let y = a[2]+a[3]*(if forward { -1.0 } else { 1.0 })
+            let p = if forward { t } else { 1.0-t }
+            let start = if forward { a[0] } else { a[1] }
+            let end = if forward { a[1] } else { a[0] }
+            let ink = if forward { 0x246551 } else { 0xa03a1c }
+            let r = a[3]*(if live { 0.76 } else { 0.55 })
+            let back = end+(if forward { -r } else { r })
+            rope(start,y,back,y,r*0.66,ink)
+            tri(back,y-r*0.82,back,y+r*0.82,end,y,ink,1.0)
+            if live { sprite(16,mix(a[0],a[1],p),y,1.6*r,1.6*r,0.0,pulse(t)) }
+        }
+        return
+    }
+    let w = a[2]
+    let h = a[3]
+    let x = a[0]-w*0.5
+    let y = a[1]-h*0.5
+    carry(0.0,-6.0*pulse(t),0.0)
+    ground_shadow(a[0],y+h,w*0.48,3.0)
+    inlay(27,x-2.0,y,w+4.0,h,1.0)
+    if a[4]>0.0 {
+        rect(x+w*0.15,y+h*0.11,w*0.7,h*0.78,2.0,0xffbe40,0.57)
+        sprite(42,x+w*0.22,y+3.0,0.22*h,0.38*h,16.0,1.0)
+    }
+    if a[5]>0.0 { stroke(x,y,x+w,y+h,1.8,0x6f3925,0.6) }
+}
+
+fn sorting_table(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 631 {
+        let r = a[2]
+        oval(a[0],a[1],r*0.94,r*0.9,0x876746,1.0)
+        oval(a[0],a[1]+r*0.15,r*0.78,r*0.69,0xfbedd0,1.0)
+        if a[3]>0.0 {
+            sprite(if a[4]>0.0 { 41 } else { 40 },a[0],a[1]-r*pulse(t),r*2.2,r*2.2,0.0,1.0)
+        }
+        return
+    }
+    let w = a[0]
+    let h = a[1]
+    let offset = old[3]-a[3]
+    let bend = if offset>0.0 { -1.0 } else { 1.0 }
+    let y = bend*0.09*h*pulse(t)
+    carry(offset*a[4]*(1.0-settle(t)),y,bend*5.0*pulse(t))
+    ground_shadow(1.0,h*0.51-y,w*0.52,0.07*h)
+    sprite(32,0.0,0.0,w,h,0.0,1.0)
+    let gap = w*0.092
+    for i in 0..8 {
+        if i.to_f64()<a[2] {
+            let px = (i.to_f64()-(a[2]-1.0)*0.5)*gap
+            oval(px,h*0.32,gap*0.36,gap*0.36,0xa44226,1.0)
+        }
+    }
+}
+
+// A discovered road is shown in full. Unexplored connections retain the
+// dotted convention. The bus takes the predecessor edge of the new stop.
+fn bus_map(id: u32, a: [f64], t: f64) needs { Paint } {
+    if id == 640 {
+        for i in 0..4 {
+            let x = a[0]*(0.934+0.019*(i%3).to_f64())
+            let y = a[1]*(0.78+0.047*i.to_f64())
+            stroke(x-0.17*a[2],y,x+0.18*a[2],y,1.4,0xfff9dd,0.72)
+        }
+    } else if id == 641 {
+        let w = a[4]*0.56
+        if a[5]>0.0 {
+            stroke(a[0],a[1],a[2],a[3],w,0x89623e,0.78)
+            stroke(a[0],a[1],a[2],a[3],w*0.78,0xf8d59e,1.0)
+            stroke(a[0],a[1],a[2],a[3],w*0.33,0xbd874e,0.37)
+        } else {
+            for i in 0..12 {
+                let p = i.to_f64()/12.0
+                oval(mix(a[0],a[2],p),mix(a[1],a[3],p),w*0.15,w*0.15,0x775c3b,1.0)
+            }
+        }
+    } else if id == 642 {
+        let r = a[4]
+        let k = settle(t)
+        let x = mix(a[0],a[2],k)
+        let y = mix(a[1],a[3],k)-r*(1.76-1.36*pulse(k))
+        let slope = (a[3]-a[1])/std.num.max(1.0,(a[2]-a[0]).abs())
+        let spin = std.num.clamp(slope,-1.0,1.0)*pulse(k)*18.0
+        ground_shadow(x,y+r*0.45,1.02*r,r*0.2)
+        sprite(45,x,y+0.04*r*(k*23.0).sin()*pulse(t),2.02*r,0.98*r,spin,1.0)
+    } else {
+        let r = a[0]
+        let landmark = match a[3].to_u32() {
+            0 => 0
+            1 => 7
+            2 => 3
+            3 => 1
+            4 => 84
+            5 => 2
+            _ => 14
+        }
+        ground_shadow(0.0,r*0.79,r*1.12,r*0.35)
+        let open = a[2]>0.0
+        if open {
+            for i in 0..14 {
+                let p = i.to_f64()*0.4488
+                stroke(1.24*r*p.cos(),1.24*r*p.sin(),1.24*r*(p+0.22).cos(),1.24*r*(p+0.22).sin(),r*0.106,0x503a20,1.0)
+            }
+        }
+        sprite(landmark,0.0,-r*0.19,r*2.16,r*1.9,0.0,1.0)
+        sprite(if a[1]>0.0 { 76 } else if open { 78 } else { 77 },0.0,0.0,r*1.05,r*1.05,0.0,1.0)
+    }
+}
+
+fn terminals(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 650 {
+        let stalled = a[0]>0.0
+        ground_shadow(2.0,-1.5,67.0,7.0)
+        sprite(48,0.0,-68.0,150.0,137.0,0.0,1.0)
+        rect(-52.0,-110.0,104.0,65.0,7.0,if stalled { 0xfe8558 } else { 0x9bbe8b },0.38)
+        ball(57.0,-26.0,4.6+pulse(t),if stalled { 0xc73117 } else { 0x65cf63 })
+    } else {
+        let w = a[2]
+        let h = a[3]
+        let k = settle(t)
+        let travel = a[5]>old[5]
+        let x = mix(old[0],a[0],k)
+        let y = mix(old[1],a[1],k)-w*(if travel { 2.02 } else { 0.72 })*pulse(k)
+        let turn = if a[4]>0.0 { -1.0 } else { 1.0 }
+        ground_shadow(x,y+h*0.56,w*0.54,h*0.15)
+        sprite(if a[4]>0.0 { 26 } else { 25 },x,y,1.11*w,1.12*h,turn*pulse(k)*(k-0.5)*68.0,1.0)
+    }
+}
+
+fn queues(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 660 {
+        let w = a[0]
+        let h = a[1]
+        let k = 1.0-settle(t)
+        carry((old[5]-a[5])*k,(old[6]-a[6])*k-h*0.38*pulse(t),-4.0*pulse(t))
+        if w>h*1.55 {
+            // A long file has a fixed-size tab and square sides. The two
+            // edges mark the exact duration of the worker's job.
+            let left = -w*0.5
+            let top = -h*0.5
+            ground_shadow(0.0,h*0.5,w*0.5,h*0.07)
+            inlay(33,left,top,h*0.79,h*0.44,1.0)
+            block(left,top+h*0.1,w,h*0.9,h*0.07,0xb98642)
+            inlay(65,left+1.0,top+h*0.14,w-2.0,h*0.81,1.0)
+            rect(left+1.0,top+h*0.14,w-2.0,h*0.81,2.0,a[2].to_u32(),0.67)
+            stroke(left+1.0,top+h*0.22,-left-1.0,top+h*0.22,1.5,0xfff2cb,0.94)
+            sprite(85,left+h*0.2,0.0,h*0.16,h*0.16,0.0,0.93)
+        } else if w<h*0.68 {
+            inlay(33,-w*0.5,-h*0.5,w,h,1.0)
+            rect(-w*0.45,-h*0.38,w*0.9,h*0.84,1.0,a[2].to_u32(),0.91)
+        } else {
+            ground_shadow(0.0,h*0.5,w*0.49,h*0.068)
+            sprite(49,0.0,-h*0.045,w,h*1.09,0.0,1.0)
+            rect(-w*0.47,-h*0.29,w*0.94,h*0.73,3.0,a[2].to_u32(),0.66)
+        }
+    } else if id == 661 {
+        let x = mix(old[0],a[0],settle(t))
+        let u = if a[3]>0.0 { 3.0 } else { 4.6 }
+        rope(x,a[1],x,a[2],u,0xad4128)
+        let side = if x>310.0 && a[3]>0.0 || x>920.0 { -1.0 } else { 1.0 }
+        sprite(75,x+side*u*3.6,a[1]+u*1.22,side*7.3*u,4.2*u,-6.0*pulse(t),1.0)
+    } else {
+        let small = a[0]<50.0
+        let d = if small { 18.0 } else { 46.0 }
+        let x = a[0]-d*0.47
+        ground_shadow(x,a[1]+a[2],d*0.44,d*0.069)
+        sprite(if a[3]%2.0==0.0 { 96 } else { 97 },x,a[1]+a[2]-d*0.51,d,d*1.05,-3.0*pulse(t),1.0)
+    }
+}
+
+fn pixel_switch(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    let r = a[0]
+    if id == 670 {
+        let light = mix(old[1],a[1],settle(t))
+        let held = mix(old[2],a[2],t)
+        ground_shadow(0.0,r,r*0.66,r*0.13)
+        if held>0.0 { oval(0.0,0.0,r*1.02,r*1.05,0xd96b21,held) }
+        let y = -r*0.12*pulse(t)
+        let turn = (t*9.0).sin()*(1.0-t)*12.0
+        sprite(62,0.0,y,r*1.4,r*1.92,turn,1.0-light)
+        sprite(61,0.0,y,r*1.4,r*1.92,turn,light)
+    } else {
+        sprite(76,0.0,-r*0.1*pulse(t),r*1.5,r*1.5,0.0,1.0)
+    }
+}
+// A miss fetches the entire row. A hit only changes the addressed tile.
+fn cache_store(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    let u = a[2]
+    if id == 680 {
+        for i in 0..16 {
+            let k = a[4+i].to_u64()
+            let x = a[0]+(k%4).to_f64()*u
+            let y = a[1]+(k/4).to_f64()*u
+            let visible = i.to_f64() < a[3]
+            let ink = a[20+k].to_u32()
+            let lit = visible && i.to_f64() >= old[3]
+            let lift = if lit { pulse(t)*u*0.1 } else { 0.0 }
+            block(x+0.5,y-lift+0.5,u-1.0,u-2.0,2.0,if visible { ink } else { blend(ink,0xfff1d6,0.68) })
+            inlay(69,x+1.0,y-lift+1.0,u-2.0,u-3.0,0.22)
+        }
+    } else {
+        block(a[0]-8.0,a[1],4.0*u+16.0,u+12.0,5.0,0x84562f)
+        inlay(64,a[0]-8.0,a[1],4.0*u+16.0,u+12.0,0.85)
+        rect(a[0]-3.0,a[1]+3.0,4.0*u+6.0,u+4.0,2.0,0x45382b,1.0)
+        for i in 0..4 {
+            let j = i.to_f64()
+            let x = a[0]+j*u+2.0
+            let y = a[1]+6.0
+            let loaded = a[3] >= 0.0
+            let color = if loaded { a[9+a[3].to_u64()*4+i].to_u32() } else { 0x998872 }
+            let hit = loaded && a[3]*4.0+j==a[4]
+            let fetching = loaded && a[3]!=old[3]
+            let p = if fetching { settle(t) } else { 1.0 }
+            let dx = mix(a[5]+4.0+j*a[8],x,p)
+            let dy = mix(a[6]+a[3]*a[7]+2.0,y,p)-u*0.45*pulse(p)
+            let size = mix(a[8]-3.0,u-4.0,p)
+            block(dx,dy,size,size,3.0,if hit { 0x122428 } else { 0xffefd3 })
+            let b = if hit { 3.2 } else { 1.0 }
+            rect(dx+b,dy+b,size-2.0*b,size-2.0*b,1.0,color,1.0)
+            inlay(69,dx+b,dy+b,size-2.0*b,size-2.0*b,0.24)
+            if hit { ball(dx+size*0.5,dy+size+3.0,3.3,0xffb744) }
+        }
+    }
+}
+
+fn priority(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 690 {
+        let w = a[2]
+        if w < 0.1 { return }
+        let ink = a[4].to_u32()
+        block(a[0],a[1],w,a[3],3.0,shade(ink,0.52))
+        rect(a[0]+1.0,a[1]+1.0,w-2.0,a[3]-2.0,1.0,ink,1.0)
+        inlay(64,a[0]+1.0,a[1]+1.0,w-2.0,a[3]-2.0,0.29)
+        // Each run is a solid section of decking with a measured end.
+        let d=std.num.min(a[3]*0.14,w*0.28)
+        for i in 0..2 {
+            let x=a[0]+mix(d,w-d,i.to_f64())
+            for j in 0..2 {
+                let y=a[1]+mix(d,a[3]-d,j.to_f64())
+                sprite(85,x,y,d,d,0.0,0.93)
+            }
+        }
+        return
+    }
+    if id == 692 {
+        let x = a[0]
+        let y = a[1]
+        let w = a[2]
+        let h = a[3]
+        carry((old[0]-a[0])*(1.0-settle(t)),-pulse(t)*h*0.19,0.0)
+        ground_shadow(x,y+h,w*0.49,h*0.13)
+        // The file moves along the timeline in the low priority worker's hands.
+        // At the left boundary the clerk stays behind the file. Crossing
+        // to the right would put the urgent job's crown on the clerk.
+        let body = std.num.max(h*0.53,x-w*0.81)
+        ground_shadow(body,y+h*1.49,h*0.48,h*0.12)
+        sprite(5,body,y+h*0.59,h*0.85,h*1.85,0.0,1.0)
+        inlay(49,x-w*0.54,y-h*0.22,w*1.08,h*1.25,1.0)
+        return
+    }
+    let p = if a[3]!=old[3] { settle(t) } else { 1.0 }
+    let x = mix(old[0],a[0],p)
+    let y = mix(old[1],a[1],p)-pulse(p)*17.0
+    let u = a[2]
+    ground_shadow(x,y+12.0*u,16.0*u,2.0*u)
+    sprite(39,x,y-2.0*u,42.0*u,29.0*u,-pulse(p)*15.0,1.0)
+}
+
+// The same warning travels in register order. The cross or check belongs
+// to the lesson, so it stays sharp even on a thirteen-unit phone display.
+fn register_till(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let w = a[2]
+    let h = a[3]
+    let p = std.num.clamp((t-a[5]*0.005)*2.0,0.0,1.0)
+    let ink = if a[4]==2.0 { 0xc9e7c9 } else if a[4]==1.0 { 0xffbfa6 } else { 0xa03319 }
+    let dy = if old[4]!=a[4] { h*0.15*pulse(p) } else { 0.0 }
+    // Use one status key per till at the resolution of the 100-key bank.
+    let d = std.num.min(w,h)
+    let cx = x+w*0.5
+    let cy = y+h*0.5-dy
+    sprite(if a[4]==2.0 { 34 } else if a[4]==1.0 { 33 } else { 37 },cx,cy,d,d,0.0,1.0)
+    rect(cx-d*0.4,cy-d*0.4,d*0.8,d*0.8,0.09*d,ink,0.66)
+    if a[4]<2.0 {
+        oval(x+w*0.51,y-dy+h*0.06,w*0.098,h*0.066,0xf56621,1.0)
+    }
+}
+fn computing(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 604 || id == 605 { postal_counter(id,a,old,t) }
+    else if id == 663 { file_yard(a) }
+    else if id >= 682 && id <= 685 { mosaic_room(id,a,old,t) }
+    else if id == 693 { delivery(a,old,t) }
+    else if id == 697 { town_square(a) }
+    else if id == 698 {
+        let x=a[0]+a[3]*a[2]*0.62
+        sprite(75,x,a[1],a[3]*a[2]*1.24,a[2]*0.78,pulse(t)*8.0,1.0)
+    }
+    else if id == 724 { ticket_quay(a) }
+    else if id < 610 { parcel_shop(id,a,old,t) }
+    else if id < 620 { clock_shop(id,a,t) }
+    else if id < 630 { history_desk(id,a,t) }
+    else if id < 640 { sorting_table(id,a,old,t) }
+    else if id < 650 { bus_map(id,a,t) }
+    else if id < 660 { terminals(id,a,old,t) }
+    else if id < 670 { queues(id,a,old,t) }
+    else if id < 680 { pixel_switch(id,a,old,t) }
+    else if id < 690 { cache_store(id,a,old,t) }
+    else if id < 695 { priority(id,a,old,t) }
+    else if id == 695 { register_till(a,old,t) }
+    else if id == 696 {
+        let u = a[0]
+        ground_shadow(0.0,u*1.01,u*0.86,u*0.16)
+        sprite(50,0.0,0.0,u*2.1,u*2.04,-pulse(t)*4.5,1.0)
+        sprite(37,0.0,-0.03*u,u*1.25,u*1.25,0.0,1.0)
+    }
+    else if id < 710 { time_slots(id,a,t) }
+    else if id < 720 { comparison_deck(id,a,t) }
+    else { shared_gate(id,a,old,t) }
+}
+
+// Four watch records. The length of the step strip is proportional to
+// the reading, with the same scale in each slot, even before an answer.
+fn time_slots(id: u32, a: [f64], t: f64) needs { Paint } {
+    if id==701 {
+        inlay(33,0.0,0.0,60.0,59.0,1.0)
+        rect(3.0,3.0,54.0,52.0,2.0,if a[1]>0.0 { 0xffc856 } else { 0xfbeaca },0.82)
+        if a[0]>0.0 {
+            let y = 3.0-3.0*pulse(t)
+            inlay(34,2.0,y,56.0,33.0,1.0)
+            if a[2]>0.0 { rect(3.0,y,54.0,32.0,2.0,0x72ba99,0.52) }
+        } else {
+            rect(4.0,5.0,50.0,32.0,2.5,0x74391e,0.18)
+            stroke(5.0,6.0,53.0,6.0,2.0,0x754b2e,0.4)
+        }
+        return
+    }
+    let w = a[0]*1.48
+    let focus = a[1]>0.0
+    let step = if focus { settle(t) } else { 1.0 }
+    let x = 7.0+w*step
+    world(89,0.0,0.0,100.0,64.0)
+    let stage=a[2].to_u32()
+    let landmark=if stage==0 { 0 } else if stage==1 { 3 } else if stage==2 { 98 } else { 1 }
+    sprite(landmark,16.0,35.0,22.0,22.0,0.0,1.0)
+    // The visible trail keeps a common scale across the four readings.
+    stroke(7.0,51.0,x,51.0,4.8,0x60401a,0.79)
+    stroke(7.0,50.4,x,50.4,3.1,0xffde8d,1.0)
+    let bounce=(step*18.85).sin()*pulse(step)
+    ground_shadow(x,51.0,11.5,2.4)
+    sprite(4,x,33.1-bounce*1.48,25.0,36.0,4.0*bounce,if focus { 1.0 } else { 0.86 })
+    if !focus { rect(0.0,0.0,100.0,64.0,0.0,0xfffae3,0.11) }
+}
+
+fn comparison_deck(id: u32, a: [f64], t: f64) needs { Paint } {
+    if id==711 {
+        let y = pulse(t)*1.5
+        inlay(64,0.0,y,59.0,8.0,1.0)
+        rect(21.0,y+1.0,18.0,4.0,1.0,if a[0]>0.0 { 0xf6c94d } else { 0x604325 },1.0)
+        for i in 0..2 { sprite(85,4.0+50.0*i.to_f64(),y+3.5,4.0,4.0,0.0,1.0) }
+        return
+    }
+    let w = a[0]
+    let h = a[1]
+    let y = a[2]
+    let lift = h*(a[3]*0.1+pulse(t)*0.08)
+    carry(0.0,-lift,0.0)
+    ground_shadow(0.0,y+h+lift,w*0.55,h*0.055)
+    inlay(32,-w*0.5,y,w,h,1.0)
+    if a[3]+a[4]>0.0 {
+        rect(-0.43*w,y+h*0.058,w*0.86,h*0.88,2.5,if a[4]>0.0 { 0x86cfa1 } else { 0xffc345 },0.48)
+    }
+    for i in 0..2 {
+        let k = i.to_f64()
+        let x = (k-0.5)*w*0.6
+        let v = y+h*(0.155+k*0.69)
+        sprite(16,x,v,w*0.135,w*0.135,0.0,0.92)
+    }
+}
+
+fn shared_gate(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id==725 {
+        // Join only the two chosen counters with a rope over the water.
+        let r=std.num.min(5.0,a[2]*0.25)
+        for i in 0..2 {
+            let k=3+i*2
+            rope(a[k],a[k+1],a[0],a[1],r,0xa57639)
+            sprite(85,a[k],a[k+1],r*1.9,r*1.9,0.0,1.0)
+        }
+        return
+    }
+    if id==723 {
+        // Each successive shelf can only receive tokens after its inputs.
+        let x = a[0]
+        let y = a[1]+a[3]
+        inlay(71,x,y+2.0,a[2]-x,7.0,0.9)
+        inlay(64,x,y-4.0,a[2]-x,9.0,if a[4]>0.0 { 1.0 } else { 0.74 })
+        stroke(x,y+5.0,a[2],y+5.0,1.8,0x694011,0.61)
+        for i in 0..2 {
+            let u = mix(x,a[2],0.08+i.to_f64()*0.84)
+            sprite(85,u,y+1.0,7.0,7.0,0.0,0.98)
+        }
+        return
+    }
+    if id==722 {
+        // The two inputs stay on their original row. Duplicates move along
+        // the chosen edges and disappear where the new total takes over.
+        if t<1.0 && old[1]<a[1] {
+            for i in 0..2 {
+                let j = 4+i*2
+                let p = settle(t)
+                let x = mix(a[j],a[2],p)
+                let y = mix(a[j+1],a[3],p)
+                sprite(16,x,y,a[0]*1.18,a[0]*1.18,180.0*p,pulse(t))
+            }
+        }
+        return
+    }
+    if id==721 {
+        let r = a[0]
+        let held = a[2]>0.0
+        let y = if held { -r*0.14 } else { 0.0 }
+        ground_shadow(0.0,r*0.87,r,r*0.22)
+        sprite(if held { 78 } else { 77 },0.0,y,r*2.05,r*2.05,pulse(t)*21.0,if a[1]>0.0 { 0.58 } else { 1.0 })
+        if a[3]>0.0 { oval(0.0,y,r*0.76,r*0.76,0x8fce94,0.82) }
+        return
+    }
+    let gap = mix(old[2],a[2],settle(t))
+    let center = 95.0
+    ground_shadow(center,65.0,78.0,7.0)
+    inlay(66,3.0,59.0,178.0,12.0,0.53)
+    inlay(11,64.0,2.0,62.0,65.0,1.0)
+    inlay(47,64.0,2.0,62.0,65.0,gap)
+    for i in 0..3 {
+        let k = i.to_f64()
+        if k<a[0] {
+            let start = 53.0-20.0*k
+            let finish = 135.0+19.0*k
+            let moved = old[1]<=k && a[1]>k
+            let p = if moved { settle(t) } else if a[1]>k { 1.0 } else { 0.0 }
+            let x = mix(start,finish,p)
+            let bob = (p*12.56).sin()*pulse(p)
+            let tone = if a[3]>0.0 { 6 } else { 5 }
+            ground_shadow(x,65.0,10.5,2.6)
+            sprite(tone,x,42.5-bob*2.0,21.0,44.0,bob*5.0,1.0)
+        }
+    }
+}
+
+// Post office. A chalked running total points to the selected bay. A new
+// address sends the courier there before the parcels land on their shelves.
+fn postal_counter(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 604 {
+        let w = a[0]
+        let h = a[1]
+        let edge = a[2]
+        let small = w < 600.0
+        world(88,0.0,0.0,w,h)
+        let d = if small { 59.0 } else { 122.0 }
+        let x = w-d*0.52
+        ground_shadow(x,d*1.12,d*0.53,d*0.11)
+        sprite(92,x,d*0.64,d,d*0.96,0.0,1.0)
+        // The four arithmetic wheels share a pale rolling ledger.
+        let left = a[3]-(if small { 19.0 } else { 128.0 })
+        let right = a[6]+a[5]*0.87
+        let bottom = edge-(if small { 44.0 } else { 32.0 })
+        rect(left,3.0,right-left,bottom,5.0,0x70452d,0.42)
+        inlay(65,left,0.0,right-left,bottom,0.97)
+        rect(left,0.0,right-left,bottom,3.0,0xfff4d8,0.49)
+        if !small {
+            sprite(94,46.0,100.0,80.0,69.0,-4.0,1.0)
+        }
+        // The long shadow is cast onto the meadow by the sorting counter.
+        rect(0.0,edge+8.0,w,if small { 30.0 } else { 44.0 },1.0,0x4a3920,0.24)
+        inlay(71,0.0,edge-1.0,w,if small { 31.0 } else { 42.0 },1.0)
+    } else {
+        let x = a[2]
+        let y = a[3]
+        let r = if a[4] < 40.0 { 18.0 } else { 30.0 }
+        let p = settle(t)
+        let cx = std.num.clamp(mix(old[2],x,p),r*1.12,if r < 20.0 { 339.0 } else { 965.0 })
+        let cy = y-r*0.64-pulse(p)*r*0.47
+        stroke(a[0],a[1],cx,cy,r*0.21,0xfff0c7,0.98)
+        stroke(a[0],a[1],cx,cy,r*0.11,0x64411d,0.95)
+        ground_shadow(cx,y+1.0,r,2.6)
+        sprite(95,cx,cy,2.18*r,1.19*r,3.0*pulse(p)*(p*20.0).sin(),1.0)
+        tri(cx-4.0,y,cx+4.0,y,cx,y+6.0,0x8a3918,1.0)
+    }
+}
+
+// Four separate desks make the idle distance to the finish pole visible.
+fn file_yard(a: [f64]) needs { Paint } {
+    let w = a[0]
+    let x = a[2]
+    let top = a[3]
+    let bar = a[5]
+    world(88,0.0,0.0,w,a[1])
+    for i in 0..4 {
+        let y = top+i.to_f64()*a[4]+bar
+        let h = bar*0.23
+        let d = w-x
+        quad(x,y-h,w,y-h,w,y+2.0,x-5.0,y+2.0,0x3a361b,0.18)
+        inlay(64,x,y-4.0,d,h,1.0)
+        stroke(x,y+h-4.0,w,y+h-4.0,2.5,0x6b4528,1.0)
+        stroke(x,y-4.0,w,y-4.0,1.0,0xffdf9c,0.88)
+        if i<3 { inlay(8,w-h*3.3,y+h*0.47,h*3.0,h*1.9,0.93) }
+    }
+}
+
+fn mosaic_room(id: u32, a: [f64], old: [f64], t: f64) needs { Paint } {
+    if id == 682 {
+        let w = a[0]
+        let mobile = w<600.0
+        let left = a[2]
+        let top = a[3]
+        let width = a[4]*4.0
+        let d = a[8]
+        world(90,0.0,0.0,w,a[1])
+        let stand = if mobile { 76.0 } else { 115.0 }
+        let cx = if mobile { 73.0 } else { 366.0 }
+        let y = if mobile { 240.0 } else { 170.0 }
+        ground_shadow(cx,y,stand*0.48,stand*0.071)
+        sprite(100,cx,y-stand*0.48,-stand*0.67,stand,0.0,1.0)
+        // Support the mosaic and separate the four rows of the store.
+        block(left-6.0,top-5.0,width+12.0,width+12.0,4.0,0x835529)
+        inlay(71,left-5.0,top-4.0,width+10.0,width+9.0,0.86)
+        let height = a[7]*4.0
+        let sx = a[5]-7.0
+        let sy = a[6]-6.0
+        block(sx,sy,4.0*d+18.0,height,4.0,0x5b3922)
+        inlay(71,sx,sy,4.0*d+18.0,height,0.9)
+        for j in 0..2 {
+            inlay(64,sx+j.to_f64()*(4.0*d+11.0),sy,7.0,height,1.0)
+        }
+        let bottom = a[10]+a[11]+10.0
+        ground_shadow(a[9]+a[11]*2.0,bottom,2.41*a[11],9.0)
+    } else if id == 683 {
+        for i in 0..4 {
+            let d = a[3]
+            let y = a[1]+i.to_f64()*a[2]
+            let active = i.to_f64()==a[4]
+            let x = a[0]
+            inlay(64,x-6.0,y+d+1.0,4.0*d+16.0,a[2]-d-3.0,1.0)
+            for j in 0..4 {
+                let x0 = x+4.0+j.to_f64()*d
+                let ink = a[5+i*4+j].to_u32()
+                block(x0,y+1.0,d-3.0,d-2.0,1.8,ink)
+                if !active { rect(x0,y+1.0,d-3.0,d-2.0,1.8,0x392a23,0.26) }
+            }
+            if active { stroke(x,y+d+2.0,x+4.0*d+2.0,y+d+2.0,3.7,0xffc834,1.0) }
+        }
+    } else if id == 684 {
+        let u = a[2]
+        let h = if u<30.0 { 24.0 } else { 36.0 }
+        for i in 0..16 {
+            let j = i.to_f64()
+            let x = a[0]+(j+0.43)*u
+            let y = a[1]+h
+            let seen = j<a[3]
+            let trip = a[4+i]==0.0
+            let rise = if j>=old[3] { pulse(t)*4.0 } else { 0.0 }
+            ground_shadow(x,y,u*0.38,h*0.09)
+            if seen && trip {
+                sprite(83,x,y-h*0.47-rise,h*0.86,h*0.89,0.0,1.0)
+            } else if seen {
+                sprite(40,x,y-h*0.19-rise,h*0.4,h*0.4,0.0,1.0)
+            }
+        }
+    } else {
+        let mobile = a[2]<40.0
+        let x = a[0]+a[2]*4.0+if mobile { 40.0 } else { 58.0 }
+        let y = a[1]+a[2]+7.0
+        let d = if mobile { 50.0 } else { 76.0 }
+        let fetch = a[8]>0.0 && a[3]!=old[3]
+        let f = if fetch { 1.0-settle(t) } else { 0.0 }
+        let tx = mix(x,a[4]-d*0.52,f)
+        let ty = mix(y,a[5]+a[3]*a[6]+a[7],f)
+        ground_shadow(tx,ty,d*0.45,d*0.073)
+        sprite(7,tx,ty-d*0.31-pulse(f)*3.0,-d,d*0.65,-3.5*pulse(f),1.0)
+        if a[8]>0.0 {
+            sprite(94,tx+d*0.085,ty-d*0.65-pulse(f)*3.0,d*0.47,d*0.41,-4.0*pulse(f),1.0)
+        }
+    }
+}
+
+// The latch at the deadline and the courier use the same clock as the
+// table. Handing over the crown moves the courier to the new finish.
+fn delivery(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let w=a[0]
+    let h=a[1]
+    let x=a[2]
+    let y=a[3]
+    let small=w<500.0
+    let rail=a[4]
+    let stop=a[5]
+    world(89,0.0,0.0,w,h)
+    inlay(67,0.0,y-2.0,w,rail+6.0,0.84)
+    inlay(66,0.0,y-4.0,w,7.0,0.97)
+    inlay(65,0.0,y+rail+4.0,w,h-y-rail-4.0,0.85)
+    let d=if small { 27.0 } else { 48.0 }
+    let p=settle(t)
+    let end=mix(old[6],a[6],p)
+    let actor_x=std.num.clamp(end,d*0.48,w-d*0.48)
+    let ground=y-3.0
+    let height=if small { 71.0 } else { 109.0 }
+    // A clock tower marks the deadline. Its foot does not move.
+    rope(stop,ground,stop,ground-height,3.0,0x643717)
+    sprite(46,stop,ground-height,d*0.88,d*0.96,if a[7]>0.0 { pulse(t)*11.0 } else { 0.0 },1.0)
+    let hand=std.num.clamp((end-stop)/(w-2.0*x),-0.5,0.5)*4.0
+    stroke(stop,ground-height,stop+hand.sin()*d*0.24,ground-height-hand.cos()*d*0.24,2.4,0x762c1a,1.0)
+    ground_shadow(actor_x,ground,d*0.34,d*0.08)
+    let step=(p*24.0).sin()*pulse(p)
+    sprite(4,actor_x,ground-d*0.57-step*2.0,d*0.8,d*1.14,step*4.0,1.0)
+}
+
+fn town_square(a: [f64]) needs { Paint } {
+    let w=a[0]
+    let h=a[1]
+    let y=a[3]
+    let lane=a[5]
+    let width=w-2.0*a[2]
+    world(89,0.0,0.0,w,y+4.0)
+    world(90,0.0,y,w,h-y)
+    inlay(65,0.0,y+10.0,w,a[4]-y-16.0,0.74)
+    // Leave the widest interval clear of the draggable time markers.
+    let low=std.num.min(a[6],a[7])
+    let high=std.num.max(a[6],a[7])
+    let home=if low > w*0.36 { w*0.13 } else if high < w*0.64 { w*0.87 } else { (low+high)*0.5 }
+    let d=if w<500.0 { 41.0 } else { 86.0 }
+    ground_shadow(home,y-3.0,d*0.51,5.0)
+    sprite(92,home,y-d*0.53,d,d*0.95,0.0,1.0)
+    for i in 0..5 {
+        let top=a[4]+i.to_f64()*lane
+        rect(a[2]-4.0,top-1.0,width+6.0,lane*0.85,2.0,0x603718,0.35)
+        stroke(a[2]-4.0,top+lane*0.86,w-a[2]+2.0,top+lane*0.86,1.5,0xffdea0,0.9)
+    }
+}
+
+// Ticket counters start at the original doors. The sum always arrives
+// one level below its last input, even for an unbalanced tree.
+fn ticket_quay(a: [f64]) needs { Paint } {
+    world(91,0.0,0.0,a[0],a[1])
+    let r=a[4]
+    let d=std.num.min(a[3]*0.8,r*3.75)
+    for i in 0..a[5].to_u64() {
+        let x=a[2]+(i.to_f64()+0.5)*a[3]
+        ground_shadow(x,2.0*r+9.0,d*0.47,d*0.1)
+        sprite(11,x,r+5.0,d*0.89,r*2.65,0.0,1.0)
+    }
+    if a[2]>0.0 { inlay(65,0.0,0.0,a[2]-2.0,a[1],0.81) }
+}

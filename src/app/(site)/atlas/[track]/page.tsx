@@ -31,7 +31,7 @@ export default async function TrackPage({ params }: Props) {
     : [];
   const connection = related[id];
   return (
-    <div className="bk-wrap topic-page">
+    <div className="bk-wrap topic-page" data-region={subject.id}>
       <nav className="lesson-trail" aria-label="Breadcrumb">
         <Link href="/atlas">All lessons</Link>
         <span aria-hidden="true">/</span>

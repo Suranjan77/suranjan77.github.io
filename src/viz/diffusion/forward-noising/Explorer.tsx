@@ -57,12 +57,15 @@ export default function Explorer() {
         <text textAnchor="middle" y={narrow ? 21 : 32}>{name}</text>
       </g>)}
 
-      <rect x={g.x} y={g.y} width={wide} height={wide} fill="#fff6e0" />
-      <g shapeRendering="crispEdges">{image.map((value, n) => <rect key={n} x={g.x + n % side * g.cell} y={g.y + Math.floor(n / side) * g.cell} width={g.cell + .4} height={g.cell + .4} fill={colour(value)} />)}</g>
+      <g data-tf={492} data-values={[g.x, g.y, wide, g.cell].join(" ")} />
+      <rect data-paper="" x={g.x} y={g.y} width={wide} height={wide} fill="#fff6e0" />
+      <g data-tf={490} data-values={[g.x, g.y, g.cell, side, ...image].join(" ")} />
+      <g data-paper="" shapeRendering="crispEdges">{image.map((value, n) => <rect key={n} x={g.x + n % side * g.cell} y={g.y + Math.floor(n / side) * g.cell} width={g.cell + .4} height={g.cell + .4} fill={colour(value)} />)}</g>
       <rect x={g.x} y={g.y} width={wide} height={wide} fill="transparent" stroke="#5c4b3c" strokeWidth={narrow ? 3 : 5} style={{ cursor: "pointer" }} onPointerDown={press} />
       <Handle x={spot.x} y={spot.y} hit={narrow ? 18 : 22} label="Chosen pixel" text={`Row ${r + 1}, column ${c + 1}: ${fmt(terms.value)}`} now={i} min={0} max={pixels}
         onDrag={to => pick(to.x, to.y)} onStep={(dx, dy) => set({ c: cell(c + dx), r: cell(r - dy) })}>
-        <rect x={-g.cell / 2 - 2} y={-g.cell / 2 - 2} width={g.cell + 4} height={g.cell + 4} fill={colour(image[i])} stroke="#fff" strokeWidth={narrow ? 5 : 7} />
+        <g data-tf={493} data-values={[g.cell, image[i], i].join(" ")} />
+        <rect data-paper="" x={-g.cell / 2 - 2} y={-g.cell / 2 - 2} width={g.cell + 4} height={g.cell + 4} fill={colour(image[i])} stroke="#fff" strokeWidth={narrow ? 5 : 7} />
         <rect x={-g.cell / 2 - 2} y={-g.cell / 2 - 2} width={g.cell + 4} height={g.cell + 4} fill="none" stroke="#c23f1f" strokeWidth={narrow ? 3 : 4} />
       </Handle>
 
@@ -71,7 +74,8 @@ export default function Explorer() {
         const x = narrow ? 8 + n * 122 : 722, y = narrow ? 280 : 46 + n * 128, last = n === 2;
         return <g key={n} transform={`translate(${x} ${y})`}>
           {last && !narrow && <path d="M0 -14h270" stroke="#5c4b3c" strokeWidth="3" />}
-          <rect width={box} height={box} fill={colour(value)} stroke={last ? "#c23f1f" : "#5c4b3c"} strokeWidth={last ? 4 : 2} />
+          <g data-tf={491} data-values={[box, value, Number(last)].join(" ")} />
+          <rect data-paper="" width={box} height={box} fill={colour(value)} stroke={last ? "#c23f1f" : "#5c4b3c"} strokeWidth={last ? 4 : 2} />
           <text x={box + (narrow ? 7 : 16)} y={narrow ? 14 : 22} className={last ? "is-strong" : undefined}>{name}</text>
           <text x={box + (narrow ? 7 : 16)} y={narrow ? 35 : 52} className="is-strong" style={{ fontSize: narrow ? 17 : 26 }}>{fmt(part)}</text>
           {!narrow && !last && <text x={box + 90} y="51" className="is-quiet">= {fmt(times)} × {fmt(value)}</text>}

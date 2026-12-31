@@ -42,14 +42,14 @@ export default function Explorer() {
               <rect x={s.x[g] - 2} y={s.row[turn]} width={4 * s.c + 4} height={s.h2} rx="5" fill={needed ? "#f3e8d1" : "none"} stroke={turn === state.call && needed ? "#382e27" : "#a4937f"} strokeWidth={turn === state.call && needed ? 2.5 : 1.5} strokeDasharray={needed ? undefined : "5 6"} />
               {!needed ? <text x={s.x[g] + 2 * s.c} y={s.row[turn] + s.h2 / 2 + 6} textAnchor="middle" className="is-quiet">not needed</text>
                 : places.slice(g * width, (g + 1) * width).map(i => isBright(i) === (turn === 0)
-                  ? <g key={i} transform={`translate(${x(i)} ${s.row[turn] + s.h2 / 2})`}><circle r={r * .66} fill="#2c8277" stroke="#382e27" strokeWidth="2" /><path d={`M${-r * .3} 0l${r * .2} ${r * .24}l${r * .4} ${-r * .46}`} fill="none" stroke="#fffaf0" strokeWidth={narrow ? 2.5 : 4} /></g>
+                  ? <g key={i} transform={`translate(${x(i)} ${s.row[turn] + s.h2 / 2})`}><g data-tf={671} data-values={[r, +(turn === state.call)].join(" ")} /><circle data-paper="" r={r * .66} fill="#2c8277" stroke="#382e27" strokeWidth="2" /><path d={`M${-r * .3} 0l${r * .2} ${r * .24}l${r * .4} ${-r * .46}`} fill="none" stroke="#fffaf0" strokeWidth={narrow ? 2.5 : 4} /></g>
                   : <text key={i} x={x(i)} y={s.row[turn] + s.h2 / 2 + 5} textAnchor="middle" style={{ fill: "#a3432f" }} className="is-strong">wait</text>)}
             </g>;
           })}
         </g>)}
         {places.map(i => <Press key={i} x={x(i)} y={s.y + s.c / 2} label={`${isBright(i) ? "Bright" : "Dark"} pixel, place ${i + 1}`} pressed={state.held === i + 1} onPress={() => press(i)}>
           <rect x={-s.c / 2} y={-s.c / 2 - 3} width={s.c} height={s.c + 8} fill="transparent" />
-          <g transform={state.held === i + 1 ? "translate(0 -7)" : undefined}><rect x={-r} y={-r} width={2 * r} height={2 * r} rx="3" fill={isBright(i) ? "#fff4c9" : "#3c4a5a"} stroke={state.held === i + 1 ? "#c0532f" : "#382e27"} strokeWidth={state.held === i + 1 ? 5 : 2.5} /></g>
+          <g transform={state.held === i + 1 ? "translate(0 -7)" : undefined}><g data-tf={670} data-values={[r, +isBright(i), +(state.held === i + 1)].join(" ")} /><rect data-paper="" x={-r} y={-r} width={2 * r} height={2 * r} rx="3" fill={isBright(i) ? "#fff4c9" : "#3c4a5a"} stroke={state.held === i + 1 ? "#c0532f" : "#382e27"} strokeWidth={state.held === i + 1 ? 5 : 2.5} /></g>
         </Press>)}
         {calls.map((name, turn) => { const y = s.row[turn] + s.h2 / 2, on = turn === state.call; return <g key={name}>
           <text x={s.mid} y={y - (narrow ? 4 : 8)} textAnchor="middle" className={on ? undefined : "is-quiet"}>call {turn + 1}</text>

@@ -1,0 +1,45 @@
+namespace tidefall
+
+test "a landmark fits even on a 320px wide or short landscape screen" {
+    for viewport in 0..2 {
+        let phone = viewport == 0
+        let w = if phone { 320.0 } else { 720.0 }
+        let h = if phone { 560.0 } else { 405.0 }
+        for i in 0..5 {
+            let a = landing(i.to_u32(), phone)
+            assert a.x * w > 65.0 && (1.0 - a.x) * w > 65.0
+            assert a.y * h > 40.0 && (1.0 - a.y) * h > 40.0
+            for j in 0..i {
+                let b = landing(j.to_u32(), phone)
+                assert (a.x - b.x).abs() * w > 139.0 || (a.y - b.y).abs() * h > 60.0
+            }
+        }
+    }
+}
+
+test "landing closes the gap between the body and the water" {
+    let high = project(50.0, 90.0, 30.0)
+    let low = project(50.0, 90.0, 0.0)
+    assert high.y < low.y && low.y == 90.0 && high.x == low.x
+}
+
+test "the drawing lands exactly on the numerical answer" {
+    assert pulse(0.0) == 0.0 && pulse(0.5) == 1.0 && pulse(1.0) == 0.0
+    assert mix(6.0, 12.5, 1.0) == 12.5
+    assert shade(0xf04429, 2.0) == 0xff8852
+    assert blend(0x009044, 0xe02044, 0.5) == 0x705844
+}
+
+test "the cart and all four tiles leave and arrive at the same time" {
+    assert duration(681) == duration(685)
+    assert settle(0.0) == 0.0 && settle(1.0) == 1.0
+    for i in 0..20 {
+        let t = i.to_f64()/20.0
+        assert settle(t) < settle(t+0.05)
+    }
+}
+
+test "the runner and priority crown share a clock" {
+    assert duration(691) == duration(692)
+    assert duration(691) == duration(693)
+}

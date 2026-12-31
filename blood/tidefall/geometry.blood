@@ -1,0 +1,791 @@
+namespace tidefall
+
+const GEOMETRY_MOSS: u32 = 0x507446
+const GEOMETRY_COPPER: u32 = 0xa85639
+const GEOMETRY_BRASS: u32 = 0xc6984d
+const GEOMETRY_JADE: u32 = 0x367763
+const GEOMETRY_CREAM: u32 = 0xfaf0d0
+
+fn geometry_motion(t: f64) -> f64 {
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn geometry_gauge(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let r = a[4]
+    let u = mix(old[2], a[2], t)
+    let v = mix(old[3], a[3], t)
+    let ink = if a[5] == 0.0 { GEOMETRY_JADE } else { GEOMETRY_COPPER }
+    let dx = u - x
+    let dy = v - y
+    let span = std.num.max(1.0, (dx * dx + dy * dy).sqrt())
+    let angle = dy.atan2(dx) * 57.2957795131
+    let nx = -dy / span
+    let ny = dx / span
+    for i in 0..2 {
+        let lane = (i.to_f64() - 0.5) * r * 1.55
+        let ox = nx * lane
+        let oy = ny * lane
+        rope(x + ox, y + oy, u + ox, v + oy, r * 0.52, ink)
+        sprite(64, (x + u) * 0.5 + ox, (y + v) * 0.5 + oy, span * 0.98, r * 0.32, angle, 0.68)
+    }
+    for j in 1..8 {
+        let f = j.to_f64() / 8.0
+        let sx = mix(x, u, f)
+        let sy = mix(y, v, f)
+        stroke(sx - nx * r * 0.76, sy - ny * r * 0.76, sx + nx * r * 0.76, sy + ny * r * 0.76, r * 0.33, shade(ink, 0.82), 1.0)
+        stroke(sx - nx * r * 0.68, sy - ny * r * 0.68 - 0.6, sx + nx * r * 0.68, sy + ny * r * 0.68 - 0.6, r * 0.14, GEOMETRY_CREAM, 0.74)
+    }
+    let jewel = if a[5] == 0.0 { 40 } else { 41 }
+    oval(u + 1.1, v + 1.0, r * 0.94, r * 0.66, 0x4e3129, 0.30)
+    sprite(jewel, u, v, r * 2.12, r * 2.12, 0.0, 1.0)
+}
+
+fn geometry_terraces(a: [f64]) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let u = a[2]
+    let half = a[3]
+    world(88, x - half, y - half, half * 2.0, half * 2.0)
+    if a[4] == 0.0 {
+        let levels = [15.0f64, 12.0, 10.0, 8.0, 6.0, 4.0, 3.0, 2.0, 1.0, 0.5]
+        for j in 0..levels.len() {
+            let r = levels[j].sqrt() * u
+            let grass = blend(0xb6ca82, 0x81a875, j.to_f64() / 9.0)
+            oval(x + 1.2, y + 2.0, r, r * 0.70710678, shade(grass, 0.64), 0.12)
+            oval(x, y, r, r * 0.70710678, grass, 0.17)
+        }
+    } else {
+        // Each shoulder follows one hyperbola. The two pairs use opposite axes.
+        let levels = [0.5f64, 1.0, 2.0, 3.0, 4.0]
+        for j in 0..levels.len() {
+            let level = levels[j]
+            let green = blend(0xb3c687, 0x86a779, j.to_f64() * 0.22)
+            let warm = blend(0xc9ca92, 0xe0cf9a, j.to_f64() * 0.18)
+            for k in 0..32 {
+                let s = -half + (half / 16.0) * k.to_f64()
+                let q = s + half / 16.0 + 0.2
+                let h0 = (level * u * u + s * s).sqrt()
+                let h1 = (level * u * u + q * q).sqrt()
+                for side in 0..2 {
+                    let sign = if side == 0 { -1.0 } else { 1.0 }
+                    let sy0 = y + s
+                    let sy1 = y + q
+                    let sx0 = x + s
+                    let sx1 = x + q
+                    quad(x + sign * h0, sy0, x + sign * h1, sy1, x + sign * half * 2.0, sy1, x + sign * half * 2.0, sy0, green, 0.43)
+                    quad(sx0, y + sign * h0, sx1, y + sign * h1, sx1, y + sign * half * 2.0, sx0, y + sign * half * 2.0, warm, 0.40)
+                }
+            }
+        }
+    }
+}
+
+fn geometry_slope(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let foot = a[1] + a[3] + 10.0
+    let slope = mix(old[8], a[8], t)
+    let bend = mix(old[9], a[9], t)
+    let span = a[10]
+    let edge = a[11]
+    world(89, a[0], a[1], a[2], a[3])
+    for i in 0..36 {
+        let p = -span + span * (i.to_f64() / 18.0)
+        let q = p + span / 18.0
+        let x = a[4] + p * a[6]
+        let u = a[4] + q * a[6]
+        let y = a[5] - (slope * p + bend * p * p) * a[7]
+        let v = a[5] - (slope * q + bend * q * q) * a[7]
+        quad(x, y, u + 1.0, v, u + 1.0, foot, x, foot, 0x728c43, 1.0)
+        quad(x, y, u + 1.0, v, u + 1.0, mix(v, foot, 0.37), x, mix(y, foot, 0.37), 0xa3b966, 1.0)
+        quad(x, y, u + 1.0, v, u + 1.0, v + edge * 2.2, x, y + edge * 2.2, 0x879a55, 1.0)
+        stroke(x, y, u, v, edge, GEOMETRY_MOSS, 1.0)
+        stroke(x, y - edge * 0.22, u, v - edge * 0.22, 1.3, 0xc5cd85, 0.85)
+    }
+}
+
+fn geometry_walker(x: f64, y: f64, r: f64, facing: f64, stride: f64, lean: f64) needs { Paint } {
+    let h = r * 3.38
+    let footprint = (stride * 3.14159265).sin().abs()
+    let height = r * 0.19 * footprint
+    oval(x + r * 0.18, y + r * 0.10, r * 0.91, r * 0.33, 0x283a28, 0.22)
+    let angle = (stride * 3.14159265).sin() * 4.0 + lean
+    let phi = angle * 0.01745329252
+    sprite(4, x + phi.sin() * h * 0.50, y - phi.cos() * h * 0.50 - height, facing * h * 0.70, h, angle, 1.0)
+}
+
+fn geometry_bezier(a: [f64], axis: u64, t: f64) -> f64 {
+    let s = 1.0 - t
+    a[axis] * s * s * s + 3.0 * a[axis + 2] * s * s * t + 3.0 * a[axis + 4] * s * t * t + a[axis + 6] * t * t * t
+}
+
+fn geometry_pipe(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let w = a[8]
+    let ink = if a[9] == 0.0 { 0xb47259 } else { 0x60927f }
+    let active = a[13] > 0.0
+    for i in 0..24 {
+        let p = i.to_f64() / 24.0
+        let q = (i + 1).to_f64() / 24.0
+        let x = geometry_bezier(a, 0, p)
+        let y = geometry_bezier(a, 1, p)
+        let u = geometry_bezier(a, 0, q)
+        let v = geometry_bezier(a, 1, q)
+        stroke(x + 1.5, y + 2.4, u + 1.5, v + 2.4, w * 1.13, 0x405140, 0.16)
+        stroke(x, y, u, v, w, shade(ink, 0.65), 1.0)
+        stroke(x, y - w * 0.06, u, v - w * 0.06, w * 0.70, ink, 1.0)
+        stroke(x, y - w * 0.22, u, v - w * 0.22, w * 0.15, GEOMETRY_CREAM, 0.62)
+    }
+    let incoming = a[11] != a[12]
+    let crossing = if incoming { old[10] == 0.0 && a[10] == 1.0 } else { old[10] == 1.0 && a[10] == 2.0 }
+    if active && crossing && t < 1.0 {
+        let p = if incoming { t } else { 1.0 - t }
+        let x = geometry_bezier(a, 0, p)
+        let y = geometry_bezier(a, 1, p)
+        let amount = std.num.min(1.0, a[14].abs())
+        let glow = if a[14] < 0.0 { 0xe69471 } else { 0xf1c26e }
+        let d = w * (1.15 + 0.34 * amount)
+        let parcel = if a[14] < 0.0 { 25 } else { 26 }
+        oval(x + 0.8, y + 1.5, d * 0.48, d * 0.23, glow, 0.62)
+        sprite(parcel, x, y, d, d * 0.76, if incoming { 12.0 * pulse(t) } else { -10.0 * pulse(t) }, 1.0)
+    }
+}
+
+fn geometry_station(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let w = a[0]
+    let h = a[1]
+    let ink = if a[2] == 1.0 { 0xe1ad91 } else if a[2] == 2.0 { 0xc9d5b3 } else { 0xe4cd9c }
+    let depth = mix(old[3], a[3], t) * 2.0 + 3.8
+    block(-w / 2.0, -h / 2.0, w, h, depth, ink)
+    inlay(64, -w / 2.0 + 2.0, -h / 2.0 + 2.0, w - 4.0, h - 4.0, 0.38)
+    if a[2] == 1.0 || a[2] == 2.0 {
+        let d = h * 0.42
+        let angle = if a[3] > 0.0 && old[3] == 0.0 { (t - 1.0) * 110.0 } else { 0.0 }
+        sprite(22, -w * 0.416, 0.0, d, d, angle, 1.0)
+    }
+    for i in 0..2 {
+        let x = (i.to_f64() * 2.0 - 1.0) * (w / 2.0 - 8.0)
+        oval(x, -h / 2.0 + 7.0, 2.4, 2.4, 0x695c46, 0.84)
+        oval(x - 0.6, -h / 2.0 + 6.3, 0.85, 0.85, 0xfaf0d0, 0.92)
+    }
+}
+
+fn geometry_print_y(x: f64, y: f64, vx: f64, vy: f64, fold: bool) -> f64 {
+    if fold { (y + vy) * (y + vy) } else { y + vy + (x + vx) * (x + vx) }
+}
+
+fn geometry_print(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = mix(old[4], a[4], t)
+    let y = mix(old[5], a[5], t)
+    let r = mix(old[6], a[6], t)
+    let fold = a[7] == 1.0
+    let enlarged = a[8] == 1.0
+    let u = if enlarged { a[2] / r } else { a[2] }
+    let k = if enlarged { a[3] / r } else { a[3] }
+    let x0 = if enlarged { a[0] } else { a[0] + x * u }
+    let anchor = geometry_print_y(x, y, 0.0, 0.0, fold)
+    let y0 = if enlarged { a[1] + anchor * k } else { a[1] }
+    let y_wall = if fold && y.abs() < r { -y } else { -r }
+    let changed = old[4] != a[4] || old[5] != a[5] || old[6] != a[6] || old[7] != a[7]
+    let impression = if changed { pulse(t) } else { 0.0 }
+    for i in 0..32 {
+        let h = -r + 2.0 * r * i.to_f64() / 32.0
+        let j = h + r / 16.0
+        let xx = x0 + h * u
+        let xx2 = x0 + j * u
+        let y_lower = geometry_print_y(x, y, h, y_wall, fold)
+        let y_upper = geometry_print_y(x, y, h, r, fold)
+        let z_lower = geometry_print_y(x, y, j, y_wall, fold)
+        let z_upper = geometry_print_y(x, y, j, r, fold)
+        let low = if fold { std.num.min(y_lower, y_upper) } else { y_lower }
+        let high = if fold { std.num.max(std.num.max(y_lower, y_upper), (y - r) * (y - r)) } else { y_upper }
+        let low2 = if fold { std.num.min(z_lower, z_upper) } else { z_lower }
+        let high2 = if fold { std.num.max(std.num.max(z_lower, z_upper), (y - r) * (y - r)) } else { z_upper }
+        let px0 = y0 - high * k
+        let px1 = y0 - high2 * k
+        let py0 = y0 - low * k
+        let py1 = y0 - low2 * k
+        let dx = (if enlarged { 3.0 } else { std.num.min(2.0, r * k * 0.1) }) * (1.0 + impression * 0.22)
+        let ink = blend(0xb34636, 0x9f362c, i.to_f64() / 32.0)
+        quad(xx, py0, xx2, py1, xx2 + dx, py1 + dx, xx + dx, py0 + dx, 0x873f2c, 0.28)
+        quad(xx, px0, xx2, px1, xx2, py1, xx, py0, ink, 0.80)
+        stroke(xx, px0, xx2, px1, dx * 0.8, 0xffddb4, 0.94)
+        stroke(xx, py0, xx2, py1, dx * 0.6, 0x873f2c, 0.8)
+    }
+    // The handheld die lifts and briefly meets the moving center of the cloth.
+    if !enlarged {
+        let d = std.num.clamp(r * u * 1.42, 34.0, 78.0)
+        let y_hit = a[1] - anchor * k
+        let rest_x = std.num.max(d * 0.52 + 7.0, x0 - r * u - d * 0.72)
+        let rest_y = std.num.max(d * 1.12, y_hit - d * 0.32)
+        let head_x = mix(rest_x, x0, impression)
+        let head_y = mix(rest_y, y_hit - d * 0.19, impression)
+        oval(head_x + d * 0.08, head_y + d * 0.28, d * 0.42, d * 0.16, 0x634b34, 0.24)
+        sprite(33, head_x, head_y, d, d * 0.82, -8.0 * (1.0 - impression), 1.0)
+        rope(head_x, head_y - d * 0.08, head_x - d * 0.06, head_y - d * 0.59, d * 0.21, 0xac7946)
+        oval(head_x - d * 0.06, head_y - d * 0.63, d * 0.18, d * 0.12, 0xbd8b53, 1.0)
+        oval(head_x - d * 0.095, head_y - d * 0.67, d * 0.10, d * 0.04, GEOMETRY_CREAM, 0.60)
+    }
+}
+
+fn geometry_cutaway(a: [f64], old: [f64], t: f64, road: bool) needs { Paint } {
+    let floor = a[0]
+    let w = a[1]
+    if !road {
+        let edge = a.len() - 2
+        quad(0.0, a[3], a[2] + 1.0, a[3], a[2] + 1.0, floor, 0.0, floor, 0x819653, 1.0)
+        quad(a[edge] - 1.0, a[edge + 1], a[edge] + a[2], a[edge + 1], a[edge] + a[2], floor, a[edge] - 1.0, floor, 0x819653, 1.0)
+    }
+    for i in 0..(a.len() - 2) / 2 - 1 {
+        let k = i * 2 + 2
+        let x = a[k]
+        let u = a[k + 2]
+        let y = mix(old[k + 1], a[k + 1], t)
+        let v = mix(old[k + 3], a[k + 3], t)
+        let bottom = if road { std.num.max(floor, std.num.max(y, v) + w) } else { floor }
+        let ledge = if road { 0.36 } else { 0.50 }
+        let soil = if road { 0x8e9c56 } else { 0x819653 }
+        quad(x, y, u + 1.0, v, u + 1.0, bottom, x, bottom, soil, 1.0)
+        quad(x, y, u + 1.0, v, u + 1.0, mix(v, bottom, ledge), x, mix(y, bottom, ledge), 0xa8b773, 1.0)
+        if !road {
+            quad(x, y, u + 1.0, v, u + 1.0, v + w * 2.4, x, y + w * 2.4, 0x91a565, 1.0)
+        }
+    }
+    for i in 0..(a.len() - 2) / 2 - 1 {
+        let k = i * 2 + 2
+        let x = a[k]
+        let u = a[k + 2]
+        let y = mix(old[k + 1], a[k + 1], t)
+        let v = mix(old[k + 3], a[k + 3], t)
+        if road {
+            stroke(x + 2.0, y + w * 0.49, u + 2.0, v + w * 0.49, w * 1.55, 0x80744e, 1.0)
+            stroke(x, y, u, v, w, 0x615b4b, 1.0)
+            stroke(x, y - w * 0.29, u, v - w * 0.29, w * 0.17, 0xbdb494, 1.0)
+            if i % 3 != 0 { stroke(x, y, u, v, w * 0.13, GEOMETRY_CREAM, 0.95) }
+        } else {
+            stroke(x, y, u, v, w, GEOMETRY_MOSS, 1.0)
+            stroke(x, y - w * 0.26, u, v - w * 0.26, 1.2, 0xbfc68a, 1.0)
+        }
+    }
+}
+
+fn geometry_cart(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = mix(old[0], a[0], t)
+    let y = mix(old[1], a[1], t)
+    let tilt = mix(old[2], a[2], t)
+    let same_plan = a[4] == old[4] && a[6] == old[6] && a[14] == old[14]
+    if same_plan && t < 1.0 {
+        let h = mix(old[5], a[5], t)
+        x = a[7] + a[11] * h
+        let rise = a[9] * h + a[4] * 0.5 * a[10] * h * h
+        y = std.num.clamp(a[8] - a[12] * rise, 86.0, a[13] - 6.0)
+        let tangent = -(a[9] + a[4] * a[10] * h) * a[12] / a[11]
+        tilt = std.num.clamp(tangent.atan() * 57.2957795131, -50.0, 50.0)
+    }
+    let direction = if a[5] < 0.0 { -1.0 } else { 1.0 }
+    let grain = if a[4] == 0.0 { GEOMETRY_BRASS } else { GEOMETRY_JADE }
+    let phi = tilt * 0.01745329252
+    let right = 2.0 * (a[7] - a[6] * a[11])
+    let space = std.num.max(10.0, std.num.min(x, right - x))
+    let w = std.num.min(a[3] * 1.78, space / 2.6)
+    let breadth = w * 5.90
+    let height = w * 5.75
+    oval(x, y - height * 0.44, breadth * 0.53, height * 0.53, 0xffe8ba, 0.39)
+    oval(x + w * 0.29, y + w * 0.24, w * 2.65, w * 0.42, 0x3d3d2e, 0.26)
+    sprite(7, x + phi.sin() * height * 0.5, y - phi.cos() * height * 0.5, direction * breadth, height, tilt, 1.0)
+    let wx = -0.092 * direction * breadth
+    let wy = -0.211 * height
+    let px = x + phi.cos() * wx - phi.sin() * wy
+    let py = y + phi.sin() * wx + phi.cos() * wy
+    let inner = height * 0.140
+    oval(px, py, inner, inner, 0x6c4a31, 1.0)
+    for i in 0..8 {
+        let roll = (x - a[7]) / (height * 0.18)
+        let turn = phi + roll + i.to_f64() * 0.7853981634
+        let reach = inner * 0.96
+        stroke(px, py, px + turn.cos() * reach, py + turn.sin() * reach, height * 0.021, 0xbf9258, 1.0)
+    }
+    oval(px, py, height * 0.041, height * 0.041, grain, 1.0)
+}
+
+fn geometry_hop(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let r = a[0]
+    let steps = a[2].to_u64()
+    let advance = a[1] == old[1] && a[2] > old[2] && a[4] == old[4]
+    let position = if advance { mix(old[2], a[2], t) } else { a[2] }
+    let i = std.num.min(steps, position.floor().to_u64())
+    let p = position - i.to_f64()
+    let next = std.num.min(steps, i + 1)
+    let px = a[5 + 2 * i]
+    let py = a[6 + 2 * i]
+    let qx = a[5 + 2 * next]
+    let qy = a[6 + 2 * next]
+    let x = mix(px, qx, p)
+    let ground = mix(py, qy, p)
+    let lift = 4.0 + std.num.min(a[3], (px - qx).abs() * 0.32)
+    // The flight meets the displayed quadratic trace and touches down at every state.
+    let air = pulse(p) * (lift + (py - qy).abs() * 0.5)
+    let marble = if a[1] == 1.0 { 40 } else if a[1] == 2.0 { 41 } else { 17 }
+    oval(x + r * 0.22, ground + 1.0, r * (0.8 + pulse(p) * 0.28), r * 0.24, 0x34432c, 0.22)
+    let size = r * 1.65
+    sprite(marble, x, ground - size - air, size * 2.0, size * 2.0, (x - a[5]) / size * 57.29577951, 1.0)
+}
+
+fn geometry_shadow(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = mix(old[0], a[0], t)
+    let y = mix(old[1], a[1], t)
+    let u = mix(old[2], a[2], t)
+    let v = mix(old[3], a[3], t)
+    if (x-u).abs() + (y-v).abs() < 0.5 { return }
+    let w = a[4]
+    stroke(x, y, u, v, w * 0.90, 0x4d5436, 0.17)
+    stroke(x, y, u, v, w * 0.67, 0x383f2c, 0.24)
+    stroke(x, y, u, v, w * 0.41, 0x2f3627, 0.38)
+}
+
+fn geometry_arrow(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let u = mix(old[2], a[2], t)
+    let v = mix(old[3], a[3], t)
+    let w = a[4]
+    let ink = if a[5] == 1.0 { GEOMETRY_JADE } else { GEOMETRY_COPPER }
+    let dx = u - x
+    let dy = v - y
+    let span = (dx * dx + dy * dy).sqrt()
+    if span < 1.0 { return }
+    let head = std.num.min(w * 2.6, span * 0.58)
+    let px = dx / span
+    let py = dy / span
+    let bx = u - px * head
+    let by = v - py * head
+    let side = std.num.min(w * 1.15, head * 0.54)
+    rope(x, y, bx, by, w, ink)
+    let angle = dy.atan2(dx) * 57.2957795131
+    sprite(64, (x + bx) * 0.5, (y + by) * 0.5 - w * 0.09, span - head, w * 0.42, angle, 0.43)
+    tri(u, v, bx + py * side, by - px * side, bx - py * side, by + px * side, shade(ink, 0.60), 1.0)
+    tri(u, v, bx + py * side, by - px * side, bx - py * side * 0.44, by + px * side * 0.44, ink, 1.0)
+}
+
+fn geometry_sun(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = mix(old[1], a[1], t)
+    let y = mix(old[2], a[2], t)
+    let r = std.num.min(a[0], std.num.max(3.0, y * 0.22))
+    let cy = std.num.max(r * 1.28, y - a[4] * 0.74)
+    sprite(31, x, cy, r * 2.65, r * 2.65, 0.0, 1.0)
+    let start = cy + r * 1.36
+    let finish = std.num.min(a[3], y - r * 0.42)
+    if finish > start {
+        for i in 0..3 {
+            let px = x + (i.to_f64() - 1.0) * r * 0.56
+            stroke(px, start, px, finish, r * 0.10, GEOMETRY_BRASS, 0.41)
+        }
+    }
+}
+
+fn geometry_dirt_road(a: [f64]) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let u = a[2]
+    let v = a[3]
+    let w = a[4]
+    stroke(x, y + w * 0.18, u, v + w * 0.18, w * 1.60, 0x526846, 0.76)
+    stroke(x, y, u, v, w * 1.21, 0x9c875f, 1.0)
+    stroke(x, y - 0.11 * w, u, v - 0.11 * w, w * 0.96, 0xd0b988, 1.0)
+    let span = ((u-x) * (u-x) + (v-y) * (v-y)).sqrt()
+    let angle = (v - y).atan2(u - x) * 57.2957795131
+    sprite(67, (x + u) * 0.5, (y + v) * 0.5 - w * 0.13, span, w * 0.64, angle, 0.33)
+    let pieces = (span / (w * 2.2)).floor().to_u64()
+    for i in 0..pieces {
+        let s = (i.to_f64() + 0.04) / pieces.to_f64()
+        let r = (i.to_f64() + 0.57) / pieces.to_f64()
+        stroke(mix(x, u, s), mix(y, v, s), mix(x, u, r), mix(y, v, r), w * 0.11, 0xf2dcaa, 0.96)
+    }
+}
+
+fn geometry_reach(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = mix(old[0], a[0], t)
+    let y = mix(old[1], a[1], t)
+    let r = mix(old[2], a[2], t)
+    let norm = a[3]
+    let w = a[4]
+    if r < 0.02 { return }
+    if norm == 0.0 {
+        oval(x, y + w * 0.8, r, r, 0x7c5b30, 0.20)
+        oval(x, y, r + w * 0.40, r + w * 0.40, GEOMETRY_BRASS, 0.44)
+        oval(x, y - w * 0.09, r - w * 0.30, r - w * 0.30, 0xecc875, 0.51)
+    } else {
+        let d = if norm == 1.0 { r } else { 0.0 }
+        let c = if norm == 1.0 { d } else { r }
+        let xs = x - r
+        let xe = x + r
+        let ys = y - c
+        let ye = y + c
+        quad(xs, y - d + w, x + d, ys + w, xe, y + d + w, x - d, ye + w, 0x7c5b30, 0.20)
+        quad(xs, y - d, x + d, ys, xe, y + d, x - d, ye, 0xecc875, 0.50)
+        stroke(xs, y - d, x + d, ys, w, GEOMETRY_BRASS, 1.0)
+        stroke(x + d, ys, xe, y + d, w, GEOMETRY_BRASS, 1.0)
+        stroke(xe, y + d, x - d, ye, w, 0xa4753a, 1.0)
+        stroke(x - d, ye, xs, y - d, w, 0xa4753a, 1.0)
+    }
+}
+
+fn geometry_walk(a: [f64], old: [f64], t: f64) needs { Paint } {
+    if a[6] == 0.0 { return }
+    let x = a[0]
+    let y = a[1]
+    let cx = a[2]
+    let cy = a[3]
+    let ex = a[4]
+    let ey = a[5]
+    let r = a[7]
+    let first = ((cx - x) * (cx - x) + (cy - y) * (cy - y)).sqrt()
+    let second = ((ex - cx) * (ex - cx) + (ey - cy) * (ey - cy)).sqrt()
+    let route_changed = a[0] != old[0] || a[1] != old[1] || a[2] != old[2] || a[3] != old[3] || a[4] != old[4] || a[5] != old[5]
+    let journey = if old[6] == 0.0 || route_changed { t } else { 1.0 }
+    let distance = journey * (first + second)
+    let p = if first > 0.0 { std.num.min(1.0, distance / first) } else { 1.0 }
+    let q = if second > 0.0 { std.num.max(0.0, (distance - first) / second) } else { 0.0 }
+    let u = mix(mix(x, cx, p), ex, q)
+    let v = mix(mix(y, cy, p), ey, q)
+    // Tracks are pressed into the grass only as far as the traveller has walked.
+    if q > 0.0 {
+        geometry_track(x, y, cx, cy, r)
+        geometry_track(cx, cy, u, v, r)
+    } else {
+        geometry_track(x, y, u, v, r)
+    }
+    let facing = if (if q > 0.0 { ex - cx } else { cx - x }) < 0.0 { -1.0 } else { 1.0 }
+    let stride = if journey < 1.0 { distance / (r * 1.8) } else { 0.0 }
+    geometry_walker(u, v, r * 1.36, facing, stride, 0.0)
+}
+
+fn geometry_house(x: f64, y: f64) needs { Paint } {
+    oval(x + 4.0, y + 3.0, 21.0, 6.0, 0x3f4a35, 0.22)
+    sprite(0, x, y - 21.0, 48.0, 46.0, 0.0, 1.0)
+}
+
+fn geometry_cell_quad(a: [f64], old: [f64], t: f64, p: [f64], dx: f64, dy: f64, ink: u32) needs { Paint } {
+    let x = a[0] + dx
+    let y = a[1] + dy
+    let ax = mix(old[3], a[3], t) * a[2]
+    let ay = -mix(old[4], a[4], t) * a[2]
+    let bx = mix(old[5], a[5], t) * a[2]
+    let by = -mix(old[6], a[6], t) * a[2]
+    quad(x + p[0]*ax + p[1]*bx, y + p[0]*ay + p[1]*by,
+         x + p[2]*ax + p[3]*bx, y + p[2]*ay + p[3]*by,
+         x + p[4]*ax + p[5]*bx, y + p[4]*ay + p[5]*by,
+         x + p[6]*ax + p[7]*bx, y + p[6]*ay + p[7]*by, ink, 1.0)
+}
+
+fn geometry_cell(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let ax = mix(old[3], a[3], t) * a[2]
+    let ay = -mix(old[4], a[4], t) * a[2]
+    let bx = mix(old[5], a[5], t) * a[2]
+    let by = -mix(old[6], a[6], t) * a[2]
+    let depth = a[7]
+    if (ax * by - ay * bx).abs() < a[2] * a[2] * 0.03 {
+        rope(x, y, x + ax, y + ay, depth, 0xa78248)
+        rope(x + ax, y + ay, x + ax + bx, y + ay + by, depth, 0xa78248)
+        rope(x + ax + bx, y + ay + by, x + bx, y + by, depth, 0xa78248)
+        rope(x + bx, y + by, x, y, depth, 0xa78248)
+        return
+    }
+    let unit = [0.0f64, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0]
+    geometry_cell_quad(a, old, t, unit, depth * 0.85, depth * 1.4, 0x877542)
+    geometry_cell_quad(a, old, t, unit, 0.0, 0.0, 0xecd59c)
+    geometry_cell_quad(a, old, t, [0.08, 0.08, 0.92, 0.08, 0.92, 0.92, 0.08, 0.92], 0.0, 0.0, 0xd6bf79)
+    geometry_cell_quad(a, old, t, [0.09, 0.20, 0.62, 0.42, 0.92, 0.32, 0.92, 0.08], 0.0, 0.0, 0x90a367)
+    geometry_cell_quad(a, old, t, [0.08, 0.58, 0.52, 0.92, 0.74, 0.92, 0.08, 0.37], 0.0, 0.0, 0x86aaa2)
+    geometry_cell_quad(a, old, t, [0.08, 0.53, 0.54, 0.92, 0.61, 0.92, 0.08, 0.47], 0.0, 0.0, 0xb9d4be)
+    geometry_cell_quad(a, old, t, [0.63, 0.67, 0.92, 0.73, 0.92, 0.93, 0.74, 0.93], 0.0, 0.0, 0xa3ab6d)
+    stroke(x, y, x + ax, y + ay, 1.3, 0xf5e0ad, 1.0)
+    stroke(x, y, x + bx, y + by, 1.3, 0xf5e0ad, 1.0)
+    stroke(x + ax, y + ay, x + ax + bx, y + ay + by, 1.3, 0x877542, 1.0)
+    stroke(x + bx, y + by, x + ax + bx, y + ay + by, 1.3, 0x877542, 1.0)
+}
+
+fn geometry_trestle(a: [f64]) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let r = a[2]
+    let y1 = y + r * 0.32
+    oval(x + r * 0.063, y1 + r * 0.021, r * 0.31, r * 0.046, 0x463f30, 0.25)
+    let width = r * 0.48
+    let height = r * 0.33
+    sprite(10, x, y1 - height * 0.51, width, height, 0.0, 1.0)
+}
+
+fn geometry_level(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let r = a[2]
+    let w = a[3]
+    // The dial measures an unoriented line, hence its 180-degree period.
+    let angle = a[4] - old[4]
+    let diff = if angle < -90.0 { angle + 180.0 } else if angle > 90.0 { angle - 180.0 } else { angle }
+    let phi = -(a[4] - diff * (1.0 - t)) * 0.01745329252
+    let dx = phi.cos()
+    let dy = phi.sin()
+    let ink = blend(0xcb7950, GEOMETRY_JADE, mix(old[5], a[5], t))
+    rope(x - dx*r, y - dy*r, x + dx*r, y + dy*r, w, ink)
+    sprite(64, x, y - w * 0.08, 2.0 * r, w * 0.65, phi * 57.2957795131, 0.82)
+    for i in 0..2 {
+        let p = if i == 0 { -0.91 } else { 0.91 }
+        let xx = x + dx * r * p
+        let yy = y + dy * r * p
+        stroke(xx + dy * w * 0.34, yy - dx * w * 0.34, xx - dy * w * 0.34, yy + dx * w * 0.34, w * 0.34, GEOMETRY_BRASS, 1.0)
+    }
+    sprite(16, x, y, w * 1.19, w * 1.19, 0.0, 1.0)
+}
+
+fn geometry_mosaic(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let pitch = a[2]
+    let n = a[3].to_u64()
+    let w = a[3] * pitch
+    let rank_index = n * n + 5
+    let layers = if a[rank_index] < 0.0 { 0.0 } else { mix(old[rank_index], a[rank_index], t) }
+    let lip = pitch * 0.46
+    let max_layers = if w > 325.0 { 6.0 } else { 1.8 }
+    let depth = pitch * 0.50 + pitch * 0.26 * std.num.min(layers, max_layers)
+    block(x - lip, y - lip, w + 2.0 * lip, w + 2.0 * lip, depth, 0xa47c4e)
+    inlay(64, x - lip * 0.8, y - lip * 0.8, w + 1.6 * lip, w + 1.6 * lip, 0.85)
+    for i in 0..std.num.min(max_layers, layers).floor().to_u64() {
+        let step = y + w + lip + (i.to_f64() + 0.45) * pitch * 0.24
+        stroke(x + 3.0, step, x + w + lip, step, 0.9, 0xecd8a5, 0.59)
+    }
+    if a[rank_index] >= 0.0 && w > 325.0 {
+        let px = x + w + 86.0
+        let py = y + w * 0.42
+        quad(x + w, y, px - 38.0, py - 1.5, px - 38.0, py + 1.5, x + w, y + w, 0xffe9a1, 0.17 + 0.12 * pulse(t))
+        oval(px, py + 52.0, 55.0, 10.0, 0x563d2c, 0.22)
+        sprite(101, px, py, -98.0, 106.0, 0.0, 1.0)
+    }
+    for index in 0..n*n {
+        let dx = x + (index % n).to_f64() * pitch
+        let dy = y + (index / n).to_f64() * pitch
+        let settle = std.num.clamp((t - (index / n).to_f64() * 0.006) / 0.81, 0.0, 1.0)
+        let value = mix(old[index + 5], a[index + 5], geometry_motion(settle))
+        let tone = std.num.clamp(value.abs(), 0.0, 1.0)
+        if a[4] == 0.0 && value < 0.0 { tone = 0.0 }
+        let pigment = if a[4] == 0.0 { 0x283c38 } else if value < 0.0 { 0x983b2a } else { 0x226357 }
+        let glaze = blend(0xf1e0bb, pigment, tone)
+        let bevel = pitch * (0.06 + 0.13 * tone)
+        rect(dx + 0.24, dy + 0.24, pitch - 0.48, pitch - 0.48, pitch * 0.08, shade(glaze, 0.89), 1.0)
+        rect(dx + 0.24, dy + 0.24, pitch - 0.48 - bevel, pitch - 0.48 - bevel, pitch * 0.08, glaze, 1.0)
+    }
+    if t < 1.0 && t > 0.0 && a[4] == 0.0 && old[4] == 0.0 && a[rank_index] != old[rank_index] {
+        let inward = if a[rank_index] > old[rank_index] { 1.0 - t } else { t }
+        let rise = pitch * (1.0 + 0.65 * pulse(t)) * inward
+        let opacity = pulse(t)
+        quad(x, y - rise, x + w, y - rise, x + w, y + w - rise, x, y + w - rise, 0xbdd9d1, opacity * 0.10)
+        stroke(x, y + w - rise, x + w, y + w - rise, pitch * 0.26, 0x3e7968, opacity * 0.68)
+        stroke(x, y - rise, x + w, y - rise, pitch * 0.15, 0xfaf0d0, opacity * 0.69)
+        stroke(x, y - rise, x, y + w - rise, pitch * 0.15, 0xa1c6b3, opacity * 0.61)
+    }
+}
+
+fn geometry_factors(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let u = mix(old[5], a[5], t)
+    let v = mix(old[6], a[6], t)
+    let red: u32 = 0xa25139
+    let green: u32 = 0x4d8273
+    block(a[0] - u.abs(), a[3], u.abs(), a[4], 1.4, if u < 0.0 { red } else { green })
+    block(a[2], a[1] - v.abs(), a[4], v.abs(), 1.4, if v < 0.0 { red } else { green })
+}
+
+fn geometry_dial(a: [f64]) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let r = a[2]
+    let w = a[3]
+    oval(x + 1.5, y + 2.0, r + w, r + w, 0x635942, 0.19)
+    let width = 2.0 * r
+    let height = width * 196.0 / 166.0
+    sprite(28, x, y - height * 0.08, width, height, 0.0, 1.0)
+}
+
+fn geometry_grid(a: [f64], old: [f64], t: f64) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let ax = mix(old[3], a[3], t) * a[2]
+    let ay = -mix(old[4], a[4], t) * a[2]
+    let bx = mix(old[5], a[5], t) * a[2]
+    let by = -mix(old[6], a[6], t) * a[2]
+    let w = a[7]
+    for row in 0..15 {
+        let p = row.to_f64() - 7.0
+        let xx = x + p * ax
+        let yy = y + p * ay
+        let u = x + p * bx
+        let v = y + p * by
+        let ink = if row == 7 { 0x528577 } else { 0x83a291 }
+        stroke(xx - 7.0 * bx, yy - 7.0 * by + 1.0, xx + 7.0 * bx, yy + 7.0 * by + 1.0, w, 0x73674e, 0.19)
+        stroke(u - 7.0 * ax, v - 7.0 * ay + 1.0, u + 7.0 * ax, v + 7.0 * ay + 1.0, w, 0x73674e, 0.19)
+        stroke(xx - 7.0 * bx, yy - 7.0 * by, xx + 7.0 * bx, yy + 7.0 * by, w * 0.75, ink, 0.88)
+        stroke(u - 7.0 * ax, v - 7.0 * ay, u + 7.0 * ax, v + 7.0 * ay, w * 0.75, ink, 0.88)
+    }
+}
+
+fn geometry_track(x: f64, y: f64, u: f64, v: f64, r: f64) needs { Paint } {
+    stroke(x + 0.9, y + 1.5, u + 0.9, v + 1.5, r * 1.34, 0x5b632d, 0.36)
+    stroke(x, y, u, v, r * 0.96, 0xbf7c4e, 0.89)
+    stroke(x, y - 0.6, u, v - 0.6, r * 0.43, 0xf0c684, 0.76)
+}
+
+fn geometry_cloth_frame(a: [f64]) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let w = a[2]
+    let h = a[3]
+    let d = a[4]
+    block(x, y, w, h - d, d, 0xba8e5c)
+    inlay(64, x + 1.0, y + 1.0, w - 2.0, h - 2.0 * d, 0.73)
+    brush(x + 3.0 * d, y + 2.6 * d, w - 6.0 * d, h - 5.0 * d, 0xf7e9c4)
+    stroke(x + 3.0*d, y + 2.6*d, x + w - 3.0*d, y + 2.6*d, 1.5, 0xc4a777, 0.55)
+}
+
+fn geometry_cartographer(a: [f64], workshop: bool) needs { Paint } {
+    let step = a[2]
+    let w = a[3]
+    let h = a[4]
+    if workshop {
+        rect(5.0, 5.0, w - 10.0, h - 10.0, 2.0, 0xfff4d6, 0.22)
+    }
+    for i in 0..17 {
+        let p = i.to_f64() - 8.0
+        let x = a[0] + p * step
+        let y = a[1] + p * step
+        let color = if workshop { 0x827367 } else { 0xffebaf }
+        let alpha = if workshop { 0.24 } else { 0.37 }
+        if x >= 6.0 && x <= w - 6.0 {
+            stroke(x, 6.0, x, h - 6.0, 1.2, color, alpha)
+        }
+        if y >= 6.0 && y <= h - 6.0 {
+            stroke(6.0, y, w - 6.0, y, 1.2, color, alpha)
+        }
+    }
+}
+
+fn geometry_compass_rest(a: [f64]) needs { Paint } {
+    let x = a[0]
+    let y = a[1]
+    let r = a[2]
+    oval(x + 3.0, y + r * 0.33, r * 1.44, r * 0.98, 0x375139, 0.28)
+    sprite(107, x, y + r * 0.41, r * 3.00, r * 2.12, 0.0, 1.0)
+    stroke(x - r * 3.2, y, x + r * 3.2, y, 1.3, 0xded2a1, 0.80)
+    stroke(x, y - r * 3.2, x, y + r * 3.2, 1.3, 0xded2a1, 0.80)
+}
+
+fn geometry(id: u32, a: [f64], old: [f64], elapsed: f64) needs { Paint } {
+    let t = geometry_motion(elapsed)
+    match id {
+        // Survey rail, lens, and two measured secants.
+        100 => {
+            let w = a[0]
+            for i in 0..(a.len() - 1) / 2 - 1 {
+                let k = i * 2 + 1
+                let y = mix(old[k + 1], a[k + 1], t)
+                let v = mix(old[k + 3], a[k + 3], t)
+                stroke(a[k] + 0.8, y + w * 0.39, a[k + 2] + 0.8, v + w * 0.39, w, 0x8a6d48, 0.38)
+                stroke(a[k], y, a[k + 2], v, w * 0.7, GEOMETRY_MOSS, 1.0)
+                stroke(a[k], y - w * 0.20, a[k + 2], v - w * 0.20, w * 0.18, 0xaabd81, 0.92)
+            }
+        }
+        101 => {
+            let x = a[0]
+            let y = a[1]
+            let r = a[2]
+            let w = a[3]
+            // The glass occupies the top left 128 pixels of the 196-pixel art.
+            // Register its center, not the complete handle silhouette, to the plot.
+            oval(x + w * 0.52, y + w * 0.76, r + w * 0.18, r + w * 0.12, 0x534a36, 0.20)
+            oval(x, y, r, r, 0xf4ebcc, 1.0)
+            sprite(29, x + r * 0.54, y + r * 0.52, r * 3.065, r * 3.05, 0.0, 1.0)
+        }
+        102 => geometry_gauge(a, old, t)
+        103 => geometry_terraces(a)
+        104 => geometry_slope(a, old, t)
+        105 => {
+            let slope = mix(old[3], a[3], t)
+            let lean = std.num.clamp(slope * 38.0, -15.0, 15.0)
+            geometry_walker(a[0], a[1], a[2], 1.0, 0.0, lean)
+        }
+        106 => geometry_pipe(a, old, t)
+        107 => geometry_station(a, old, t)
+        108 => geometry_print(a, old, t)
+        109 => geometry_cutaway(a, old, t, true)
+        110 => geometry_cart(a, old, t)
+        111 => geometry_cutaway(a, old, t, false)
+        112 => geometry_hop(a, old, t)
+        113 => geometry_shadow(a, old, t)
+        114 => geometry_arrow(a, old, t)
+        115 => geometry_sun(a, old, t)
+        116 => geometry_dirt_road(a)
+        117 => geometry_reach(a, old, t)
+        118 => geometry_walk(a, old, t)
+        119 => geometry_house(a[0], a[1])
+        120 => geometry_cell(a, old, t)
+        121 => geometry_trestle(a)
+        122 => geometry_level(a, old, t)
+        123 => geometry_mosaic(a, old, t)
+        124 => geometry_factors(a, old, t)
+        125 => geometry_dial(a)
+        126 => geometry_grid(a, old, t)
+        127 => inlay(a[4].to_u32(), a[0], a[1], a[2], a[3], a[5])
+        128 => {
+            let w = a[0]
+            oval(0.0, 0.0, w * 0.29, w * 0.08, 0x404a33, 0.22)
+            sprite(24, 0.0, -w * 0.43, w * 0.62, w * 0.80, 0.0, 1.0)
+        }
+        129 => block(a[0] * 0.15, -a[0] * 0.55, a[0] * 0.30, a[0] * 0.30, a[0] * 0.022, 0xf0dfb1)
+        132 => brush(a[0], a[1], a[2], a[3], 0xe6dab6)
+        133 => world(a[0].to_u32(), a[1], a[2], a[3], a[4])
+        134 => geometry_cloth_frame(a)
+        135 => geometry_cartographer(a, false)
+        136 => geometry_cartographer(a, true)
+        137 => geometry_compass_rest(a)
+        138 => {
+            let u = a[0]
+            world(88, u * 0.035, -u * 0.965, u * 0.93, u * 0.93)
+            stroke(u * 0.035, -u * 0.965, u * 0.965, -u * 0.965, 1.2, 0xf9e8b3, 0.90)
+            stroke(u * 0.035, -u * 0.965, u * 0.035, -u * 0.035, 1.2, 0xf9e8b3, 0.90)
+        }
+        131 => {
+            let w = a[3]
+            let x = a[0]
+            let y = a[2]
+            let span = a[1] - x
+            oval(x + span * 0.50, y + w * 1.15, span * 0.50, w * 0.87, 0x30402b, 0.26)
+            let foot = if span < 400.0 { w * 4.1 } else { w * 1.9 }
+            for i in 0..2 {
+                let px = x + span * (0.12 + i.to_f64() * 0.71)
+                let end_x = px + w * (if i == 0 { -0.47 } else { 0.47 })
+                oval(end_x, y + foot + 1.0, w * 1.17, w * 0.34, 0x253324, 0.28)
+                rope(px, y + w * 0.4, end_x, y + foot, w * 0.69, 0x88663f)
+            }
+            block(x + 3.0, y + w * 0.35, span - 6.0, w * 1.15, w * 0.39, 0x99774e)
+            block(x, y - w * 0.55, span, w * 1.06, w * 0.47, 0xe0bb7e)
+            inlay(64, x + 2.0, y - w * 0.44, span - 4.0, w * 0.83, 0.77)
+            for i in 0..13 {
+                let px = a[4] + (i.to_f64() - 6.0) * a[5] * 0.5
+                if px > x + 2.0 && px < a[1] - 2.0 {
+                    stroke(px, y - w * 0.45, px, y - w * 0.16, 1.2, 0x755b3e, 0.73)
+                }
+            }
+            oval(a[4], y, w * 0.69, w * 0.48, 0x60482e, 0.81)
+            sprite(16, a[4], y - w * 0.11, w * 0.81, w * 0.81, 0.0, 1.0)
+        }
+        130 => {
+            let d = a[2]
+            let tagged = a[3] == 1.0 || a[4] == 1.0
+            let pebble = if a[3] == 1.0 { 41 } else if a[4] == 1.0 { 40 } else { 17 }
+            oval(a[0] + d * 0.1, a[1] + d * 0.23, d * 0.50, d * 0.23, 0x34432c, 0.25)
+            sprite(pebble, a[0], a[1], d, d, 0.0, if tagged { 1.0 } else { 0.8 })
+        }
+        _ => {}
+    }
+}

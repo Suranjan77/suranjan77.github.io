@@ -39,9 +39,10 @@ export default function Explorer() {
         <p>A tree with k full levels holds 2ᵏ − 1 alarms, so seven alarms fit into three levels. A chain holds one alarm on each level.</p>
       </>}>
       <Figure size={[s.w, s.h]} label={order.length ? `A search tree with ${order.length} alarms on ${deep} levels. ${clock(look)} takes ${times(path.length)}: ${path.map(clock).join(", then ")}.` : "An empty search tree and a shelf with seven alarms."}>
-        <rect x={s.x - s.r - 14} y={s.top + s.r + 1} width={6 * s.dx + 2 * s.r + 28} height={narrow ? 6 : 9} rx="3" fill="#8a6a4a" />
-        {!narrow && Array.from({ length: Math.max(deep, 1) }, (_, i) => <text key={i} x="0" y={y(i) + 6} className="is-quiet">{i === 0 ? "1 check" : i + 1}</text>)}
-        {placed.map(({ key, level, from }) => from && <path key={key} d={`M${from}L${x(key)} ${y(level)}`} stroke={path.includes(key) ? "#b0721c" : "#8d7f72"} strokeWidth={path.includes(key) ? (narrow ? 6 : 9) : 3} />)}
+        <g data-tf={610} data-values={[s.x - s.r - 14, s.top + s.r + 1, 6 * s.dx + 2 * s.r + 28, narrow ? 6 : 9, order.length].join(" ")} />
+        <rect data-paper="" x={s.x - s.r - 14} y={s.top + s.r + 1} width={6 * s.dx + 2 * s.r + 28} height={narrow ? 6 : 9} rx="3" fill="#8a6a4a" />
+        {!narrow && Array.from({ length: Math.max(deep, 1) }, (_, i) => <text key={i} x="6" y={y(i) + 6} className="is-quiet">{i === 0 ? "1 check" : i + 1}</text>)}
+        {placed.map(({ key, level, from }) => from && <g key={key}><g data-tf={613} data-values={[...from, x(key), y(level), +path.includes(key), s.r].join(" ")} /><path data-paper="" d={`M${from}L${x(key)} ${y(level)}`} stroke={path.includes(key) ? "#b0721c" : "#8d7f72"} strokeWidth={path.includes(key) ? (narrow ? 6 : 9) : 3} /></g>)}
         {hours.map((_, k) => {
           const i = k + 1, used = order.includes(i);
           return used ? <circle key={i} cx={x(i)} cy={s.top} r={s.r - 4} fill="none" stroke="#a4937f" strokeWidth="1.5" strokeDasharray="4 4" />
@@ -49,6 +50,7 @@ export default function Explorer() {
         })}
         {placed.map(({ key, level }) => <Press key={key} x={x(key)} y={y(level)} label={`Find ${clock(key)}`} pressed={key === look} onPress={() => set({ look: key })}>
           <Alarm r={s.r} text={face(key)} fill={key === look ? "#f0b64b" : path.includes(key) ? "#f6dfae" : "#fffaf0"} /></Press>)}
+        <g data-tf={612} data-values={[s.r, ...path.flatMap((key, level) => [x(key), y(level)])].join(" ")} />
       </Figure>
       <div className="ls-row">
         <button type="button" onClick={() => set({ order: 0, look: 0 })} disabled={!order.length}>Empty the tree</button>
@@ -64,6 +66,6 @@ export default function Explorer() {
 }
 
 function Alarm({ r, text, fill }: { r: number; text: string; fill: string }) {
-  return <g><path d={`M${-r * .75} ${-r * .8}l${r * .3} ${r * .3}M${r * .75} ${-r * .8}l${-r * .3} ${r * .3}`} stroke="#382e27" strokeWidth={r * .22} strokeLinecap="round" />
-    <circle r={r} fill={fill} stroke="#382e27" strokeWidth="2.5" /><text textAnchor="middle" y={r > 20 ? 6 : 5} style={r > 20 ? { fontSize: 17 } : undefined} className="is-strong">{text}</text></g>;
+  return <g><g data-tf={611} data-values={[r, parseInt(fill.slice(1), 16)].join(" ")} /><g data-paper=""><path d={`M${-r * .75} ${-r * .8}l${r * .3} ${r * .3}M${r * .75} ${-r * .8}l${-r * .3} ${r * .3}`} stroke="#382e27" strokeWidth={r * .22} strokeLinecap="round" />
+    <circle r={r} fill={fill} stroke="#382e27" strokeWidth="2.5" /></g><text data-ride="" textAnchor="middle" y={r > 20 ? 6 : 5} style={r > 20 ? { fontSize: 17 } : undefined} className="is-strong">{text}</text></g>;
 }

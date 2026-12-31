@@ -35,9 +35,11 @@ export default function Explorer() {
   const row = Math.floor(picked / size), col = picked % size, miss = Math.abs(residual[picked]);
   const shown = useMemo(() => ink(mode ? delta : image, mode === 1), [mode, delta, image]);
   const base = useMemo(() => ink(original.data, false), [original]);
+  const tiles = useMemo(() => Array.from(mode ? delta : image, n => Number(n.toFixed(4))).join(" "), [mode, delta, image]);
+  const originalTiles = useMemo(() => Array.from(original.data, n => Number(n.toFixed(4))).join(" "), [original]);
   const last = rank - 1, u = f.u[last], v = f.v[last], exact = miss < .005 && Math.abs(residual[worst]) < .005;
 
-  const g = narrow ? { w: 360, h: 416, x: 40, y: 48, u: 9.8, ox: 40, oy: 0, ou: 0 } : { w: 1000, h: 408, x: 90, y: 56, u: 10.8, ox: 590, oy: 56, ou: 10.8 };
+  const g = narrow ? { w: 360, h: 416, x: 40, y: 48, u: 9.8, ox: 40, oy: 0, ou: 0 } : { w: 1000, h: 430, x: 90, y: 56, u: 10.8, ox: 590, oy: 56, ou: 10.8 };
   const strip = narrow ? 34 : 46;
   const pick = (event: { currentTarget: SVGElement; clientX: number; clientY: number }) => {
     const at = pointIn(event.currentTarget.ownerSVGElement!, event);
@@ -55,19 +57,23 @@ export default function Explorer() {
         <p>Strengths in order: {Array.from(f.sigma.slice(0, 8), say).join(", ")}…</p>
       </>}>
       <Figure size={[g.w, g.h]} label={`A picture rebuilt from ${rank} layers. The marked pixel, row ${row + 1} column ${col + 1}, is wrong by ${say(miss)}.`}>
-        <text x={g.x} y={narrow ? 10 : 8} dominantBaseline="hanging" className="is-strong">{mode ? `layer ${rank} on its own` : `rebuilt from ${rank} ${rank === 1 ? "layer" : "layers"}`}</text>
-        <rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="#fff9ea" />
-        <g transform={`translate(${g.x} ${g.y}) scale(${g.u})`} shapeRendering="crispEdges">{shown}</g>
+        <g data-tf={133} data-values={[90, 0, 0, g.w, g.h].join(" ")} />
+        <text x={g.x} y={narrow ? 10 : 8} dominantBaseline="hanging" className="is-strong ls-halo">{mode ? `layer ${rank} on its own` : `rebuilt from ${rank} ${rank === 1 ? "layer" : "layers"}`}</text>
+        <g data-tf={123} data-values={`${g.x} ${g.y} ${g.u} ${size} ${mode} ${tiles} ${rank}`} />
+        <g data-paper=""><rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="#fff9ea" />
+        <g transform={`translate(${g.x} ${g.y}) scale(${g.u})`} shapeRendering="crispEdges">{shown}</g></g>
         {rank > 0 && Array.from({ length: size }, (_, j) => <g key={j}>
-          <rect x={g.x - 6 - Math.abs(u[j]) * strip} y={g.y + j * g.u + 1} width={Math.abs(u[j]) * strip} height={g.u - 2} fill={u[j] < 0 ? "#b34123" : "#205c50"} />
-          <rect x={g.x + j * g.u + 1} y={g.y - 5 - Math.abs(v[j]) * strip * .55} width={g.u - 2} height={Math.abs(v[j]) * strip * .55} fill={v[j] < 0 ? "#b34123" : "#205c50"} />
+          <g data-tf={124} data-values={[g.x - 6, g.y - 5, g.x + j * g.u + 1, g.y + j * g.u + 1, g.u - 2, u[j] * strip, v[j] * strip * .55].join(" ")} />
+          <g data-paper=""><rect x={g.x - 6 - Math.abs(u[j]) * strip} y={g.y + j * g.u + 1} width={Math.abs(u[j]) * strip} height={g.u - 2} fill={u[j] < 0 ? "#b34123" : "#205c50"} />
+          <rect x={g.x + j * g.u + 1} y={g.y - 5 - Math.abs(v[j]) * strip * .55} width={g.u - 2} height={Math.abs(v[j]) * strip * .55} fill={v[j] < 0 ? "#b34123" : "#205c50"} /></g>
         </g>)}
         <rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="none" stroke="#5f5043" strokeWidth="2" />
         <rect x={g.x} y={g.y} width={size * g.u} height={size * g.u} fill="transparent" className="ls-pick" onClick={pick} />
         {!narrow && <>
-          <text x={g.ox} y={8} dominantBaseline="hanging" className="is-strong">the original</text>
-          <rect x={g.ox} y={g.oy} width={size * g.ou} height={size * g.ou} fill="#fff9ea" />
-          <g transform={`translate(${g.ox} ${g.oy}) scale(${g.ou})`} shapeRendering="crispEdges">{base}</g>
+          <text x={g.ox} y={8} dominantBaseline="hanging" className="is-strong ls-halo">the original</text>
+          <g data-tf={123} data-values={`${g.ox} ${g.oy} ${g.ou} ${size} 0 ${originalTiles} -1`} />
+          <g data-paper=""><rect x={g.ox} y={g.oy} width={size * g.ou} height={size * g.ou} fill="#fff9ea" />
+          <g transform={`translate(${g.ox} ${g.oy}) scale(${g.ou})`} shapeRendering="crispEdges">{base}</g></g>
           <rect x={g.ox} y={g.oy} width={size * g.ou} height={size * g.ou} fill="none" stroke="#5f5043" strokeWidth="2" />
           {!exact && <rect className="ls-glide" style={{ transform: `translate(${g.ox + col * g.ou - 3}px, ${g.oy + row * g.ou - 3}px)` }} width={g.ou + 6} height={g.ou + 6} fill="none" stroke="#b6472f" strokeWidth="3.5" />}
         </>}

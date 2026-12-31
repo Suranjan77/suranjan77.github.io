@@ -1,3 +1,4 @@
+import ModeSwitch from "@/features/tidefall/ModeSwitch";
 import Link from "next/link";
 import { subjects } from "@/content/library";
 import { siteConfig } from "@/lib/site";
@@ -16,6 +17,7 @@ export default function SiteHeader() {
       <div className="bk-head-row">
         <Link href="/" className="bk-head-site">{siteConfig.name}</Link>
         <nav aria-label="Main">
+          <Link href="/" className="tf-home">Map</Link>
           <NavLink href="/atlas">All lessons</NavLink>
           <PartsMenu>
             <summary>
@@ -42,7 +44,7 @@ export default function SiteHeader() {
           <NavLink href="/about">About</NavLink>
         </nav>
         <div className="bk-head-end">
-          <Pip />
+          <ModeSwitch><Pip /></ModeSwitch>
           <CommandPalette />
         </div>
       </div>

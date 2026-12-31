@@ -26,32 +26,38 @@ export default function Explorer() {
       <p>The last column is a simple recurrent network, hₜ = tanh({f} · hₜ₋₁). It has no separate memory: what it shows is all it has, so hiding the number would lose it.</p>
     </>}>
     <Figure size={[wide, high]} label={`Eight steps. At step ${t} the memory holds ${n(trace[t].c)} and the window shows ${n(trace[t].h)}. At step ${t + 1} the window shows ${n(trace[t + 1].h)}.`}>
-      <rect x="0" y={narrow ? 8 : 8} width={wide} height={ground - 8} fill="#d9b08c" stroke="#5e4632" strokeWidth="2" />
-      <rect x="0" y={ground} width={wide} height={floor + (narrow ? 8 : 14) - ground} fill="#5a4a40" />
-      <rect x={t * col} y={ground} width={col} height={floor + (narrow ? 8 : 14) - ground} fill="#7d6857" />
+      <g data-tf={300} data-values={[wide, ground, floor + (narrow ? 8 : 14), col, t].join(" ")} />
+      <g data-paper="">
+        <rect x="0" y="8" width={wide} height={ground - 8} fill="#d9b08c" stroke="#5e4632" strokeWidth="2" />
+        <rect x="0" y={ground} width={wide} height={floor + (narrow ? 8 : 14) - ground} fill="#5a4a40" />
+        <rect x={t * col} y={ground} width={col} height={floor + (narrow ? 8 : 14) - ground} fill="#7d6857" />
+      </g>
       <path d={`M0 ${ground}H${wide}`} stroke="#5e4632" strokeWidth="3" />
       <text x={narrow ? 5 : 20} y={ground - (narrow ? 10 : 12)}>what the windows show</text>
       <text x={narrow ? 5 : 20} y={ground + (narrow ? 18 : 28)} style={{ fill: "#fffaf0" }}>memory</text>
       {trace.map((cell, i) => {
         const x = mid(i), shut = !cell.o, light = cell.h, here = i === t && mode > 0;
         const art = <>
-          <rect x={x - ww / 2 - 3} y={wt - 3} width={ww + 6} height={wh + 6} fill={here ? "#f0b64b" : "#5e4632"} />
+          <g data-tf={301} data-values={[x, wt, ww, wh, Number(shut), light, Number(here)].join(" ")} />
+          <g data-paper=""><rect x={x - ww / 2 - 3} y={wt - 3} width={ww + 6} height={wh + 6} fill={here ? "#f0b64b" : "#5e4632"} />
           <rect x={x - ww / 2} y={wt} width={ww} height={wh} fill="#2c3338" />
           {!shut && <rect x={x - ww / 2} y={wt} width={ww} height={wh} fill="#ffdc80" fillOpacity={Math.min(1, light * 1.25).toFixed(3)} />}
           {shut ? <><rect x={x - ww / 2} y={wt} width={ww} height={wh} fill="#28584e" />{Array.from({ length: 7 }, (_, k) => <path key={k} d={`M${x - ww / 2 + 3} ${wt + (k + .7) * wh / 7.4}h${ww - 6}`} stroke="#14362f" strokeWidth={narrow ? 2 : 4} />)}</>
             : <path d={`M${x} ${wt}V${wt + wh}M${x - ww / 2} ${wt + wh * .42}h${ww}`} stroke="#5e4632" strokeWidth={narrow ? 1.6 : 3} />}
+          </g>
           <rect x={x - (narrow ? 16 : 28)} y={wt + wh - (narrow ? 20 : 34)} width={narrow ? 32 : 56} height={narrow ? 17 : 27} rx="3" fill="#fffaf0" />
           <text x={x} y={wt + wh - (narrow ? 7 : 14)} textAnchor="middle" className="is-strong" style={narrow ? { fontSize: 12.5 } : undefined}>{n(cell.h)}</text>
         </>;
         return i < 1 || i > 6 ? <g key={i}>{art}</g> : <Press key={i} label={`Window at step ${i}, ${shut ? "shut" : "open"}, shows ${n(cell.h)}`} pressed={shut} onPress={() => set({ t: i, mode: shut ? 0 : 1 })}>{art}</Press>;
       })}
       {trace.map((cell, i) => {
-        const x = mid(i), y = floor - (narrow ? 22 : 54), here = i === t, r = ball * Math.sqrt(cell.c), small = !narrow && r > 0 && r < 17;
+        const x = mid(i), y = floor - (narrow ? 22 : 54), here = i === t, r = ball * Math.sqrt(cell.c);
         return <g key={i}>
           {i > 0 && <text x={i * col} y={narrow ? floor - 52 : ground + 28} textAnchor="middle" style={{ fill: cell.f === f || i !== t ? "#e8dcc6" : "#ffd774", fontSize: narrow ? 12 : 16 }}>{narrow && !(i === 1 || i === t) ? "" : `×${cell.f}`}</text>}
           {plain[i].c > cell.c + .005 && <circle cx={x} cy={y} r={(ball * Math.sqrt(plain[i].c)).toFixed(2)} fill="none" stroke="#e8dcc6" strokeWidth="1.8" strokeDasharray="4 4" />}
-          {r > 0 && <circle cx={x} cy={y} r={r.toFixed(2)} fill="#ffd774" stroke="#8a5a14" strokeWidth="2" />}
-          <text x={x} y={narrow ? floor + 4 : small ? y + r + 20 : y + 6} textAnchor="middle" className="is-strong" style={{ fill: narrow || small || !cell.c ? "#fffaf0" : "#382e27", fontSize: narrow ? 12.5 : 17 }}>{n(cell.c)}</text>
+          <g data-tf={302} data-values={[x, y, r].join(" ")} />
+          {r > 0 && <circle data-paper="" cx={x} cy={y} r={r.toFixed(2)} fill="#ffd774" stroke="#8a5a14" strokeWidth="2" />}
+          <text x={x} y={floor + (narrow ? 4 : 7)} textAnchor="middle" className="is-strong" style={{ fill: "#fffaf0", fontSize: narrow ? 12.5 : 17 }}>{n(cell.c)}</text>
           <text x={x} y={high - (narrow ? 14 : 18)} textAnchor="middle" className={here ? "is-strong" : "is-quiet"}>{i ? i : "step 0"}</text>
         </g>;
       })}

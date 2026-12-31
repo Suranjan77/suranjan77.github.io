@@ -11,6 +11,7 @@ const colors = ["#8a5a14", "#25594e"];
 
 export default function Explorer() {
   const clip = useId();
+  const earth = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   const { x, plan } = state;
@@ -25,6 +26,7 @@ export default function Explorer() {
   const u = narrow ? 81 : 226, v = narrow ? 44 : 56;
   const px = (n: number) => W / 2 + n * u, py = (n: number) => (quadratic ? H - 62 : H / 2 + 22) - n * v;
   const line = (f: (n: number) => number) => Array.from({ length: 101 }, (_, i) => -2.2 + i * .044).map(n => `${px(n).toFixed(1)},${Math.max(-900, Math.min(1400, py(f(n)))).toFixed(1)}`).join(" ");
+  const road = Array.from({ length: 61 }, (_, i) => -2.2 + i * 4.4 / 60).flatMap(n => [px(n), py(lossAt(n, quadratic))]);
   const guess = guesses[plan], miss = misses[plan];
   const cart = { x: px(x + h), y: Math.max(86, Math.min(H - 6, py(guess))) };
   const slope = quadratic ? 2 * x : 3 * x * x - 3, bend = quadratic ? 2 : 6 * x;
@@ -42,23 +44,32 @@ export default function Explorer() {
         {pinned && <p>At the marked place, h = {say(state.pin)}, the misses are {say(Math.abs(pinned.actual - pinned.linear))} and {say(Math.abs(pinned.actual - pinned.second))}.</p>}
       </>}>
       <Figure size={[W, H]} label={`A road with two planned paths from x = ${say(x)}. At distance ${say(h)} the slope-only plan misses by ${say(misses[0])}, the slope-and-bend plan by ${say(misses[1])}.`}>
-        <defs><clipPath id={clip}><rect width={W} height={H} /></clipPath></defs>
+        <g data-tf={133} data-values={[89, 0, 0, W, H].join(" ")} />
+        <defs>
+          <clipPath id={clip}><rect width={W} height={H} /></clipPath>
+          <clipPath id={earth}><polygon points={`${Array.from({ length: road.length / 2 }, (_, i) => `${road[i * 2]},${road[i * 2 + 1] + (narrow ? 9 : 14)}`).join(" ")} ${W + 5},${H + 20} -5,${H + 20}`} /></clipPath>
+        </defs>
         <g clipPath={`url(#${clip})`}>
-          <polygon points={`${line(n => lossAt(n, quadratic))} ${W + 200},${H + 1500} -200,${H + 1500}`} fill="#d9c49a" fillOpacity=".55" />
-          <polyline points={line(n => lossAt(n, quadratic))} fill="none" stroke="#382e27" strokeWidth={narrow ? 6 : 9} strokeLinejoin="round" />
+          <g data-tf={109} data-values={[H, narrow ? 6 : 9, ...road].join(" ")} />
+          <g data-paper=""><polygon points={`${line(n => lossAt(n, quadratic))} ${W + 200},${H + 1500} -200,${H + 1500}`} fill="#d9c49a" fillOpacity=".55" />
+          <polyline points={line(n => lossAt(n, quadratic))} fill="none" stroke="#382e27" strokeWidth={narrow ? 6 : 9} strokeLinejoin="round" /></g>
+          <g clipPath={`url(#${earth})`}>
+            <g data-tf={127} data-values={[0, 0, W, H, 66, .73].join(" ")} />
+          </g>
           {[0, 1].map(i => <polyline key={i} points={line(n => { const p = predictLoss(x, n - x, quadratic); return i ? p.second : p.linear; })} fill="none"
             stroke={colors[i]} strokeWidth={plan === i ? 4 : 2} strokeOpacity={plan === i ? 1 : .5} strokeDasharray={i ? "14 7" : "3 7"} />)}
           {pinned && <path d={`M${px(x + state.pin)} ${py(pinned.actual)}V${py(plan ? pinned.second : pinned.linear)}`} stroke="#8d7964" strokeWidth="5" />}
         </g>
         {miss > .005 && <g>
           <path d={`M${cart.x} ${Math.min(H, py(at.actual))}V${cart.y}`} stroke="#a3432f" strokeWidth={narrow ? 4 : 6} />
-          <text x={Math.min(W - (narrow ? 52 : 78), cart.x)} y={note} textAnchor="middle" className="is-strong ls-halo" style={{ fill: "#a3432f" }}>misses by {say(miss)}</text>
+          <text x={Math.min(W - (narrow ? 52 : 78), cart.x)} y={note} textAnchor="middle" className="is-strong ls-halo" style={{ fill: "#722c1f" }}>misses by {say(miss)}</text>
         </g>}
         <Handle x={px(x)} y={start} axis="x" label="Flag, where the plan starts" text={`x = ${say(x)}`} now={x} min={-2} max={2}
           onDrag={to => set({ x: (to.x - W / 2) / u, hasPin: 0 })} onStep={dx => set({ x: x + dx * .05, hasPin: 0 })}>
           <path d={`M0 0V${narrow ? -34 : -48}h${narrow ? 20 : 28}l-6 8 6 8H0`} fill="#f0b64b" stroke="#382e27" strokeWidth="2" /><circle r="5" fill="#382e27" />
         </Handle>
-        <g transform={`translate(${cart.x} ${cart.y})`} aria-hidden="true"><g transform={`rotate(${tilt})`}>
+        <g data-tf={110} data-values={[cart.x, cart.y, tilt, wheel, plan, h, x, px(x), start, slope, bend, u, v, H, quadratic ? 1 : 0].join(" ")} />
+        <g data-paper="" transform={`translate(${cart.x} ${cart.y})`} aria-hidden="true"><g transform={`rotate(${tilt})`}>
           <path d={`M${-wheel * 3} ${-wheel}v${-wheel * 1.4}h${wheel * 1.1}l${wheel * .9} ${-wheel * 1.5}h${wheel * 2.1}l${wheel * .9} ${wheel * 1.5}h${wheel}v${wheel * 1.4}Z`} fill={colors[plan]} stroke="#232127" strokeWidth="2" strokeLinejoin="round" />
           <path d={`M${-wheel * 1.3} ${-wheel * 2.4}l${wheel * .5} ${-wheel * .9}h${wheel * 1.4}l${wheel * .5} ${wheel * .9}Z`} fill="#fffaf0" />
           {[-1, 1].map(side => <circle key={side} cx={side * wheel * 1.6} cy={-wheel} r={wheel} fill="#fffaf0" stroke="#232127" strokeWidth="2.5" />)}

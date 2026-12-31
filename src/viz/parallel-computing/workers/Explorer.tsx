@@ -34,19 +34,24 @@ export default function Explorer() {
         <p>The job ends with the longest queue: max({loads.join(", ")}) = {end} min. All files together take {even * workers} min, so four workers need at least {even * workers} ÷ 4 = {even} min.</p>
       </>}>
       <Figure size={[s.w, s.h]} label={`Four workers. ${loads.map((l, i) => `Worker ${i + 1}: ${l} minutes`).join(". ")}. The job is done after ${end} minutes.`}>
+        <g data-tf={663} data-values={[s.w, s.h, s.x, s.y, s.gap, s.bar, s.u].join(" ")} />
         <path d={`M${s.x + even * s.u} ${s.y - 14}V${top(3) + s.bar + 14}`} stroke="#28584e" strokeWidth={narrow ? 2 : 3} strokeDasharray="7 6" />
         <text x={s.x + even * s.u} y={s.y - (narrow ? 22 : 26)} textAnchor="middle" className="is-quiet">best possible: {even} min</text>
         {loads.map((l, w) => <g key={w}>
+          <g data-tf={662} data-values={[s.x, top(w), s.bar, w, l].join(" ")} />
           <text x="0" y={top(w) + s.bar / 2 + 6} className="is-strong">{narrow ? w + 1 : `worker ${w + 1}`}</text>
           <path d={`M${s.x} ${top(w) + s.bar + 2}H${s.w}`} stroke="#a4937f" strokeWidth="2" />
           {l < end && <path d={`M${s.x + l * s.u + 5} ${top(w) + s.bar / 2}H${s.x + end * s.u}`} stroke="#8d7f72" strokeWidth="2" strokeDasharray="2 7" />}
         </g>)}
-        <path d={`M${s.x + end * s.u + 2} ${s.y - 6}V${top(3) + s.bar + 14}`} stroke="#a3432f" strokeWidth={narrow ? 3 : 4} />
+        <g data-tf={661} data-values={[s.x + end * s.u + 2, s.y - 6, top(3) + s.bar + 14, +narrow].join(" ")} />
+        <path data-paper="" d={`M${s.x + end * s.u + 2} ${s.y - 6}V${top(3) + s.bar + 14}`} stroke="#a3432f" strokeWidth={narrow ? 3 : 4} />
         <text x={far ? s.w : s.x + end * s.u + (narrow ? 8 : 14)} y={far ? top(last) - 13 : top(last) + s.bar / 2 + 7} textAnchor={far ? "end" : "start"} className="is-strong ls-halo" style={{ fill: "#a3432f" }}>ends at {end} min</text>
         {placed.map(({ m, i, lane, at }) => <Handle key={i} x={s.x + (at + m / 2) * s.u} y={top(lane) + s.bar / 2} axis="y" label={`File of ${m} minutes`} text={`worker ${lane + 1}`} now={workers - lane} min={1} max={workers}
           hit={narrow ? 15 : 22} onDrag={p => give(i, Math.round((p.y - s.bar / 2 - s.y) / s.gap))} onStep={(_, dy) => give(i, lane - Math.sign(dy))}>
-          <rect x={-m * s.u / 2 + 1} y={-s.bar / 2} width={m * s.u - 2} height={s.bar} rx={narrow ? 2 : 4} fill={tones[i >> 1]} stroke="#382e27" strokeWidth={narrow ? 1.5 : 2.2} />
-          {m * s.u > 13 && <text textAnchor="middle" y={narrow ? 5 : 7} className="is-strong">{m}</text>}
+          <g data-tf={660} data-values={[m * s.u - 2, s.bar, parseInt(tones[i >> 1].slice(1), 16), lane, at, (at + m / 2) * s.u, top(lane)].join(" ")} />
+          <rect data-paper="" x={-m * s.u / 2 + 1} y={-s.bar / 2} width={m * s.u - 2} height={s.bar} rx={narrow ? 2 : 4} fill={tones[i >> 1]} stroke="#382e27" strokeWidth={narrow ? 1.5 : 2.2} />
+          {m * s.u <= 13 && <text className="tf-minute" data-ride="" textAnchor="middle" y="3" style={{ fontSize: 10 }}>{m}</text>}
+          {m * s.u > 13 && <text data-ride="" textAnchor="middle" y={narrow ? 5 : 7} className="is-strong">{m}</text>}
         </Handle>)}
       </Figure>
       <Says>

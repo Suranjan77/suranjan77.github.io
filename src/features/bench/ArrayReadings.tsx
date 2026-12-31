@@ -35,6 +35,7 @@ export function FindSlot({ answers, onChange }: { answers: number[]; onChange: (
           aria-label={`Index ${slot}, ${steps} steps`} aria-pressed={chosen === slot}
           onClick={() => correct ? setAttempt(slot) : choose(slot)}>
           <span>Index {slot}</span>
+          <svg viewBox="0 0 100 64" data-tf-only="" aria-hidden="true"><g data-tf={700} data-values={[steps, +(chosen === slot), slot].join(" ")} /></svg>
           <b>{steps}</b>
           <small>steps</small>
         </button>)}

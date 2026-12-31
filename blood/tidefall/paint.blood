@@ -1,0 +1,104 @@
+namespace tidefall
+
+// Numeric display list. One call paints one primitive in the lesson's own
+// coordinate system, so zooming and hit testing still use the same transform.
+extern service Paint {
+    fn emit(kind: u32, x: f64, y: f64, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, ink: u32, opacity: f64) = "emit"
+}
+
+fn mix(a: f64, b: f64, t: f64) -> f64 { a + (b - a) * t }
+fn pulse(t: f64) -> f64 { 4.0 * t * (1.0 - t) }
+
+fn pigment(a: u32, b: u32, t: f64) -> u32 {
+    std.num.clamp(mix((a & 255).to_f64(), (b & 255).to_f64(), t) + 0.5, 0.0, 255.0).to_u32()
+}
+
+fn blend(a: u32, b: u32, t: f64) -> u32 {
+    (pigment(a >> 16, b >> 16, t) << 16) | (pigment(a >> 8, b >> 8, t) << 8) | pigment(a, b, t)
+}
+
+fn shade(color: u32, factor: f64) -> u32 { blend(0, color, factor) }
+
+fn rect(x: f64, y: f64, w: f64, h: f64, r: f64, ink: u32, alpha: f64) needs { Paint } {
+    if w > 0.0 && h > 0.0 { Paint.emit(0, x,y,w,h,r,0.0,0.0,0.0,ink,alpha) }
+}
+
+fn oval(x: f64, y: f64, rx: f64, ry: f64, ink: u32, alpha: f64) needs { Paint } {
+    if rx > 0.0 && ry > 0.0 { Paint.emit(1, x,y,rx,ry,0.0,0.0,0.0,0.0,ink,alpha) }
+}
+
+fn stroke(x: f64, y: f64, u: f64, v: f64, width: f64, ink: u32, alpha: f64) needs { Paint } {
+    if width > 0.0 { Paint.emit(2, x,y,u,v,width,0.0,0.0,0.0,ink,alpha) }
+}
+
+fn tri(x: f64, y: f64, u: f64, v: f64, a: f64, b: f64, ink: u32, alpha: f64) needs { Paint } {
+    Paint.emit(3, x,y,u,v,a,b,0.0,0.0,ink,alpha)
+}
+
+fn quad(x: f64, y: f64, u: f64, v: f64, a: f64, b: f64, c: f64, d: f64, ink: u32, alpha: f64) needs { Paint } {
+    Paint.emit(4, x,y,u,v,a,b,c,d,ink,alpha)
+}
+
+fn block(x: f64, y: f64, w: f64, h: f64, depth: f64, color: u32) needs { Paint } {
+    if w <= 0.0 || h <= 0.0 { return }
+    let dx = depth * 0.46
+    let r = std.num.clamp(depth * 0.78, 0.0, w * 0.24)
+    let u = x + w
+    let v = y + h
+    rect(x + dx, y + depth * 1.38, w + dx, h, r, 0x253632, 0.15)
+    rect(x + dx, y + depth, w, h, r, shade(color,0.56),1.0)
+    quad(x,v-r,u,v-r,u+dx,v+depth-r,x+dx,v+depth-r,shade(color,0.56),1.0)
+    quad(u-r,y,u+dx,y+depth,u+dx,v+depth-r,u-r,v-r,shade(color,0.72),1.0)
+    rect(x, y, w, h, r, color, 1.0)
+    if w >= 15.0 && h >= 10.0 {
+        inlay(65,x+r*0.3,y+r*0.3,w-0.6*r,h-0.6*r,0.23)
+    }
+    stroke(x+r,y+0.12*r,u-r,y+0.12*r,0.27*r,0xfff8da,0.46)
+    stroke(x+r,v-0.16*r,u-r,v-0.16*r,0.32*r,0x493126,0.18)
+}
+
+fn ball(x: f64, y: f64, r: f64, color: u32) needs { Paint } {
+    if r <= 0.0 { return }
+    oval(x+0.41*r,y+0.83*r,r,0.43*r,0x17352c,0.19)
+    oval(x,y,r,r,shade(color,0.53),1.0)
+    oval(x-0.04*r,y-0.09*r,0.92*r,0.87*r,color,1.0)
+    if r >= 5.5 {
+        let warm = (color >> 16) > (color & 255)
+        sprite(if warm { 41 } else { 40 },x,y,2.0*r,2.0*r,0.0,0.52)
+    } else {
+        oval(x-0.27*r,y-0.39*r,0.33*r,0.22*r,0xfff8d9,0.58)
+    }
+}
+
+fn rope(x: f64, y: f64, u: f64, v: f64, w: f64, color: u32) needs { Paint } {
+    stroke(x+0.12*w,y+0.28*w,u+0.12*w,v+0.28*w,w,0x1b342a,0.2)
+    stroke(x,y,u,v,w,shade(color,0.54),1.0)
+    stroke(x-0.05*w,y-0.07*w,u-0.05*w,v-0.07*w,w*0.76,color,1.0)
+    stroke(x-0.13*w,y-0.2*w,u-0.13*w,v-0.2*w,w*0.16,0xffedbb,0.46)
+}
+
+// A sprite is a hand-painted object with its own silhouette. The local
+// pivot stays fixed as the object turns. Negative width reflects a traveller.
+fn sprite(id: u32, cx: f64, cy: f64, w: f64, h: f64, angle: f64, alpha: f64) needs { Paint } {
+    if w != 0.0 && h > 0.0 && alpha > 0.0 {
+        Paint.emit(5,cx,cy,w,h,angle,0.0,0.0,0.0,id,alpha)
+    }
+}
+
+fn inlay(id: u32, x: f64, y: f64, w: f64, h: f64, alpha: f64) needs { Paint } {
+    if w > 0.0 { sprite(id,x+w*0.5,y+h*0.5,w,h,0.0,alpha) }
+}
+
+fn brush(x: f64, y: f64, w: f64, h: f64, color: u32) needs { Paint } {
+    rect(x,y,w,h,0.0,color,1.0)
+    if w > 4.0 && h > 4.0 { inlay(65,x,y,w,h,0.24) }
+}
+
+// World coordinates come from each responsive field of play. Keep the
+// foreground and its measuring marks sharper than the distant scenery.
+fn world(id: u32, x: f64, y: f64, w: f64, h: f64) needs { Paint } {
+    if w <= 0.0 || h <= 0.0 { return }
+    inlay(id,x,y,w,h,1.0)
+    let veil = if id == 90 { 0.33 } else if id == 91 { 0.27 } else if id == 88 { 0.24 } else { 0.1 }
+    rect(x,y,w,h,0.0,0xfff6dc,veil)
+}

@@ -75,7 +75,7 @@ export default function Directory({ subjects }: { subjects: Subject[] }) {
         </p>
       </div>
       {filtered.map(s => (
-        <div key={s.id} className={styles.subject}>
+        <div key={s.id} className={styles.subject} data-region={s.id}>
           <h2>{s.title}</h2>
           <div className={styles.grid}>
             {s.topics.map(topic => (

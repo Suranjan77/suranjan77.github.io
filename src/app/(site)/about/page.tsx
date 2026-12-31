@@ -32,6 +32,7 @@ const sections = [
     id: "privacy",
     title: "Privacy",
     body: [
+      "The Tidefall switch changes the artwork and controls. Your choice stays in this tab for the session. Embedded lessons keep the notebook view.",
       "Thopa is an optional notebook pet. If you enable Memory, Thopa keeps lesson visit counts, the last lesson, any saved outfit, the nap preference and the Calmer Thopa setting in this browser. Without Memory, Calmer Thopa lasts only until you close the tab. These stay on the device until you choose Forget everything below Meet Thopa or clear site data. Anyone sharing the browser can see them. The student quiz never uses this memory.",
       "The site is a set of static files. There are no analytics, tracking pixels, cookies, accounts or advertising. Programming activities keep work in the current tab for the session. The address bar records settings so you can share a particular view. Text entered in the tokenisation example stays after the # in the address. Anyone you send that link to can read it.",
     ],

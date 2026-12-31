@@ -24,7 +24,7 @@ export default function Explorer() {
   // The whole curve, small.
   const map = narrow ? { x: 180, y: 132, u: 62, v: 27 } : { x: 205, y: 344, u: 78, v: 68 };
   const mx = (x: number) => map.x + x * map.u, my = (y: number) => map.y - y * map.v;
-  const curve = Array.from({ length: 121 }, (_, i) => -2.15 + i * 4.3 / 120).map(x => `${mx(x).toFixed(1)},${my(profile(x, corner)).toFixed(1)}`).join(" ");
+  const curve = Array.from({ length: 121 }, (_, i) => -2.15 + i * 4.3 / 120).map(x => [mx(x), my(profile(x, corner))]);
 
   // The lens. One step h always covers the same distance on the glass, so zooming shows what the curve does close up.
   const r = narrow ? 158 : 206, cx = narrow ? 180 : 740, cy = narrow ? 336 : 214;
@@ -48,7 +48,8 @@ export default function Explorer() {
       </>}>
       <Figure size={narrow ? [360, 500] : [1000, 426]} label={`Curve with a magnified view of the point x = ${short(state.x)}.`}>
         <defs><clipPath id={lens}><circle cx={cx} cy={cy} r={r} /></clipPath></defs>
-        <polyline points={curve} fill="none" stroke="#382e27" strokeWidth="3" />
+        <g data-tf={100} data-values={[narrow ? 5 : 8, ...curve.flat()].join(" ")} />
+        <polyline data-paper="" points={curve.map(p => p.join(",")).join(" ")} fill="none" stroke="#382e27" strokeWidth="3" />
         <path d={`M${mx(-2.3)} ${my(0)}H${mx(2.3)}`} stroke="#a3998b" />
         <path d={narrow ? `M${mx(state.x) - 11} ${my(profile(state.x, corner)) + 8}L${cx - r * .78} ${cy - r * .62}M${mx(state.x) + 11} ${my(profile(state.x, corner)) + 8}L${cx + r * .78} ${cy - r * .62}`
           : `M${mx(state.x) + 4} ${my(profile(state.x, corner)) - 13}L${cx - r * .66} ${cy - r * .75}M${mx(state.x) + 4} ${my(profile(state.x, corner)) + 13}L${cx - r * .66} ${cy + r * .75}`} stroke="#a08a72" strokeWidth="1.5" strokeDasharray="5 5" />
@@ -57,22 +58,24 @@ export default function Explorer() {
           <circle r={narrow ? 11 : 13} fill="#fff9eb" stroke="#382e27" strokeWidth="2.5" /><circle r="3.5" fill="#382e27" />
         </Handle>
 
-        <circle cx={cx} cy={cy} r={r} fill="#fffaf0" stroke="#382e27" strokeWidth={narrow ? 5 : 8} />
+        <g data-tf={101} data-values={[cx, cy, r, narrow ? 5 : 8].join(" ")} />
+        <circle data-paper="" cx={cx} cy={cy} r={r} fill="#fffaf0" stroke="#382e27" strokeWidth={narrow ? 5 : 8} />
         <g clipPath={`url(#${lens})`}>
           <polyline points={close} fill="none" stroke="#382e27" strokeWidth={narrow ? 9 : 13} strokeOpacity=".22" strokeLinejoin="round" />
           {state.tangent === 1 && exact !== null && <path d={`M${glass(-4, -4 * exact)}L${glass(4, 4 * exact)}`} stroke="#786d62" strokeWidth="2.5" strokeDasharray="3 6" />}
           {!lost && [-1, 1].map((step, i) => {
             const [ex, ey] = glass(step, slopes[i]! * step);
             return <g key={step} stroke={colors[i]}>
-              <path d={`M${cx} ${cy}L${ex} ${ey}`} strokeWidth={narrow ? 6 : 8} strokeLinecap="round" />
-              <circle cx={ex} cy={ey} r={narrow ? 5 : 7} fill="#fffaf0" strokeWidth="3" />
+              <g data-tf={102} data-values={[cx, cy, ex, ey, narrow ? 5 : 7, i].join(" ")} />
+              <g data-paper=""><path d={`M${cx} ${cy}L${ex} ${ey}`} strokeWidth={narrow ? 6 : 8} strokeLinecap="round" />
+              <circle cx={ex} cy={ey} r={narrow ? 5 : 7} fill="#fffaf0" strokeWidth="3" /></g>
             </g>;
           })}
         </g>
         <circle cx={cx} cy={cy} r={narrow ? 9 : 12} fill="#fff9eb" stroke="#382e27" strokeWidth="2.5" /><circle cx={cx} cy={cy} r="3.5" fill="#382e27" />
-        {!lost && [0, 1].map(i => <text key={i} x={cx + (i ? 1 : -1) * span * .52} y={cy + r - (narrow ? 44 : 58)} textAnchor="middle" className="is-strong" style={{ fill: colors[i] }}>
+        {!lost && [0, 1].map(i => <text key={i} x={cx + (i ? 1 : -1) * span * .52} y={cy + r - (narrow ? 55 : 70)} textAnchor="middle" className="is-strong ls-halo" style={{ fill: colors[i] }}>
           {i ? "right" : "left"} {short(slopes[i]!)}</text>)}
-        <text x={cx} y={cy + r - (narrow ? 18 : 26)} textAnchor="middle" className="is-quiet">{state.precision ? `zoomed in × 10${state.precision > 1 ? [..."" + state.precision].map(d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]).join("") : ""}` : "slope on each side"}</text>
+        <text x={cx} y={cy + r - (narrow ? 33 : 45)} textAnchor="middle" className="is-quiet ls-halo">{state.precision ? `zoomed in × 10${state.precision > 1 ? [..."" + state.precision].map(d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]).join("") : ""}` : "slope on each side"}</text>
       </Figure>
       <div className="ls-below">
         <div className={styles.zoom}>

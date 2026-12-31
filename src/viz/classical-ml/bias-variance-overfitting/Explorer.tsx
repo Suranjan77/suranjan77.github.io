@@ -14,7 +14,7 @@ const show = (degrees: number) => `${degrees.toFixed(1).replace("-", "−")}°`;
 const clock = (x: number) => { const minutes = Math.round((12 + 12 * x) * 60); return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`; };
 
 export default function Explorer() {
-  const clip = useId();
+  const clip = useId(), ridge = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(settings, presets);
   const samples = useMemo(() => Array.from({ length: friends }, (_, i) => makeSample(sampleSeed(state.seed, i), 15)), [state.seed]);
@@ -64,10 +64,17 @@ export default function Explorer() {
       <p>Answers: {said.map((y, i) => `${pair ? "person" : "friend"} ${i + 1} ${show(convert(y))}`).join(", ")}.</p>
     </>}>
     <Figure size={[wide, high]} label={`${said.length} answers at the cut, from ${show(convert(least))} to ${show(convert(most))}. Their average is ${show(convert(error.mean))} and the truth is ${show(convert(real))}.`}>
-      <defs><clipPath id={clip}><rect x={left} y={top} width={right - left} height={foot - top} /></clipPath></defs>
-      <rect x={left} y={top} width={right - left} height={foot - top} fill="#fffaf0" stroke="#776656" strokeWidth="1.5" />
-      {(pair ? [0, 1, 2, 3, 4] : [-1, 0, 1]).map(y => <g key={y}><path d={`M${left} ${py(y)}H${right}`} stroke="#ddd0bd" />
-        <text x={narrow ? left + 5 : left - 8} y={py(y) + (narrow ? -4 : 6)} textAnchor={narrow ? undefined : "end"} className="is-quiet" style={{ paintOrder: "stroke", stroke: narrow ? "#fffaf0" : "none", strokeWidth: 4 }}>{convert(y)}°</text></g>)}
+      <defs>
+        <clipPath id={clip}><rect x={left} y={top} width={right - left} height={foot - top} /></clipPath>
+        <clipPath id={ridge}><polygon points={`${path(truth)} ${right},${foot} ${left},${foot}`} /></clipPath>
+      </defs>
+      <g data-tf={211} data-values={[left, top, right - left, foot - top, body, up, down, +pair].join(" ")} />
+      <rect data-paper="" x={left} y={top} width={right - left} height={foot - top} fill="#fffaf0" stroke="#776656" strokeWidth="1.5" />
+      <g clipPath={`url(#${clip})`}>
+        <g data-tf={214} data-values={[left, top, right - left, foot - top, +pair].join(" ")} />
+      </g>
+      {!pair && <g clipPath={`url(#${ridge})`}><g data-tf={216} data-values={[left, top, right - left, foot - top].join(" ")} /></g>}
+      {(pair ? [0, 1, 2, 3, 4] : [-1, 0, 1]).map(y => <path key={y} d={`M${left} ${py(y)}H${right}`} stroke="#ddd0bd" />)}
       <g clipPath={`url(#${clip})`} fill="none">
         {state.curves === 1 && (pair ? said.map(y => <path key={y} d={`M${left} ${py(y)}H${right}`} stroke="#b0522f" strokeWidth="4" />)
           : fits.map((fit, i) => <polyline key={i} points={path(x => predict(fit, x))} stroke={i === chosen ? "#913e28" : "#c98a5e"} strokeWidth={i === chosen ? 3.4 : 2} strokeOpacity={i === chosen ? 1 : .55} />))}
@@ -77,23 +84,32 @@ export default function Explorer() {
       {!pair && (narrow ? [-1, 0, 1] : [-1, -.5, 0, .5, 1]).map(x => Math.abs(px(x) + (x === -1 ? 22 : x === 1 ? -22 : 0) - px(cut)) > (narrow ? 34 : 42) && <text key={x} x={px(x)} y={foot + (narrow ? 20 : 28)} textAnchor={x === -1 ? "start" : x === 1 ? "end" : "middle"} className="is-quiet">{clock(x)}</text>)}
 
       {/* From the cut to the slice laid beside it. */}
-      <path d={`M${px(cut)} ${up}L${rail - (narrow ? 12 : 22)} ${up}V${down}L${px(cut)} ${down}Z`} fill="#f0b64b" fillOpacity=".2" stroke="#8a5a14" strokeWidth="1.5" strokeDasharray="4 5" />
-      <path d={`M${px(cut)} ${top}V${foot}`} stroke="#382e27" strokeWidth="3" />
+      <g data-tf={210} data-values={[px(cut), rail, top, foot, up, down, py(held(real)), py(held(error.mean)), ...said.map(value => py(held(value)))].join(" ")} />
+      <g data-paper="">
+        <path d={`M${px(cut)} ${up}L${rail - (narrow ? 12 : 22)} ${up}V${down}L${px(cut)} ${down}Z`} fill="#f0b64b" fillOpacity=".2" stroke="#8a5a14" strokeWidth="1.5" strokeDasharray="4 5" />
+        <path d={`M${px(cut)} ${top}V${foot}`} stroke="#382e27" strokeWidth="3" />
+      </g>
+      {(pair ? [0, 1, 2, 3, 4] : [-1, 0, 1]).map(y => <text key={y} x={narrow ? left + 5 : left - 8} y={py(y) + (narrow ? -4 : 6)} textAnchor={narrow ? undefined : "end"} className="is-quiet" style={{ paintOrder: "stroke", stroke: narrow ? "#fffaf0" : "none", strokeWidth: 4 }}>{convert(y)}°</text>)}
       <path d={`M${rail} ${top}V${foot}`} stroke="#b7a690" strokeWidth="2" />
       {said.map((y, i) => y < lowest || y > highest
         ? <path key={i} d={y < lowest ? `M${rail - 7} ${foot - 8}h14l-7 10Z` : `M${rail - 7} ${top + 8}h14l-7-10Z`} fill="#913e28" />
-        : <circle key={i} cx={rail} cy={py(y)} r={narrow ? 5 : 7} fill={i === chosen && !pair ? "#913e28" : "#c98a5e"} fillOpacity=".85" stroke="#fffaf0" strokeWidth="1.5" />)}
+        : <g key={i}>
+          <g data-tf={215} data-values={[rail, py(y), narrow ? 5 : 7, Number(i === chosen && !pair)].join(" ")} />
+          <circle data-paper="" cx={rail} cy={py(y)} r={narrow ? 5 : 7} fill={i === chosen && !pair ? "#913e28" : "#c98a5e"} fillOpacity=".85" stroke="#fffaf0" strokeWidth="1.5" />
+        </g>)}
       <path d={`M${rail - (narrow ? 14 : 30)} ${py(real)}H${rail + (narrow ? 14 : 30)}`} stroke="#28584e" strokeWidth="4" strokeDasharray="7 4" />
       {!pair && !narrow && state.reference !== state.degree && <>
         <path d={`M966 ${py(held(Math.max(...old)))}h10V${py(held(Math.min(...old)))}h-10`} stroke="#6b5a49" strokeWidth="2.5" fill="none" />
         <text x="984" y={py(held(Math.max(...old))) - 10} textAnchor="end" className="is-quiet">bend {state.reference}</text>
       </>}
       {/* The bracket is exactly as tall as the spread. */}
-      <path d={`M${body - (narrow ? 11 : 18)} ${up}h${narrow ? 22 : 36}M${body} ${up}V${down}M${body - (narrow ? 11 : 18)} ${down}h${narrow ? 22 : 36}`} stroke="#913e28" strokeWidth={narrow ? 4 : 6} fill="none" />
+      <g data-tf={212} data-values={[body, up, down, narrow ? 11 : 18].join(" ")} />
+      <path data-paper="" d={`M${body - (narrow ? 11 : 18)} ${up}h${narrow ? 22 : 36}M${body} ${up}V${down}M${body - (narrow ? 11 : 18)} ${down}h${narrow ? 22 : 36}`} stroke="#913e28" strokeWidth={narrow ? 4 : 6} fill="none" />
       <text x={body} y={high - 14} textAnchor="middle" className="is-strong" style={{ fill: "#913e28" }}>spread {show(spread)}</text>
       {!pair && <Handle x={px(cut)} y={foot} axis="x" label="Time of the cut" text={`${clock(state.x)}. The answers spread over ${show(spread)}.`} now={state.x} min={-1} max={1}
         onDrag={to => set({ x: (to.x - left) / (right - left) * 2 - 1 })} onStep={dx => set({ x: state.x + dx * .02 })}>
-        <circle r={narrow ? 11 : 14} fill="#fffaf0" stroke="#382e27" strokeWidth="3" /><path d="M-2-5l-5 5 5 5M2-5l5 5-5 5" fill="none" stroke="#382e27" strokeWidth="2.2" />
+        <g data-tf={213} data-values={[narrow ? 13 : 18, cut].join(" ")} />
+        <circle data-paper="" r={narrow ? 11 : 14} fill="#fffaf0" stroke="#382e27" strokeWidth="3" /><path d="M-2-5l-5 5 5 5M2-5l5 5-5 5" fill="none" stroke="#382e27" strokeWidth="2.2" />
       </Handle>}
     </Figure>
     <div className={styles.under}>

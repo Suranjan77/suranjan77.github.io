@@ -26,6 +26,7 @@ function Slots({ caption, capacity, values, mark, copied = false }: {
       data-copied={copied && index < values.length || undefined}>
       <span className="sr-only">Slot {index}{index >= values.length ? ", empty" : ". "}</span>
       <span aria-hidden="true" className={styles.index}>{index}</span>
+      <svg viewBox="0 0 60 60" preserveAspectRatio="none" data-tf-only="" aria-hidden="true"><g data-tf={701} data-values={[+(index < values.length), +(mark === index), +copied].join(" ")} /></svg>
       {values[index]}
     </li>)}
   </ol>;

@@ -56,31 +56,36 @@ export default function Explorer() {
       <p>The place of the pin is a random number between 0 and 1, now {f(s.draw)}. On an exact edge, the word to the right wins. The chances come from a small table made by hand that only looks at the last word.</p>
     </>}>
     <p className={styles.poem}>Weather poem: {prefix.map(i => words[i] + ", ").join("")}<b>{next}</b></p>
-    <Figure size={narrow ? [360, 224] : [1000, 318]} label={`${greedy ? "The likeliest word always wins" : `Draw ${f(s.draw)}`}: ${next}. ${rows.filter(r => r.allowed).map(r => `${words[r.index]} ${percent(r.mass)}`).join(", ")}.`}>
+    <Figure size={narrow ? [360, 246] : [1000, 342]} label={`${greedy ? "The likeliest word always wins" : `Draw ${f(s.draw)}`}: ${next}. ${rows.filter(r => r.allowed).map(r => `${words[r.index]} ${percent(r.mass)}`).join(", ")}.`}>
       {rows.map(r => <g key={r.index}>
-        <rect x={X(r.start)} y={g.low} width={g.w * r.raw} height={g.lh} fill={r.allowed ? palette[r.index] : "#e8dcc5"} stroke="#5c4b3c" strokeWidth="1.5" strokeDasharray={r.allowed ? undefined : "4 4"} />
-        {label(r.raw, words[r.index]) && <text x={X((r.start + r.top) / 2)} y={g.low + g.lh * .66} textAnchor="middle" className="is-quiet" textDecoration={r.allowed ? undefined : "line-through"}>{words[r.index]}</text>}
-        {r.allowed && <path d={`M${X(r.start)} ${g.low}L${X(r.left)} ${g.top + g.h}H${X(r.bottom)}L${X(r.top)} ${g.low}Z`} fill={palette[r.index]} fillOpacity=".38" />}
+        <g data-tf={860} data-values={[X(r.start), g.w * r.raw, g.low, g.lh, r.allowed ? 1 : 0, X(r.left), X(r.bottom), g.top + g.h, r.index].join(" ")} />
+        <g data-paper=""><rect x={X(r.start)} y={g.low} width={g.w * r.raw} height={g.lh} fill={r.allowed ? palette[r.index] : "#e8dcc5"} stroke="#5c4b3c" strokeWidth="1.5" strokeDasharray={r.allowed ? undefined : "4 4"} />
+          {r.allowed && <path d={`M${X(r.start)} ${g.low}L${X(r.left)} ${g.top + g.h}H${X(r.bottom)}L${X(r.top)} ${g.low}Z`} fill={palette[r.index]} fillOpacity=".38" />}</g>
+        {label(r.raw, words[r.index]) && <text data-ride="" x={X((r.start + r.top) / 2)} y={g.low + g.lh * .66} textAnchor="middle" className="is-quiet" textDecoration={r.allowed ? undefined : "line-through"}>{words[r.index]}</text>}
       </g>)}
       {rows.filter(r => r.allowed).map(r => { const on = r === selected, wide = g.w * r.mass; return <g key={r.index}>
-        <rect x={X(r.left)} y={g.top} width={wide} height={g.h} fill={palette[r.index]} stroke="#382e27" strokeWidth={on ? 0 : 1.5} />
-        {label(r.mass, words[r.index]) && <><text x={X((r.left + r.bottom) / 2)} y={g.top + g.h * .48} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 17 : 29 }}>{words[r.index]}</text>
+        <g data-tf={861} data-values={[X(r.left), wide, g.top, g.h, r.index, narrow ? 1 : 0].join(" ")} />
+        <rect data-paper="" x={X(r.left)} y={g.top} width={wide} height={g.h} fill={palette[r.index]} stroke="#382e27" strokeWidth={on ? 0 : 1.5} />
+        <g data-ride="">{label(r.mass, words[r.index]) && <><text x={X((r.left + r.bottom) / 2)} y={g.top + g.h * .48} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 17 : 29 }}>{words[r.index]}</text>
           <text x={X((r.left + r.bottom) / 2)} y={g.top + g.h * .82} textAnchor="middle">{percent(r.mass)}</text></>}
-        {!label(r.mass, words[r.index]) && wide > 13 && <text transform={`translate(${X((r.left + r.bottom) / 2) + (narrow ? 4 : 6)} ${g.top + g.h / 2}) rotate(-90)`} textAnchor="middle" className="is-strong">{words[r.index]}</text>}
+        {!label(r.mass, words[r.index]) && wide > 13 && <text transform={`translate(${X((r.left + r.bottom) / 2) + (narrow ? 4 : 6)} ${g.top + g.h / 2}) rotate(-90)`} textAnchor="middle" className="is-strong">{words[r.index]}</text>}</g>
       </g>; })}
-      <rect x={X(selected.left)} y={g.top} width={g.w * selected.mass} height={g.h} fill="none" stroke="#913e28" strokeWidth={narrow ? 4 : 6} />
+      <g data-tf={862} data-values={[X(selected.left), g.w * selected.mass, g.top, g.h, narrow ? 1 : 0].join(" ")} />
+      <rect data-paper="" x={X(selected.left)} y={g.top} width={g.w * selected.mass} height={g.h} fill="none" stroke="#913e28" strokeWidth={narrow ? 4 : 6} />
       <text x={g.x} y={narrow ? 14 : 22} className="is-quiet">{greedy ? "only the top word counts" : "wider = more likely"}</text>
       {!greedy && <Handle x={X(scissors)} y={g.low + g.lh / 2} axis="x" label="Scissors: how much of the strip to keep" text={`Keep the likeliest ${percent(scissors)}`} now={Math.round(scissors * 100)} min={1} max={100}
         onDrag={to => change({ mode: 1, p: editExperiment(spec, setting, { p: (to.x - g.x) / g.w }).p })} onStep={by => change({ mode: 1, p: editExperiment(spec, setting, { p: scissors + by * .05 }).p })}>
-        <path d={`M0 ${-g.lh / 2 - 6}V${g.lh / 2 + 6}`} stroke="#231b16" strokeWidth="3" strokeDasharray="6 4" />
-        <g transform={`translate(${scissors > .97 ? narrow ? -2 : -4 : 0} ${narrow ? 30 : 38}) scale(${narrow ? .8 : 1})`} fill="none" stroke="#231b16" strokeWidth="3.5">
-          <path d="M-9 -20L6 3M9 -20L-6 3" /><circle cx="-9" cy="9" r="6" fill="#fff9eb" /><circle cx="9" cy="9" r="6" fill="#fff9eb" />
-        </g>
+        <g data-tf={864} data-values={[X(scissors), g.lh, narrow ? 1 : 0, Math.min(0, (narrow ? 338 : 969) - X(scissors))].join(" ")} />
+        <g data-paper=""><path d={`M0 ${-g.lh / 2 - 6}V${g.lh / 2 + 6}`} stroke="#231b16" strokeWidth="3" strokeDasharray="6 4" />
+          <g transform={`translate(${scissors > .97 ? narrow ? -2 : -4 : 0} ${narrow ? 30 : 38}) scale(${narrow ? .8 : 1})`} fill="none" stroke="#231b16" strokeWidth="3.5">
+            <path d="M-9 -20L6 3M9 -20L-6 3" /><circle cx="-9" cy="9" r="6" fill="#fff9eb" /><circle cx="9" cy="9" r="6" fill="#fff9eb" />
+          </g></g>
       </Handle>}
       {!greedy && <Handle x={X(s.draw)} y={g.top - g.pin} axis="x" label="Place of the pin" text={`${f(s.draw)}, on ${next}`} now={Math.round(s.draw * 1000) / 1000} min={0} max={.999}
         onDrag={to => change({ draw: editExperiment(spec, setting, { draw: (to.x - g.x) / g.w }).draw })} onStep={by => change({ draw: editExperiment(spec, setting, { draw: s.draw + by * .025 }).draw })}>
-        <path d={`M0 0V${g.pin + (narrow ? 8 : 12)}`} stroke="#231b16" strokeWidth={narrow ? 3 : 4} strokeLinecap="round" />
-        <circle r={narrow ? 10 : 14} fill="#913e28" stroke="#231b16" strokeWidth={narrow ? 2.5 : 3} />
+        <g data-tf={863} data-values={[X(s.draw), g.pin + (narrow ? 8 : 12), narrow ? 10 : 14].join(" ")} />
+        <g data-paper=""><path d={`M0 0V${g.pin + (narrow ? 8 : 12)}`} stroke="#231b16" strokeWidth={narrow ? 3 : 4} strokeLinecap="round" />
+          <circle r={narrow ? 10 : 14} fill="#913e28" stroke="#231b16" strokeWidth={narrow ? 2.5 : 3} /></g>
       </Handle>}
     </Figure>
     <div className="ls-below">

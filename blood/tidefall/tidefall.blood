@@ -1,0 +1,112 @@
+namespace tidefall
+
+extern service Brush {
+    fn line(x: f64, y: f64, end_x: f64, end_y: f64, width: f64, ink: u32, opacity: f64) = "line"
+    fn oval(x: f64, y: f64, rx: f64, ry: f64, angle: f64, ink: u32, opacity: f64) = "oval"
+    fn camera(x: f64, y: f64) = "camera"
+    fn anchor(index: u32, x: f64, y: f64) = "anchor"
+}
+
+// Positions are fractions of the two paintings. Keep the same landmark order
+// as the five subjects in the library, on both sides of a viewport change.
+@derive(Copy)
+struct Point { x: f64, y: f64 }
+
+fn landing(id: u32, phone: bool) -> Point {
+    if phone {
+        return match id {
+            0 => Point { x: 0.245, y: 0.445 }
+            1 => Point { x: 0.757, y: 0.393 }
+            2 => Point { x: 0.489, y: 0.195 }
+            3 => Point { x: 0.777, y: 0.649 }
+            _ => Point { x: 0.246, y: 0.674 }
+        }
+    }
+    match id {
+        0 => Point { x: 0.175, y: 0.458 }
+        1 => Point { x: 0.846, y: 0.332 }
+        2 => Point { x: 0.490, y: 0.266 }
+        3 => Point { x: 0.803, y: 0.665 }
+        _ => Point { x: 0.303, y: 0.692 }
+    }
+}
+
+// Use the hand-drawn surface as the ground plane. Height shortens the
+// projected shadow distance as a bird descends towards the water.
+fn project(x: f64, y: f64, height: f64) -> Point {
+    Point { x, y: y - height * 0.77 }
+}
+
+fn tern(x: f64, y: f64, height: f64, size: f64, phase: f64) needs { Brush } {
+    let bird = project(x, y, height)
+    let lift = phase.sin()
+    let reach = 1.0 - 0.22 * lift * lift
+    Brush.oval(x + height * 0.23, y, 8.0 * size, 2.4 * size, -0.2, 0, 0.28)
+    for i in 0..2 {
+        let side = if i == 0 { -1.0 } else { 1.0 }
+        let wrist_x = x + (2.5 + side * 3.8) * size
+        let wrist_y = bird.y + (side * 4.0 - 4.0 * lift) * size
+        let tip_x = wrist_x + (side * 4.5 * reach - 3.6) * size
+        let tip_y = wrist_y + (side * 4.5 * reach - 5.4 * (phase - 0.5).sin()) * size
+        Brush.line(x, bird.y, wrist_x, wrist_y, 3.2 * size, 1, 1.0)
+        Brush.line(wrist_x, wrist_y, tip_x, tip_y, 2.1 * size, 1, 1.0)
+        Brush.oval(tip_x, tip_y, 1.1 * size, 0.7 * size, phase, 0, 0.9)
+    }
+    Brush.line(x, bird.y, x + 7.0 * size, bird.y - 2.0 * size, 1.5 * size, 2, 1.0)
+    Brush.oval(x, bird.y, 5.6 * size, 1.9 * size, -0.26, 1, 1.0)
+}
+
+fn flock(t: f64, w: f64, h: f64, phone: bool, unit: f64) needs { Brush } {
+    let across = t / 11.0
+    let u = across - across.floor()
+    for i in 0..5 {
+        let row = ((i + 1) / 2).to_f64()
+        let side = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let x = w * (1.45 * u - 0.14) - 22.0 * row * unit
+        let y = h * (if phone { 0.78 } else { 0.85 }) - h * 0.105 * u + side * row * 13.0 * unit
+        let high = 22.0 + 11.0 * (t + row).sin() + u * 24.0
+        tern(x, y, high * unit, unit * (1.0 - 0.08 * row), t * 8.0 + 1.8 * i.to_f64())
+    }
+}
+
+// Short downstrokes are pinned to the rock lip in each painting.
+fn fall(t: f64, x: f64, y: f64, width: f64, height: f64, drift: f64) needs { Brush } {
+    for i in 0..14 {
+        let p = i.to_f64() / 14.0
+        let cycle = t * (1.4 + 0.17 * (i % 4).to_f64()) + p * 5.3
+        let age = cycle - cycle.floor()
+        let d = age * age
+        let a = x + p * width + drift * age
+        let b = y + d * height
+        Brush.line(a, b, a + drift * 0.08, b + height * 0.14 * age, width * 0.027, 1, 0.76 * (age * 3.14159).sin())
+    }
+}
+
+fn lagoon(t: f64, w: f64, h: f64, phone: bool, unit: f64) needs { Brush } {
+    if phone {
+        fall(t, w * 0.455, h * 0.471, w * 0.135, h * 0.041, -w * 0.009)
+        fall(t, w * 0.489, h * 0.542, w * 0.06, h * 0.025, w * 0.02)
+    } else {
+        fall(t, w * 0.417, h * 0.34, w * 0.043, h * 0.043, -w * 0.005)
+        fall(t, w * 0.478, h * 0.443, w * 0.036, h * 0.055, w * 0.01)
+        fall(t, w * 0.518, h * 0.585, w * 0.028, h * 0.049, w * 0.007)
+    }
+    for i in 0..48 {
+        let x = w * (0.35 + 0.38 * ((i * 23) % 47).to_f64() / 47.0)
+        let y = h * ((if phone { 0.68 } else { 0.699 }) + 0.16 * ((i * 7) % 17).to_f64() / 17.0)
+        let light = std.num.max(0.0, (t * 3.0 + 1.7 * i.to_f64()).sin())
+        Brush.oval(x + 4.0 * light, y, unit * 4.2 * light, unit * 0.85, -0.07, 1, light * light * 0.85)
+    }
+}
+
+@export("frame")
+pub fn frame(t: f64, w: f64, h: f64, portrait: bool, dx: f64, dy: f64) needs { Brush } {
+    let unit = std.num.clamp(w / (if portrait { 580.0 } else { 1280.0 }), 0.65, 1.65)
+    Brush.camera(-dx * unit * 7.0, -dy * unit * 4.0)
+    for i in 0..5 {
+        let p = landing(i.to_u32(), portrait)
+        Brush.anchor(i.to_u32(), p.x * w, p.y * h)
+    }
+    lagoon(t, w, h, portrait, unit)
+    flock(t, w, h, portrait, unit)
+}

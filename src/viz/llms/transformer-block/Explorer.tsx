@@ -26,8 +26,8 @@ export default function Explorer() {
 
   // A house with one storey per word. The stairwell is where words mix.
   const g = narrow
-    ? { top: 24, h: 104, word: 4, ww: 80, stair: 90, sw: 72, mid: 168, out: 268, cw: 88, ch: 74, right: 358 }
-    : { top: 38, h: 124, word: 24, ww: 150, stair: 210, sw: 180, mid: 424, out: 742, cw: 200, ch: 92, right: 978 };
+    ? { left: 3, top: 42, h: 104, word: 8, ww: 78, stair: 91, sw: 72, mid: 167, out: 264, cw: 88, ch: 74, right: 357 }
+    : { left: 24, top: 62, h: 126, word: 42, ww: 146, stair: 206, sw: 180, mid: 408, out: 748, cw: 206, ch: 96, right: 976 };
   const floor = (i: number) => g.top + (i + 1) * g.h;
   const bottom = floor(2);
   const stairX = g.stair + g.sw / 2;
@@ -36,17 +36,27 @@ export default function Explorer() {
   const highest = Math.min(s.source, ...reached), lowest = Math.max(s.source, ...reached);
   const walled = edited && Boolean(s.att) && s.source > 0 && highest === s.source;
   const pill = narrow ? { w: 52, h: 28 } : { w: 92, h: 42 };
+  /** The parcel that carries the news. Its blank label is wide enough for the new word. */
+  const parcel = narrow ? { w: 60, h: 44 } : { w: 102, h: 75 };
+  /** What the stairwell does under floor i, and whether news went through it or was stopped by it. */
+  const storey = (i: number) => {
+    const kind = i === 2 ? 3 : !s.att ? 0 : s.causal ? 1 : 2;
+    return [kind, floor(i), g.left, g.stair, g.sw, g.right, narrow ? 1 : 0, g.h,
+      kind === 1 && edited && s.source <= i && lowest > i ? 1 : 0, walled && i === s.source - 1 ? 1 : 0,
+      g.mid + g.cw + 34, g.out - 48, !narrow && s.mlp ? 1 : 0, changed(i, "y") ? 1 : 0].join(" ");
+  };
   const swap = (i: number) => set(i === s.source ? { delta: edited ? 0 : 1 } : { source: i, delta: 1 });
 
   const card = (i: number, key: "u" | "y", x: number) => {
-    const news = changed(i, key), y = floor(i) - g.ch - 8, mid = y + g.ch * .56, unit = narrow ? 6.5 : 9;
+    const news = changed(i, key), y = floor(i) - g.ch - 8, mid = y + g.ch * .56, unit = narrow ? 6.5 : 9.5;
     return <g key={key + i}>
-      <rect x={x} y={y} width={g.cw} height={g.ch} rx="3" fill={news ? "#f3c98b" : "#fff9eb"} stroke={news ? "#913e28" : "#776656"} strokeWidth={news ? 3.5 : 1.5} />
-      <path d={`M${x + 10} ${mid}h${g.cw - 20}`} stroke="#8d7b69" />
-      {live[i][key].map((v, j) => { const bx = x + g.cw * (.2 + j * .2) - (narrow ? 5 : 11), was = base[i][key][j]; return <g key={j}>
-        <rect x={bx} y={mid - Math.max(0, v) * unit} width={narrow ? 10 : 22} height={Math.max(1.5, Math.abs(v) * unit)} fill={news ? "#913e28" : "#5f776c"} />
-        {news && <path d={`M${bx - 3} ${mid - was * unit}h${narrow ? 16 : 28}`} stroke="#231b16" strokeWidth="2" />}
-      </g>; })}
+      <g data-tf={842} data-values={[x, y, g.cw, g.ch, news ? 1 : 0, mid, unit, narrow ? 10 : 22, narrow ? 1 : 0, key === "y" ? 1 : 0, ...live[i][key], ...base[i][key]].join(" ")} />
+      <g data-paper=""><rect x={x} y={y} width={g.cw} height={g.ch} rx="3" fill={news ? "#f3c98b" : "#fff9eb"} stroke={news ? "#913e28" : "#776656"} strokeWidth={news ? 3.5 : 1.5} />
+        <path d={`M${x + 10} ${mid}h${g.cw - 20}`} stroke="#8d7b69" />
+        {live[i][key].map((v, j) => { const bx = x + g.cw * (.2 + j * .2) - (narrow ? 5 : 11), was = base[i][key][j]; return <g key={j}>
+          <rect x={bx} y={mid - Math.max(0, v) * unit} width={narrow ? 10 : 22} height={Math.max(1.5, Math.abs(v) * unit)} fill={news ? "#913e28" : "#5f776c"} />
+          {news && <path d={`M${bx - 3} ${mid - was * unit}h${narrow ? 16 : 28}`} stroke="#231b16" strokeWidth="2" />}
+        </g>; })}</g>
       <text x={x + g.cw - 7} y={y + (narrow ? 14 : 19)} textAnchor="end" className={news ? "is-strong" : "is-quiet"} style={{ fontSize: narrow ? 12 : 16 }}>{news ? "changed" : "same"}</text>
     </g>;
   };
@@ -62,14 +72,18 @@ export default function Explorer() {
         <tbody>{row.weights.map((weights, i) => <tr key={i}><th>Head {i + 1}</th>{weights.map((v, j) => <td key={j}>{f(v)}</td>)}</tr>)}</tbody></table> : <p>Mixing is off, so it adds nothing.</p>}
       <p>Before each update a word’s numbers are shifted to average 0 and scaled to spread 1. Each head compares two of the four numbers, divides by √2 and turns the scores into shares. Working alone uses h = (larger of 0 and a − b, larger of 0 and c − d) = ({row.h.map(f).join(", ")}) and adds (h₂, h₁, −h₁, −h₂) / 2. All numbers were set by hand.</p>
     </>}>
-    <Figure size={narrow ? [360, bottom + 8] : [1000, bottom + 10]} label={`Three floors, one for each word. ${edited ? `${words[s.source][0]} became ${words[s.source][1]}. Changed at the end: ${list(reached.map(word)) || "none"}.` : "Nothing has been changed."}`}>
-      <path d={`M${narrow ? 1 : 10} ${g.top}H${g.right}V${bottom}H${narrow ? 1 : 10}Z`} fill="#efe2c6" stroke="none" />
-      <rect x={g.stair} y={g.top} width={g.sw} height={3 * g.h} fill="#e0cfa8" />
-      <text x={stairX} y={g.top - (narrow ? 9 : 13)} textAnchor="middle" className="is-strong">mix</text>
-      <text x={g.mid + g.cw / 2} y={g.top - (narrow ? 9 : 13)} textAnchor="middle" className="is-quiet">after mixing</text>
-      <text x={g.out + g.cw / 2} y={g.top - (narrow ? 9 : 13)} textAnchor="middle" className="is-quiet">{narrow ? "then alone" : "after working alone"}</text>
+    <Figure size={narrow ? [360, bottom + 16] : [1000, bottom + 26]} label={`Three floors, one for each word. ${edited ? `${words[s.source][0]} became ${words[s.source][1]}. Changed at the end: ${list(reached.map(word)) || "none"}.` : "Nothing has been changed."}`}>
+      <svg x="0" y="0" width={narrow ? 360 : 1000} height={bottom + (narrow ? 16 : 26)}><g data-tf={856} data-values={[89, narrow ? 360 : 1000, bottom + (narrow ? 16 : 26), .5, 1].join(" ")} /></svg>
+      <g data-tf={840} data-values={[g.left, g.top, g.right, bottom, g.stair, g.sw, narrow ? 1 : 0, narrow ? 22 : 35, narrow ? 5 : 6].join(" ")} />
+      <g data-paper=""><path d={`M${g.left} ${g.top}H${g.right}V${bottom}H${g.left}Z`} fill="#efe2c6" stroke="none" />
+        <rect x={g.stair} y={g.top} width={g.sw} height={3 * g.h} fill="#e0cfa8" />
+        <path d={`M${g.left} ${g.top}H${g.right}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} /></g>
+      <text x={stairX} y={g.top - (narrow ? 6 : 8)} textAnchor="middle" className="is-strong">mix</text>
+      <text x={g.mid + g.cw / 2} y={g.top - (narrow ? 6 : 8)} textAnchor="middle">after mixing</text>
+      <text x={g.out + g.cw / 2} y={g.top - (narrow ? 6 : 8)} textAnchor="middle">{narrow ? "then alone" : "after working alone"}</text>
       {[0, 1, 2].map(i => <g key={i}>
-        <path d={`M${narrow ? 1 : 10} ${floor(i)}H${g.stair}M${g.stair + g.sw} ${floor(i)}H${g.right}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
+        <g data-tf={841} data-values={storey(i)} />
+        <g data-paper=""><path d={`M${g.left} ${floor(i)}H${g.stair}M${g.stair + g.sw} ${floor(i)}H${g.right}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
         {i < 2 && (!s.att ? <path d={`M${g.stair} ${floor(i)}h${g.sw}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
           : s.causal ? <g>
             {/* A trapdoor that only opens downwards. */}
@@ -77,24 +91,26 @@ export default function Explorer() {
             <path d={Array.from({ length: narrow ? 5 : 8 }, (_, n) => { const w = g.sw / (narrow ? 5 : 8); return `M${g.stair + n * w + w * .2} ${floor(i) + 4}l${w * .5} -8`; }).join("")} stroke="#f7ddb8" strokeWidth="2" />
             <path d={`M${g.stair + g.sw - (narrow ? 13 : 26)} ${floor(i) + 12}v${narrow ? 14 : 22}m-6 -7l6 7 6 -7`} fill="none" stroke="#913e28" strokeWidth="3" />
           </g> : <path d={`M${stairX - 24} ${floor(i) - 20}V${floor(i + 1)}m48 ${-g.h - 20}V${floor(i + 1)}${Array.from({ length: 6 }, (_, n) => `M${stairX - 24} ${floor(i) - 6 + n * g.h / 6}h48`).join("")}`} stroke="#8a5a14" strokeWidth={narrow ? 3 : 4.5} fill="none" />)}
-        {!narrow && <path d={`M${g.mid + g.cw + 14} ${floor(i) - 54}h${g.out - g.mid - g.cw - 34}m-9 -7l9 7 -9 7`} stroke="#8a7258" strokeWidth="2.5" fill="none" />}
+        {!narrow && <path d={`M${g.mid + g.cw + 14} ${floor(i) - 54}h${g.out - g.mid - g.cw - 34}m-9 -7l9 7 -9 7`} stroke="#8a7258" strokeWidth="2.5" fill="none" />}</g>
         {card(i, "u", g.mid)}{card(i, "y", g.out)}
       </g>)}
-      <path d={`M${narrow ? 1 : 10} ${g.top}H${g.right}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
       {words.map((_, i) => { const news = i === s.source && edited, y = floor(i) - g.ch - 8; return <Press key={i} label={news ? `Put ${words[i][0]} back` : `Change ${words[i][0]} to ${words[i][1]}`} pressed={news} onPress={() => swap(i)}>
-        <rect x={g.word} y={y} width={g.ww} height={g.ch} rx="4" fill={news ? "#f3c98b" : "#fff9eb"} stroke={news ? "#913e28" : "#28584e"} strokeWidth="3.5" />
-        <text x={g.word + g.ww / 2} y={y + g.ch * (news ? .66 : .48)} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 21 : 33 }}>{word(i)}</text>
-        {news ? <text x={g.word + g.ww / 2} y={y + g.ch * .3} textAnchor="middle" textDecoration="line-through" className="is-quiet">{words[i][0]}</text>
-          : <text x={g.word + g.ww / 2} y={y + g.ch * .8} textAnchor="middle" style={{ fill: "#28584e", fontSize: narrow ? 12 : 16 }}>change</text>}
+        <g data-tf={844} data-values={[g.word, y, g.ww, g.ch, news ? 1 : 0, floor(i) - g.h + 3].join(" ")} />
+        <rect data-paper="" x={g.word} y={y} width={g.ww} height={g.ch} rx="4" fill={news ? "#f3c98b" : "#fff9eb"} stroke={news ? "#913e28" : "#28584e"} strokeWidth="3.5" />
+        <g data-ride=""><text x={g.word + g.ww / 2} y={y + g.ch * (news ? .7 : .48)} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 21 : 33 }}>{word(i)}</text>
+          {news ? <text x={g.word + g.ww / 2} y={y + g.ch * .32} textAnchor="middle" textDecoration="line-through" className="is-quiet">{words[i][0]}</text>
+            : <text x={g.word + g.ww / 2} y={y + g.ch * .8} textAnchor="middle" style={{ fill: "#28584e", fontSize: narrow ? 12 : 16 }}>change</text>}</g>
       </Press>; })}
-      {edited && <g pointerEvents="none">
+      <g pointerEvents="none"><g data-tf={843} data-values={[edited ? 1 : 0, s.source, stairX, middle(s.source), g.h, ...[0, 1, 2].map(i => edited && s.att && reached.includes(i) ? 1 : 0),
+        walled ? 1 : 0, floor(s.source - 1) + (narrow ? 17 : 22), parcel.w, parcel.h, narrow ? 1 : 0, g.word + g.ww].join(" ")} />
+      {edited && <g data-paper="" pointerEvents="none">
         {highest < s.source && <Arrow from={[stairX, middle(s.source)]} to={[stairX, middle(highest)]} color="#28584e" width={narrow ? 6 : 9} />}
         {lowest > s.source && <Arrow from={[stairX, middle(s.source)]} to={[stairX, middle(lowest)]} color="#28584e" width={narrow ? 6 : 9} />}
         {walled && <><path d={`M${stairX} ${middle(s.source)}V${floor(s.source - 1) + (narrow ? 17 : 24)}`} stroke="#913e28" strokeWidth={narrow ? 6 : 9} strokeDasharray={narrow ? "7 4" : "10 6"} />
           <path d={`M${stairX - 9} ${floor(s.source - 1) + (narrow ? 9 : 13)}l18 18m0 -18l-18 18`} stroke="#913e28" strokeWidth={narrow ? 4 : 5} strokeLinecap="round" /></>}
         <rect x={stairX - pill.w / 2} y={middle(s.source) - pill.h / 2} width={pill.w} height={pill.h} rx={pill.h / 2} fill="#f3c98b" stroke="#913e28" strokeWidth="3" />
-        <text x={stairX} y={middle(s.source) + (narrow ? 5 : 8)} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 16 : 24 }}>{words[s.source][1]}</text>
       </g>}
+      {edited && <text data-ride="" x={stairX} y={middle(s.source) + (narrow ? 5 : 8)} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 16 : 24 }}>{words[s.source][1]}</text>}</g>
     </Figure>
     <div className="ls-below">
       <button type="button" aria-pressed={!s.causal} onClick={() => set({ causal: 1 - s.causal })}>Let words hear later ones</button>

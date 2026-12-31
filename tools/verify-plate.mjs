@@ -1,7 +1,7 @@
 // Multimodal visual & DOM verifier for Next.js plate lessons.
 //
 // Usage:
-//   node tools/verify-plate.mjs --all | <track>/<slug> [more track/slug ...] [--base=http://127.0.0.1:3000] [--steps=1,2,3] [--size=1920x1080] [--out=_temp/verify]
+//   node tools/verify-plate.mjs --all | <track>/<slug> [more track/slug ...] [--base=http://127.0.0.1:3000] [--steps=1,2,3] [--size=1920x1080] [--tidefall] [--out=_temp/verify]
 //
 // Captures _temp/verify/<slug>-s<k>.png (with ?step=k&still) for multimodal visual inspection,
 // and checks runtime errors, viewport containment, footer collisions, legend visibility, and banned copy.
@@ -25,7 +25,7 @@ if (opts.all) {
   targets.push(...Array.from(registry.matchAll(/import\("\.\/([^"]+)\/(?:Explorer|Scene)"\)/g), match => match[1]));
 }
 if (!targets.length) {
-  console.error("Usage: node tools/verify-plate.mjs <track>/<slug> [...] [--base=http://127.0.0.1:3000] [--steps=1,2] [--size=1920x1080]");
+  console.error("Usage: node tools/verify-plate.mjs <track>/<slug> [...] [--base=http://127.0.0.1:3000] [--steps=1,2] [--size=1920x1080] [--tidefall]");
   process.exit(2);
 }
 
@@ -61,6 +61,10 @@ for (const target of targets) {
     continue;
   }
   const page = await browser.newPage({ viewport: { width: W, height: H } });
+  if (opts.tidefall) {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
+  }
   const errs = [];
   page.on("console", (m) => {
     if (m.type() === "error" && !/favicon/.test(m.text())) errs.push(`[console] ${m.text()}`);
@@ -90,7 +94,11 @@ for (const target of targets) {
       await page.waitForSelector("[data-scene-ready]", { timeout: 25000 });
       await page.evaluate(() => document.fonts.ready);
     }
-    const pngPath = path.join(outDir, `${slug}-s${s}.png`);
+    if (opts.tidefall) {
+      await page.getByRole("button", { name: "Switch to Notebook" }).waitFor();
+      await page.locator("g[data-tf][data-painted]:visible").first().waitFor();
+    }
+    const pngPath = path.join(outDir, `${slug}-s${s}${opts.tidefall ? "-tidefall" : ""}.png`);
     await page.screenshot({ path: pngPath, fullPage: standalone });
 
     const audit = await page.evaluate(({ bayes, gradients, lab, notebook }) => {
@@ -104,12 +112,14 @@ for (const target of targets) {
       const figCap = document.querySelector("figure figcaption")?.textContent ?? "";
       const visibleText = [capEl?.textContent ?? "", figCap, document.querySelector(".plate-steps")?.textContent ?? ""].join(" | ");
       return {
-        diagram: box(notebook ? ".nb-visual" : lab ? ".lab-diagram" : bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
-        controls: box(notebook ? ".nb-controls" : lab ? ".lab-controls" : bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
-        formula: box(notebook ? ".nb-reading" : lab ? ".lab-reading" : bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
+        diagram: box(notebook ? ".nb-visual, .ls-figure" : lab ? ".lab-diagram" : bayes ? ".bayes-diagram" : gradients ? ".grad-map-svg" : ".vector-diagram"),
+        controls: box(notebook ? ".nb-controls, .ls-below .nb-range, .ls-below > button, .ls-row, .ls > .nb-options, .ls > .nb-range" : lab ? ".lab-controls" : bayes ? ".bayes-rate" : gradients ? ".grad-slider" : ".vector-control"),
+        // A draggable slider inside the illustration intentionally shares its bounds.
+        figureSlider: notebook ? box('.ls-figure .ls-handle[role="slider"][tabindex="0"]') : null,
+        formula: box(notebook ? ".nb-reading, .ls-says" : lab ? ".lab-reading" : bayes ? ".bayes-reading" : gradients ? ".grad-reading" : ".vector-formula, .vector-ranks"),
         references: box(notebook ? ".nb-working summary" : lab ? ".grad-reference summary" : bayes ? ".bayes-reference summary" : gradients ? ".grad-reference summary" : ".vector-reference summary"),
-        reset: box(".nb-question button"),
-        invalid: /\bNaN\b/.test(document.querySelector(".nb-workbench")?.textContent ?? ""),
+        reset: box(".nb-question button, .ls-ask-does > button:last-child"),
+        invalid: /\bNaN\b/.test(document.querySelector(".nb-workbench, .ls")?.textContent ?? ""),
         equations: document.querySelectorAll(".nb-reference .katex").length,
         filter: box(".bayes-frame-switch button"),
         scrollOverflowY: document.documentElement.scrollHeight - window.innerHeight,
@@ -128,6 +138,7 @@ for (const target of targets) {
     if (audit.scrollOverflowX > 0) issues.push(`horizontal overflow ${audit.scrollOverflowX}px`);
     if (standalone) {
       for (const key of ["diagram", "controls", "formula", "references"]) {
+        if (key === "controls" && audit.figureSlider?.width && audit.figureSlider.height) continue;
         if (!audit[key]?.width || !audit[key]?.height) issues.push("missing " + key);
       }
       if (rectsOverlap(audit.diagram, audit.controls)) issues.push("control overlaps drawing");

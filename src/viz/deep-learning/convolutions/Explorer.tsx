@@ -83,7 +83,10 @@ function PixelGrid({ label, instructions, side, cells, active, onPick, onNavigat
                   grid.current?.querySelector<HTMLButtonElement>("[data-index='" + (y * side + x) + "']")?.focus({ preventScroll: true });
                   onNavigate?.(y, x);
                 }}>
-                {cell.showValue && (cell.value < 0 ? signed(cell.value) : cell.value)}
+                <svg data-tf-only="" aria-hidden="true" viewBox="0 0 24 24" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
+                  <g data-tf={290} data-values={[cell.value, Number(Boolean(cell.padding)), Number(Boolean(cell.edited)), Number(Boolean(cell.twin)), Number(Boolean(cell.selected))].join(" ")} />
+                </svg>
+                {cell.showValue && <span style={{ position: "relative", zIndex: 1 }}>{cell.value < 0 ? signed(cell.value) : cell.value}</span>}
               </button>
             );
           })}
@@ -250,7 +253,10 @@ export default function Explorer() {
         Slide the outlined stencil over the picture. It scores the nine pixels under it. A yellow ring marks another spot with the same score.
       </Ask>
 
-      <div className={styles.plates}>
+      <div className={styles.plates} style={{ isolation: "isolate", position: "relative" }}>
+        <svg data-tf-only="" aria-hidden="true" viewBox="0 0 600 340" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: -1, borderRadius: 6 }}>
+          <g data-tf={292} data-values="600 340" />
+        </svg>
         <div className={styles.source}>
           <h2>Picture <small className={styles.dimensions}>7 × 7 pixels</small>
             <small className={styles.mobileScore} aria-hidden="true">{live ? "Result " + activate(sum) : "Skipped patch"}</small>
@@ -258,12 +264,15 @@ export default function Explorer() {
           <PixelGrid label="Source pixels" instructions="stencil-source-help" side={sourceSide} cells={sourceCells}
             active={centre(r) * sourceSide + centre(c)} onPick={pickSource}
             onNavigate={brushMode ? undefined : centreOn} drag={drag}
-            overlay={<span aria-hidden="true" className={styles.frame} data-skipped={!live} style={{
+            overlay={<><svg data-tf-only="" aria-hidden="true" viewBox={`0 0 ${sourceSide * 24} ${sourceSide * 24}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 2, pointerEvents: "none" }}>
+              <g data-tf={291} data-values={[(c + pad) * 24, (r + pad) * 24, Number(live), rotation, product, activate(sum)].join(" ")} />
+            </svg>
+            <span aria-hidden="true" className={styles.frame} data-skipped={!live} style={{
               top: (r + pad) * 100 / sourceSide + "%",
               left: (c + pad) * 100 / sourceSide + "%",
               width: 300 / sourceSide + "%",
               height: 300 / sourceSide + "%",
-            }} />}
+            }} /></>}
           />
           <p id="stencil-source-help" className={styles.hint}>
             {brushMode ? "Tap a pixel or press Enter to switch it between 0 and 1."

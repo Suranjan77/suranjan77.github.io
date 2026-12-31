@@ -42,6 +42,7 @@ export function RaceByHand({ work, change, go }: { work: ThreadWork; change: Thr
     <div className="bn-race">
       {now.racers.map((r, t) => <section key={t} className="bn-door" data-who={t} data-on={t === last || undefined} aria-label={DOORS[t]}>
         <h3>{DOORS[t]}</h3>
+        <svg viewBox="0 0 184 76" data-tf-only="" aria-hidden="true"><g data-tf={720} data-values={[times, r.done, +(r.hand !== null), t].join(" ")} /></svg>
         <p className="bn-people" aria-label={`${r.done} of ${times} people let in`}>{Array.from({ length: times }, (_, i) => <i key={i} data-done={i < r.done || undefined} />)}</p>
         <p className="bn-mind">{r.hand !== null ? <>Has read <b>{r.hand}</b></> : r.done === times ? "Everybody is in" : r.done ? "Next person waiting" : "Person waiting"}</p>
         <button type="button" className="bk-btn is-small is-main" disabled={r.done === times} onClick={() => move(t)} aria-label={`${DOORS[t]}: ${r.done === times ? "finished" : r.hand === null ? "read the board" : `write ${r.hand + 1}`}`}>
@@ -135,14 +136,20 @@ export function SumByHand({ work, change, go }: { work: ThreadWork; change: Thre
     <div className="bn-bar"><Sizes n={n} sizes={SIZES} unit="numbers" onChange={(to) => { setN(to); setHeld(null); }} />
       <span className="bn-count">Rounds <b>{rounds}</b></span></div>
     <Figure size={[W, y(rows) + r + 8]} className="bn-tree" label={`${n} numbers. ${sum(adds.length)} made, in ${rounds} rounds.`}>
+        <g data-tf={724} data-values={[W, y(rows) + r + 8, side, col, r, n].join(" ")} />
+      {Array.from({ length: rows + 1 }, (_, i) => <g key={i} data-tf={723} data-values={[side, y(i), W, r, +(i <= rounds)].join(" ")} />)}
       {Array.from({ length: rows }, (_, i) => <g key={i} aria-hidden="true" data-off={i >= rounds || undefined} className="bn-row">
         <path d={`M${side} ${y(i + 1)}H${W}`} />{!narrow && <text x="0" y={y(i + 1) + 6} className="is-quiet">Round {i + 1}</text>}</g>)}
-      {sums.map((s, i) => s.from && <path key={i} className="bn-branch" d={s.from.map((p) => `M${x(sums[p].x)} ${y(sums[p].round) + r}L${x(s.x)} ${y(s.round) - r}`).join("")} />)}
+      {sums.map((s, i) => s.from && <g key={i}>
+        <g data-tf={725} data-values={[x(s.x), y(s.round) - r, r, ...s.from.flatMap(p => [x(sums[p].x), y(sums[p].round) + r])].join(" ")} />
+        <path data-paper="" className="bn-branch" d={s.from.map((p) => `M${x(sums[p].x)} ${y(sums[p].round) + r}L${x(s.x)} ${y(s.round) - r}`).join("")} /></g>)}
+      <g data-tf={722} data-values={[r, adds.length, x(newest.x), y(newest.round), ...(newest.from ?? [0, 0]).flatMap(i => [x(sums[i].x), y(sums[i].round)])].join(" ")} />
       {sums.map((s, i) => {
         const done = finished && !s.used;
         const face = <>
           {!s.used && !finished && <rect x={-col / 2} y={-Math.max(r, 22)} width={col} height={Math.max(r, 22) * 2} fill="transparent" />}
-          <circle r={r} /><text textAnchor="middle" dominantBaseline="central" style={{ fontSize: Math.min(r * .95, 27) }}>{s.value}</text></>;
+          <g data-tf={721} data-values={[r, +s.used, +(held === i), +done].join(" ")} />
+          <circle data-paper="" r={r} /><text textAnchor="middle" dominantBaseline="central" style={{ fontSize: Math.min(r * .95, 27) }}>{s.value}</text></>;
         return <g key={i} className="bn-sum" data-used={s.used || undefined} data-held={held === i || undefined} data-done={done || undefined}>
           {s.used || finished ? <g transform={`translate(${x(s.x)} ${y(s.round)})`}>{face}</g>
             : <Press x={x(s.x)} y={y(s.round)} pressed={held === i} label={held !== null && held !== i ? `Add ${sums[held].value} and ${s.value}` : `${s.value}${s.round ? `, from round ${s.round}` : ""}`} onPress={() => pick(i)}>{face}</Press>}

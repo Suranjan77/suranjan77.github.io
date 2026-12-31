@@ -13,17 +13,26 @@ const names = ["the main tap", "the top tap", "the bottom tap"], short = ["the m
 const desk = {
   size: [1000, 424], valve: [[250, 196], [610, 96], [610, 296]], bore: 18,
   pipe: ["M0 196H430", "M430 196V96H800V124", "M430 196V296H800V324"],
-  blame: ["M420 236H30", "M770 134H464V160", "M690 342H400V250"],
+  blame: ["M420 236H30", "M770 134H464V236H420", "M690 342H400V236"],
   sum: [[330, 236], [545, 134], [545, 342]],
   pool: [[800, 152], [800, 352]], room: [[905, 158], [905, 358]],
 } as const;
 const phone = {
   size: [360, 356], valve: [[180, 62], [70, 196], [282, 196]], bore: 13,
   pipe: ["M180 0V126", "M180 126H70V268", "M180 126H282V268"],
-  blame: ["M214 118V14", "M104 262V152H150", "M248 262V152H210"],
+  blame: ["M214 118V14", "M104 262V152H143V136H214V118", "M248 262V152H214V118"],
   sum: [[214, 66], [104, 214], [248, 214]],
   pool: [[70, 284], [282, 284]], room: [[70, 316], [282, 316]],
 } as const;
+
+const pipePoints = (d: string) => {
+  let x = 0, y = 0;
+  return [...d.matchAll(/([MHV])(\d+)(?: (\d+))?/g)].flatMap(([, axis, first, second]) => {
+    if (axis !== "V") x = Number(first);
+    if (axis !== "H") y = Number(second ?? first);
+    return [x, y];
+  });
+};
 
 export default function Explorer() {
   const narrow = useNarrow();
@@ -50,15 +59,20 @@ export default function Explorer() {
     <Figure size={at.size} label={`Water spills ${n(now.outputs[0])} and ${n(now.outputs[1])} litres. The main tap gets blame ${n(now.gradient)}.`}>
       {at.pool.map(([x, y], i) => { const r = Math.sqrt(Math.max(0, now.outputs[i])) * (narrow ? 27 : 60); return <g key={i}>
         <ellipse cx={x} cy={y} rx={narrow ? 50 : 100} ry={narrow ? 12 : 24} fill="none" stroke="#776656" strokeWidth="1.6" strokeDasharray="5 5" />
-        {r > 0 && <ellipse cx={x} cy={y} rx={Math.min(r, narrow ? 50 : 100)} ry={Math.min(r, narrow ? 50 : 100) * .24} fill="#7fb2c6" stroke="#2f5d70" strokeWidth="2" />}
+        <g data-tf={280} data-values={[x, y, Math.min(r, narrow ? 50 : 100), pick, delta].join(" ")} />
+        {r > 0 && <ellipse data-paper="" cx={x} cy={y} rx={Math.min(r, narrow ? 50 : 100)} ry={Math.min(r, narrow ? 50 : 100) * .24} fill="#7fb2c6" stroke="#2f5d70" strokeWidth="2" />}
       </g>; })}
       {at.room.map(([x, y], i) => <text key={i} x={x} y={y} textAnchor={narrow ? "middle" : "start"} style={{ paintOrder: "stroke", stroke: paper, strokeWidth: 4 }}>{now.outputs[i] ? <tspan className="is-strong">{n(now.outputs[i], 2)} {now.outputs[i] === 1 ? "litre" : "litres"}</tspan> : "dry"}</text>)}
-      {at.pipe.map((d, i) => <g key={i} fill="none" strokeLinejoin="round"><path d={d} stroke="#4d6470" strokeWidth={at.bore + 6} /><path d={d} stroke={now.h ? "#8fc0d2" : "#efe6d2"} strokeWidth={at.bore} /></g>)}
+      {at.pipe.map((d, i) => <g key={i}>
+        <g data-tf={281} data-values={[at.bore, Math.min(1, now.h), pick, delta, ...pipePoints(d)].join(" ")} />
+        <g data-paper="" fill="none" strokeLinejoin="round"><path d={d} stroke="#4d6470" strokeWidth={at.bore + 6} /><path d={d} stroke={now.h ? "#8fc0d2" : "#efe6d2"} strokeWidth={at.bore} /></g>
+      </g>)}
       {/* Blame comes back the other way, as wide as its number. */}
       {flows.map((value, i) => {
         const [x, y] = at.sum[i], used = pick === 0 || pick === i;
         return <g key={i} opacity={used ? 1 : .45}>
-          <path d={at.blame[i]} fill="none" stroke={value ? "#cf6b4c" : "#9b8a77"} strokeWidth={value ? Math.max(2.5, value * strong) : 1.6} strokeDasharray={value ? undefined : "4 6"} strokeLinejoin="round" />
+          <g data-tf={282} data-values={[value ? Math.max(2.5, value * strong) : 1.6, value, pick, delta, ...pipePoints(at.blame[i])].join(" ")} />
+          <path data-paper="" d={at.blame[i]} fill="none" stroke={value ? "#cf6b4c" : "#9b8a77"} strokeWidth={value ? Math.max(2.5, value * strong) : 1.6} strokeDasharray={value ? undefined : "4 6"} strokeLinejoin="round" />
           {i === 0 && <path transform={narrow ? `translate(214 14) rotate(-90)` : "translate(30 236)"} d={narrow ? "M0-14L16 0 0 14Z" : "M0-20L-24 0 0 20Z"} fill={value ? "#cf6b4c" : "#9b8a77"} />}
           <rect x={x - (narrow ? 17 : 26)} y={y - (narrow ? 11 : 16)} width={narrow ? 34 : 52} height={narrow ? 22 : 32} rx={narrow ? 11 : 16} fill="#fffaf0" stroke="#7d2f1b" strokeWidth="2" /><text x={x} y={y + (narrow ? 5 : 7)} textAnchor="middle" className="is-strong" style={{ fill: "#7d2f1b" }}>{n(value, 2)}</text>
         </g>;
@@ -67,8 +81,11 @@ export default function Explorer() {
       {at.valve.map(([x, y], i) => {
         const turn = (i ? 0 : w * 60) + (pick === i ? delta * 200 : 0), r = narrow ? 14 : 22;
         return <Press key={i} x={x} y={y} label={`Turn ${called[i]}, blame ${n(blame[i])}`} pressed={pick === i} onPress={() => set({ pick: i })}>
-          <circle r={narrow ? 24 : 32} fill={pick === i ? "#f0b64b" : "transparent"} fillOpacity=".7" />
-          <g transform={`rotate(${turn})`}><circle r={r} fill="#fffaf0" stroke="#382e27" strokeWidth="4" /><path d={`M${-r} 0H${r}M0 ${-r}V${r}`} stroke="#382e27" strokeWidth="4" /></g>
+          <g data-tf={283} data-values={[r, turn, Number(pick === i)].join(" ")} />
+          <g data-paper="">
+            <circle r={narrow ? 24 : 32} fill={pick === i ? "#f0b64b" : "transparent"} fillOpacity=".7" />
+            <g transform={`rotate(${turn})`}><circle r={r} fill="#fffaf0" stroke="#382e27" strokeWidth="4" /><path d={`M${-r} 0H${r}M0 ${-r}V${r}`} stroke="#382e27" strokeWidth="4" /></g>
+          </g>
           <text x={narrow ? i === 1 ? -4 : i ? 4 : -30 : 0} y={narrow ? i ? -28 : 4 : -38} textAnchor={narrow && !i ? "end" : "middle"} className="is-strong" style={{ paintOrder: "stroke", stroke: paper, strokeWidth: 5 }}>{settings[i]}</text>
         </Press>;
       })}

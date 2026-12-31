@@ -53,17 +53,20 @@ export default function Explorer() {
         <p>With a planned chance of 0 there is no code at all for that weather, so the cost is infinite.</p>
       </>}>
       <Figure size={narrow ? [360, 330] : [1000, 392]} label={`Cost of each of ${DAYS} days in bits. ${p.map((_, i) => `${names[i]}: ${say(heights[i])} each`).join(", ")}. Extra for all days: ${say(extra)} bits.`}>
+        <g data-tf={590} data-values={[90, 0, 0, narrow ? 360 : 1000, narrow ? 330 : 392, .32].join(" ")} />
+        <g data-tf={432} data-values={[c.x, c.base, c.w, DAYS, c.pile, c.coin, strip.y, strip.h].join(" ")} />
         {days.map((kind, day) => {
           const x = c.x + day * c.w, cost = heights[kind], fair = reference[kind];
           const shown = Math.min(cost, 5.4), h = c.bit;
           return <g key={day}>
             {/* One coin is one bit. The last coin can be a part of one. */}
-            {Array.from({ length: Math.ceil(Math.max(shown, fair) - 1e-9) }, (_, n) => {
+            <g data-tf={430} data-values={[x + 5, c.base, c.w - 10, h, shown, fair].join(" ")} />
+            <g data-paper="">{Array.from({ length: Math.ceil(Math.max(shown, fair) - 1e-9) }, (_, n) => {
               const paid = Math.min(1, Math.max(0, shown - n)), due = Math.min(1, Math.max(0, fair - n));
               const bar = (from: number, to: number, fill: string, dash = false) => to - from > .01 && <rect key={fill} x={x + 5} width={c.w - 10} y={c.base - (n + to) * h + 1.5} height={(to - from) * h - 3 > 1 ? (to - from) * h - 3 : 1} rx={narrow ? 4 : 7}
                 fill={fill} stroke={dash ? "#7a6a5a" : "#3a2b1e"} strokeWidth={dash ? 1.4 : 1.5} strokeDasharray={dash ? "4 4" : undefined} />;
               return <g key={n}>{bar(0, Math.min(paid, due), "#e9c266")}{bar(due, paid, "#c4573a")}{bar(paid, due, "none", true)}</g>;
-            })}
+            })}</g>
             {cost > 5.4 && <text x={x + c.w / 2} y={c.base - 5.4 * h - 8} textAnchor="middle" className="is-strong">{Number.isFinite(cost) ? "↑" : "∞"}</text>}
             <g transform={`translate(${x + c.w / 2} ${c.base + (narrow ? 17 : 22)})`}><Weather kind={kind} r={narrow ? 11 : 16} /></g>
           </g>;
@@ -74,7 +77,8 @@ export default function Explorer() {
 
         <text x={c.x + 4} y={strip.y - (narrow ? 11 : 13)} className="is-strong">your plan</text>
         {q.map((share, i) => <g key={i}>
-          <rect x={c.x + wide * edges[i]} y={strip.y} width={wide * share} height={strip.h} fill={tints[i]} stroke="#3a2b1e" strokeWidth="1.5" />
+          <g data-tf={433} data-values={[c.x + wide * edges[i], strip.y, wide * share, strip.h, parseInt(tints[i].slice(1), 16)].join(" ")} />
+          <rect data-paper="" x={c.x + wide * edges[i]} y={strip.y} width={wide * share} height={strip.h} fill={tints[i]} stroke="#3a2b1e" strokeWidth="1.5" />
           {share * wide > (narrow ? 34 : 70) && <text x={c.x + wide * (edges[i] + edges[i + 1]) / 2} y={strip.y + strip.h / 2 + 6} textAnchor="middle" className="is-strong">{narrow ? percent(share) : `${names[i]} ${percent(share)}`}</text>}
         </g>)}
         {cuts.map((cut, i) => <Handle key={i} x={c.x + wide * cut / 300} y={strip.y + strip.h / 2} axis="x" label={`Edge between ${names[i]} and ${names[i + 1]} in the plan`}
@@ -83,7 +87,8 @@ export default function Explorer() {
           <rect x={narrow ? -5 : -7} y={-strip.h / 2 - 6} width={narrow ? 10 : 14} height={strip.h + 12} rx="5" fill="#fffaf0" stroke="#913e28" strokeWidth="3" />
         </Handle>)}
 
-        {Array.from({ length: Math.ceil(pile - .02) }, (_, n) => { const part = Math.min(1, pile - n); return <rect key={n} x={c.pile - c.coin / 2} width={c.coin} y={c.base - (n + part) * coin + 1.5} height={Math.max(1, part * coin - 3)} rx={Math.min(coin / 3, narrow ? 4 : 7)} fill="#c4573a" stroke="#3a2b1e" strokeWidth="1.4" />; })}
+        <g data-tf={431} data-values={[c.pile - c.coin / 2, c.base, c.coin, coin, pile].join(" ")} />
+        <g data-paper="">{Array.from({ length: Math.ceil(pile - .02) }, (_, n) => { const part = Math.min(1, pile - n); return <rect key={n} x={c.pile - c.coin / 2} width={c.coin} y={c.base - (n + part) * coin + 1.5} height={Math.max(1, part * coin - 3)} rx={Math.min(coin / 3, narrow ? 4 : 7)} fill="#c4573a" stroke="#3a2b1e" strokeWidth="1.4" />; })}</g>
         <path d={`M${c.pile - c.coin / 2 - 8} ${c.base}h${c.coin + 16}`} stroke="#382e27" strokeWidth="2" />
         <text x={c.pile} y={c.base + (narrow ? 20 : 28)} textAnchor="middle" className="is-strong" style={{ fill: "#a3432f" }}>{say(extra)} extra</text>
       </Figure>

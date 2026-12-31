@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { Figure, Lesson, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { bottom, error, inside, methods, replay, slope, step } from "./experiment";
 import styles from "./valley.module.css";
@@ -14,6 +14,7 @@ const say = (n: number) => String(Number(n.toFixed(2))).replace("-", "−");
 
 export default function Explorer() {
   const narrow = useNarrow();
+  const earth = useId();
   const { state, set, reset } = useExperiment(spec, presets);
   const { selected, count, rate } = state;
   const method = methods[selected];
@@ -27,8 +28,13 @@ export default function Explorer() {
 
   const W = narrow ? 360 : 1000, H = narrow ? 262 : 372, pad = narrow ? 8 : 24, floor = H - (narrow ? 34 : 46);
   const x = (v: number) => pad + (v / 10.4) * (W - 2 * pad), y = (v: number) => floor - (narrow ? 14 : 22) - error(v) * (floor - (narrow ? 84 : 110)) / error(0);
-  const ground = Array.from({ length: 131 }, (_, i) => { const v = i * .08; return `${x(v).toFixed(1)} ${y(v).toFixed(1)}`; }).join("L");
+  const ridge = Array.from({ length: 131 }, (_, i) => { const v = i * .08; return [x(v), y(v)]; });
+  const ground = ridge.map(p => p.map(n => n.toFixed(1)).join(" ")).join("L");
   const r = narrow ? 9 : 15;
+  const hops = Array.from({ length: most + 1 }, (_, i) => {
+    const place = trail[Math.min(i, steps)].at;
+    return [x(place), y(place)];
+  });
   /** A hop from one place to the next, higher when the step is longer. */
   const hop = (from: number, to: number) => {
     const a = x(from), b = x(to), top = Math.min(y(from), y(to)) - r - 4 - Math.min(narrow ? 40 : 74, Math.abs(b - a) * .32);
@@ -53,12 +59,20 @@ export default function Explorer() {
           {runs.map((run, i) => <tr key={i}><th scope="row">{cards[i][0]}</th><td>{run.length - 1}</td><td>{say(error(run[run.length - 1].at))}</td></tr>)}</tbody></table>
       </>}>
       <Figure size={[W, H]} label={`A valley seen from the side. The ball has taken ${steps} steps. Its error is ${say(error(at))}, and the lowest possible is 0.`}>
-        <path d={`M${ground}L${W - pad} ${floor}L${pad} ${floor}Z`} fill="#c9d6c4" />
-        <path d={`M${ground}`} fill="none" stroke="#382e27" strokeWidth={narrow ? 2.4 : 3.5} strokeLinejoin="round" />
+        <g data-tf={133} data-values={[89, 0, 0, W, H].join(" ")} />
+        <g data-tf={111} data-values={[H, narrow ? 3 : 5, ...ridge.flat()].join(" ")} />
+        <g data-paper=""><path d={`M${ground}L${W - pad} ${floor}L${pad} ${floor}Z`} fill="#c9d6c4" />
+        <path d={`M${ground}`} fill="none" stroke="#382e27" strokeWidth={narrow ? 2.4 : 3.5} strokeLinejoin="round" /></g>
+        <defs><clipPath id={earth}>
+          <path d={`M0 ${ridge[0][1]}L${ridge.map(([px, py]) => `${px} ${py + (narrow ? 6 : 11)}`).join("L")}L${W} ${ridge[ridge.length - 1][1]}V${H}H0Z`} />
+        </clipPath></defs>
+        <g clipPath={`url(#${earth})`}>
+          <g data-tf={127} data-values={[0, 0, W, H, 66, .64].join(" ")} />
+        </g>
         <g className="is-quiet"><path d={`M${x(bottom)} ${y(bottom) + 3}V${floor + 6}`} stroke="#28584e" strokeWidth="2" strokeDasharray="3 4" />
-          <text x={x(bottom)} y={floor + (narrow ? 22 : 30)} textAnchor="middle" className="is-strong" style={{ fill: "#28584e" }}>lowest error</text>
-          <text x={pad} y={floor + (narrow ? 22 : 30)} className="is-quiet">{narrow ? "a setting →" : "one setting of the model →"}</text></g>
-        <text x={pad} y={narrow ? 14 : 22} className="is-quiet">↑ error</text>
+          <text x={x(bottom)} y={floor + (narrow ? 22 : 30)} textAnchor="middle" className="is-strong ls-halo" style={{ fill: "#28584e" }}>lowest error</text>
+          <text x={pad} y={floor + (narrow ? 22 : 30)} className="is-quiet ls-halo">{narrow ? "a setting →" : "one setting of the model →"}</text></g>
+        <text x={pad} y={narrow ? 14 : 22} className="is-quiet ls-halo">↑ error</text>
         {trail.slice(1).map((s, i) => <path key={i} d={hop(trail[i].at, s.at)} fill="none" stroke={push} strokeWidth={i === steps - 1 ? 3 : 2} opacity={i === steps - 1 ? .9 : .4} />)}
         {trail.slice(0, -1).map((s, i) => <circle key={i} cx={x(s.at)} cy={y(s.at) - 1} r={narrow ? 2.6 : 4} fill={push} opacity=".6" />)}
         <path d={`M${(x(at) - long * Math.cos(tilt)).toFixed(1)} ${(y(at) - long * Math.sin(tilt)).toFixed(1)}L${(x(at) + long * Math.cos(tilt)).toFixed(1)} ${(y(at) + long * Math.sin(tilt)).toFixed(1)}`} stroke="#d49a2a" strokeWidth={narrow ? 4 : 7} strokeLinecap="round" />
@@ -69,7 +83,8 @@ export default function Explorer() {
           {big && !gone && <><path d={`M${tip} ${arrow}V${y(target) - r}`} stroke="#6d6257" strokeWidth="1.5" strokeDasharray="3 4" /><circle cx={tip} cy={y(target) - r} r={r} fill="none" stroke={push} strokeWidth="2" strokeDasharray="4 4" /></>}
           <text x={Math.max(narrow ? 34 : 60, Math.min(W - 60, (x(at) + tip) / 2))} y={arrow - against - (narrow ? 11 : 18)} textAnchor="middle" className="is-strong ls-halo" style={{ fill: push }}>next step</text>
         </g>}
-        <g className="ls-glide" style={{ transform: `translate(${x(at)}px, ${y(at) - r}px)`, transitionDuration: ".35s" }}><circle r={r} fill="#28584e" stroke="#14312b" strokeWidth="2" /></g>
+        <g data-tf={112} data-values={[r, selected, steps, narrow ? 40 : 74, rate, ...hops.flat()].join(" ")} />
+        <g data-paper="" className="ls-glide" style={{ transform: `translate(${x(at)}px, ${y(at) - r}px)`, transitionDuration: ".35s" }}><circle r={r} fill="#28584e" stroke="#14312b" strokeWidth="2" /></g>
       </Figure>
       <div className="ls-below">
         <div className="ls-row">

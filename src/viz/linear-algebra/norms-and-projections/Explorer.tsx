@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Choices, Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import type { Vec2 } from "@/viz/kit/math/vec";
 import { ballOutline, lineContacts } from "./model";
@@ -17,6 +18,7 @@ const pair = (p: Vec2) => `(${say(p[0])}, ${say(p[1])})`;
 
 export default function Explorer() {
   const narrow = useNarrow();
+  const reach = useId();
   const { state, set, reset } = useExperiment(spec, presets);
   const home: Vec2 = [state.x, state.y];
   const contacts = norms.map(norm => lineContacts(home, state.slope, state.offset, norm));
@@ -44,20 +46,32 @@ export default function Explorer() {
         <p>With the straight rule the nearest point is the projection: the walk meets the road at a right angle. A shape with corners can touch at a corner, or along a whole side.</p>
       </>}>
       <Figure size={[s.w, s.h]} label={`Home at ${pair(home)} and a sloping road. ${reached ? `Walking ${names[state.norm].toLowerCase()}, the nearest point is ${pair(end)} after ${say(first)}.` : `You can go ${say(radius)} so far. The road is still out of reach.`}`}>
-        <defs><clipPath id="norm-frame"><rect width={s.w} height={s.h} /></clipPath></defs>
+        <g data-tf={133} data-values={[88, 0, 0, s.w, s.h].join(" ")} />
+        <defs>
+          <clipPath id="norm-frame"><rect width={s.w} height={s.h} /></clipPath>
+          <clipPath id={reach}><polygon points={shape} /></clipPath>
+        </defs>
         <g clipPath="url(#norm-frame)">
-          {Array.from({ length: 40 }, (_, i) => i / 2 - 6).map(n => <path key={n} d={`M${at([n, 0])[0]} 0V${s.h}M0 ${at([0, n])[1]}H${s.w}`} stroke="#d3c4ad" strokeWidth={n % 1 ? 1 : 2} />)}
-          <path d={`M${at(road(-4))}L${at(road(9))}`} stroke="#6b5f55" strokeWidth={narrow ? 15 : 24} />
-          <path d={`M${at(road(-4))}L${at(road(9))}`} stroke="#fffaf0" strokeWidth="2.5" strokeDasharray="14 12" />
-          <polygon points={shape} fill="#f0b64b" fillOpacity=".32" stroke="#b0721c" strokeWidth={narrow ? 3 : 4} />
+          <g data-tf={135} data-values={[s.x, s.y, s.u, s.w, s.h].join(" ")} />
+          <g data-paper="">{Array.from({ length: 40 }, (_, i) => i / 2 - 6).map(n => <path key={n} d={`M${at([n, 0])[0]} 0V${s.h}M0 ${at([0, n])[1]}H${s.w}`} stroke="#d3c4ad" strokeWidth={n % 1 ? 1 : 2} />)}</g>
+          <g data-tf={116} data-values={[...at(road(-4)), ...at(road(9)), narrow ? 15 : 24].join(" ")} />
+          <g data-paper=""><path d={`M${at(road(-4))}L${at(road(9))}`} stroke="#6b5f55" strokeWidth={narrow ? 15 : 24} />
+          <path d={`M${at(road(-4))}L${at(road(9))}`} stroke="#fffaf0" strokeWidth="2.5" strokeDasharray="14 12" /></g>
+          <g data-tf={117} data-values={[...at(home), radius * s.u, state.norm, narrow ? 3 : 4].join(" ")} />
+          <polygon data-paper="" points={shape} fill="#f0b64b" fillOpacity=".32" stroke="#b0721c" strokeWidth={narrow ? 3 : 4} />
+          <g clipPath={`url(#${reach})`}>
+            <g data-tf={127} data-values={[0, 0, s.w, s.h, 66, .23].join(" ")} />
+          </g>
           {reached && contacts.map((c, i) => i !== state.norm && <g key={i}>
             <circle cx={at(c.points[0])[0]} cy={at(c.points[0])[1]} r={narrow ? 5 : 7} fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
             <text x={at(c.points[0])[0]} y={at(c.points[0])[1] + (narrow ? 27 : 38)} textAnchor="middle" className="is-quiet ls-halo">{short[i]}</text>
           </g>)}
-          {reached && <path d={`M${at(home)}L${at(corner)}L${at(end)}`} fill="none" stroke="#a3432f" strokeWidth={narrow ? 4 : 6} strokeLinejoin="round" />}
+          <g data-tf={118} data-values={[...at(home), ...at(corner), ...at(end), reached ? 1 : 0, narrow ? 5 : 8].join(" ")} />
+          {reached && <path data-paper="" d={`M${at(home)}L${at(corner)}L${at(end)}`} fill="none" stroke="#a3432f" strokeWidth={narrow ? 4 : 6} strokeLinejoin="round" />}
           {reached && tie && <path d={`M${at(a)}L${at(b)}`} stroke="#a3432f" strokeWidth={narrow ? 9 : 14} strokeLinecap="round" />}
         </g>
-        <path d={`M${at(home)[0]} ${at(home)[1]}m-13 4v-14l13 -11l13 11v14Z`} fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+        <g data-tf={119} data-values={[...at(home)].join(" ")} />
+        <path data-paper="" d={`M${at(home)[0]} ${at(home)[1]}m-13 4v-14l13 -11l13 11v14Z`} fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
         {reached && <g transform={`translate(${at(end)})`}>
           <circle r={narrow ? 8 : 12} fill="#a3432f" stroke="#fffaf0" strokeWidth="3" />
           <text x={side * (narrow ? 14 : 22)} y={narrow ? -14 : -22} textAnchor={side < 0 ? "end" : "start"} className="is-strong ls-halo" style={{ fill: "#7d2f1c", fontSize: narrow ? 16 : 24 }}>{say(first)}</text>

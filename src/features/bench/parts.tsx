@@ -73,6 +73,7 @@ export function Trays({ trays, numbers, onPut, marks }: { trays: number[][]; num
       {trays.map((cards, i) => {
         const inside = <>
           <span className="bn-tray-cards">{cards.map((c) => <span key={c} data-mark={marks?.includes(c) || undefined}>{numbers[c]}</span>)}</span>
+          <svg viewBox="0 0 60 10" data-tf-only="" aria-hidden="true"><g data-tf={711} data-values={cards.length} /></svg>
           <span className="bn-tray-name">{i}</span>
         </>;
         return <li key={i}>

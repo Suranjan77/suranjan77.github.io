@@ -34,27 +34,32 @@ export default function Explorer() {
         <p>A program calls the rule a hash function, the shelves buckets, and two codes on one shelf a collision.</p>
       </>}>
       <Figure size={[s.w, s.h]} label={`The code ${code} belongs on shelf ${shelf}, which holds ${all[shelf].length}. The fullest of the ten shelves holds ${fullest}.`}>
+        <g data-tf={604} data-values={[s.w, s.h, s.sy, s.tx, s.ty, s.box, end].join(" ")} />
         {!narrow && <text x={s.tx - 28} y={s.ty + s.box / 2 + 6} textAnchor="end">Look for</text>}
         {[...code].map((digit, i) => <g key={i}>
           <Press x={tile(i)} y={s.ty} label={`Digit ${i + 1} is ${digit}. Make it ${(Number(digit) + 1) % 10}`} onPress={() => change(i)}>
             <path d={`M${s.box / 2 - 8} -6l8 -10l8 10Z`} fill="#8a5a14" />
-            <rect width={s.box} height={s.box} rx="4" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+            <g data-tf={602} data-values={[s.box, +digit].join(" ")} />
+            <rect data-paper="" width={s.box} height={s.box} rx="4" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
             <text x={s.box / 2} y={s.box / 2 + (narrow ? 8 : 11)} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 24 : 32 }}>{digit}</text>
           </Press>
           <text x={tile(i) + s.box / 2} y={sumY - (narrow ? 22 : 27)} textAnchor="middle" className="is-quiet">{i === 0 ? "" : times === 1 ? `+ ${digit}` : `× ${times} + ${digit}`}</text>
           <text x={tile(i) + s.box / 2} y={sumY} textAnchor="middle" className="is-strong">{sums[i]}</text>
           {i < 3 && <path d={`M${tile(i) + s.box / 2 + (narrow ? 18 : 30)} ${sumY - 6}h${s.tw - (narrow ? 38 : 62)}`} stroke="#8d7f72" strokeWidth="2" />}
         </g>)}
-        <Arrow from={[end, sumY + 8]} to={[left(shelf) + s.pw / 2, s.sy - 5]} color="#8a5a14" width={narrow ? 3 : 5} />
+        <g data-tf={605} data-values={[end, sumY + 8, left(shelf) + s.pw / 2, s.sy - 5, s.pw].join(" ")} />
+        <g data-paper=""><Arrow from={[end, sumY + 8]} to={[left(shelf) + s.pw / 2, s.sy - 5]} color="#8a5a14" width={narrow ? 3 : 5} /></g>
         {!narrow && <text x={end + 48} y={sumY}>ends in {shelf}, so shelf {shelf}</text>}
         {all.map((row, i) => <g key={i}>
-          <rect x={left(i)} y={s.sy} width={s.pw} height={narrow ? 26 : 34} rx="3" fill={i === shelf ? "#28584e" : "#8a6a4a"} />
+          <g data-tf={603} data-values={[left(i), s.sy, s.pw, narrow ? 26 : 34, +(i === shelf), row.length].join(" ")} />
+          <rect data-paper="" x={left(i)} y={s.sy} width={s.pw} height={narrow ? 26 : 34} rx="3" fill={i === shelf ? "#28584e" : "#8a6a4a"} />
           <text x={left(i) + s.pw / 2} y={s.sy + (narrow ? 18 : 24)} textAnchor="middle" className="is-strong" style={{ fill: "#fffaf0" }}>{i}</text>
           {row.map((parcel, k) => {
             const seen = i === shelf && k < read, wanted = parcel === code;
             return <Press key={parcel} x={left(i)} y={s.sy + (narrow ? 29 : 40) + k * s.ph} label={`Look for ${parcel}`} pressed={wanted} onPress={() => set({ code: Number(parcel) })}>
-              <rect width={s.pw} height={s.ph - (narrow ? 2 : 4)} fill={wanted ? "#f0b64b" : seen ? "#f6dfae" : "#fffaf0"} stroke="#382e27" strokeWidth={wanted ? 3 : 1.5} />
-              <text x={s.pw / 2} y={narrow ? 16 : 21} textAnchor="middle" className={wanted ? "is-strong" : undefined} style={narrow ? { fontSize: 12.5 } : undefined}>{parcel}</text>
+              <g data-tf={601} data-piece={parcel} data-values={[s.pw, s.ph - (narrow ? 2 : 4), +wanted, +seen, left(i), k * s.ph].join(" ")} />
+              <rect data-paper="" width={s.pw} height={s.ph - (narrow ? 2 : 4)} fill={wanted ? "#f0b64b" : seen ? "#f6dfae" : "#fffaf0"} stroke="#382e27" strokeWidth={wanted ? 3 : 1.5} />
+              <text data-ride="" x={s.pw / 2} y={narrow ? 16 : 21} textAnchor="middle" className={wanted ? "is-strong" : undefined} style={narrow ? { fontSize: 12.5 } : undefined}>{parcel}</text>
             </Press>;
           })}
         </g>)}

@@ -29,7 +29,7 @@ export default function Explorer() {
   const batches = [{ name: "no prompt", points: base, colour: "#5f776c" }, { name: `strength ${two(g)}`, points: guided, colour: "#a44a34" }];
 
   // Strength runs along the ground. What the prompt adds to the shape grows in a straight line with it.
-  const p = narrow ? { x0: 38, unit: 76, floor: 196, size: 58 } : { x0: 74, unit: 132, floor: 306, size: 96 };
+  const p = narrow ? { x0: 38, unit: 63, floor: 196, size: 58 } : { x0: 74, unit: 124, floor: 306, size: 96 };
   const X = (at: number) => p.x0 + at * p.unit;
   const grown = (at: number) => 1 + .15 * Math.abs(change) * at;
   const stretch = (at: number): readonly [number, number] => cls ? [1, grown(at)] : [grown(at), 1];
@@ -56,9 +56,12 @@ export default function Explorer() {
       <path d={`M${X(-.42)} ${p.floor + 2}H${X(4.25)}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
       {[0, 1, 2, 3, 4].map(n => <g key={n}><path d={`M${X(n)} ${p.floor}v10`} stroke="#5c4b3c" strokeWidth="3" /><text x={X(n)} y={p.floor + (narrow ? 25 : 31)} textAnchor="middle">{n}</text></g>)}
       {!!cls && !same && <path d={`M${X(-.2)} ${head(-.2)}L${X(4.2)} ${head(4.2)}`} stroke="#8a5a14" strokeWidth={narrow ? 2 : 3} strokeDasharray="4 8" strokeLinecap="round" />}
-      {fixed.map(n => <g key={n}><Thopa x={X(n)} y={p.floor} size={p.size} gait="none" stretch={stretch(n)} opacity={.55} />
+      {fixed.map(n => <g key={n}>
+        <g data-tf={520} data-values={[X(n), p.floor, p.size, ...stretch(n), 0, narrow ? 1 : 0].join(" ")} />
+        <g data-paper=""><Thopa x={X(n)} y={p.floor} size={p.size} gait="none" stretch={stretch(n)} opacity={.55} /></g>
         <text x={Math.max(narrow ? 36 : 50, X(n))} y={head(n) - (narrow ? n ? 9 : 16 : n ? 14 : 26)} textAnchor="middle" style={{ stroke: "#ebe1c9", strokeWidth: 5, paintOrder: "stroke" }}>{name(n)}</text></g>)}
-      <Thopa x={X(g)} y={p.floor} size={p.size} gait="none" stretch={stretch(g)} mood={g > 2.5 && !same ? "oops" : "idle"} />
+      <g data-tf={520} data-values={[X(g), p.floor, p.size, ...stretch(g), 1, narrow ? 1 : 0].join(" ")} />
+      <g data-paper=""><Thopa x={X(g)} y={p.floor} size={p.size} gait="none" stretch={stretch(g)} mood={g > 2.5 && !same ? "oops" : "idle"} /></g>
       <Handle x={X(g)} y={p.floor - p.size * .5} hit={narrow ? 30 : 52} axis="x" label="Strength of the guidance" now={g} min={0} max={4} text={two(g)}
         onDrag={to => set({ g: (to.x - p.x0) / p.unit })} onStep={by => set({ g: g + by * .1 })} />
       <Arrow from={[X(0), p.floor + (narrow ? 37 : 46)]} to={[X(1), p.floor + (narrow ? 37 : 46)]} color="#28584e" width={narrow ? 5 : 7} />
@@ -67,7 +70,8 @@ export default function Explorer() {
       <text x={narrow ? 4 : crowd.x - crowd.w} y={narrow ? 262 : 24} className="is-strong">48 drawings, wide to tall</text>
       {batches.map((batch, row) => <g key={row}>
         <path d={`M${crowd.x - crowd.w} ${crowd.y[row]}h${2 * crowd.w}`} stroke="#8a7258" strokeWidth="2" />
-        {piles[row].dots.map((dot, i) => <circle key={i} cx={dot.x} cy={crowd.y[row] - crowd.dot * .6 - dot.level * lift} r={crowd.dot * .46} fill={i === sample ? "#f0b64b" : batch.colour} stroke={i === sample ? "#231b16" : "none"} strokeWidth="2" />)}
+        <g data-tf={521} data-values={[crowd.dot * .46, parseInt(batch.colour.slice(1), 16), sample, ...piles[row].dots.flatMap(dot => [dot.x, crowd.y[row] - crowd.dot * .6 - dot.level * lift])].join(" ")} />
+        <g data-paper="">{piles[row].dots.map((dot, i) => <circle key={i} cx={dot.x} cy={crowd.y[row] - crowd.dot * .6 - dot.level * lift} r={crowd.dot * .46} fill={i === sample ? "#f0b64b" : batch.colour} stroke={i === sample ? "#231b16" : "none"} strokeWidth="2" />)}</g>
         <text x={crowd.x - crowd.w} y={crowd.y[row] + (narrow ? 15 : 24)}>{batch.name}</text>
         <text x={crowd.x + crowd.w} y={crowd.y[row] + (narrow ? 15 : 24)} textAnchor="end" className="is-quiet">spread {two(spread(batch.points))}</text>
       </g>)}

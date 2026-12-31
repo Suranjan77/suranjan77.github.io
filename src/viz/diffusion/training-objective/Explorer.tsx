@@ -30,7 +30,8 @@ export default function Explorer() {
   };
   const box = Math.min(narrow ? 78 : 118, gap * g.square), middle = Math.max(box / 2 + 4, Math.min((narrow ? 356 : 996) - box / 2, (X(draw.prediction) + X(draw.noise)) / 2));
   const card = (x: number, title: string, text: string, dark = false) => <g transform={`translate(${x} ${g.cy})`}>
-    <rect x={-g.card / 2} y={narrow ? -26 : -42} width={g.card} height={narrow ? 56 : 88} rx="4" fill={dark ? "#d2bf9e" : "#fff9eb"} stroke="#5c4b3c" strokeWidth="2.5" />
+    <g data-tf={533} data-values={[g.card, narrow ? 56 : 88, Number(dark), Number(x === g.xs[2])].join(" ")} />
+    <rect data-paper="" x={-g.card / 2} y={narrow ? -26 : -42} width={g.card} height={narrow ? 56 : 88} rx="4" fill={dark ? "#d2bf9e" : "#fff9eb"} stroke="#5c4b3c" strokeWidth="2.5" />
     <text textAnchor="middle" y={narrow ? 12 : 18} className="is-strong" style={{ fontSize: narrow ? 25 : 42 }}>{text}</text>
     <text textAnchor="middle" y={narrow ? -36 : -54}>{title}</text>
   </g>;
@@ -46,25 +47,29 @@ export default function Explorer() {
       <p>One learning step moves w by −0.1 × the average slope. Slopes with opposite signs can cancel, even while every mark is bad.</p>
     </>}>
     <Figure size={narrow ? [360, 280] : [1000, 372]} label={`The model sees ${fmt(draw.noisy)} and guesses noise ${fmt(draw.prediction)}. ${open ? `The real noise was ${fmt(draw.noise)}, a gap of ${fmt(gap)} and a mark of ${fmt(draw.loss)}.` : "The envelope is closed."}`}>
+      <g data-tf={590} data-values={[90, 0, 0, narrow ? 360 : 1000, narrow ? 280 : 372, .18].join(" ")} />
       {card(g.xs[0], open ? `${fmt(Math.sqrt(alpha))} × clean` : narrow ? "clean" : "clean number", open ? fmt(picture) : "?", !open)}
       <text x={(g.xs[0] + g.xs[1]) / 2} y={g.cy + 12} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 24 : 42 }}>+</text>
       <text x={(g.xs[1] + g.xs[2]) / 2} y={g.cy + 12} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 24 : 42 }}>=</text>
       {card(g.xs[2], "model sees", fmt(draw.noisy))}
       <g transform={`translate(${g.xs[1]} ${g.cy})`}>
         <text textAnchor="middle" y={narrow ? -36 : -54}>{open ? `${fmt(Math.sqrt(1 - alpha))} × noise` : "noise"}</text>
-        {open ? <><rect x={narrow ? -34 : -58} y={narrow ? -26 : -42} width={narrow ? 68 : 116} height={narrow ? 46 : 76} fill="#fffaf0" stroke="#28584e" strokeWidth="3" />
-          <text textAnchor="middle" y={narrow ? 6 : 10} className="is-strong" style={{ fontSize: narrow ? 23 : 38, fill: "#28584e" }}>{fmt(noise)}</text>
-          <path d={narrow ? "M-40 14h80v16h-80Z" : "M-66 22h132v24h-132Z"} fill="#e6c98d" stroke="#5c4b3c" strokeWidth="2.5" /></>
-          : <><path d={narrow ? "M-40 -26h80v56h-80Z" : "M-66 -42h132v88h-132Z"} fill="#e6c98d" stroke="#5c4b3c" strokeWidth="2.5" />
+        <g data-tf={530} data-values={[g.card, narrow ? 56 : 88, Number(open)].join(" ")} />
+        {open ? <><g data-paper=""><rect x={narrow ? -34 : -58} y={narrow ? -26 : -42} width={narrow ? 68 : 116} height={narrow ? 46 : 76} fill="#fffaf0" stroke="#28584e" strokeWidth="3" />
+          <path d={narrow ? "M-40 14h80v16h-80Z" : "M-66 22h132v24h-132Z"} fill="#e6c98d" stroke="#5c4b3c" strokeWidth="2.5" /></g>
+          <text textAnchor="middle" y={narrow ? 6 : 10} className="is-strong" style={{ fontSize: narrow ? 23 : 38, fill: "#28584e" }}>{fmt(noise)}</text></>
+          : <g data-paper=""><path d={narrow ? "M-40 -26h80v56h-80Z" : "M-66 -42h132v88h-132Z"} fill="#e6c98d" stroke="#5c4b3c" strokeWidth="2.5" />
             <path d={narrow ? "M-40 -26L0 6L40 -26" : "M-66 -42L0 12L66 -42"} fill="none" stroke="#5c4b3c" strokeWidth="2.5" />
-            <circle cy={narrow ? 5 : 10} r={narrow ? 6 : 10} fill="#a44a34" /></>}
+            <circle cy={narrow ? 5 : 10} r={narrow ? 6 : 10} fill="#a44a34" /></g>}
       </g>
 
-      <path d={`M${X(-3)} ${g.rule}H${X(3)}${[-3, -2, -1, 0, 1, 2, 3].map(n => `M${X(n)} ${g.rule - 9}v18`).join("")}`} stroke="#5c4b3c" strokeWidth="3" />
+      <g data-tf={534} data-values={[X(-3), X(3), g.rule, g.u, narrow ? 1 : 0].join(" ")} />
+      <path data-paper="" d={`M${X(-3)} ${g.rule}H${X(3)}${[-3, -2, -1, 0, 1, 2, 3].map(n => `M${X(n)} ${g.rule - 9}v18`).join("")}`} stroke="#5c4b3c" strokeWidth="3" />
       {[-3, -2, -1, 0, 1, 2, 3].map(n => <text key={n} x={X(n)} y={g.rule + (narrow ? 25 : 32)} textAnchor="middle" className="is-quiet">{fmt(n)}</text>)}
+      <g data-tf={532} data-values={[X(draw.prediction), X(draw.noise), g.rule, middle, g.rule + (narrow ? 38 : 46), box, narrow ? 7 : 10, Number(open)].join(" ")} />
+      {open && <g data-paper=""><path d={`M${X(draw.prediction)} ${g.rule}H${X(draw.noise)}`} stroke="#c23f1f" strokeWidth={narrow ? 7 : 10} />
+        <rect x={middle - box / 2} y={g.rule + (narrow ? 38 : 46)} width={box} height={box} fill="#efb79a" stroke="#c23f1f" strokeWidth="3" /></g>}
       {open && <g>
-        <path d={`M${X(draw.prediction)} ${g.rule}H${X(draw.noise)}`} stroke="#c23f1f" strokeWidth={narrow ? 7 : 10} />
-        <rect x={middle - box / 2} y={g.rule + (narrow ? 38 : 46)} width={box} height={box} fill="#efb79a" stroke="#c23f1f" strokeWidth="3" />
         <text x={middle + (middle > g.mid ? -1 : 1) * (box / 2 + 14)} y={g.rule + (narrow ? 58 : 76)} textAnchor={middle > g.mid ? "end" : "start"}>gap {fmt(gap)}, squared:</text>
         <text x={middle + (middle > g.mid ? -1 : 1) * (box / 2 + 14)} y={g.rule + (narrow ? 82 : 112)} textAnchor={middle > g.mid ? "end" : "start"} className="is-strong" style={{ fontSize: narrow ? 21 : 32, fill: "#a4361b" }}>{fmt(draw.loss)}</text>
         <path d={`M${X(draw.noise)} ${g.rule}v${narrow ? -24 : -34}`} stroke="#28584e" strokeWidth="4" /><path d={`M${X(draw.noise)} ${g.rule - 11}l11 11 -11 11 -11 -11Z`} fill="#28584e" />
@@ -72,7 +77,8 @@ export default function Explorer() {
       </g>}
       <Handle x={X(draw.prediction)} y={g.rule} axis="x" label="Guess for the noise" text={fmt(draw.prediction)} now={Number(draw.prediction.toFixed(2))} min={-3} max={3}
         onDrag={to => guess((to.x - g.mid) / g.u)} onStep={by => guess(draw.prediction + by * .1)}>
-        <circle r={narrow ? 12 : 17} fill="#fff9eb" stroke="#a4361b" strokeWidth={narrow ? 5 : 7} />
+        <g data-tf={535} data-values={[narrow ? 12 : 17].join(" ")} />
+        <circle data-paper="" r={narrow ? 12 : 17} fill="#fff9eb" stroke="#a4361b" strokeWidth={narrow ? 5 : 7} />
         {!open && <text y={narrow ? -21 : -30} textAnchor="middle" className="is-strong" style={{ fill: "#a4361b" }}>guess {fmt(draw.prediction)}</text>}
       </Handle>
     </Figure>

@@ -55,23 +55,30 @@ export default function Explorer() {
       <p>This little model was written by hand for eight drawings. The empty parts of the map have no drawing of their own, so the model blends what is nearby.</p>
     </>}>
     <Figure size={[wide, high]} label={`A map with eight drawings. The cloud belongs to ${glyphNames[glyph].toLowerCase()}. The red dot is at ${n(zx)}, ${n(zy)}.`}>
+      <g data-tf={325} data-values={[wide, high, paper.x, paper.y, paper.s, Number(Boolean(kept))].join(" ")} />
       <defs><radialGradient id={blur}><stop offset="0" stopColor="#f0b64b" stopOpacity=".95" /><stop offset=".55" stopColor="#f0b64b" stopOpacity=".5" /><stop offset="1" stopColor="#f0b64b" stopOpacity="0" /></radialGradient><clipPath id={clip}><rect x={mx} y={my} width={mw} height={mh} /></clipPath></defs>
-      <rect x={mx} y={my} width={mw} height={mh} fill="#fffaf0" stroke="#776656" strokeWidth="1.6" />
+      <g data-tf={323} data-values={[mx, my, mw, mh].join(" ")} />
+      <rect data-paper="" x={mx} y={my} width={mw} height={mh} fill="#fffaf0" stroke="#776656" strokeWidth="1.6" />
       <g clipPath={`url(#${clip})`}>
         <path d={`M${px(0)} ${my}V${my + mh}M${mx} ${py(0)}H${mx + mw}`} stroke="#cbbda6" strokeWidth="1.4" />
-        <ellipse cx={px(mu[0])} cy={py(mu[1])} rx={sx * scale * 2.3} ry={sy * scale * 2.3} fill={`url(#${blur})`} />
+        <g data-tf={320} data-values={[px(mu[0]), py(mu[1]), sx * scale, sy * scale, px(zx), py(zy)].join(" ")} />
+        <ellipse data-paper="" cx={px(mu[0])} cy={py(mu[1])} rx={sx * scale * 2.3} ry={sy * scale * 2.3} fill={`url(#${blur})`} />
         <ellipse cx={px(mu[0])} cy={py(mu[1])} rx={sx * scale} ry={sy * scale} fill="none" stroke="#8a5a14" strokeWidth="2.2" strokeDasharray="6 5" />
-        {means.map(([u, v], i) => <g key={i} transform={`translate(${px(u) - card / 2} ${py(v) - card / 2})`} opacity={i === glyph ? 1 : .6}><rect width={card} height={card} fill="#fffdf6" stroke={i === glyph ? "#8a5a14" : "#9b8a77"} strokeWidth={i === glyph ? 3 : 1.4} /><Drawing image={stamps[i]} size={card} /></g>)}
+        {means.map(([u, v], i) => <g key={i} transform={`translate(${px(u) - card / 2} ${py(v) - card / 2})`} opacity={i === glyph ? 1 : .6}><g data-tf={324} data-values={[card, Number(i === glyph)].join(" ")} /><rect data-paper="" width={card} height={card} fill="#fffdf6" stroke={i === glyph ? "#8a5a14" : "#9b8a77"} strokeWidth={i === glyph ? 3 : 1.4} /><Drawing image={stamps[i]} size={card} /></g>)}
         <rect x={mx} y={my} width={mw} height={mh} fill="transparent" style={{ cursor: "crosshair" }} onClick={event => { const at = pointIn(event.currentTarget.ownerSVGElement!, event); if (at) go(at); }} />
         {Boolean(kept) && <circle cx={px(kx)} cy={py(ky)} r={narrow ? 9 : 13} fill="none" stroke="#28584e" strokeWidth="3.5" />}
       </g>
-      <rect x={paper.x - 6} y={paper.y - 6} width={paper.s + 12} height={paper.s + 12} fill="#913e28" />
-      <rect x={paper.x} y={paper.y} width={paper.s} height={paper.s} fill="#fffdf6" /><g transform={`translate(${paper.x} ${paper.y})`}><Drawing image={image} size={paper.s} /></g>
+      <g data-tf={321} data-values={[paper.x, paper.y, paper.s, ...image, px(zx), py(zy)].join(" ")} />
+      <g data-paper="">
+        <rect x={paper.x - 6} y={paper.y - 6} width={paper.s + 12} height={paper.s + 12} fill="#913e28" />
+        <rect x={paper.x} y={paper.y} width={paper.s} height={paper.s} fill="#fffdf6" /><g transform={`translate(${paper.x} ${paper.y})`}><Drawing image={image} size={paper.s} /></g>
+      </g>
       <text x={paper.x + paper.s / 2} y={paper.y + paper.s + (narrow ? 24 : 34)} textAnchor="middle" className="is-strong">drawing at the red dot</text>
       <g transform={`translate(${narrow ? 10 : 576} ${narrow ? 264 : 42})`}><rect width={small} height={small} fill="#fffdf6" stroke="#8a5a14" strokeWidth="3" /><Drawing image={source} size={small} /><text x={small / 2} y={small + (narrow ? 17 : 24)} textAnchor="middle">original</text></g>
       {Boolean(kept) && <g transform={`translate(${narrow ? 313 : 576} ${narrow ? 264 : 194})`}><rect width={narrow ? 46 : small} height={narrow ? 46 : small} fill="#fffdf6" stroke="#28584e" strokeWidth="3" /><Drawing image={keptImage} size={narrow ? 46 : small} /><text x={narrow ? 23 : small / 2} y={narrow ? 63 : small + 24} textAnchor="middle">kept</text></g>}
       <Handle x={px(zx)} y={py(zy)} label="Spot on the map" text={`${n(zx)} across, ${n(zy)} up, ${far.toFixed(1)} cloud widths from the middle`} onDrag={go} onStep={(dx, dy) => set({ ex: (sample ? ex : 0) + dx * .1, ey: (sample ? ey : 0) + dy * .1, sample: 1 })}>
-        <circle r={narrow ? 9 : 12} fill="#913e28" stroke="#fffaf0" strokeWidth="3" />
+        <g data-tf={322} data-values={[narrow ? 9 : 12, px(zx), py(zy)].join(" ")} />
+        <circle data-paper="" r={narrow ? 9 : 12} fill="#913e28" stroke="#fffaf0" strokeWidth="3" />
       </Handle>
     </Figure>
     <div className={styles.act}>

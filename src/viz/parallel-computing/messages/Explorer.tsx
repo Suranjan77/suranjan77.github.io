@@ -42,9 +42,10 @@ export default function Explorer() {
         {[0, 1].map(m => <g key={m}>
           <text x={s.x[m]} y={s.y - s.size * 1.16} textAnchor="middle" className="is-strong">machine {names[m]}</text>
           <g transform={`translate(${s.x[m]} ${s.y}) scale(${s.size / 142})`}>
-            <path d="M-16 -28L-22 0H22L16 -28Z" fill="#8d7f72" stroke="#382e27" strokeWidth="4" strokeLinejoin="round" />
+            <g data-tf={650} data-values={[+stuck, +(doing(m) === "send"), turn].join(" ")} />
+            <g data-paper=""><path d="M-16 -28L-22 0H22L16 -28Z" fill="#8d7f72" stroke="#382e27" strokeWidth="4" strokeLinejoin="round" />
             <rect x="-70" y="-130" width="140" height="104" rx="8" fill="#5a6b73" stroke="#382e27" strokeWidth="4" /><rect x="-58" y="-118" width="116" height="80" rx="3" fill={stuck ? "#f2c9b6" : "#fffaf0"} stroke="#382e27" strokeWidth="2" />
-            <text textAnchor="middle" y="-71" className="is-strong" style={{ fontSize: narrow ? 23 : 24, fill: stuck ? "#a3432f" : undefined }}>{stuck ? "waiting" : doing(m) ?? "done"}</text>
+            </g><text textAnchor="middle" y="-71" className="is-strong" style={{ fontSize: narrow ? 23 : 24, fill: stuck ? "#a3432f" : undefined }}>{stuck ? "waiting" : doing(m) ?? "done"}</text>
           </g>
           <Press x={s.x[m]} y={s.top} label={`Plan of machine ${names[m]}: ${plans[m].join(", then ")}. Turn the order round`} onPress={() => swap(m)}>
             <rect x={-s.card / 2} width={s.card} height={2 * s.line + 8} rx="5" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
@@ -55,10 +56,10 @@ export default function Explorer() {
             <path transform={`translate(${s.card / 2 - (narrow ? 20 : 34)} ${s.line + 4}) scale(${narrow ? .8 : 1.1})`} d="M-6 -10V10M-6 -10l-5 6M-6 -10l5 6M6 10V-10M6 10l-5 -6M6 10l5 -6" fill="none" stroke="#205446" strokeWidth="2.5" strokeLinecap="round" />
           </Press>
         </g>)}
-        {[0, 1].map(m => { const [x, y] = letter(m), w = s.letter, h = w * .68; return <g key={m} className="ls-glide" style={{ transform: `translate(${x}px, ${y}px)` }}>
+        {[0, 1].map(m => { const [x, y] = letter(m), w = s.letter, h = w * .68; return <g key={m}><g data-tf={651} data-values={[x, y, w, h, m, +arrived(m)].join(" ")} /><g data-paper="" className="ls-glide" style={{ transform: `translate(${x}px, ${y}px)` }}>
           <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="2" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
           <path d={`M${-w / 2} ${-h / 2}L0 ${h * .12}L${w / 2} ${-h / 2}`} fill="none" stroke={tones[m]} strokeWidth={narrow ? 2.5 : 4} />
-        </g>; })}
+        </g></g>; })}
       </Figure>
       <div className="ls-below">
         <button type="button" className="is-main" onClick={() => set({ turn: stuck || state.turn === 2 ? 0 : state.turn + 1 })}>{stuck ? "Stop and try again" : state.turn === 0 ? "Let them try" : state.turn === 1 ? "Second letter" : "Again"}</button>

@@ -32,7 +32,7 @@ export default function Explorer() {
   const repeats = data.map((x, i) => data.slice(0, i).filter(other => other === x).length);
 
   return (
-    <Lesson reset={reset} ask={<>Each dot is a bus and how late it came. Drag the hump sideways, or pull its edge, so that it is high over <em>every</em> dot.</>}
+    <Lesson reset={reset} ask={<>Each mark shows how late a bus came. Drag the hump sideways, or pull its edge, so that it is high over <em>every</em> mark.</>}
       working={<>
         <p>The height of the curve at a reading says how expected that reading was. Multiplying the heights gives the likelihood. Adding their logarithms is easier and picks the same winner.</p>
         <table><thead><tr><th>Bus</th><th>Height of the curve</th><th>Log of the height</th></tr></thead>
@@ -40,15 +40,19 @@ export default function Explorer() {
         <p>{optimum.sigma > 0 ? `The best bell has its centre at the average, ${say(optimum.mu)}, and its width is the standard deviation, ${say(optimum.sigma)}.` : "All readings are the same, so a narrower bell always scores higher and there is no best width."} The curve here is a normal density with centre {say(mu)} and width {say(width)}.</p>
       </>}>
       <Figure size={narrow ? [360, 318] : [1000, 400]} label={`Bell centred at ${say(mu)} with width ${say(width)} over readings ${data.map(when).join(", ")}. Score ${say(total)}.`}>
-        <polygon points={`${px(-2.6)},${g.base} ${curve(mu, width)} ${px(7)},${g.base}`} fill="#e7cfa0" fillOpacity=".7" />
+        <g data-tf={590} data-values={[89, 0, 0, narrow ? 360 : 1000, narrow ? 318 : 400, .24].join(" ")} />
+        <g data-tf={440} data-values={[g.base, ...curve(mu, width).split(" ").flatMap(pair => pair.split(",").map(Number))].join(" ")} />
+        <polygon data-paper="" points={`${px(-2.6)},${g.base} ${curve(mu, width)} ${px(7)},${g.base}`} fill="#e7cfa0" fillOpacity=".7" />
         <polyline points={curve(mu, width)} fill="none" stroke="#913e28" strokeWidth={narrow ? 4 : 6} />
         {state.showOptimum === 1 && optimum.sigma > 0 && <polyline points={curve(optimum.mu, optimum.sigma)} fill="none" stroke="#25594e" strokeWidth="3" strokeDasharray="9 7" />}
-        <path d={`M${px(-2.6)} ${g.base}H${px(7)}`} stroke="#382e27" strokeWidth="2" />
+        <g data-tf={443} data-values={[px(-2.6), g.base, px(7) - px(-2.6), narrow ? 1 : 0].join(" ")} />
+        <path data-paper="" d={`M${px(-2.6)} ${g.base}H${px(7)}`} stroke="#382e27" strokeWidth="2" />
         {[-2, -1, 0, 1, 2, 3, 4, 5, 6].map(n => <text key={n} x={px(n)} y={g.base + (narrow ? 36 : 46)} textAnchor="middle" className="is-quiet">{n === 0 && !narrow ? "on time" : say(n)}</text>)}
         <text x={px(narrow ? 2.2 : 2.5)} y={g.base + (narrow ? 53 : 66)} textAnchor="middle" className="is-quiet">minutes late</text>
         {data.map((x, i) => <g key={i}>
-          <path d={`M${px(x)} ${g.base}V${py(density(x))}`} stroke={i === worst ? "#a3432f" : "#382e27"} strokeWidth={narrow ? 4 : 6} />
-          <circle cx={px(x)} cy={g.base + (narrow ? 10 : 14) - repeats[i] * (narrow ? 9 : 13)} r={narrow ? 6 : 9} fill={i === worst ? "#a3432f" : "#382e27"} stroke="#fffaf0" strokeWidth="1.5" />
+          <g data-tf={441} data-values={[px(x), g.base, py(density(x)), g.base + (narrow ? 10 : 14) - repeats[i] * (narrow ? 9 : 13), narrow ? 6 : 9, Number(i === worst)].join(" ")} />
+          <g data-paper=""><path d={`M${px(x)} ${g.base}V${py(density(x))}`} stroke={i === worst ? "#a3432f" : "#382e27"} strokeWidth={narrow ? 4 : 6} />
+          <circle cx={px(x)} cy={g.base + (narrow ? 10 : 14) - repeats[i] * (narrow ? 9 : 13)} r={narrow ? 6 : 9} fill={i === worst ? "#a3432f" : "#382e27"} stroke="#fffaf0" strokeWidth="1.5" /></g>
         </g>)}
         <Handle x={px(mu)} y={Math.max(14, py(density(mu)))} axis="x" label="Middle of the hump" text={when(Number(mu.toFixed(2)))} now={mu} min={-2} max={5}
           onDrag={to => set({ mu: (to.x - g.x) / g.u - 1 })} onStep={dx => set({ mu: mu + dx * .05 })}>
@@ -61,8 +65,9 @@ export default function Explorer() {
 
         <text x={g.bar} y={g.barTop - (narrow ? 26 : 32)} textAnchor="middle" className="is-strong">score</text>
         <text x={g.bar} y={g.barTop - 9} textAnchor="middle" className="is-strong" style={{ fill: "#913e28" }}>{say(total)}</text>
-        <rect x={g.bar - (narrow ? 11 : 20)} y={g.barTop} width={narrow ? 22 : 40} height={full} fill="#fffaf0" stroke="#382e27" strokeWidth="2" />
-        <rect x={g.bar - (narrow ? 11 : 20) + 2} y={g.barTop + full * (1 - filled) + 1} width={(narrow ? 22 : 40) - 4} height={Math.max(0, full * filled - 2)} fill={gap !== null && gap < .05 ? "#25594e" : "#d98b63"} />
+        <g data-tf={442} data-values={[g.bar - (narrow ? 11 : 20), g.barTop, narrow ? 22 : 40, full, filled, Number(gap !== null && gap < .05)].join(" ")} />
+        <g data-paper=""><rect x={g.bar - (narrow ? 11 : 20)} y={g.barTop} width={narrow ? 22 : 40} height={full} fill="#fffaf0" stroke="#382e27" strokeWidth="2" />
+        <rect x={g.bar - (narrow ? 11 : 20) + 2} y={g.barTop + full * (1 - filled) + 1} width={(narrow ? 22 : 40) - 4} height={Math.max(0, full * filled - 2)} fill={gap !== null && gap < .05 ? "#25594e" : "#d98b63"} /></g>
         <text x={g.bar} y={g.base + (narrow ? 18 : 24)} textAnchor="middle" className="is-quiet">{best === null ? "no top" : narrow ? "" : "top is best"}</text>
       </Figure>
       <Says>
