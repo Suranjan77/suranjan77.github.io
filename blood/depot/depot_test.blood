@@ -1,0 +1,105 @@
+// What the depot promises: a fair day, and the right amount of work for each way to keep parcels.
+namespace depot
+
+struct Tried { visits: Vec<u32>, looks: Vec<u32>, numbers: Vec<u32> }
+
+fn zeros(n: u64) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for _ in 0..n { out.push(0) }
+    out
+}
+fn a_day(stock: u64, new: u64, visitors: u64, couriers: bool, method: u32, shelves: u64) -> Tried {
+    let all = zeros(stock + new)
+    numbers(7, mut all)
+    let visits = zeros(visitors * FIELDS)
+    requests(7, all, stock, couriers, mut visits)
+    let shelf_of: Vec<u32> = []
+    for n in all { shelf_of.push(n % shelves.to_u32()) }
+    let looks = zeros(DAY)
+    run(all, stock, method, shelf_of, shelves, mut visits, mut looks)
+    Tried { visits, looks, numbers: all }
+}
+fn helped(t: Tried) -> u64 {
+    let n: u64 = 0
+    for v in 0..t.visits.len() / FIELDS { if t.visits[v * FIELDS + 3] != NEVER { n += 1 } }
+    n
+}
+
+test "no two parcels share a number, and each has seven digits" {
+    let all = zeros(100012)
+    numbers(7, mut all)
+    let seen: Map<u32, bool> = Map.new()
+    for n in all {
+        assert n >= 1000000 && n < 1800000
+        assert !seen.contains(n)
+        seen.insert(n, true)
+    }
+}
+
+test "parcels fall on shelves unevenly, as they would by chance" {
+    let all = zeros(1000)
+    numbers(7, mut all)
+    let load = zeros(1000)
+    for n in all { load[(n % 1000).to_u64()] += 1 }
+    let empty: u64 = 0
+    for l in load { if l == 0 { empty += 1 } }
+    // about 1000 / e of them
+    assert empty > 320 && empty < 420
+}
+
+test "the same visitors come at the same times, however many parcels there are" {
+    let small = a_day(100, 12, 72, false, ROW, 1)
+    let large = a_day(10000, 12, 72, false, SHELVES, 10)
+    for v in 0..72 {
+        assert small.visits[v * FIELDS] == large.visits[v * FIELDS]
+        assert small.visits[v * FIELDS + 1] == large.visits[v * FIELDS + 1]
+    }
+}
+
+test "in a row the clerk looks at every parcel before the right one" {
+    let t = a_day(100, 0, 1, false, ROW, 1)
+    let wanted = t.visits[4]
+    assert t.visits[3] - t.visits[2] == wanted + 1
+    assert t.looks[t.visits[3].to_u64() - 1] == wanted + 1
+}
+
+test "in number order a parcel is found in a few looks" {
+    let t = a_day(10000, 0, 60, false, ORDER, 1)
+    assert helped(t) == 60
+    for v in 0..60 { assert t.visits[v * FIELDS + 3] - t.visits[v * FIELDS + 2] <= 15 }
+}
+
+test "a new parcel in number order moves every later one along" {
+    let t = a_day(100, 1, 1, false, ORDER, 1)
+    let later: u32 = 0
+    for i in 0..100 { if t.numbers[i] > t.numbers[100] { later += 1 } }
+    let steps = t.visits[3] - t.visits[2]
+    assert steps >= later + 1 && steps <= later + 8
+}
+
+test "shelves share the looking out" {
+    let row = a_day(1000, 12, 72, false, ROW, 1)
+    let ten = a_day(1000, 12, 72, false, SHELVES, 10)
+    let many = a_day(100000, 12, 72, false, SHELVES, 1000)
+    assert helped(row) < 30
+    assert helped(ten) >= 70
+    assert helped(many) >= 70
+}
+
+test "a courier's round needs number order" {
+    let ten = a_day(1000, 0, 40, true, SHELVES, 1000)
+    let order = a_day(100000, 0, 40, true, ORDER, 1)
+    assert helped(ten) < 12
+    assert helped(order) == 40
+}
+
+test "the clerk helps one visitor at a time, in the order they came" {
+    let t = a_day(1000, 12, 72, false, SHELVES, 10)
+    let free: u32 = 0
+    for v in 0..72 {
+        if t.visits[v * FIELDS + 2] == NEVER { break }
+        assert t.visits[v * FIELDS + 2] >= t.visits[v * FIELDS + 1]
+        assert t.visits[v * FIELDS + 2] >= free
+        free = t.visits[v * FIELDS + 3]
+    }
+}

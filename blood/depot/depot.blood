@@ -1,0 +1,207 @@
+// A parcel depot with one clerk. The day is computed whole: which parcel the clerk has in hand at
+// every step, and when each visitor is helped. The page only draws it.
+//
+// A step is one look at a parcel, or one parcel moved along by a place. Walking is free, and so is
+// passing a gap, so that the count is the work of the method and nothing else.
+namespace depot
+
+/// Steps in a day: eight hours, twenty a minute.
+pub const DAY: u64 = 9600
+/// What a visitor's row holds: kind, arrives, starts, ends, first, last.
+pub const FIELDS: u64 = 6
+pub const NEVER: u32 = 4294967295
+
+pub const COLLECT: u32 = 0 // `first` is the parcel wanted
+pub const DELIVER: u32 = 1 // `first` is the parcel brought
+pub const COURIER: u32 = 2 // wants every parcel numbered from `first` to `last`
+
+pub const ROW: u32 = 0
+pub const ORDER: u32 = 1
+pub const SHELVES: u32 = 2
+
+const ROUTES: u64 = 8
+const PER_ROUTE: u64 = 100000
+
+/// A number that belongs to one thing: the same thing gets the same one whatever else changes, so
+/// two depots, or two sizes, meet the same day.
+@overflow(wrap)
+fn roll(seed: u64, about: u64, i: u64) -> u64 {
+    let x = (seed * 1000003 + about) * 2654435761 + i * 11400714819323198485
+    x = (x ^ (x >> 30)) * 13787848793156543929
+    x = (x ^ (x >> 27)) * 10723151780598845931
+    x ^ (x >> 31)
+}
+
+/// Shuffles the numbers below 2^20: every number goes to one place, and no two to the same one.
+fn shuffled(seed: u64, n: u64) -> u64 {
+    let x = n
+    for round in 0..4 {
+        x = (x * (2 * (roll(seed, 1, round) % 524288) + 1) + roll(seed, 4, round) % 1048576) % 1048576
+        x = x ^ (x >> 9)
+    }
+    x
+}
+
+/// Seven digits: the route, 10 to 17, then five more. No two parcels share a number.
+fn numbers(seed: u64, mut out: [u32]) {
+    let next: u64 = 0
+    for i in 0..out.len() {
+        let n = shuffled(seed, next)
+        next += 1
+        while n >= ROUTES * PER_ROUTE {
+            n = shuffled(seed, next)
+            next += 1
+        }
+        out[i] = (10 * PER_ROUTE + n).to_u32()
+    }
+}
+
+/// The places of the first `stock` parcels, by number.
+fn sorted(numbers: [u32], stock: u64) -> Vec<u32> {
+    let keys: Vec<u64> = []
+    for i in 0..stock { keys.push(numbers[i].to_u64() * 4294967296 + i) }
+    keys.sort()
+    let out: Vec<u32> = []
+    for k in keys { out.push((k % 4294967296).to_u32()) }
+    out
+}
+
+/// Who comes, and when. On a collections day the last visitors of `out` bring the new parcels.
+fn requests(seed: u64, numbers: [u32], stock: u64, couriers: bool, mut out: [u32]) {
+    let n = out.len() / FIELDS
+    let new = numbers.len() - stock
+    let times: Vec<u64> = []
+    for i in 0..n { times.push(roll(seed, 2, i) % (DAY * 19 / 20) * 65536 + i) }
+    times.sort()
+    let by_number = if couriers { sorted(numbers, stock) } else { [] }
+    let taken: Map<u64, bool> = Map.new()
+    for row in 0..n {
+        let who = times[row] % 65536
+        let at = row * FIELDS
+        out[at + 1] = (times[row] / 65536).to_u32()
+        out[at + 2] = NEVER
+        out[at + 3] = NEVER
+        out[at + 5] = 0
+        if couriers {
+            let many = std.num.min(8, stock)
+            let from = roll(seed, 3, who) % (stock - many + 1)
+            out[at] = COURIER
+            out[at + 4] = numbers[by_number[from].to_u64()]
+            out[at + 5] = numbers[by_number[from + many - 1].to_u64()]
+        } else if who >= n - new {
+            out[at] = DELIVER
+            out[at + 4] = (stock + who - (n - new)).to_u32()
+        } else {
+            let p = roll(seed, 3, who) % stock
+            while taken.contains(p) { p = (p + 1) % stock }
+            taken.insert(p, true)
+            out[at] = COLLECT
+            out[at + 4] = p.to_u32()
+        }
+    }
+}
+
+/// The clerk's day so far. `looks` holds the parcel in hand at each step, plus one; 0 is an idle step.
+struct Clerk {
+    now: u64
+    /// Whether the day ended before the work in hand did.
+    late: bool
+}
+fn look(mut c: Clerk, mut looks: [u32], parcel: u32) {
+    if c.now >= looks.len() { c.late = true } else {
+        looks[c.now] = parcel + 1
+        c.now += 1
+    }
+}
+
+/// Works through the day. `shelf_of` is each parcel's shelf, and is used only when the depot has shelves.
+fn run(numbers: [u32], stock: u64, method: u32, shelf_of: [u32], shelves: u64, mut visits: [u32], mut looks: [u32]) {
+    for i in 0..looks.len() { looks[i] = 0 }
+    let gone: Vec<bool> = []
+    for _ in 0..numbers.len() { gone.push(false) }
+    // a row is one shelf that holds everything
+    let rows: Vec<Vec<u32>> = []
+    let count = if method == SHELVES { shelves } else { 1 }
+    for _ in 0..count { rows.push([]) }
+    if method == ORDER { rows[0] = sorted(numbers, stock) } else {
+        for i in 0..stock { rows[if method == SHELVES { shelf_of[i].to_u64() } else { 0 }].push(i.to_u32()) }
+    }
+    let c = Clerk { now: 0, late: false }
+    for v in 0..visits.len() / FIELDS {
+        let at = v * FIELDS
+        let kind = visits[at]
+        c.now = std.num.max(c.now, visits[at + 1].to_u64())
+        if c.late || c.now >= looks.len() { return }
+        visits[at + 2] = c.now.to_u32()
+        let first = visits[at + 4]
+        let shelf = if method == SHELVES && kind != COURIER { shelf_of[first.to_u64()].to_u64() } else { 0 }
+        if kind == COURIER {
+            let last = visits[at + 5]
+            if method == ORDER {
+                let i = place(numbers, rows[0], first, mut c, mut looks)
+                while i < rows[0].len() && !c.late {
+                    look(mut c, mut looks, rows[0][i])
+                    if numbers[rows[0][i].to_u64()] > last { break }
+                    i += 1
+                }
+            } else {
+                // nothing says where they are, so every parcel is looked at
+                for s in 0..count { for i in 0..rows[s].len() { if !c.late { look(mut c, mut looks, rows[s][i]) } } }
+            }
+        } else if kind == COLLECT {
+            if method == ORDER {
+                let i = place(numbers, rows[0], numbers[first.to_u64()], mut c, mut looks)
+                if !c.late { look(mut c, mut looks, rows[0][i]) }
+            } else {
+                for i in 0..rows[shelf].len() {
+                    let p = rows[shelf][i]
+                    if gone[p.to_u64()] { continue }
+                    look(mut c, mut looks, p)
+                    if p == first || c.late { break }
+                }
+            }
+            if !c.late { gone[first.to_u64()] = true }
+        } else {
+            if method == ORDER {
+                let i = place(numbers, rows[0], numbers[first.to_u64()], mut c, mut looks)
+                let j = rows[0].len()
+                while j > i && !c.late {
+                    look(mut c, mut looks, rows[0][j - 1])
+                    j -= 1
+                }
+                if !c.late { rows[0].insert(i, first) catch { std.NotFound { .. } => {} } }
+            } else { rows[shelf].push(first) }
+            look(mut c, mut looks, first)
+        }
+        if c.late { return }
+        visits[at + 3] = c.now.to_u32()
+    }
+}
+/// Where a number belongs in a row that is in order: look in the middle, and drop the wrong half.
+fn place(numbers: [u32], row: [u32], number: u32, mut c: Clerk, mut looks: [u32]) -> u64 {
+    let lo: u64 = 0
+    let hi = row.len()
+    while lo < hi && !c.late {
+        let mid = (lo + hi) / 2
+        look(mut c, mut looks, row[mid])
+        if numbers[row[mid].to_u64()] < number { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+// ── What the page calls ─────────────────────────────────────────────────
+@export("depot_numbers")
+pub fn depot_numbers(seed: u32, mut out: [u32]) { numbers(seed.to_u64(), mut out) }
+
+@export("depot_requests")
+pub fn depot_requests(seed: u32, all: [u32], stock: u32, couriers: u32, mut out: [u32]) {
+    requests(seed.to_u64(), all, stock.to_u64(), couriers == 1, mut out)
+}
+
+@export("depot_last_digits")
+pub fn depot_last_digits(all: [u32], shelves: u32, mut out: [u32]) { for i in 0..all.len() { out[i] = all[i] % shelves } }
+
+@export("depot_run")
+pub fn depot_run(all: [u32], stock: u32, method: u32, shelf_of: [u32], shelves: u32, mut visits: [u32], mut looks: [u32]) {
+    run(all, stock.to_u64(), method, shelf_of, shelves.to_u64(), mut visits, mut looks)
+}

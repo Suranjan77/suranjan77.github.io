@@ -3,7 +3,7 @@
 import { loadPyodide } from "./python/314.0.8/pyodide.mjs";
 
 /** Each kind of bench has its own Python file, in its own namespace, with a function `run`. */
-const DESKS = ["cards", "threads", "arrays"];
+const DESKS = ["cards", "threads", "arrays", "depot"];
 
 const ready = (async () => {
   const [python, ...files] = await Promise.all([

@@ -4,8 +4,10 @@ import type { ThreadReply, ThreadRequest } from "./threads";
 
 /** `desk` names the Python file that runs the program: public/bench/<desk>.py. */
 export type CardRequest = { desk: "cards"; code: string; numbers: number[]; closed: boolean; keep: number };
-export type Request = CardRequest | ThreadRequest | ArrayRequest;
-export type ReplyTo<R extends Request> = R extends CardRequest ? Reply : R extends ArrayRequest ? ArrayReply : ThreadReply;
+export type DepotRequest = { desk: "depot"; code: string; numbers: number[] };
+export type DepotReply = { shelves?: number[]; error?: { line: number; text: string } };
+export type Request = CardRequest | ThreadRequest | ArrayRequest | DepotRequest;
+export type ReplyTo<R extends Request> = R extends CardRequest ? Reply : R extends ArrayRequest ? ArrayReply : R extends DepotRequest ? DepotReply : ThreadReply;
 
 /** A program that runs longer than this is stopped. */
 export const PATIENCE = 10_000;
