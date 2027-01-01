@@ -1,5 +1,7 @@
 # One painted scene for each lesson
 
+**The places and the look below are being replaced by [the Averra plan](../../docs/averra-plan.md).** What moves, and what it measures, still holds.
+
 All lessons share the hand of the Great Tree and the lake shore: ink contour, full colour, one sun, deep cool shade.
 No two share a place, an hour and a viewpoint. The scene is where the idea would really happen in Tidefall, never a wooden
 frame on a lawn. What moves obeys a force (weight, wind, water, a rope, a hand), and the lesson's own numbers decide where
