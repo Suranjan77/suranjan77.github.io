@@ -1,0 +1,18 @@
+namespace convolutions
+
+test "one detent per net stone, in either direction" {
+    let p = stage.at(0.0,0.0,0.0)
+    for i in 0u64..7 {
+        let n = i.to_f64()-3.0
+        let q = swing(p,n,108.0)
+        assert (q.long()-108.0).abs()<1e-8
+        assert (q.x.atan2(-q.y)-0.42*n).abs()<1e-8
+    }
+}
+test "a stencil may overhang but cannot draw ink from the far edge" {
+    let a: Vec<f64> = []
+    for _ in 0..69 { a.push(1.0) }
+    assert ink(a,1.0,-1.0)==0.0
+    assert ink(a,6.0,6.0)==1.0
+    assert ink(a,7.0,2.0)==0.0
+}

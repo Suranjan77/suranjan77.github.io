@@ -1,0 +1,23 @@
+namespace k_nearest_neighbours
+test "the tied fourth boat stays down until the fourth vote" {
+    let r = distance(-1.0,0.0,1.0)
+    assert cast(2.0,3.0,r,r)
+    assert !cast(3.0,3.0,distance(1.0,0.0,1.0),r)
+    assert cast(3.0,4.0,r,r)
+    assert distance(1.0,0.0,0.4)<distance(0.0,0.5,0.4)
+}
+
+test "a splash spreads, stays small and dies away" {
+    let world: Vec<f64> = []
+    for _ in 0u64..22600 { world.push(0.0) }
+    splash(mut world,500.0,246.0,26.0,1100.0)
+    for _ in 0u64..30 { flow(mut world,0.016) }
+    let high = 0.0
+    for p in 100u64..11300 { high = std.f64.max(high,world[p].abs()) }
+    assert high>0.3
+    assert high<60.0
+    for _ in 0u64..500 { flow(mut world,0.016) }
+    let left = 0.0
+    for p in 100u64..11300 { left = std.f64.max(left,world[p].abs()) }
+    assert left<high*0.2
+}

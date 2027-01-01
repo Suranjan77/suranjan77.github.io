@@ -1,6 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import Choose from "./Choose";
+import MysteryBoxes from "./MysteryBoxes";
+import BreakIt from "./BreakIt";
+import OneWord from "./OneWord";
+import CodeDesk from "./CodeDesk";
 import { catalogue } from "./catalogue";
 
 import { PairsByHand, TraysByHand } from "./ByHand";
@@ -9,14 +13,6 @@ import { PAIRS_START, PAIRS_WAY, TRAYS_START, TRAYS_WAY } from "./programs";
 import Session, { argued } from "./Session";
 import { fresh, useWork, type Work } from "./store";
 import { till } from "./till";
-
-const Choose = dynamic(() => import("./Choose"), { loading: () => <p role="status">Loading…</p> });
-const MysteryBoxes = dynamic(() => import("./MysteryBoxes"));
-const BreakIt = dynamic(() => import("./BreakIt"));
-const OneWord = dynamic(() => import("./OneWord"));
-const CodeDesk = dynamic(() => import("./CodeDesk"), {
-  loading: () => <p role="status">Loading…</p>,
-});
 
 function asText(work: Work) {
   const lines: string[] = [];

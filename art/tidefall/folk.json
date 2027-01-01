@@ -1,0 +1,84 @@
+{
+  "cell": [
+    168,
+    192
+  ],
+  "anchor": [
+    84,
+    180
+  ],
+  "columns": 8,
+  "referenceHeightPx": 156,
+  "rowsPerPerson": [
+    "right",
+    "towards",
+    "away"
+  ],
+  "mirrorLeft": true,
+  "contactFrames": [
+    0,
+    4
+  ],
+  "figureHeightPx": 84,
+  "people": [
+    {
+      "id": "market-woman",
+      "firstRow": 0,
+      "stridePx": 43.077,
+      "depthStridePx": 18.523
+    },
+    {
+      "id": "librarian",
+      "firstRow": 3,
+      "stridePx": 34.462,
+      "depthStridePx": 14.818
+    },
+    {
+      "id": "bakers-boy",
+      "firstRow": 6,
+      "stridePx": 56,
+      "depthStridePx": 24.08
+    },
+    {
+      "id": "miller",
+      "firstRow": 9,
+      "stridePx": 43.077,
+      "depthStridePx": 18.523
+    },
+    {
+      "id": "girl",
+      "firstRow": 12,
+      "stridePx": 47.385,
+      "depthStridePx": 20.375
+    },
+    {
+      "id": "library-guard",
+      "firstRow": 15,
+      "stridePx": 51.692,
+      "depthStridePx": 22.228
+    }
+  ],
+  "work": {
+    "cell": [
+      224,
+      224
+    ],
+    "anchor": [
+      112,
+      204
+    ],
+    "columns": 6,
+    "rows": [
+      "well",
+      "wood",
+      "books",
+      "apples",
+      "linen",
+      "reading",
+      "sweeping",
+      "hens",
+      "cat",
+      "dog"
+    ]
+  }
+}

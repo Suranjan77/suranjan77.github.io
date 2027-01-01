@@ -10,6 +10,7 @@ for (const width of [320, 390, 1366]) {
     const regions = page.getByRole("navigation", { name: "Explore subjects" });
     await expect(regions).toBeHidden();
     await enter.press("Enter");
+    await expect(page.getByRole("button", { name: "Explore on foot" })).toBeVisible();
     await expect(regions).toBeVisible();
     const signs = regions.getByRole("link");
     await expect(signs).toHaveCount(5);
@@ -22,8 +23,13 @@ for (const width of [320, 390, 1366]) {
       await sign.click({ trial: true });
     }
     await expect(page.getByRole("button", { name: /map animation/ })).toBeHidden();
-    await regions.getByRole("link", { name: /^Maths/ }).press("Enter");
-    await expect(page).toHaveURL(/atlas\?subject=maths$/);
+    // The game has the window to itself. The site's own pages keep their bar.
+    await expect(page.locator(".site-header")).toBeHidden();
+    await expect(page.locator(".site-footer")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Switch to Notebook" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+    await page.goto("/atlas?subject=maths");
+    await expect(page.locator(".site-header")).toBeVisible();
     await expect(page.getByRole("radio", { name: "Maths" })).toBeChecked();
     await page.getByRole("link", { name: "Linear algebra", exact: true }).first().press("Enter");
     await page.getByRole("link", { name: /Eigenvectors/i }).first().press("Enter");
@@ -40,10 +46,12 @@ test("switching keeps the computed shelf, share URL and controls, and embeds sta
   const enter = page.getByRole("button", { name: "Switch to Tidefall" });
   await enter.click();
   await expect(page).toHaveURL(/\?step=1$/);
-  await expect(reading).toHaveAccessibleName(/shelf 0, which holds 8/);
+  // The painted picture words the same reading differently.
+  const painted = page.getByRole("group", { name: /^Look for 5410/ });
+  await expect(painted).toHaveAccessibleName(/8 labels on shelf 0\..*fullest shelf holds 8/);
   const multiplier = page.getByRole("slider", { name: /multiply by/ });
   await multiplier.press("ArrowRight");
-  await expect(reading).toHaveAccessibleName(/shelf 8.*fullest of the ten shelves holds 2/);
+  await expect(painted).toHaveAccessibleName(/on shelf 8\..*fullest shelf holds 2/);
   await expect(page).toHaveURL(/v.times=2/);
   const address = page.url();
   await page.getByRole("button", { name: "Switch to Notebook" }).click();
@@ -56,115 +64,182 @@ test("switching keeps the computed shelf, share URL and controls, and embeds sta
   await expect(multiplier).toHaveValue("2");
 });
 
+test("the map and Places lead to an unlocked lesson by keyboard", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore on foot" }).press("Enter");
+  await expect(page.locator(".tf-entry")).toContainText("Self-attention");
+  await page.getByRole("button", { name: "Map", exact: true }).press("Enter");
+  await page.getByRole("button", { name: /Travel to Star Heights/ }).press("Enter");
+  await expect(page.locator(".tf-location")).toHaveText("Star Heights");
+  await page.getByRole("button", { name: "Places", exact: true }).press("Enter");
+  const list = page.getByRole("dialog", { name: "Places" });
+  await expect(list.getByRole("link")).toHaveCount(topics.flatMap(t => t.lessons).length);
+  await list.getByRole("button", { name: /Travel to Chain rule/ }).press("Enter");
+  await expect(page.locator(".tf-entry")).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page).toHaveURL(/calculus\/chain-rule-computational-graphs$/);
+  await page.goBack();
+  await expect(page.locator(".tf-entry")).toHaveText(/Chain rule/);
+});
+
 test("the map can be stopped and replayed", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Switch to Tidefall" }).click();
+  await expect(page.getByRole("button", { name: "Explore on foot" })).toBeVisible();
   const pause = page.getByRole("button", { name: "Pause map animation" });
   await pause.click();
   const canvas = page.locator(".tf-scene canvas");
-  const snapshot = () => canvas.evaluate(node => (node as HTMLCanvasElement).toDataURL());
-  const still = await snapshot();
+  await canvas.evaluate(node => {
+    const gl = (node as HTMLCanvasElement).getContext("webgl2")!;
+    const draw = gl.drawArraysInstanced.bind(gl);
+    let frames = 0;
+    gl.drawArraysInstanced = (...args) => {
+      node.setAttribute("data-draws", String(++frames));
+      draw(...args);
+    };
+  });
   await page.waitForTimeout(180);
-  expect(await snapshot()).toEqual(still);
+  expect(await canvas.getAttribute("data-draws")).toBeNull();
   await page.getByRole("button", { name: "Play map animation" }).click();
-  await expect.poll(async () => (await snapshot()) !== still).toBe(true);
+  await expect(canvas).toHaveAttribute("data-draws", /\d+/);
+  await pause.click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Play map animation" })).toBeVisible();
 });
 
 for (const topic of topics) {
-  test(`Tidefall paints each ${topic.id} lesson on direct entry`, async ({ page }) => {
+  test(`every ${topic.id} lesson has a working Tidefall picture`, async ({ page }) => {
+    test.setTimeout(20_000 * topic.lessons.length);
     const failures: string[] = [];
     page.on("pageerror", e => failures.push(e.message));
-    page.on("console", m => {
-      if (m.text().includes("Tidefall could not draw")) failures.push(m.text());
-    });
+    page.on("console", m => { if (m.type() === "error") failures.push(m.text()); });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
     for (const { href, title } of topic.lessons) {
       await test.step(title, async () => {
         await page.goto(href);
-        const marks = page.locator("g[data-tf][data-painted]:visible");
-        await expect(marks.first()).toBeVisible();
-        await expect(marks.locator("image:visible").first()).toBeVisible();
-        expect(await marks.evaluateAll(groups => groups.every(g =>
-          g.getAttribute("aria-hidden") === "true" && getComputedStyle(g).pointerEvents === "none"
-          && !/NaN|Infinity/.test(g.innerHTML)))).toBe(true);
+        const scene = page.locator(".scene").first();
+        await expect(scene).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+        // Blood's marks reached the page as real places inside the picture
+        expect(await scene.locator("svg").evaluate(svg => svg.childElementCount > 0 && !/NaN|Infinity|undefined/.test(svg.innerHTML))).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         expect(failures).toEqual([]);
       });
     }
   });
 }
 
-test("one bus follows a discovered link and comes to rest at the checked stop", async ({ page }) => {
-  await page.goto("/atlas/search-algorithms/graphs");
+test("one push moves the machine, the words and the link together", async ({ page }) => {
+  await page.goto("/atlas/calculus/chain-rule-computational-graphs");
   await page.getByRole("button", { name: "Switch to Tidefall" }).click();
-  const bus = page.locator('g[data-tf="642"]');
-  const market = page.getByRole("button", { name: "Check Market" });
-  await expect(bus).toBeVisible();
-  const start = await bus.boundingBox();
-  const stop = await market.boundingBox();
-  await market.press("Enter");
-  await expect.poll(async () => {
-    // Measure the painted chassis. The cast shadow extends to its right.
-    const box = (await bus.locator("image").boundingBox())!;
-    return Math.abs(box.x + box.width / 2 - stop!.x - stop!.width / 2);
-  }).toBeLessThan(1);
-  const end = await bus.boundingBox();
-  expect(end!.x).toBeGreaterThan(start!.x);
-  await page.waitForTimeout(180);
-  expect(await bus.boundingBox()).toEqual(end);
-  await expect(page.getByRole("button", { name: "Check Museum" })).toBeVisible();
+  const push = page.getByRole("slider", { name: "Push on x" }), clip = page.getByRole("slider", { name: /Red clip/ });
+  await expect(push).toHaveAttribute("aria-valuetext", "level");
+  await push.press("Shift+ArrowUp");
+  await expect(page.getByRole("status").filter({ hasText: "cancel" })).toBeVisible();
+  const before = (await push.boundingBox())!.y;
+  await push.press("Shift+ArrowUp");
+  await expect.poll(async () => (await push.boundingBox())!.y).toBeLessThan(before);
+  await clip.press("Shift+ArrowRight");
+  await expect(page).toHaveURL(/v.x=-1/);
+  await expect(page.getByRole("status").filter({ hasText: "Together" })).toBeVisible();
+  const address = page.url();
   await page.getByRole("button", { name: "Switch to Notebook" }).click();
-  await expect(bus).toBeHidden();
-  await expect(page.getByRole("button", { name: "Check Museum" })).toBeVisible();
+  await expect(page.locator(".scene")).toHaveCount(0);
+  expect(page.url()).toBe(address);
 });
 
-test("missing artwork only falls back for the affected parcels", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/tidefall/paint/44.webp", route => route.abort());
-  await page.goto("/atlas/data-structures/hash-tables");
-  const missing = page.waitForEvent("requestfailed", request => request.url().endsWith("/paint/44.webp"));
+test("a scene that cannot load gives way to the Notebook picture", async ({ page }) => {
+  await page.route("**/tidefall/lessons/*.wasm", route => route.abort());
+  await page.goto("/atlas/calculus/chain-rule-computational-graphs");
   await page.getByRole("button", { name: "Switch to Tidefall" }).click();
-  await missing;
-  await expect(page.locator('g[data-tf="602"] image').first()).toBeVisible();
-  const label = page.getByRole("button", { name: "Look for 5410" });
-  await expect(label.locator("[data-paper]")).toHaveCSS("opacity", "1");
-  await page.getByRole("slider", { name: /multiply by/ }).press("ArrowRight");
-  await expect(page.getByRole("group", { name: /code 5410 belongs/ })).toHaveAccessibleName(/shelf 8/);
-  await expect(label.locator("[data-paper]")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".scene")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: /Two routes from x to the total/ })).toBeVisible();
+  await page.getByRole("button", { name: "Send the nudge" }).click();
+  await expect(page).toHaveURL(/v.at=1/);
 });
 
-test("a failed scene request leaves the original controls and diagram usable", async ({ page }) => {
-  await page.route("**/tidefall/tidefall.wasm*", route => route.abort());
-  await page.goto("/atlas/data-structures/hash-tables");
-  await page.getByRole("button", { name: "Switch to Tidefall" }).click();
-  const label = page.getByRole("button", { name: "Look for 5410" });
-  await expect(label.locator("[data-paper]")).toHaveCSS("opacity", "1");
-  await page.getByRole("slider", { name: /multiply by/ }).press("ArrowRight");
-  await expect(page.getByRole("group", { name: /code 5410 belongs/ })).toHaveAccessibleName(/shelf 8/);
-});
-
-test("a cache hit keeps the load on the shelf, a new line costs one trip", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("a direct shore visit leads to the painted balance, Back returns to the landing", async ({page}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
-  await page.goto("/atlas/parallel-computing/pixels?v.read=3");
-  const read = page.getByRole("slider", { name: "Pixels read" });
-  const receipts = page.locator('g[data-tf="684"][data-painted]');
-  const bags = receipts.locator('image[href$="/83.webp"]');
-  const beads = receipts.locator('image[href$="/40.webp"]');
-  const load = page.locator('g[data-tf="685"][data-painted] image[href$="/94.webp"]');
-  await expect(bags).toHaveCount(1);
-  await expect(beads).toHaveCount(2);
-  await read.press("ArrowRight");
-  await expect(beads).toHaveCount(3);
-  await expect(bags).toHaveCount(1);
-  await expect(load).toHaveCount(0);
-  await read.press("ArrowRight");
-  await expect(load).toBeVisible();
-  await expect(bags).toHaveCount(2);
-  await expect(beads).toHaveCount(3);
-  await expect(page.getByText("2 trips for 5 pixels", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Switch to Notebook" }).click();
-  await expect(read).toHaveValue("5");
-  await expect(receipts).toHaveCount(0);
+  await page.goto("/?at=self-attention");
+  const landing = page.getByRole("link", { name: /Self-attention Enter/ });
+  await expect(landing).toBeVisible();
+  await landing.press("Enter");
+  await expect(page.locator(".att-balance .scene")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+  const rain = page.getByRole("slider", { name: "Move Rain" });
+  await rain.press("Shift+ArrowRight");
+  await expect(page.locator(".ls-says")).toContainText("(1.5, 1)");
+  await page.goBack();
+  await expect(page.locator(".tf-entry")).toContainText("Self-attention");
+});
+
+test("a landmark on the title starts the game in its country", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Explore subjects" }).getByRole("link", { name: /^Maths/ }).press("Enter");
+  await expect(page.locator(".tf-hud")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".tf-entry")).toContainText("Distributions");
+});
+
+test("the dragon comes when called, carries its rider, lands and lets them off", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
+  await page.goto("/?at=arrays");
+  const dragon = page.locator(".tf-flight:not(.tf-ferry)");
+  await expect(dragon).toContainText("Call dragon", { timeout: 15_000 });
+  await dragon.click();
+  await expect(dragon).toContainText("Climb on");
+  await page.keyboard.press("f");
+  const land = page.getByRole("button", { name: /Land dragon/ });
+  await expect(land).toBeVisible();
+  await expect(dragon).toHaveCount(0);
+  await land.click();
+  await expect(dragon).toContainText("Climb on");
+});
+
+test("the boat waits at the bank, is boarded and left again", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
+  await page.goto("/?at=self-attention");
+  await page.getByRole("button", { name: /Board boat/ }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: /Go ashore/ }).click();
+  await expect(page.getByRole("button", { name: /Board boat/ })).toBeVisible();
+});
+
+test("the journey through the portal ends in the world, and a key cuts it short", async ({ page }) => {
+  await page.goto("/atlas");
+  await page.getByRole("button", { name: "Switch to Tidefall" }).click();
+  await expect(page.locator(".tf-portal")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-tidefall", "");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tf-portal")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-tf-travel");
+  expect(await page.locator("#main-content").evaluate(e => e.style.transform)).toBe("");
+});
+
+test("the evening comes at the press of a button, and the day comes back", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => sessionStorage.setItem("tidefall", "on"));
+  await page.goto("/?at=counting-work");
+  await page.getByRole("button", { name: "Bring the evening" }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Bring back the day" }).click();
+  await expect(page.getByRole("button", { name: "Bring the evening" })).toBeVisible();
+});
+
+test("a lesson shows one way back: its topic normally, the world in Tidefall", async ({ page }) => {
+  const links = page.locator(".to-world:visible, .to-topic:visible");
+  const lessons = ["/atlas/data-structures/arrays", "/atlas/linear-algebra/matrices-as-transformations"];
+  for (const lesson of lessons) {
+    await page.goto(lesson);
+    await expect(links).toHaveCount(1);
+    await expect(links).toHaveClass("to-topic");
+  }
+  await page.evaluate(() => sessionStorage.setItem("tidefall", "on"));
+  for (const lesson of lessons) {
+    await page.goto(lesson);
+    await expect(links).toHaveCount(1);
+    await expect(links).toHaveClass("to-world");
+  }
 });

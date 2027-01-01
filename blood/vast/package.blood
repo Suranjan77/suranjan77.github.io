@@ -1,0 +1,8 @@
+Package {
+    name: "vast"
+    toolchain: "0.0.28"
+    ffi: Ffi {
+        symbols: ["frame", "blocked", "ground", "solid"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

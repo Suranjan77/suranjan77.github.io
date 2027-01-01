@@ -1,0 +1,187 @@
+namespace sampling_and_decoding
+
+fn box(mut s: stage.Stage, p: stage.V, w: f64, h: f64, d: f64, ink: stage.Look) {
+    s.block(p,stage.at(w,h,d),ink,stage.STRAIGHT,std.f64.min(3.0,h*0.2))
+}
+
+const TINT: [u32;5] = [0x338c67,0x287fba,0x8954a6,0xe67430,0xb54767]
+
+fn terrace(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, foot: f64) {
+    let left = see.0-90.0
+    let w = see.2+180.0
+    let cx = left+w*0.5
+    s.back = -680.0
+    s.front = 340.0
+    for i in 0u64..3 {
+        let k = i.to_f64()
+        s.sheet(72,4,stage.dyed(.Paint,[0x9283abu32,0x686e95,0x2a616a][i])) { u,v =>
+            let x = left+u*w
+            let y = 157.0+45.0*(x*0.011+2.0*k).cos()+29.0*(x*0.028+k).sin()-35.0*k
+            stage.at(x,foot-64.0-y*(1.0-v),-610.0+k*73.0+60.0*v)
+        }
+    }
+    box(mut s,stage.at(cx,foot-62.0,-284.0),w,14.0,330.0,stage.dyed(.Paint,0x419ea1))
+    for i in 0u64..160 {
+        let x = left+w*stage.chance(8,i)
+        let z = -437.0+stage.chance(5,i)*280.0
+        s.pebble(stage.at(x,foot-69.5,z),stage.at(4.0+20.0*stage.chance(2,i),0.8,2.3),stage.dyed(.Paper,0xf6ce91).faded(0.55),stage.STRAIGHT)
+    }
+    box(mut s,stage.at(cx,foot+see.3*0.5,-20.0),w,see.3,628.0,stage.dyed(.Oak,0x734238))
+    for side in [-1.0f64,1.0] {
+        let root = stage.at(mid+side*(mid+89.0),foot-67.0,-165.0)
+        s.pebble(root,stage.at(97.0,13.0,60.0),stage.dyed(.Stone,0x475857),stage.STRAIGHT)
+        for i in 0u64..5 {
+            let q = root.add(stage.at(side*(i.to_f64()-2.0)*48.0,-147.0-stage.chance(33,i)*145.0,24.0*i.to_f64()))
+            let fork = root.add(stage.at(-side*22.0,-132.0,0.0))
+            s.rod(root,fork,12.0,stage.plain(.Walnut))
+            s.rod(fork,q,6.5,stage.plain(.Walnut))
+            for j in 0u64..60 {
+                let id = j+i*111
+                let a = stage.chance(65,id)*stage.TAU
+                let r = 74.0*stage.chance(87,id).sqrt()
+                s.grain(q.add(stage.at(r*a.cos(),r*0.7*a.sin(),stage.chance(4,id)*42.0)),7.0+stage.chance(13,id)*16.0,stage.dyed(.Paint,[0xe49899u32,0xffc1b9,0xc55b78][id%3]))
+            }
+        }
+    }
+}
+
+// A thread travels from the raw silk at the foot to the stretched cloth on the upper roller.
+pub fn warp(raw: f64, stretched: f64, t: f64) -> f64 { raw+(stretched-raw)*t }
+
+fn scissors(mut s: stage.Stage, p: stage.V, closed: f64) {
+    for side in [-1.0f64,1.0] {
+        let q = stage.spin(side*(0.37-0.28*closed))
+        let grip = p.add(q.of(stage.at(0.0,25.0,0.0)))
+        s.rod(p,grip,3.0,stage.plain(.Brass))
+        s.hoop(grip,10.0,3.5,stage.dyed(.Paint,0xc83923))
+        s.cut(p,[(-4.0,4.0),(4.0,4.0),(0.0,-46.0)],3.0,stage.plain(.Steel),q)
+    }
+    s.disc(p,5.0,7.0,stage.plain(.Brass))
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let phone = a[0]>0.0
+    let mid = if phone {180.0} else {500.0}
+    let see = stage.view(a)
+    s.tilt = 0.28
+    let left = if phone {30.0} else {68.0}
+    let width = (mid-left)*2.0
+    let foot = if phone {388.0} else {445.0}
+    let high = if phone {109.0} else {119.0}
+    let low = foot-130.0
+    let z = 94.0
+    let gold = stage.dyed(.Brass,0xf8b43b)
+    let red = stage.dyed(.Paint,0xbf3729)
+    let dark = stage.dyed(.Paint,0x163e40)
+    let pearl = stage.dyed(.Paper,0xffecb9)
+    let draw = s.glide(mut world,1,a[1],0.08,dt)
+    let aim = s.glide(mut world,3,a[2],0.10,dt)
+    let keep = s.glide(mut world,5,a[3],0.38,dt)
+    let win = s.glide(mut world,7,a[6],0.5,dt)
+    let shot = s.glide(mut world,9,a[7],0.42,dt)
+    terrace(mut s,see,mid,foot)
+    let axle = stage.turn(stage.at(0.0,0.0,1.0),stage.TAU*0.25)
+    let pad = if phone {15.0} else {34.0}
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(width*0.5+pad)
+        box(mut s,stage.at(x,(foot+45.0)*0.5,0.0),pad*1.45,foot-45.0,76.0,dark)
+        box(mut s,stage.at(x,foot-12.0,16.0),pad*2.3,24.0,148.0,red)
+        for y in [69.0f64,foot-44.0] { box(mut s,stage.at(x,y,0.0),pad*1.7,10.0,82.0,gold) }
+        s.rod(stage.at(x,foot-20.0,60.0),stage.at(x,low,z),pad*0.44,dark)
+        s.rod(stage.at(x,low,z),stage.at(x,high,0.0),pad*0.43,dark)
+        for pair in [(high,0.0f64),(low,z)] {
+            let p = stage.at(x,pair.0,pair.1)
+            s.disc(p,pad*0.77,30.0,red)
+            s.hoop(p.add(stage.at(0.0,0.0,16.0)),pad*0.71,2.2,gold)
+            s.disc(p.add(stage.at(0.0,0.0,15.0)),pad*0.21,13.0,gold)
+        }
+    }
+    let beam = width+pad*2.0
+    box(mut s,stage.at(mid,46.0,-12.0),beam+pad*1.75,29.0,62.0,red)
+    box(mut s,stage.at(mid,30.0,-12.0),beam+pad*2.1,7.0,70.0,gold)
+    s.drum(stage.at(mid,high,0.0),32.0,beam,dark,axle,2.0)
+    s.drum(stage.at(mid,low,z),28.0,beam,dark,axle,2.0)
+    let prev = 0.0f64
+    let end = 0.0f64
+    let shine = 0.0f64
+    let band = 0.0f64
+    for i in 0u64..5 {
+        let j = 8+i*4
+        let raw = s.glide(mut world,14+4*i,a[j+1],0.36,dt)
+        let full = s.glide(mut world,16+4*i,a[j+2],0.36,dt)
+        let chosen = a[j]==a[5]
+        let colour = TINT[a[j].to_u64()]
+        let silk = stage.dyed(.Linen,colour)
+        let start = left+width*prev
+        let from = left+width*end
+        let w = width*(raw-prev)
+        let wide = width*(full-end)
+        let down = stage.at(start+w*0.5,low,z+31.0)
+        let up = stage.at(from+wide*0.5,high,37.0)
+        if w>0.001 {
+            s.block(down,stage.at(w,54.0,4.0),if a[j+3]>0.0 {silk} else {stage.dyed(.Linen,0x86716a)},stage.STRAIGHT,0.0)
+        }
+        if wide>0.001 {
+            s.block(up,stage.at(wide,66.0,6.0),silk.lit(if chosen {0.11+win*0.38} else {0.0}),stage.STRAIGHT,0.0)
+            if chosen { shine = up.x; band = wide }
+            let threads = std.f64.max(2.0,(wide/5.0).floor()).to_u64()
+            let count = threads.to_f64()
+            for k in 0u64..threads {
+                let t = (k.to_f64()+0.5)/count
+                let lo = stage.at(warp(start,start+w,t),low-26.0,z+31.0)
+                let hi = stage.at(warp(from,from+wide,t),high+32.0,37.0)
+                let tone = if k==0 || k+1==threads {gold} else {silk.lit(if k%4==0 {0.12} else {0.0})}
+                s.rod(lo,hi,std.f64.min(2.0,wide/count*0.46),tone)
+            }
+            for y in [-29.0f64,29.0] {
+                box(mut s,up.add(stage.at(0.0,y,3.4)),wide,2.0,1.0,pearl)
+            }
+        }
+        if a[j+3]==0.0 && w>0.5 {
+            let count = (w/5.0).floor().to_u64()
+            for m in 0..count {
+                let x = start+w*(m.to_f64()+0.5)/count.to_f64()
+                s.rod(stage.at(x,low+25.0,z+30.0),stage.at(x+4.0,low+37.0+stage.chance(55,m)*19.0,z+38.0),1.7,silk)
+            }
+        }
+        s.mark(down,raw-prev)
+        s.mark(up,full-end)
+        prev = raw
+        end = full
+    }
+    let pin = stage.at(left+width*draw,51.0,48.0)
+    let lower = stage.at(left+width*aim,low+45.0,z+46.0)
+    let edge = stage.at(left+width*keep,low,z+40.0)
+    s.rod(stage.at(left,low+46.0,z+34.0),stage.at(left+width,low+46.0,z+34.0),4.0,dark)
+    if a[4]==0.0 {
+        s.rod(pin,stage.at(pin.x,high-36.0,48.0),4.0,gold)
+        s.cone(stage.at(pin.x,high-34.0,48.0),8.0,21.0,gold,stage.spin(stage.TAU/2.0))
+        s.disc(pin,18.0,9.0,gold)
+        s.ball(pin.add(stage.at(0.0,0.0,6.0)),13.0,red)
+        scissors(mut s,lower,shot*(1.0-shot)*4.0)
+        s.rod(edge.add(stage.at(0.0,-29.0,0.0)),edge.add(stage.at(0.0,28.0,0.0)),2.0,gold)
+    }
+    if win>0.01 {
+        let run = shine+band*(win-0.5)
+        for j in 0u64..24 {
+            let x = shine+band*(j.to_f64()/24.0-0.5)
+            if x<=run {
+                let p = stage.at(x,high+26.0,44.0)
+                s.rod(p,p.add(stage.at(band/36.0,-4.0,0.0)),1.6,gold.lit(0.68))
+            }
+        }
+        s.pebble(stage.at(run,high+24.0,47.0),stage.at(15.0,6.0,5.0),gold,stage.STRAIGHT)
+        for i in 0u64..26 {
+            let t = stage.chance(88,i)*stage.TAU
+            let r = (26.0+30.0*stage.chance(71,i))*win
+            s.grain(stage.at(run+t.cos()*r,high+22.0+t.sin()*r,56.0),3.2,gold.lit(0.8).faded(4.0*win*(1.0-win)))
+        }
+    }
+    s.mark(pin,draw)
+    s.mark(lower,aim)
+    s.mark(edge,keep)
+    s.mark(stage.at(left,high,0.0),width)
+    s.finish(mut world,mut ink)
+}

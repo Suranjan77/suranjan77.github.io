@@ -1,0 +1,19 @@
+namespace simulated_annealing
+
+test "the balloon reaches its whole lift before the wind takes it, and lands only on a lower ledge" {
+    assert rise(2.0,0.4) < 2.0
+    assert rise(2.3,0.4) > 2.0
+    assert rise(0.0,0.4) == 0.0
+    for high in [0.0f64,1.99,2.0,2.01,4.58] {
+        let ok = high > 2.0
+        assert flight(0.43,high,2.0,ok).1 == high
+        let landing = flight(1.0,high,2.0,ok)
+        assert (landing.0-(if ok { 1.0 } else { 0.0 })).abs() < 1e-12
+        assert (landing.1-(if ok { 2.0 } else { 0.0 })).abs() < 1e-12
+        for i in 0u64..100 {
+            let p = flight(i.to_f64()/100.0,high,2.0,ok)
+            // no basket passes through the rock of the higher ledge
+            if p.0 > 0.75 { assert p.1 >= 2.0-1e-9 }
+        }
+    }
+}

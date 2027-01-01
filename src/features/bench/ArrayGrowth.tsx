@@ -1,6 +1,8 @@
 "use client";
 
-import type { PointerEvent } from "react";
+import { Carry } from "./tide-arrays-ledger";
+import { useTidefall } from "@/viz/kit/Tide";
+import { useState, type PointerEvent } from "react";
 import { growth, growthTrial, INITIAL_CAPACITY, type GrowthRule } from "./array-growth";
 import styles from "./array-growth.module.css";
 import { NameIt, number } from "./parts";
@@ -53,6 +55,8 @@ const stair = (() => {
 })();
 
 export function DrawCarrying({ work, change }: Props) {
+  const tide = useTidefall();
+  const [cursor,inspect] = useState(33);
   const plotted = POINTS.flatMap((n) => work.carrying[n] === undefined ? [] : [{ n, copies: work.carrying[n] }]);
   const revealed = work.carryingRevealed;
   const lastPlotted = plotted.at(-1);
@@ -101,6 +105,7 @@ export function DrawCarrying({ work, change }: Props) {
           <text x={CHART.right} y={CHART.height - 4} textAnchor="end">Appends</text>
           {plotted.length > 0 && <polyline className={styles.prediction} points={[[x(0), y(0)].join(","), ...plotted.map((point) => `${x(point.n)},${y(point.copies)}`)].join(" ")} />}
           {revealed && <path className={styles.stair} d={stair} />}
+          {tide && revealed && <circle fill="#efaf32" stroke="#503215" r={5} cx={x(cursor)} cy={y(growth(cursor,"+16").copies)} />}
           {plotted.map((point) => <circle key={point.n} className={styles.point} cx={x(point.n)} cy={y(point.copies)} r={3.5} />)}
           {!revealed && <rect className={styles.plotTarget} x={CHART.left} y={CHART.top} width={CHART.right - CHART.left} height={CHART.bottom - CHART.top} onPointerUp={place} />}
         </svg>
@@ -108,6 +113,7 @@ export function DrawCarrying({ work, change }: Props) {
           <span><i className={styles.handSample} aria-hidden="true" /> Your sketch</span>
           {revealed && <span><i className={styles.realSample} aria-hidden="true" /> Actual copies</span>}
         </figcaption>
+        {tide && revealed && <Carry rule="+16" max={1000} at={cursor} onChange={inspect} />}
       </figure>
       <div>
         {revealed ? <table className={styles.checkpoints}>
@@ -168,6 +174,7 @@ function BudgetResult({ n, rule, title = `${number(n)} appends` }: { n: number; 
 }
 
 export function ChooseRule({ work, change }: Props) {
+  const tide = useTidefall();
   const rule = work.growthRule;
   const fits = rule && ENDPOINTS.every((n) => {
     const result = growthTrial(n, rule);
@@ -194,6 +201,7 @@ export function ChooseRule({ work, change }: Props) {
       <div className={styles.budgetLayout}>
         {ENDPOINTS.map((n) => <BudgetResult key={n} n={n} rule={rule} />)}
       </div>
+      {tide && <NameIt title="Inspect a single append"><Carry key={rule} rule={rule} max={100000} /></NameIt>}
       {work.growthTrials.length > 1 && <table className={styles.comparison}>
         <caption>Compare tried rules</caption>
         <thead><tr><th scope="col">Rule</th>{ENDPOINTS.map((n) => <th key={n} scope="col">{number(n)} appends</th>)}</tr></thead>

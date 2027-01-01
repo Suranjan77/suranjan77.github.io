@@ -1,0 +1,206 @@
+namespace gradients
+
+pub fn altitude(x: f64, y: f64, saddle: bool) -> f64 { x * x + (if saddle { -1.0 } else { 2.0 }) * y * y }
+pub fn gradient(x: f64, y: f64, saddle: bool) -> stage.V {
+    stage.at(2.0 * x, (if saddle { 2.0 } else { -4.0 }) * y, 0.0)
+}
+
+// Keep the plan isotropic. Relief faces the sun, but north stays straight up the screen.
+fn point(x: f64, y: f64, z: f64) -> stage.V { stage.at(x, y - 0.23 * z, z) }
+
+// Keep the foothills clear of the contour, including both arms of a saddle.
+fn clearance(x: f64, y: f64, level: f64, saddle: bool) -> f64 {
+    if !saddle { return (altitude(x, y, false).sqrt() - level.sqrt()) * 0.70710678 }
+    (x * x + y * y + std.f64.max(0.0, altitude(x, y, true) - level)).sqrt() - (x * x + y * y).sqrt()
+}
+
+fn peak(mut s: stage.Stage, x: f64, y: f64, r: f64, seed: u64) {
+    let high = 63.0 + r * 0.45
+    let top = point(x + r * (0.66 * stage.chance(85, seed) - 0.33), y - r * (0.32 + 0.41 * stage.chance(81, seed)), high)
+    let snow = stage.dyed(.Paint, 0xe3f3f5)
+    let shade = stage.dyed(.Paint, 0x91b6d1)
+    let lip = stage.dyed(.Paint, 0x9cc2d2)
+    let rock = stage.dyed(.Paint, 0x48677e)
+    let prev = top
+    let last = top
+    let rim = top
+    for j in 0..=12 {
+        let k = j % 12
+        let a = stage.TAU * k.to_f64() / 12.0 + stage.chance(65, seed)
+        let spur = k % 2 == 0
+        let span = r * (if spur { 1.0 } else { 0.64 + 0.17 * stage.chance(seed + 2, k) })
+        let foot = point(x + span * a.cos(), y + span * a.sin(), 16.0)
+        let edge = top.toward(foot, 0.21 + 0.25 * stage.chance(seed, k) + 0.15 * stage.chance(72, seed))
+        let ledge = edge.add(stage.at(0.0, 4.0, -5.0))
+        if j > 0 {
+            let face = last.sub(top).cross(edge.sub(top)).unit()
+            s.facet(top, last, edge, if face.x > 0.28 { shade } else { snow })
+            s.facet(last, rim, edge, lip)
+            s.facet(edge, rim, ledge, lip)
+            s.facet(rim, prev, ledge, rock)
+            s.facet(ledge, prev, foot, rock)
+        }
+        prev = foot
+        last = edge
+        rim = ledge
+    }
+}
+
+fn lake(mut s: stage.Stage, view: (f64, f64, f64, f64), origin: stage.V, scale: f64, saddle: bool, level: f64) {
+    let w = view.2 + 80.0
+    let h = view.3 + 80.0
+    let left = view.0 - 40.0
+    let top = view.1 - 40.0
+    let depth = if scale > 70.0 { 6.0 } else { 4.0 }
+    let land = stage.dyed(.Grass, 0x709456)
+    let cliff = stage.dyed(.Stone, 0x4f6264)
+    let sand = stage.dyed(.Sand, 0xe8bd77)
+    for layer in 0..3 {
+        let look = [sand, land, cliff][layer]
+        s.sheet(60, 42, look) { u, v =>
+            let x = left + w * u
+            let y = top + h * v
+            let alt = altitude((x - origin.x) / scale, (origin.y - y) / scale, saddle)
+            let rough = 6.0 * (x * 0.042 + (y * 0.03).sin()).sin() + 3.0 * (y * 0.051 + x * 0.02).cos() + 3.0 * (x * 0.13 + y * 0.12).sin()
+            let z = std.f64.clamp((alt - level) * depth, -45.0, 44.0 + rough)
+            let extra = [0.0f64, 0.16 * (z - 6.0 + rough * 0.24), 0.35 * z - 8.0 + rough * 0.18][layer]
+            point(x, y, z + extra)
+        }
+    }
+    s.sheet(1, 1, stage.dyed(.Paint, 0x006088)) { u, v => point(left + u * w, top + v * h, -0.25) }
+    s.sheet(1, 1, stage.dyed(.Water, 0x0285a4)) { u, v => stage.at(left + u * w, top + v * h, 0.0) }
+    if saddle {
+        // At level zero two branches touch at a single point, easily lost between mesh samples.
+        for side in [-1.0f64, 1.0] {
+            let start = std.f64.max(-level, 0.0).sqrt()
+            s.sheet(1, 96, stage.dyed(.Paint, 0x008da8)) { u, v =>
+                let y = start + v * v * (h / scale + 5.0)
+                let x = std.f64.max(level + y * y, 0.0).sqrt()
+                point(origin.x + scale * (2.0 * u - 1.0) * x, origin.y + scale * side * y, 0.52)
+            }
+        }
+    }
+    if !saddle && level > 0.0 {
+        let foam = stage.dyed(.Paint, 0xb5f3ea)
+        for k in 0..96 {
+            let a = k.to_f64() * stage.TAU / 96.0
+            let r = scale * level.sqrt()
+            let b = a + 0.063
+            s.rod(point(origin.x + r * a.cos(), origin.y - 0.70710678 * r * a.sin(), 1.0), point(origin.x + r * b.cos(), origin.y - 0.70710678 * r * b.sin(), 1.0), 1.6, foam)
+        }
+    }
+    let pitch = if scale > 70.0 { 105.0 } else { 74.0 }
+    for j in 0..24 {
+        for i in 0..42 {
+            let seed = 42 * j + i
+            let x = origin.x + pitch * (i.to_f64() - 21.0 + 0.6 * stage.chance(51, seed))
+            let y = origin.y + pitch * (j.to_f64() - 12.0 + 0.65 * stage.chance(55, seed))
+            if x < left - 160.0 || x > left + w + 160.0 || y < top - 160.0 || y > top + h + 160.0 { continue }
+            let dry = clearance((x - origin.x) / scale, (y - origin.y) / scale, level, saddle) * scale
+            let r = std.f64.min(dry - 0.38 * pitch, pitch * (0.9 + 0.57 * stage.chance(71, seed)))
+            if r > pitch * 0.46 { peak(mut s, x, y, r, seed) }
+        }
+    }
+    for i in 0..185 {
+        let x = left + w * stage.chance(17, i)
+        let y = top + h * stage.chance(31, i)
+        let z = (altitude((x - origin.x) / scale, (origin.y - y) / scale, saddle) - level) * depth
+        if z < -2.0 {
+            let p = point(x, y, 1.5)
+            s.rod(p, p.add(stage.at(4.0 + 11.0 * stage.chance(37, i), 0.0, 0.0)), 0.85, stage.dyed(.Paint, 0xb8eeef).faded(0.52))
+        } else if z > 1.0 && z < 14.0 {
+            let p = point(x, y, z + 3.0)
+            s.pebble(p, stage.at(5.0, 3.5, 3.0), cliff, stage.spin(x))
+        } else if z > 16.0 && z < 42.0 {
+            let p = point(x, y, z + 6.0)
+            let r = 5.0 + 6.0 * stage.chance(5, i)
+            s.cone(p, r, 3.2 * r, stage.dyed(.Paint, 0x265e4c), stage.STRAIGHT)
+            s.cone(p.add(stage.at(0.0, -r, 2.0)), r * 0.74, 2.4 * r, stage.dyed(.Paint, 0x448166), stage.STRAIGHT)
+        }
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let small = input[0] != 0.0
+    let s = stage.new()
+    s.tilt = 0.23
+    s.front = 200.0
+    s.sun = stage.at(-0.61, -0.62, 1.0)
+    let saddle = input[4] != 0.0
+    let x = s.glide(mut world, 1, input[1], 0.13, dt)
+    let y = s.glide(mut world, 3, input[2], 0.13, dt)
+    let aim = input[3] * stage.TAU / 360.0
+    let angle = s.glide(mut world, 5, aim + stage.TAU * ((world[5] - aim) / stage.TAU).round(), 0.28, dt)
+    let open = s.glide(mut world, 7, input[7], 0.52, dt)
+    let light = s.glide(mut world, 9, input[8], 0.53, dt)
+    let u = stage.at(angle.cos(), -angle.sin(), 0.0)
+    let g = gradient(x, y, saddle)
+    let m = u.dot(g)
+    let level = altitude(x, y, saddle)
+    let unit = if small { 10.0 } else { 15.0 }
+    let scale = if small { 62.0 } else { 99.0 }
+    let dx = if small { 16.0 } else { 62.0 }
+    let dy = if small { 15.0 } else { 11.0 }
+    let cx = (if small { 180.0 } else { 500.0 }) + dx * x
+    let cy = (if small { 212.0 } else { 255.0 }) - dy * y
+    let origin = stage.at(cx - scale * x, cy + scale * y, 0.0)
+    lake(mut s, stage.view(input), origin, scale, saddle, level)
+    let pin = point(cx, cy, 137.0)
+    let end = pin.add(u.by(11.0 * unit))
+    let back = pin.sub(u.by(10.3 * unit))
+    let tip = pin.add(g.by(unit))
+    let shoe = pin.add(u.by(m * unit * open))
+    let red = stage.dyed(.Paint, 0xc23b25)
+    let iron = stage.dyed(.Iron, 0x263940)
+    let jade = stage.dyed(.Paint, 0x176c56)
+    let gold = stage.dyed(.Brass, 0xffb62b)
+    let normal = stage.at(-u.y, u.x, 0.0)
+    s.rod(point(cx, cy, 0.0), pin, 6.0, iron)
+    for side in [-1.0f64, 1.0] {
+        let d = normal.by(side * 6.5)
+        s.rod(back.add(d), end.add(d), 3.6, iron)
+    }
+    s.ticks(pin.sub(u.by(10.0 * unit)).add(normal.by(8.0)), pin.add(u.by(10.0 * unit)).add(normal.by(8.0)), 20, 5, normal.by(8.0), stage.plain(.Paper))
+    s.disc(back, 10.0, 8.0, iron)
+    s.disc(end, 16.0, 10.0, red)
+    s.hoop(end.add(stage.at(0.0, 0.0, 5.0)), 12.0, 1.7, gold)
+    s.arrow(end.sub(u.by(7.0)).add(stage.at(0.0, -1.6, 7.0)), end.add(u.by(9.0)).add(stage.at(0.0, -1.6, 7.0)), 2.7, stage.plain(.Paper))
+    let half = 6.5 + unit * input[9]
+    if input[6] != 99.0 {
+        let target = pin.add(u.by(unit * input[6]))
+        // The whole slide must fit between the two dark edges.
+        let q = stage.spin(-angle)
+        s.block(target, stage.at(half * 2.0 + 4.0, 52.0, 6.0), iron, q, 0.5)
+        s.block(target.add(stage.at(0.0, -1.15, 5.0)), stage.at(half * 2.0, 51.0, 4.0), gold.lit(light), q, 0.0)
+        for side in [-1.0f64, 1.0] {
+            let lamp = target.add(normal.by(side * (26.0 + 12.0 * light)))
+            s.ball(lamp, 6.0, gold.lit(light))
+            if light > 0.0 { s.hoop(lamp, 6.0 + 6.0 * light, 1.7, gold.lit(light)) }
+        }
+    }
+    if open > 0.0 {
+        let beam = pin.toward(tip, open)
+        let lift = stage.at(0.0, -3.22, 14.0)
+        if input[5] > 0.0 && g.long() > 0.0 { s.arrow(pin.add(lift), beam.add(lift), 4.7, jade) }
+        if beam.sub(shoe).long() > 1.0 {
+            s.rod(beam.add(lift), shoe.add(lift), 3.0, stage.plain(.Brass))
+            s.ball(beam.add(lift), 8.0, jade)
+        }
+        s.block(shoe.add(lift), stage.at(13.0, 27.0, 9.0), gold, stage.spin(-angle), 1.0)
+        let face = shoe.add(stage.at(0.0, -4.6, 20.0))
+        s.block(face, stage.at(13.0, 27.0, 2.0), iron, stage.spin(-angle), 0.5)
+        s.block(face.add(stage.at(0.0, -0.69, 3.0)), stage.at(9.0, 23.0, 2.0), gold, stage.spin(-angle), 0.5)
+        s.disc(shoe.add(stage.at(0.0, -5.98, 26.0)), 3.8, 2.0, stage.plain(.Paper))
+    }
+    s.disc(point(cx, cy, 159.0), 8.0, 8.0, iron)
+    s.hoop(point(cx, cy, 164.0), 6.0, 1.5, stage.plain(.Paper))
+    s.mark(pin, level)
+    s.mark(end, angle)
+    s.mark(tip, g.long())
+    s.mark(shoe, m)
+    s.mark(origin, unit)
+    s.mark(stage.at(dx, dy, 0.0), scale)
+    if input[6] != 99.0 { s.mark(pin.add(u.by(unit * input[6])), half) }
+    s.finish(mut world, mut ink)
+}

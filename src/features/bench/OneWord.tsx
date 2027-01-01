@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import { GrowthMeasures } from "./tide-counting-measures";
+import { Pack, Sheet } from "./tide-counting-sheet";
 import { BIGGER, bigger, Growth, PythonStatus } from "./CodeDesk";
 import { deal, judge, pairsOf, steps, type Reply } from "./model";
 import { NameIt, number, Replay } from "./parts";
@@ -21,6 +24,7 @@ export default function OneWord({ work, change, go }: { work: Work; change: Chan
   const lastSet = rows?.set.at(-1);
   const [failed, setFailed] = useState(false);
   const busy = python.state === "running" || python.state === "loading";
+  const tide = useTidefall();
 
   async function watch(next: Store) {
     setStore(next); setRun(null); setFailed(false);
@@ -64,11 +68,12 @@ export default function OneWord({ work, change, go }: { work: Work; change: Chan
         </div> : <button type="button" className="bk-btn is-small" disabled={busy || !work.word} onClick={compare}>Run both</button>}
       </div>
       <div className="bn-result">
+        {tide && !run && !rows && <div className="tc-trace"><Pack deck={deck} lit={[]} /><Sheet n={deck.numbers.length} compared={[]} /></div>}
         {run ? <Replay key={run.id} deck={deck} moves={run.reply.moves} verdict={{ ...judge(deck, { ...run.reply, answer: { kind: "none" } }), title: store === "list" ? "Past every card" : "Straight there", text: [store === "list"
           ? `The list makes 0 + 1 + … + 7 = 28 comparisons. Each new card is different, so the search must reach the end of the list each time.`
           : `The set calculated ${run.reply.counts.hash} hashes for eight cards. It needed no card comparisons here. Cards with the same hash can still need a comparison.`] }} />
           : <p className="bn-empty">Start with the list. Watch how many cards line 4 checks as the list fills.</p>}
-        {rows && <div className="bn-both"><div><h3>List</h3><Growth rows={rows.list} /></div><div><h3>Set</h3><Growth rows={rows.set} /></div></div>}
+        {rows && (tide ? <GrowthMeasures rows={rows.list} set={rows.set} /> : <div className="bn-both"><div><h3>List</h3><Growth rows={rows.list} /></div><div><h3>Set</h3><Growth rows={rows.set} /></div></div>)}
       </div>
     </div>
     <NameIt title="Why the same lookup can do different work">

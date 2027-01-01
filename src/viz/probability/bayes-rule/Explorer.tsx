@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Choices, Figure, Lesson, More, Range, Says, useNarrow } from "@/viz/kit/Lesson";
 import { useView } from "@/viz/kit/useView";
 import { counts, defaultInputs, formatPercent, readFrame, readInputs, type BayesCounts, type ReferenceFrame } from "./experiment";
@@ -24,24 +27,12 @@ const cross = (x: number, y: number, r: number) => `M${x} ${y - r}V${y + r}M${x 
 
 function People({ places, u, ill, marked, quiet }: { places: readonly [number, number][]; u: number; ill: (i: number) => boolean; marked: (i: number) => boolean; quiet?: boolean }) {
   const r = u * .36, path = (keep: (i: number) => boolean, draw = ring, size = r) => places.map(([x, y], i) => keep(i) ? draw(x, y, size) : "").join("");
-  const across = places.findIndex(([, y]) => y !== places[0][1]);
-  const types = places.map((_, i) => 2 * Number(ill(i)) + Number(marked(i)));
-  const runs: number[] = [];
-  for (let i = 0; i < types.length;) {
-    const from = i++, kind = types[from];
-    while (i < types.length && types[i] === kind) i++;
-    runs.push(i - from, kind);
-  }
-  while (runs.length < 8) runs.push(0, 0);
   return <g>
-    <g data-tf={410} data-values={[places[0]?.[0] ?? 0, places[0]?.[1] ?? 0, u, across < 1 ? Math.max(1, places.length) : across, Number(!!quiet), ...runs].join(" ")} />
-    <g data-paper="">
     <path d={path(i => !ill(i) && !marked(i))} fill="#e4d9c4" stroke="#b9aa92" strokeWidth={u * .06} />
     <path d={path(i => !ill(i) && marked(i))} fill="#a9c9bf" stroke="#25594e" strokeWidth={u * .1} />
     <path d={path(i => ill(i) && !marked(i))} fill="#fffaf0" stroke="#a3432f" strokeWidth={u * .1} strokeDasharray={quiet ? undefined : `${u * .16} ${u * .12}`} />
     <path d={path(i => ill(i) && marked(i))} fill="#d9694a" stroke="#7d2f1c" strokeWidth={u * .1} />
     <path d={path(i => ill(i) && marked(i), cross, r * .5)} stroke="#fffaf0" strokeWidth={u * .13} />
-    </g>
   </g>;
 }
 
@@ -61,8 +52,7 @@ function Scene({ view, tally, narrow }: { view: View; tally: BayesCounts; narrow
       <People {...everyone} ill={i => i < ill} marked={marked} quiet />
       <path d={narrow ? "M296 170h36v14h13l-31 22-31-22h13Z" : "M434 176h32v-16l34 34-34 34v-16h-32Z"} fill="#c9b691" />
       <text x={right.x + 2} y={narrow ? 202 : 20} className="is-strong">{positives ? "everyone with a positive result" : "everyone who is ill"}</text>
-      <g data-tf={411} data-values={[right.x - 4, right.y - 3, right.w + 6, right.h + 6, Number(positives)].join(" ")} />
-      <rect data-paper="" x={right.x - 4} y={right.y - 3} width={right.w + 6} height={right.h + 6} rx="10" fill="#fffaf0" fillOpacity=".65" stroke="#8a7a68" strokeWidth="2" />
+      <rect x={right.x - 4} y={right.y - 3} width={right.w + 6} height={right.h + 6} rx="10" fill="#fffaf0" fillOpacity=".65" stroke="#8a7a68" strokeWidth="2" />
       <People {...chosen} ill={i => positives ? i < hit : true} marked={i => positives || i < hit} />
       {[0, 1].map(i => {
         const x = right.x + (narrow ? 14 : 20) + i * right.w / 2, count = i ? group - hit : hit;
@@ -78,6 +68,8 @@ function Scene({ view, tally, narrow }: { view: View; tally: BayesCounts; narrow
 export default function Explorer() {
   const narrow = useNarrow();
   const [view, set] = useView(read);
+  const tide = useTidefall();
+  if (tide) return <Tidefall view={view} set={set} />;
   const tally = counts(view), positives = view.frame === "positives";
   const { truePositive: hit, falsePositive: alarms, positive, affected } = tally;
 

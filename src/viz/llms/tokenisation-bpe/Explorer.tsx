@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Figure, Lesson, More, Press, Says, useNarrow } from "@/viz/kit/Lesson";
 import { useView } from "@/viz/kit/useView";
 import { encode, train, type Candidate } from "./experiment";
@@ -27,6 +30,8 @@ const times = (n: number) => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`
 export default function Explorer() {
   const [s, change] = useView(read, "fragment");
   const narrow = useNarrow();
+  const tide = useTidefall();
+  if (tide) return <Tidefall s={s} change={change} reset={() => change(initial)} />;
   const { tokens, rules, options } = train(s.corpus, s.passes);
   const winner = options[0];
   const choice = options[s.inspect] ?? winner;
@@ -50,11 +55,6 @@ export default function Explorer() {
   };
   const ends: number[] = [];
   tokens.reduce((sum, token) => { ends.push(sum + Array.from(token).length); return ends.at(-1)!; }, 0);
-  const inset = narrow ? 3 : 5;
-  const cells = letters.map((_, i) => {
-    const end = place(i + 1);
-    return { x: end.x - tile, y: end.y, opens: i === 0 || ends.includes(i), closes: ends.includes(i + 1) };
-  });
 
   const pressed = choice?.seams.includes(s.at) ? s.at : 0;
   const stuck = pressed > 0 && !choice!.consumed.includes(pressed);
@@ -71,27 +71,25 @@ export default function Explorer() {
     </>}>
     <Figure size={[narrow ? 360 : 1000, head + (Math.max(1, lines.length) - 1) * gap + high + 28]}
       label={`${letters.length} letters in ${tokens.length} pieces: ${tokens.map(visible).join(", ")}. ${choice ? `${pairName(choice)} is chosen.` : ""}`}>
-      <g data-tf={800} data-values={[tile, high, inset, letters.length, ...cells.flatMap(c => [c.x, c.y, c.opens ? 1 : 0, c.closes ? 1 : 0])].join(" ")} />
-      <g data-paper="">{cells.map(({ x, y, opens, closes }, i) => {
-        const x0 = x + (opens ? inset : 0), x1 = x + tile - (closes ? inset : 0);
+      {letters.map((letter, i) => {
+        const cell = place(i + 1), x = cell.x - tile, y = cell.y;
+        const opens = i === 0 || ends.includes(i), closes = ends.includes(i + 1);
+        const inset = narrow ? 3 : 5, x0 = x + (opens ? inset : 0), x1 = x + tile - (closes ? inset : 0);
         return <g key={i}>
           <rect x={x0} y={y} width={x1 - x0} height={high} fill={opens && closes ? "#fff9eb" : "#e6c98d"} />
           <path d={`M${x0} ${y}H${x1}M${x0} ${y + high}H${x1}${opens ? `M${x0} ${y}v${high}` : ""}${closes ? `M${x1} ${y}v${high}` : ""}`} stroke="#5c4b3c" strokeWidth="2" strokeLinecap="square" />
+          <text x={x + tile / 2} y={y + high * .66} textAnchor="middle" style={{ fontSize: narrow ? 23 : 33 }} className={letter === " " ? "is-quiet" : undefined}>{visible(letter)}</text>
         </g>;
-      })}</g>
-      {letters.map((letter, i) => <text key={i} x={cells[i].x + tile / 2} y={cells[i].y + high * .66} textAnchor="middle" style={{ fontSize: narrow ? 23 : 33 }} className={letter === " " ? "is-quiet" : undefined}>{visible(letter)}</text>)}
+      })}
       {options.flatMap((item, which) => item.seams.map(seam => {
         const { x, y } = place(seam), on = item === choice, usable = item.consumed.includes(seam);
         return <Press key={seam} x={x} y={y} pressed={on} label={`Gap after letter ${seam}: ${pairName(item)}, seen ${times(item.seams.length)}`}
           onPress={() => change({ inspect: which, at: seam })}>
           <rect x={-tile * .42} y="-6" width={tile * .84} height={high + 32} fill="transparent" />
-          <g data-tf={801} data-values={[on ? usable ? 1 : 2 : 0, high, narrow ? 3 : 4].join(" ")} />
-          <g data-paper="">
-            {on ? usable ? <path d={`M0 ${high + 2}c-13 13 -10 23 0 23s13 -10 0 -23Z`} fill="#e0a12c" stroke="#5f3f0b" strokeWidth="2" />
-              : <path d={`M-8 ${high + 6}l16 16m0 -16l-16 16`} stroke="#a3361f" strokeWidth="4" strokeLinecap="round" />
-              : <circle cy={high + 13} r={narrow ? 3 : 4} fill="#a08a72" />}
-            {on && <path d={`M0 -3V${high + 1}`} stroke={usable ? "#c98a17" : "#a3361f"} strokeWidth={usable ? 6 : 3} strokeDasharray={usable ? undefined : "5 5"} />}
-          </g>
+          {on ? usable ? <path d={`M0 ${high + 2}c-13 13 -10 23 0 23s13 -10 0 -23Z`} fill="#e0a12c" stroke="#5f3f0b" strokeWidth="2" />
+            : <path d={`M-8 ${high + 6}l16 16m0 -16l-16 16`} stroke="#a3361f" strokeWidth="4" strokeLinecap="round" />
+            : <circle cy={high + 13} r={narrow ? 3 : 4} fill="#a08a72" />}
+          {on && <path d={`M0 -3V${high + 1}`} stroke={usable ? "#c98a17" : "#a3361f"} strokeWidth={usable ? 6 : 3} strokeDasharray={usable ? undefined : "5 5"} />}
         </Press>;
       }))}
     </Figure>

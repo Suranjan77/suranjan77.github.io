@@ -1,0 +1,10 @@
+namespace rollouts
+
+test "the stop wins a tie but cannot rescue trial tills" {
+    for f in 1u64..=60 {
+        let minute = f.to_f64()
+        assert exposed(7.0,minute,minute)==7.0
+        assert exposed(7.0,minute-1.0,minute)==100.0
+        assert exposed(100.0,60.0,minute)==100.0
+    }
+}

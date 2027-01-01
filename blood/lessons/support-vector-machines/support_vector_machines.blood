@@ -1,0 +1,164 @@
+namespace support_vector_machines
+
+// Project the two pairs at (+/-2,+/-1) and the travelling peg onto the road normal.
+pub fn edges(e: f64, a: f64) -> (f64,f64) {
+    let p = 2.0*a.cos()-a.sin().abs()
+    (-p,std.f64.min(p,e*a.cos()))
+}
+
+fn tree(mut s: stage.Stage, p: stage.V, r: f64, mobile: bool) {
+    if mobile { s.drum(p,r*0.7,r*0.52,stage.dyed(.Clay,0xb8432f),stage.STRAIGHT,2.0) }
+    s.rod(p,p.add(stage.at(0.0,-r*1.2,0.0)),r*0.13,stage.plain(.Walnut))
+    for j in 0u64..7 {
+        let a = j.to_f64()*stage.TAU/7.0
+        let q = p.add(stage.at(a.cos()*r*0.48,-r*(1.17+0.22*(a*3.0).cos()),a.sin()*r*0.43))
+        let colour = if mobile {0xe56786u32} else {0x579538u32}
+        s.ball(q,r*0.55,stage.dyed(.Grass,colour))
+        for i in 0u64..3 {
+            s.ball(q.add(stage.at(r*(stage.chance(i,j)-0.5)*0.63,-r*0.38,r*0.37)),r*0.1,stage.dyed(.Paint,if mobile {0xffe0cc} else {0xffaf30}))
+        }
+    }
+}
+fn house(mut s: stage.Stage, p: stage.V, r: f64) {
+    s.block(p.add(stage.at(0.0,-r*0.55,0.0)),stage.at(2.0*r,1.1*r,1.55*r),stage.plain(.Marble),stage.STRAIGHT,1.5)
+    for d in [-1.0f64,1.0] {
+        s.block(p.add(stage.at(r*0.63*d,-r*0.62,r*0.79)),stage.at(0.42*r,0.48*r,2.0),stage.dyed(.Paint,0x244450),stage.STRAIGHT,0.6)
+    }
+    s.block(p.add(stage.at(0.0,-r*0.4,r*0.8)),stage.at(0.44*r,0.83*r,2.0),stage.plain(.Walnut),stage.STRAIGHT,0.5)
+    let q = stage.turn(stage.at(0.0,1.0,0.0),stage.TAU/4.0)
+    s.wedge(p.add(stage.at(0.0,-r*1.49,0.0)),stage.at(r*2.2,r*0.92,r*2.5),stage.dyed(.Clay,0xbb4326),q)
+    s.rod(p.add(stage.at(-1.28*r,-r*1.94,0.0)),p.add(stage.at(1.28*r,-r*1.94,0.0)),r*0.085,stage.plain(.Walnut))
+}
+fn road(mut s: stage.Stage, p: stage.V, axis: stage.V, along: stage.V, unit: f64, gap: f64, angle: f64, reach: f64) {
+    let q = stage.turn(stage.at(0.0,1.0,0.0),angle)
+    let size = std.f64.max(0.0,gap)*unit
+    let open = gap>1e-9
+    let rim = stage.dyed(.Paint,if open {0x31504d} else {0xb8432f})
+    if open {
+        s.block(p.add(stage.at(0.0,1.7,0.0)),stage.at(size,4.0,reach*2.0),stage.dyed(.Stone,0xc4b493),q,0.1)
+        let i = -reach
+        while i<reach {
+            s.block(p.add(along.by(i)).add(stage.at(0.0,-0.6,0.0)),stage.at(size,0.7,1.0),stage.dyed(.Paint,0x978b77),q,0.1)
+            i+=38.0
+        }
+        for k in 0..33 {
+            s.block(p.add(along.by((k.to_f64()-16.0)*39.0)).add(stage.at(0.0,-1.5,0.0)),stage.at(std.f64.min(5.0,size),0.9,20.0),stage.plain(.Paper),q,0.2)
+        }
+    }
+    for side in [-1.0f64,1.0] {
+        let foot = p.add(axis.by(gap*unit*side*0.5))
+        s.block(foot.add(stage.at(0.0,-1.0,0.0)),stage.at(if open {5.0} else {3.0},3.0,reach*2.0),rim,q,0.6)
+        s.mark(foot,side*gap*0.5)
+    }
+    if open {
+        let start = p.add(along.by(-1.65*unit)).add(stage.at(0.0,-3.0,0.0))
+        s.block(start,stage.at(size,2.0,9.0),stage.dyed(.Brass,0xf1b730),q,0.5)
+        let i: f64 = 0.0
+        while i<=gap*5.0+1e-7 {
+            let mark = start.add(axis.by(i*unit/5.0-size/2.0))
+            s.block(mark.add(stage.at(0.0,-1.5,0.0)),stage.at(1.2,1.0,if (i/5.0).round()*5.0==i {9.0} else {4.0}),rim,q,0.2)
+            i+=1.0
+        }
+    }
+}
+fn festival(mut s: stage.Stage, p: stage.V, width: f64, t: f64) {
+    let red = stage.dyed(.Paint,0xc63a26)
+    let gold = stage.dyed(.Brass,0xffbb30).lit(t*0.65)
+    s.block(p,stage.at(width,9.0,53.0),red,stage.STRAIGHT,3.0)
+    for d in [-1.0f64,1.0] {
+        s.rod(p.add(stage.at(d*(width/2.0-4.0),-3.0,-24.0)),p.add(stage.at(d*(width/2.0-4.0),-3.0,24.0)),3.0,gold)
+    }
+    for j in 0u64..5 {
+        let x = (j.to_f64()-2.0)*width*0.18
+        let centre = p.add(stage.at(x,-18.0,0.0))
+        s.pebble(centre,stage.at(std.f64.min(14.0,width*0.08),16.0,11.0),if j%2==0 {gold} else {red},stage.STRAIGHT)
+        s.drum(centre.add(stage.at(0.0,-16.0,0.0)),4.0,5.0,stage.plain(.Brass),stage.STRAIGHT,1.0)
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = input[0]>0.0
+    let u = if small {40.0} else {106.0}
+    let origin = stage.at(if small {160.0} else {447.0},250.0,0.0)
+    let e = s.glide(mut world,1,input[1],0.16,dt)
+    let a = s.glide(mut world,3,input[2],0.21,dt)
+    let offset = s.glide(mut world,5,input[3],0.16,dt)
+    let soft = input[4]>0.0
+    let win = s.glide(mut world,7,input[8],0.9,dt)
+    let pair = edges(e,a)
+    let gap = if soft {input[5]} else {pair.1-pair.0}
+    let mid = if soft {input[6]} else {(pair.1+pair.0)/2.0+offset}
+    let axis = stage.at(a.cos(),0.0,-a.sin())
+    let along = stage.at(a.sin(),0.0,a.cos())
+    let p = origin.add(axis.by(mid*u))
+    let see = stage.view(input)
+    let reach = 2.0*(see.2+see.3)
+    s.tilt=1.0
+    s.back=see.1-320.0
+    s.front=see.1+see.3-180.0
+    let left = see.0-20.0
+    let wide = see.2+40.0
+    let rear = s.back
+    let far = s.front-rear
+    s.sheet(1,1,stage.dyed(.Grass,0x679459)) {x,z => stage.at(left+wide*x,253.0,rear+far*z)}
+    for i in 0u64..210 {
+        let q = stage.at(left+wide*stage.chance(87,i),251.0,rear+far*stage.chance(76,i))
+        if (q.sub(p).dot(axis)).abs()<gap*u/2.0+6.0 {continue}
+        if i%9==0 && (q.x-origin.x).abs()>u*4.7 { for j in 0u64..3 {
+                let k = j.to_f64()-1.0
+                let tip = q.add(stage.at(12.0*k,-21.0,0.0))
+                s.wedge(tip,stage.at(17.0,48.0-15.0*k.abs(),17.0),stage.dyed(.Glass,0xb09bd9),stage.spin(k*0.3))
+            } }
+        else {
+            s.pebble(q,stage.at(5.0,2.0,3.0),stage.dyed(.Grass,0x628834),stage.STRAIGHT)
+            s.ball(q.add(stage.at(2.0,-2.5,0.0)),2.3,stage.dyed(.Paint,if i%3==0 {0xffcc37} else {0xfff6de}))
+        }
+    }
+    road(mut s,p,axis,along,u,gap,a,reach)
+    let prior = edges(input[7],a).1
+    if !soft && (prior-pair.1).abs()>0.001 {
+        for i in 0..19 {
+            let c = origin.add(axis.by(prior*u)).add(along.by((i.to_f64()-9.0)*24.0)).add(stage.at(0.0,-3.0,0.0))
+            s.rod(c,c.add(along.by(11.0)),1.8,stage.plain(.Paper))
+        }
+    }
+    s.mark(p,gap)
+    let gold = stage.dyed(.Brass,0xfac741)
+    let base = origin.add(stage.at(0.0,-3.0,3.0))
+    s.rod(base.add(stage.at(-3.0*u,0.0,0.0)),base.add(stage.at(4.0*u,0.0,0.0)),1.4,stage.plain(.Iron))
+    for i in 0u64..8 {
+        let tick = base.add(stage.at((i.to_f64()-3.0)*u,0.0,0.0))
+        s.rod(tick,tick.add(stage.at(0.0,0.0,8.0)),1.7,gold)
+    }
+    for i in 0u64..5 {
+        let x = if i==4 {e} else if i<2 {-2.0} else {2.0}
+        let y = if i==4 {0.0} else if i%2==0 {-1.0} else {1.0}
+        let pin = origin.add(stage.at(x*u,0.0,-y*u))
+        let d = pin.sub(p).dot(axis)/u
+        let side = if i<2 {-1.0} else {1.0}
+        let margin = if gap>1e-9 {side*d*2.0/gap} else {0.0}
+        let holds = if soft {input[11+i]>1e-7} else {gap>1e-9 && (margin-1.0).abs()<1e-8}
+        let r = if small {6.5} else {11.0}
+        let patch = pin.add(stage.at(side*u*0.74,0.0,0.32*u))
+        if i<2 { house(mut s,patch,u*0.45) }
+        else if i<4 { tree(mut s,patch,u*0.47,false) }
+        else { tree(mut s,pin.add(stage.at(0.0,0.0,-r)),if small {10.0} else {26.0},true) }
+        if holds {s.ring(pin.add(stage.at(0.0,-4.0,0.0)),r*1.52,2.6,stage.dyed(.Brass,0xffc528).lit(0.24),stage.STRAIGHT)}
+        s.drum(pin.add(stage.at(0.0,-3.0,0.0)),r,7.0,stage.dyed(.Paint,if gap>1e-9 && margin<0.999 {0xb8432f} else {0x273133}),stage.STRAIGHT,1.0)
+        s.drum(pin.add(stage.at(0.0,-7.5,6.5)),r*0.28,1.0,stage.plain(.Paper),stage.STRAIGHT,0.2)
+        s.mark(pin,margin)
+    }
+    if input[9]!=input[1] || input[10]>0.0 && input[1]==4.0 {
+        let q = origin.add(stage.at(input[9]*u,0.0,0.0))
+        s.ring(q.add(stage.at(0.0,-5.0,0.0)),13.0,3.0,stage.dyed(.Paint,0xb8432f),stage.STRAIGHT)
+    }
+    s.mark(origin.add(stage.at(input[9]*u,0.0,0.0)),input[9])
+    if input[10]>0.0 {
+        let start = origin.add(stage.at((input[10]*0.5-2.0)*u,-8.0,if small {-134.0} else {-150.0}))
+        let end = p.add(stage.at(0.0,-8.0,154.0))
+        festival(mut s,start.toward(end,win),input[10]*u,win)
+    }
+    s.finish(mut world,mut ink)
+}

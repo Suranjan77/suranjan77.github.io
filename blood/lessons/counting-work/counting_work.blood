@@ -1,0 +1,314 @@
+namespace counting_work
+
+const GOLD: u32 = 0xe9aa39
+const PAINT: [u32; 6] = [0x963e29,0x246060,0xc4832a,0x345884,0x773f4b,0x597544]
+
+@derive(Copy)
+struct Desk { phone: bool, mid: f64, width: f64, y: f64, span: f64, load: f64, step: f64 }
+fn desk(phone: bool) -> Desk {
+    if phone {
+        Desk { phone, mid: 180.0, width: 362.0, y: 182.0, span: 116.0, load: 99.0, step: 68.0 }
+    } else {
+        Desk { phone, mid: 500.0, width: 1040.0, y: 212.0, span: 294.0, load: 273.0, step: 181.0 }
+    }
+}
+fn box(mut s: stage.Stage, at: stage.V, x: f64, y: f64, z: f64, look: stage.Look) {
+    s.block(at,stage.at(x,y,z),look,stage.STRAIGHT,std.f64.min(3.0,y*0.28))
+}
+
+fn room(mut s: stage.Stage, d: Desk, see: (f64,f64,f64,f64)) {
+    let wood = stage.plain(.Walnut)
+    let edge = if d.phone { 159.0 } else { 390.0 }
+    let top = see.1 - 600.0
+    let height = see.3 + 1100.0
+    let back = stage.at(d.mid,top+height/2.0,-490.0)
+    box(mut s,back,see.2+600.0,height,40.0,stage.dyed(.Paint,0x759375))
+    for i in 0..54 {
+        let x = d.mid + (stage.chance(34,i)-0.5)*edge*2.0
+        let y = 100.0 + stage.chance(71,i)*350.0
+        s.ball(stage.at(x,y,-416.0),45.0+stage.chance(50,i)*41.0, stage.dyed(.Paint,if i%2 == 0 { 0x79a462 } else { 0x507954 }))
+    }
+    for sign in [-1.0f64,1.0] {
+        let x = d.mid + sign*edge
+        let t = stage.at(x,250.0,-300.0)
+        s.drum(t,62.0,height,wood,stage.STRAIGHT,4.0)
+        s.rod(t.add(stage.at(0.0,80.0,0.0)),t.add(stage.at(-edge*0.7*sign,-170.0,0.0)),33.0,wood)
+        let side = x + sign*see.2/2.0
+        box(mut s, stage.at(side,back.y,-344.0),see.2,height,80.0,stage.dyed(.Walnut,0x3b2827))
+        for row in 0..5 {
+            let base = 100.0*row.to_f64()-19.0
+            box(mut s,stage.at(side,base,-224.0),see.2,11.0,172.0,wood)
+            let offset: f64 = 24.0
+            for j in 0..24 {
+                let i = row*29+j
+                let h = 52.0+stage.chance(13,i)*36.0
+                let w = 16.0+stage.chance(23,i)*19.0
+                let c = stage.at(x+sign*(offset+w/2.0),base-6.0-h/2.0,-217.0)
+                box(mut s,c,w,h,100.0,stage.dyed(.Leather,PAINT[(i*5+row*3)%6]))
+                box(mut s,c.add(stage.at(0.0,-h*0.26,50.0)),w-2.0,3.0,2.0,stage.plain(.Brass))
+                offset += w+1.0
+                if offset > (see.2*0.5-edge+85.0) { break }
+            }
+        }
+    }
+    for i in 0..29 {
+        let t = i.to_f64()
+        let side = if i%2 == 0 { 1.0 } else { -1.0 }
+        let pos = stage.at(d.mid + side*(edge-68.0+46.0*(t*0.4).sin()),145.0+stage.chance(25,i)*105.0,-225.0)
+        s.pebble(pos,stage.at(14.0,30.0,11.0),stage.dyed(.Paint,if i%2 == 0 { 0x42734b } else { 0x669349 }),stage.spin(t))
+    }
+    let floor = stage.at(d.mid,d.y+58.0,see.3+400.0)
+    box(mut s,floor,see.2+500.0,60.0,2.0*see.3+1040.0,stage.dyed(.Oak,0x955733))
+    let centre = stage.at(d.mid,d.y+16.0,192.0)
+    box(mut s,centre,d.width,32.0,595.0,wood)
+    box(mut s,centre.add(stage.at(0.0,-18.0,22.0)),d.width-20.0,4.0,482.0,stage.dyed(.Linen,0x1b5c50))
+    for z in [53.0f64,457.0] {
+        box(mut s,stage.at(d.mid,d.y-4.0,z),d.width-28.0,1.6,4.0,stage.plain(.Brass))
+    }
+}
+
+// A wooden owl keeps the next card under its claws.
+fn owl(mut s: stage.Stage, d: Desk, open: f64, nod: f64) {
+    let k = if d.phone { 0.61 } else { 0.82 }
+    let gold = stage.dyed(.Paint,GOLD).lit(open*0.6)
+    let body = stage.dyed(.Clay,0xad4f29)
+    let dark = stage.dyed(.Paint,0x3e2824)
+    let cream = stage.dyed(.Paint,0xffdc96)
+    let base = stage.at(d.mid,d.y-9.0,-45.0)
+    let chest = base.add(stage.at(0.0,-56.0*k,0.0))
+    let head = chest.add(stage.at(0.0,(-46.0+nod*10.0)*k,0.0))
+    s.drum(base,76.0*k,18.0,stage.plain(.Walnut),stage.STRAIGHT,4.0)
+    s.ring(base,74.0*k,3.0,gold,stage.STRAIGHT)
+    s.pebble(chest,stage.at(56.0,57.0,44.0).by(k),body,stage.STRAIGHT)
+    s.pebble(chest.add(stage.at(0.0,5.0,21.0).by(k)),stage.at(42.0,45.0,30.0).by(k),cream,stage.STRAIGHT)
+    s.pebble(head,stage.at(64.0,42.0,46.0).by(k),body,stage.STRAIGHT)
+    for side in [-1.0f64,1.0] {
+        let eye = head.add(stage.at(side*26.0,0.0,36.0).by(k))
+        s.cone(head.add(stage.at(side*42.0,-30.0,0.0).by(k)),18.0*k,41.0*k,body,stage.spin(side*0.46))
+        s.disc(eye,26.0*k,12.0*k,cream)
+        s.hoop(eye.add(stage.at(0.0,0.0,7.0*k)),23.0*k,3.6*k,gold)
+        s.ball(eye.add(stage.at(-2.0,0.0,6.0).by(k)),14.0*k,dark)
+        s.ball(eye.add(stage.at(-7.0,-4.0,18.0).by(k)),4.0*k,stage.plain(.Paper).lit(0.5))
+        let wing = chest.add(stage.at(side*47.0,-30.0,0.0).by(k))
+        for j in 0..4 {
+            let q = stage.spin(-side*(0.13+j.to_f64()*0.21+open*1.29))
+            let part = wing.add(q.of(stage.at(0.0,37.0*k,0.0)))
+            s.pebble(part,stage.at(14.0,51.0,19.0).by(k),stage.dyed(.Paint,if j%2 == 0 { 0x704036 } else { 0x974525 }),q)
+        }
+        for i in 0..3 {
+            s.pebble(base.add(stage.at(side*(14.0+9.0*i.to_f64()),-12.0,46.0).by(k)),stage.at(5.0,9.0,11.0).by(k),gold,stage.STRAIGHT)
+        }
+    }
+    if open > 0.0 {
+        for i in 0..21 {
+            let t = i.to_f64()
+            let dir = stage.at(145.0*t.cos(),-125.0*stage.chance(31,i),41.0*t.sin())
+            s.grain(chest.add(dir.by(k*open)),3.6*k,stage.dyed(.Paint,0xffdb68).lit(open))
+        }
+    }
+    s.cone(head.add(stage.at(0.0,19.0,49.0).by(k)),11.0*k,25.0*k,gold,stage.spin(stage.TAU*0.5))
+}
+
+fn pairs(n: u64) -> u64 { n*(n-1)/2 }
+fn meetings(input: [f64], i: u64) -> u64 {
+    let count: u64 = 0
+    for j in 0..i {
+        if input[9+3*j] == input[9+3*i] {
+            count += 1
+            if input[8+3*j] == input[8+3*i] { break }
+        }
+    }
+    count
+}
+
+fn pallet(mut s: stage.Stage, d: Desk, side: f64, n: u64, count: u64, progress: f64, maximum: u64, bell: f64, won: f64) {
+    let root = stage.at(d.mid+side*d.span,d.y-25.0,-18.0)
+    let wood = stage.plain(.Oak)
+    let old = side < 0.0
+    let w = d.load
+    box(mut s,root.add(stage.at(0.0,9.0,0.0)),w+16.0,14.0,69.0,wood)
+    for sign in [-1.0f64,1.0] {
+        box(mut s,root.add(stage.at(w*sign*0.39,18.0,0.0)),w*0.16,9.0,65.0,stage.plain(.Walnut))
+    }
+    let plaque = root.add(stage.at(0.0,8.0,41.0))
+    box(mut s,plaque,w+15.0,if d.phone { 25.0 } else { 30.0 },8.0,stage.dyed(.Paint,0x432c27))
+    s.mark(plaque,std.f64.min(count.to_f64(),progress.floor()))
+    let across = if n == 4 { 3 } else { n/2 }
+    let rows = std.f64.max(if bell > 0.0 { 17.0 } else { 6.0 },(maximum.to_f64()/across.to_f64()).ceil())
+    let h = std.f64.min(if d.phone { 18.0 } else { 29.0 },(root.y-39.0)/rows)
+    let pitch = w/across.to_f64()
+    for j in 0..count {
+        let left = progress-j.to_f64()
+        if left <= 0.0 { break }
+        let fall = std.f64.min(1.0,left)
+        let x = ((j%across).to_f64()+0.5)*pitch-w/2.0
+        let y = -(0.5+(j/across).to_f64())*h-std.f64.min(69.0,root.y-((j/across).to_f64()+1.0)*h-20.0)*(1.0-fall*fall)
+        let brick = stage.dyed(.Clay,if old { 0xc0bdaa } else if j%2 == 0 { 0xb83e20 } else { 0xde6030 })
+        box(mut s,root.add(stage.at(x,y,0.0)),pitch-0.75,h-0.4,std.f64.min(31.0,pitch*0.86),if old { brick.faded(0.67) } else { brick })
+    }
+    if !old && bell > 0.0 {
+        let over = std.f64.max(0.0,progress/across.to_f64()-bell)
+        let mast = root.add(stage.at(w*0.5+5.0,0.0,0.0))
+        let gold = stage.dyed(.Paint,GOLD).lit(won*0.85)
+        s.rod(mast,mast.add(stage.at(0.0,-h*17.0-(if d.phone { 20.0 } else { 32.0 }),0.0)),3.2,stage.plain(.Brass))
+        let lip = mast.add(stage.at(-16.0+std.f64.min(1.0,over)*(if d.phone { 15.0 } else { 35.0 }),-(bell+over)*h,0.0))
+        let r = if d.phone { 10.0 } else { 16.0 }
+        let crown = lip.add(stage.at(0.0,-r*1.98,0.0))
+        s.rod(crown,stage.at(mast.x,crown.y,0.0),2.3,gold)
+        s.hoop(crown.add(stage.at(0.0,r*0.16,0.0)),r*0.25,1.9,stage.plain(.Brass))
+        s.ball(lip.add(stage.at(0.0,-r*0.32,0.0)),r*0.32,stage.dyed(.Paint,0x9c3024))
+        s.lathe(lip,[(0.0,-1.62*r),(0.5*r,-1.53*r),(0.67*r,-1.3*r),(0.73*r,-0.8*r),(r,-0.5*r),(r,-0.38*r),(0.0,-0.38*r)],gold,stage.STRAIGHT)
+        s.ring(lip.add(stage.at(0.0,-0.48*r,0.0)),r,1.7,stage.plain(.Brass),stage.STRAIGHT)
+        s.mark(lip,bell+over)
+    } else { s.mark(root,0.0) }
+}
+
+fn pair_cards(mut s: stage.Stage, d: Desk, input: [f64], mut world: [f64], dt: f64, progress: f64) {
+    let n = input[2].to_u64()
+    let columns = if d.phone { if n == 10 { 5 } else { 4 } } else if n <= 8 { n } else { n/2 }
+    let rows = (n+columns-1)/columns
+    let pitch = (if d.phone { 325.0 } else { 895.0 })/columns.to_f64()
+    let step = (if d.phone { 242.0 } else { 222.0 })/rows.to_f64()
+    let w = std.f64.min(pitch*0.78,step*0.86)
+    let h = std.f64.min(step*0.77,w*1.5)
+    for j in 0..n {
+        let state = if progress < input[3] { 0.0 } else { input[10+3*j] }
+        let turn = s.glide(mut world,10+j*2,if state == 3.0 && progress >= input[3] { 1.0 } else { 0.0 },0.32,dt)
+        let beat = (progress-progress.floor())*(progress.ceil()-progress)*4.0
+        let active = if progress < input[3] && input[3] > 0.0 {
+            let offset = 9+n*3+2*progress.floor().to_u64()
+            if j.to_f64() == input[offset] || j.to_f64() == input[offset+1] { beat } else { 0.0 }
+        } else { 0.0 }
+        let lift = s.glide(mut world,80+j*2,if (j.to_f64() == input[5] && input[6] < 0.0) || state == 3.0 { 1.0 } else { 0.0 },0.29,dt)
+        let x = d.mid + ((j%columns).to_f64()-(columns.to_f64()-1.0)/2.0)*pitch
+        let z = (71.0+((j/columns).to_f64()+0.5)*step)/s.tilt
+        let c = stage.at(x,d.y-10.0-13.0*lift-12.0*active-24.0*(turn*stage.TAU/2.0).sin(),z)
+        let q = stage.turn(stage.at(1.0,0.0,0.0),-active*0.21).after(stage.spin(turn*stage.TAU/2.0))
+        let face = if turn > 0.5 { stage.dyed(.Paper,0xffedb7) } else if lift > 0.5 { stage.dyed(.Paint,0xc7492e) } else { stage.dyed(.Leather,0x264d75) }
+        let gold = stage.dyed(.Paint,if state == 2.0 { 0x9ac0b8 } else { GOLD })
+        s.block(c,stage.at(w,7.0,h/s.tilt),gold,q,3.0)
+        s.block(c,stage.at(w-5.0,8.0,h/s.tilt-6.0),face,q,2.0)
+        if turn < 0.5 {
+            for side in [-1.0f64,1.0] {
+                let pt = c.add(q.of(stage.at(w*0.36*side,-4.8,h*0.36*side/s.tilt)))
+                s.drum(pt,w*0.044,2.0,gold,q,0.6)
+            }
+            for side in [-1.0f64,1.0] {
+                let a = c.add(q.of(stage.at(side*w*0.41,-4.5,-side*h*0.41/s.tilt)))
+                let b = c.add(q.of(stage.at(side*w*0.41,-4.5,side*h*0.41/s.tilt)))
+                s.rod(a,b,0.9,gold)
+                s.rod(a,c.add(q.of(stage.at(-side*w*0.41,-4.5,-side*h*0.41/s.tilt))),0.9,gold)
+            }
+            if state == 1.0 || state == 2.0 {
+                let sig = c.add(q.of(stage.at(0.0,-5.0,h*0.33/s.tilt)))
+                s.drum(sig,w*0.13,3.0,stage.dyed(.Paint,0x30a27b),q,1.0)
+                s.ring(sig.add(q.of(stage.at(0.0,-1.6,0.0))),w*0.095,w*0.011,gold,q)
+            }
+        }
+        s.mark(c,turn)
+    }
+}
+
+fn drawer(d: Desk, j: u64) -> stage.V {
+    stage.at(d.mid+d.step*((j%5).to_f64()-2.0),d.y-7.0,if j < 5 { 145.0 } else { 315.0 })
+}
+fn drawers(mut s: stage.Stage,d: Desk,input: [f64], filed: f64, n: u64) {
+    let w = d.step-6.0
+    let wood = stage.plain(.Oak)
+    let gold = stage.dyed(.Paint,0xe8ae58)
+    let tally: [u64; 10] = [0,0,0,0,0,0,0,0,0,0]
+    for i in 0..filed.to_u64() {
+        let j = input[9+i*3].to_u64()
+        tally[j] += 1
+    }
+    for j in 0..10 {
+        let c = drawer(d,j)
+        box(mut s,c,w,6.0,134.0,stage.plain(.Walnut))
+        for side in [-1.0f64,1.0] {
+            box(mut s,c.add(stage.at(side*(w/2.0-3.0),-11.0,0.0)),6.0,26.0,135.0,wood)
+            box(mut s,c.add(stage.at(0.0,-11.0,side*66.0)),w,26.0,8.0,wood)
+        }
+        let tag = c.add(stage.at(0.0,-11.0,71.0))
+        box(mut s,tag,w*0.68,24.0,5.0,gold)
+        s.mark(tag,tally[j].to_f64())
+    }
+    let head = stage.at(d.mid,d.y-46.0,17.0)
+    let last = filed.floor()
+    for i in 0..n {
+        let t = std.f64.clamp(filed-i.to_f64(),0.0,1.0)
+        let index = input[9+3*i]
+        let j = if index < 0.0 { 0 } else { index.to_u64() }
+        let depth = input[10+3*i]
+        // Fan out the last pair. At a match lift the two equal cards to the top.
+        let twin = input[5] >= 0.0 && input[6] < last && input[5].to_u64() == i
+        let stack = tally[j].to_f64()
+        let top = depth+1.0 == stack
+        let behind = if input[6] >= 0.0 && input[6] < last && input[9+3*input[6].to_u64()] == index {
+            twin
+        } else { depth+2.0 == stack }
+        let level = if twin { stack } else { depth }
+        let end = drawer(d,j).add(stage.at(0.0,-6.0-level*0.58,if behind { -29.0 } else if depth > 0.0 { 15.0 } else { -5.0 }))
+        let card = head.toward(end,t).add(stage.at(0.0,-68.0*t*(1.0-t)*4.0,0.0))
+        let wide = if d.phone { 59.0 } else { 114.0 }
+        let paint = if twin || (i.to_f64() == input[6] && t == 1.0) { stage.dyed(.Paper,0xffd75e) } else { stage.plain(.Paper) }
+        let size = wide*(1.0-t)+(std.f64.min(107.0,w-14.0))*t
+        if i.to_f64() <= last {
+            box(mut s,card,size,0.57,78.0-30.0*t,paint)
+            box(mut s,card.add(stage.at(0.0,-0.32,-31.0+11.0*t)),size-4.0,0.06,4.0,stage.dyed(.Paint,0xb8432f))
+        }
+        let shown = if t < 1.0 { if i.to_f64() == last { 2.0 } else { 0.0 } } else if top || behind { 1.0 } else { 0.0 }
+        s.mark(card,shown)
+    }
+}
+
+// phone, trays, n, comparisons, reference, held or first twin, second twin, bell rows,
+// then one triple per card (number, tray, height or seal), followed by the win, pair trace and view.
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let d = desk(input[0] != 0.0)
+    let n = input[2].to_u64()
+    let sorting = input[1] != 0.0
+    let view = stage.view(input)
+    s.tilt = 0.75
+    s.back = -560.0
+    s.front = std.f64.max(630.0,(view.1+view.3)/s.tilt)
+    s.sun = stage.at(-0.47,-1.0,0.34)
+    room(mut s,d,view)
+    let count = input[3].to_u64()
+    let goal = input[3]
+    if sorting {
+        count = 0
+        goal = 0.0
+        for j in 0..n {
+            if input[9+3*j] >= 0.0 {
+                count += meetings(input,j)
+                goal += 1.0
+            }
+        }
+    }
+    if world[0] == 0.0 || goal < world[1] { world[1] = goal }
+    if world[2] != goal {
+        world[3] = std.f64.max(3.1,(goal-world[1])/1.8)
+        world[2] = goal
+    }
+    let now = std.f64.min(goal,world[1]+dt*world[3])
+    world[1] = now
+    if now < goal { s.moving = true }
+    let progress = now
+    if sorting {
+        progress = 0.0
+        for i in 0..now.ceil().to_u64() {
+            progress += meetings(input,i).to_f64()*std.f64.clamp(1.0-(i.to_f64()+1.0-now)/0.45,0.0,1.0)
+        }
+    }
+    let open = s.glide(mut world,4,if now == goal { input[8+3*n] } else { 0.0 },0.48,dt)
+    let bell = s.glide(mut world,6,input[7],0.25,dt)
+    let maximum = std.f64.max(pairs(n).to_f64(),std.f64.max(input[4],count.to_f64())).to_u64()
+    owl(mut s,d,open,(now-now.floor())*4.0*(now.ceil()-now))
+    pallet(mut s,d,-1.0,n,input[4].to_u64(),input[4],maximum,bell,open)
+    pallet(mut s,d,1.0,n,count,progress,maximum,bell,open)
+    if sorting { drawers(mut s,d,input,now,n) } else { pair_cards(mut s,d,input,mut world,dt,progress) }
+    s.mark(stage.at(d.mid,d.y,0.0),open)
+    s.finish(mut world,mut ink)
+}

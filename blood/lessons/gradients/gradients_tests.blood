@@ -1,0 +1,20 @@
+namespace gradients
+
+test "the tangent cancels even when the shore bends away" {
+    let g = gradient(1.0, 1.0, false)
+    let u = stage.at(2.0, 1.0, 0.0).unit()
+    assert g.dot(u).abs() < 1e-10
+    assert altitude(1.0 + u.x, 1.0 - u.y, false) > 3.0
+    assert (g.dot(g.unit()) - 20.0f64.sqrt()).abs() < 1e-10
+}
+
+test "the two banks can have the same slope at the centre" {
+    for saddle in [true, false] { assert gradient(0.0, 0.0, saddle).long() == 0.0 }
+    assert altitude(0.0, 1.0, true) < altitude(0.0, 0.0, true)
+}
+
+test "the projection is perpendicular to the sliding link" {
+    let u = stage.at(4.0, 7.0, 0.0).unit()
+    let g = gradient(-1.5, 2.2, true)
+    assert g.sub(u.by(g.dot(u))).dot(u).abs() < 1e-10
+}

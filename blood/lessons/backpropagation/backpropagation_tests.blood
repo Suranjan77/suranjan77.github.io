@@ -1,0 +1,13 @@
+namespace backpropagation
+
+test "winding and the reverse torque agree on either side of the clutch" {
+    let start = wind(1.0, 1.0, 2.0)
+    assert start.torque == 5.0
+    assert start.energy == 2.5
+    assert (wind(1.01, 1.0, 2.0).energy - start.energy - 0.05025).abs() < 1e-9
+    for w in [-2.0f64, -0.005, 0.0] { assert wind(w, 1.0, 2.0).torque == 0.0 }
+    for w in [0.2f64, 1.0, 2.0] {
+        let delta = wind(w + 0.001, 1.0, 2.0).energy - wind(w - 0.001, 1.0, 2.0).energy
+        assert (delta / 0.002 - wind(w, 1.0, 2.0).torque).abs() < 1e-8
+    }
+}

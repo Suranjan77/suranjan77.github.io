@@ -1,0 +1,174 @@
+namespace next_token_training
+
+fn box(mut s: stage.Stage, p: stage.V, w: f64, h: f64, d: f64, ink: stage.Look) {
+    s.block(p,stage.at(w,h,d),ink,stage.STRAIGHT,std.f64.min(3.0,h*0.2))
+}
+
+pub fn level(cost: f64, mean: f64, flow: f64) -> f64 { cost+(mean-cost)*flow }
+
+fn hall(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, floor: f64) {
+    let w = see.2+100.0
+    let x = see.0+see.2*0.5
+    let plum = stage.dyed(.Paint,0x632e47)
+    let gold = stage.dyed(.Brass,0xf0b852)
+    box(mut s,stage.at(x,see.1+see.3*0.5,-290.0),w,see.3+300.0,8.0,stage.dyed(.Paint,0x37223f))
+    for j in 0u64..16 {
+        let px = mid+(j.to_f64()-7.5)*170.0
+        let r = 71.0
+        s.disc(stage.at(px,116.0,-253.0),r,5.0,stage.dyed(.Paper,0xbd877a).lit(0.25))
+        box(mut s,stage.at(px,300.0,-253.0),r*2.0,368.0,6.0,stage.dyed(.Paper,0xbd877a).lit(0.25))
+        for k in 0u64..7 {
+            let t = (k.to_f64()-3.0)*0.32
+            let h = r*t.cos()
+            let a = stage.at(px+r*t.sin(),116.0-h,-244.0)
+            s.rod(a,stage.at(a.x,floor,a.z),1.8,plum)
+        }
+        for y in [119.0f64,186.0,263.0] { box(mut s,stage.at(px,y,-235.0),147.0,6.0,8.0,plum) }
+        s.drum(stage.at(px+85.0,100.0,-185.0),16.0,750.0,plum,stage.STRAIGHT,3.0)
+        for y in [74.0f64,290.0,320.0] { s.drum(stage.at(px+85.0,y,-185.0),17.5,6.0,gold,stage.STRAIGHT,1.5) }
+    }
+    box(mut s,stage.at(x,330.0,-160.0),w,72.0,30.0,plum)
+    box(mut s,stage.at(x,floor+see.3*0.5+8.0,-50.0),w,see.3,390.0,stage.dyed(.Marble,0x563d4d))
+}
+
+fn flame(mut s: stage.Stage, p: stage.V, h: f64) {
+    if h<0.01 { return }
+    s.pebble(p.add(stage.at(0.0,-h*0.31,0.0)),stage.at(h*0.24,h*0.33,h*0.23),stage.dyed(.Paint,0xff8123).lit(0.7),stage.STRAIGHT)
+    s.cone(p.add(stage.at(0.0,-h*0.63,0.0)),h*0.23,h*0.77,stage.dyed(.Paint,0xffb42f).lit(0.85),stage.STRAIGHT)
+    s.pebble(p.add(stage.at(0.0,-h*0.25,h*0.21)),stage.at(h*0.13,h*0.23,h*0.1),stage.dyed(.Paint,0xfff58b).lit(1.0),stage.STRAIGHT)
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let phone = a[0]>0.0
+    let mid = if phone {180.0} else {500.0}
+    let see = stage.view(a)
+    let r = if phone {40.0} else {106.0}
+    let space = if phone {108.0} else {290.0}
+    let unit = if phone {42.0} else {52.0}
+    let base = if phone {318.0} else {367.0}
+    let top = base-4.8*unit
+    let valve = base+55.0
+    s.back = -330.0
+    s.front = 250.0
+    s.tilt = if phone {0.24} else {0.15}
+    hall(mut s,see,mid,base+100.0)
+    let metal = stage.dyed(.Brass,0xe6a332)
+    let iron = stage.dyed(.Paint,0x183339)
+    let jade = stage.dyed(.Paint,0x138775)
+    let white = stage.dyed(.Paint,0xfff5de).lit(0.4)
+    let flow = s.glide(mut world,1,a[5],0.6,dt)
+    let fire = s.glide(mut world,3,a[7],0.52,dt)
+    let costs: Vec<f64> = []
+    let sum = 0.0f64
+    let count = if a[3]>0.0 {0.0} else {a[1]}
+    for i in 0u64..3 {
+        let cost = if i.to_f64()<count {-a[8+i].ln()} else {0.0}
+        let amount = s.glide(mut world,6+i*2,cost,0.42,dt)
+        costs.push(amount)
+        sum += amount
+    }
+    let mean = if count==0.0 {0.0} else {sum/3.0}
+    let depth = r*0.76
+    let front = r*1.12
+    let beam = top-40.0
+    box(mut s,stage.at(mid,beam,-20.0),space*2.0+r*2.48,60.0,49.0,iron)
+    for y in [beam-29.0,beam+29.0] { box(mut s,stage.at(mid,y,-10.0),space*2.0+r*2.54,5.0,62.0,metal) }
+    box(mut s,stage.at(mid,valve+11.0,-14.0),space*2.0+r*2.6,83.0,r*1.42,iron)
+    s.rod(stage.at(mid-space,valve,front),stage.at(mid+space,valve,front),9.0,metal)
+    for i in 0u64..3 {
+        let x = mid+(i.to_f64()-1.0)*space
+        let open = i.to_f64()<a[1]
+        let counted = i.to_f64()<count
+        let pick = a[2]==i.to_f64()
+        let colour = if flow>0.78 {0x008b9cu32} else {[0xde663eu32,0x187cc5,0x26956b][i]}
+        let liquid = stage.dyed(.Paint,colour).lit(0.12)
+        let h = std.f64.clamp(level(costs[i],mean,flow),0.0,4.61)*unit
+        let y = base-h
+        let lid = s.glide(mut world,16+i*2,if open {1.0} else {0.0},0.34,dt)
+        let cap = stage.at(x,beam,18.0)
+        box(mut s,cap,r*1.96,48.0,16.0,if pick && open {metal} else {stage.plain(.Paper)})
+        let shutter = stage.at(x,beam-54.0*lid,29.0)
+        box(mut s,shutter,r*2.0,49.0,7.0,if open {liquid} else {jade})
+        s.mark(cap,costs[i])
+        s.mark(shutter,lid)
+        let side = r*0.90
+        let d = depth*0.75
+        let stream = s.glide(mut world,30+i*2,if counted {1.0} else {0.0},0.62,dt)
+        if counted && stream<0.997 {
+            for j in 0u64..12 {
+                let t = stream*1.5-j.to_f64()*0.045
+                if t>0.0 && t<1.0 { s.ball(stage.at(x+(t*27.0).sin()*2.0,top+(y-top)*t,d+4.0),4.0,liquid) }
+            }
+        }
+        for side_ in [-1.0f64,1.0] {
+            let pin = stage.at(x+side_*side,top,d)
+            s.drum(pin,6.0,18.0,metal,stage.STRAIGHT,2.0)
+            s.ball(pin.add(stage.at(0.0,1.0,4.0)),3.0,white)
+        }
+        box(mut s,stage.at(x,(top+base)/2.0,-d),side*2.0,base-top,8.0,stage.dyed(.Paint,0x193744))
+        // Flat-fronted cells have equal cross-sections down to the last drop.
+        for sign in [-1.0f64,1.0] {
+            let px = x+side*sign
+            box(mut s,stage.at(px,(top+base)*0.5,0.0),7.0,base-top,d*2.0,stage.dyed(.Glass,0xc8f3f9).faded(0.35))
+            s.rod(stage.at(px,top,d),stage.at(px,base,d),3.0,metal)
+        }
+        if h>0.001 {
+            s.block(stage.at(x,base-h*0.5,0.0),stage.at(side*2.0,h,d*2.0),liquid,stage.STRAIGHT,0.0)
+            s.sheet(30,4,stage.dyed(.Water,colour).lit(0.25)) { u,v =>
+                let wave = (u*stage.TAU*2.0+v*2.0).sin()*std.f64.min(h,4.0)*flow*(1.0-flow)
+                stage.at(x+side*(u*2.0-1.0),y-0.5+wave,d*(v*2.0-1.0))
+            }
+        }
+        box(mut s,stage.at(x,(top+base)*0.5,d+1.0),side*2.0,base-top,1.0,stage.dyed(.Glass,0xa7dadb).faded(0.12))
+        s.ticks(stage.at(x-side,base,d+4.0),stage.at(x-side,base-4.5*unit,d+4.0),9,2,stage.at(r*0.21,0.0,0.0),white)
+        box(mut s,stage.at(x,base+5.0,0.0),r*2.04,10.0,2.0*d+19.0,metal)
+        s.rod(stage.at(x,base+7.0,depth),stage.at(x,valve,front),7.0,metal)
+        s.ball(stage.at(x,valve,front),11.0,metal)
+        if i!=1 {
+            for j in 0u64..6 {
+                let t = (j.to_f64()+flow*2.0)/8.0
+                s.ball(stage.at(x+(mid-x)*t,valve,front+8.0),4.0,white.faded(4.0*flow*(1.0-flow)))
+            }
+        }
+        if counted {
+            let old = base+a[11+i].ln()*unit
+            box(mut s,stage.at(x,old,d+3.0),side*2.0,2.2,2.0,white.faded(0.68))
+            let wick = stage.at(x,y,d+6.0)
+            let radius = r*0.38
+            s.pebble(wick,stage.at(radius,7.0,radius*0.45),metal,stage.STRAIGHT)
+            for j in 0u64..5 {
+                let q = stage.spin((j.to_f64()-2.0)*0.52)
+                let petal = wick.add(q.of(stage.at(0.0,-radius*0.35,1.0)))
+                s.pebble(petal,stage.at(radius*0.23,radius*0.48,5.0),stage.dyed(.Paint,0xffb940).lit(fire*0.35),q)
+            }
+            s.ring(wick,radius,3.0,metal,stage.STRAIGHT)
+            s.rod(wick,wick.add(stage.at(0.0,-radius*0.84,0.0)),2.5,iron)
+            flame(mut s,wick.add(stage.at(0.0,-radius*0.79,0.0)),fire*32.0)
+        }
+        if a[6]>0.0 {
+            for sign in [-1.0f64,1.0] { s.cone(stage.at(x+side*sign,base-a[6]*unit,d+7.0),6.0,14.0,metal,stage.spin(-sign*stage.TAU/4.0)) }
+        }
+        s.mark(stage.at(x,y,d+6.0),h/unit)
+        s.mark(stage.at(x,base,d+6.0),unit)
+    }
+    let wheel = stage.at(mid,valve,front+15.0)
+    s.disc(wheel.add(stage.at(0.0,0.0,-9.0)),26.0,8.0,iron)
+    s.hoop(wheel,24.0,4.0,metal)
+    s.hoop(wheel,19.0,1.5,metal)
+    for j in 0u64..3 {
+        let q = stage.spin((flow*0.27+j.to_f64()/3.0)*stage.TAU)
+        s.rod(wheel,wheel.add(q.of(stage.at(0.0,22.0,0.0))),3.5,metal)
+    }
+    s.disc(wheel.add(stage.at(0.0,0.0,9.0)),9.0,8.0,jade)
+    s.mark(wheel,if count==0.0 {-1.0} else {sum/count})
+    if a[4]>0.0 {
+        for i in 0u64..2 {
+            let p = wheel.add(stage.at((if phone {61.0} else {149.0})+i.to_f64()*(if phone {66.0} else {123.0}),23.0,12.0))
+            box(mut s,p,if phone {57.0} else {107.0},24.0,9.0,stage.dyed(.Paint,0xa8afa9))
+            s.mark(p,0.0)
+        }
+    }
+    s.finish(mut world,mut ink)
+}

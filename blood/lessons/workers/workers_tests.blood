@@ -1,0 +1,8 @@
+namespace workers
+
+test "the beam touches the highest bale and leaves the other springs extended" {
+    let loads = stacks([0.0,0.0,1.0,1.0,2.0,2.0,3.0,3.0])
+    assert stop(loads)==BASE-19.0*U
+    assert BASE-loads[3]*U-stop(loads)==17.0*U
+    assert stop(stacks([0.0,1.0,2.0,3.0,2.0,3.0,1.0,3.0]))==BASE-10.0*U
+}

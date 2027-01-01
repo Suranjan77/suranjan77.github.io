@@ -1,0 +1,5 @@
+Package {
+    name: "matrices_as_transformations"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

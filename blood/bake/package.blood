@@ -1,0 +1,10 @@
+Package {
+    name: "bake"
+    version: "0.1.0"
+    toolchain: "0.0.28"
+    entry: "bake.main"
+    deps: [
+        Dep { name: "materials", source: .Blood }
+        Dep { name: "noise", source: .Blood }
+    ]
+}

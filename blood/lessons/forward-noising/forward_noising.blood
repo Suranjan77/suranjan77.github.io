@@ -1,0 +1,143 @@
+namespace forward_noising
+
+fn pond(mut s: stage.Stage, input: [f64], floor: f64, mid: f64, edge: f64, fire: f64) {
+    let v = stage.view(input)
+    let far = (v.1 - floor - 180.0) / s.tilt
+    let near = (v.1 + v.3 - floor + 180.0) / s.tilt
+    s.back = std.f64.min(far, -380.0)
+    s.front = std.f64.max(near, 380.0)
+    s.sun = stage.at(-0.45, -1.0, 0.48)
+    s.sheet(68, 60, stage.dyed(.Water, 0x4faaa0)) { u, w =>
+        let x = v.0 - 100.0 + (v.2 + 200.0) * u
+        let z = near + (far - near) * w
+        stage.at(x, floor + 1.6 * (x * 0.035 + (z * 0.09).sin()).sin() + (z * 0.13).sin(), z)
+    }
+    for side in [-1.0f64, 1.0] {
+        let seed: u64 = if side > 0.0 { 17 } else { 29 }
+        for i in 0..48 {
+            let r = 10.0 + 24.0 * stage.chance(seed, i)
+            let x = mid + side * (edge + 20.0 + stage.chance(seed + 1, i) * 550.0)
+            let z = -520.0 + 970.0 * stage.chance(seed + 2, i)
+            let c = stage.at(x, floor - 3.0, z)
+            s.drum(c, r, 3.0, stage.dyed(.Paint, if i % 2 == 0 { 0x377e61 } else { 0x65964f }), stage.STRAIGHT, 1.0)
+            if i % 4 == 0 {
+                for k in 0..8 {
+                    let q = stage.turn(stage.at(0.0, 1.0, 0.0), stage.TAU * k.to_f64() / 8.0)
+                    s.pebble(c.add(q.of(stage.at(0.32*r, -0.29*r, 0.0))), stage.at(0.5*r, 0.16*r, 0.19*r), stage.dyed(.Paint, if k % 2 == 0 { 0xffafb0 } else { 0xffdfc8 }), q.after(stage.spin(-0.52 - 0.6 * fire)))
+                }
+                s.ball(c.add(stage.at(0.0, -0.38*r, 0.0)), 0.21*r, stage.dyed(.Paint, 0xffae28).lit(fire))
+            }
+        }
+    }
+}
+
+fn dye(x: f64) -> stage.Look {
+    let t = std.f64.clamp(x, -1.0, 1.0)
+    let a: (f64,f64,f64,f64) = if t < -0.35 { (255.0f64, 242.0f64, 198.0f64, -1.0f64) } else if t < 0.35 { (253.0, 169.0, 43.0, -0.35) } else { (22.0, 155.0, 139.0, 0.35) }
+    let b: (f64,f64,f64,f64) = if t < -0.35 { (253.0f64, 169.0f64, 43.0f64, -0.35f64) } else if t < 0.35 { (22.0, 155.0, 139.0, 0.35) } else { (14.0, 32.0, 50.0, 1.0) }
+    let k = (t - a.3) / (b.3 - a.3)
+    stage.dyed(.Paint, (a.0 + k*(b.0-a.0)).to_u32()*65536 + (a.1 + k*(b.1-a.1)).to_u32()*256 + (a.2 + k*(b.2-a.2)).to_u32())
+}
+
+fn mix(a: f64, x: f64, e: f64) -> (f64, f64) { (a.sqrt()*x, (1.0-a).sqrt()*e) }
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = input[0] > 0.0
+    let m = if small { 180.0 } else { 500.0 }
+    let cell = if small { 16.0 } else { 25.0 }
+    let y = if small { 126.0 } else { 140.0 }
+    s.tilt = if small { 0.82 } else { 0.64 }
+    let a = s.glide(mut world, 1, input[2], 0.34, dt)
+    let fire = s.glide(mut world, 3, input[776], 0.55, dt)
+    let wide = cell * 16.0
+    let stone = stage.dyed(.Marble, 0xffe6b5)
+    let rail = stage.dyed(.Paint, 0x215451)
+    let gold = stage.dyed(.Brass, 0xf3b331)
+    pond(mut s, input, y + 255.0, m, wide*0.5, fire)
+    s.block(stage.at(m, y + 96.0, 0.0), stage.at(wide+50.0, 194.0, wide+34.0), stone, stage.STRAIGHT, 8.0)
+    s.block(stage.at(m, y + 8.0, 0.0), stage.at(wide+32.0, 19.0, wide+28.0), rail, stage.STRAIGHT, 4.0)
+    for sign in [-1.0f64, 1.0] {
+        s.block(stage.at(m + sign*(wide*0.5+5.0), y-6.0, 0.0), stage.at(9.0, 14.0, wide+18.0), gold, stage.STRAIGHT, 2.0)
+        s.block(stage.at(m, y-6.0, sign*(wide*0.5+5.0)), stage.at(wide, 14.0, 9.0), gold, stage.STRAIGHT, 2.0)
+    }
+    let chosen = input[3].to_u64()
+    let source = input[262+chosen]
+    let draw = input[518+chosen]
+    let pair = mix(a, source, draw)
+    let value = pair.0 + pair.1
+    let spot = stage.at(m + ((chosen%16).to_f64()-7.5)*cell, y-9.0, ((chosen/16).to_f64()-7.5)*cell)
+    for i in 0..256 {
+        let p = mix(a, input[262+i], input[518+i])
+        let target = if input[4] > 0.0 { input[6+i] } else { p.0+p.1 }
+        let c = stage.at(m+((i%16).to_f64()-7.5)*cell, y, ((i/16).to_f64()-7.5)*cell)
+        let colour = dye(target)
+        s.block(c, stage.at(cell, 4.0, cell), colour, stage.STRAIGHT, 0.3)
+        let shake = std.f64.min(1.0, (world[6+i] - target).abs()*8.0 + world[262+i]*(-13.0*dt).exp())
+        world[6+i] = target
+        world[262+i] = if world[0] == 0.0 || shake < 0.005 { 0.0 } else { shake }
+        if world[262+i] > 0.0 { s.moving = true }
+        for j in 0..16 {
+            let k = i*16+j
+            let dx = (j%4).to_f64()-1.5 + 0.32*(stage.chance(9,k)-0.5)
+            let dz = (j/4).to_f64()-1.5 + 0.32*(stage.chance(4,k)-0.5)
+            let hop = stage.chance(7,k)
+            s.grain(c.add(stage.at(dx*cell*0.25, -3.0-hop*2.0-world[262+i]*hop*cell, dz*cell*0.25)), cell*0.147, colour)
+        }
+    }
+    s.ring(spot, cell*0.79, 3.2, stage.dyed(.Paint, 0xc23224), stage.STRAIGHT)
+    s.ring(spot.add(stage.at(0.0,-2.0,0.0)), cell*0.79+2.0, 1.4, stage.dyed(.Paint, 0xfff5da), stage.STRAIGHT)
+    // Two telescoping arms. The socket at the end of one carries the base of the next.
+    let h = if small { 282.0 } else { 307.0 }
+    // Fit the whole path for a fixed draw so that scrubbing time cannot rescale it.
+    let bound = if source*draw>0.0 { (source*source+draw*draw).sqrt() } else { std.f64.max(source.abs(),draw.abs()) }
+    let reach = if input[775]>0.0 { bound } else { std.f64.max(bound,input[5].abs()) }
+    let unit = (if small { 126.0 } else { 365.0 })/std.f64.max(1.12,reach)
+    let z = wide*0.5+42.0
+    let base = h - s.tilt*z
+    let w = if small { 350.0 } else { 918.0 }
+    let join = m+pair.0*unit
+    let end = m+value*unit
+    s.block(stage.at(m,base+97.0,z-26.0),stage.at(w,221.0,47.0),stone,stage.STRAIGHT,9.0)
+    for side in [-1.0f64,1.0] {
+        let x = m + side*(w*0.5-22.0)
+        s.drum(stage.at(x,base+68.0,z-47.0),19.0,185.0,rail,stage.STRAIGHT,4.0)
+        s.cone(stage.at(x,base-45.0-12.0*fire,z-45.0),16.0,61.0,stage.dyed(.Paint, if fire>0.2 { 0xffac22 } else { 0x55bec5 }).lit(fire),stage.STRAIGHT)
+    }
+    for k in 0..2 {
+        let row = base+41.0*k.to_f64()
+        let x = if k == 0 { m } else { join }
+        let b = if k == 0 { join } else { end }
+        s.block(stage.at(m,row,z),stage.at(w-22.0,29.0,6.0),rail,stage.STRAIGHT,2.0)
+        s.arrow(stage.at(x,row,z+6.0),stage.at(b,row,z+6.0),7.0,stage.dyed(.Paint,if k==0 { 0x45e0a4 } else { 0xff6642 }))
+        s.rod(stage.at(b,row,z+3.0),stage.at(b,row+41.0,z+3.0),4.5,gold)
+        s.disc(stage.at(x,row,z+8.0),7.0,7.0,gold)
+    }
+    let steps = ((w*0.5-18.0)*10.0/unit).to_u64()
+    let span = unit*steps.to_f64()/10.0
+    let rule = stage.at(m,base+116.0,z)
+    s.ticks(rule.add(stage.at(-span,0.0,0.0)),rule.add(stage.at(span,0.0,0.0)),2*steps,5,stage.at(0.0,-11.0,0.0),rail)
+    let bead = stage.at(end,base+82.0+62.0*fire,z+6.0)
+    let radius = if small { 14.0 } else { 18.0 }
+    s.ball(bead,radius,dye(value).lit(fire))
+    s.hoop(bead,radius+1.0,2.4,gold)
+    let cup = stage.at(m+input[774]*unit,base+170.0,z+6.0)
+    let mouth = radius+3.4+if input[775]==2.0 { 0.0 } else { 0.05*unit }
+    if input[775]>0.0 {
+        s.lathe(cup,[(0.0,5.0),(mouth*0.66,5.0),(mouth*0.66,0.0),(mouth+6.0,-12.0),(mouth+6.0,-23.0),(mouth,-23.0),(mouth,-14.0),(0.0,-3.0)],gold.lit(fire),stage.STRAIGHT)
+    } else {
+        s.hoop(stage.at(m+input[5]*unit,base+82.0,z+6.0),radius+1.0,2.1,rail.faded(0.38))
+    }
+    s.mark(stage.at(m,base,z),unit)
+    s.mark(stage.at(join,base,z),pair.0)
+    s.mark(bead,value)
+    s.mark(spot,if input[4]>0.0 { input[6+chosen] } else { value })
+    s.mark(cup,input[1])
+    s.mark(stage.at(end,base+41.0,z),pair.1)
+    s.mark(stage.at(m-wide*0.5,y-9.0,-wide*0.5),cell)
+    s.mark(stage.at(m,y-9.0,wide*0.5),s.tilt)
+    s.mark(rule,a)
+    s.mark(cup,mouth-radius-3.4)
+    s.finish(mut world,mut ink)
+}

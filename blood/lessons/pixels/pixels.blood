@@ -1,0 +1,136 @@
+namespace pixels
+
+const PHOTO: [u32;16] = [0x50acce,0x50acce,0x50acce,0xfbbb25,0x50acce,0xbc422f,0xbc422f,0x50acce,0x50acce,0xffebc1,0xffebc1,0x50acce,0x699639,0x699639,0x699639,0x699639]
+
+pub fn address(i: u64, down: bool) -> u64 { if down { (i%4)*4+i/4 } else { i } }
+pub fn trips(count: u64, down: bool) -> u64 { if down { count } else { (count+3)/4 } }
+
+fn tile(mut s: stage.Stage, c: stage.V, d: f64, i: u64, lit: f64) {
+    s.block(c,stage.at(d-5.0,d-5.0,15.0),stage.dyed(.Paint,PHOTO[i]).lit(lit),stage.STRAIGHT,5.0)
+    if i==3 { s.disc(c.add(stage.at(0.0,0.0,8.0)),d*0.29,3.0,stage.dyed(.Paint,0xffee92).lit(0.36)) }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = input[0]>0.0
+    let down = input[1]>0.0
+    let count = input[2].to_u64()
+    let run = input[3]>0.0
+    let glow = s.glide(mut world,1,input[4],0.5,dt)
+    let d = if small { 56.0 } else { 80.0 }
+    let x = if small { 180.0 } else { 291.0 }
+    let y = if small { 67.0 } else { 71.0 }
+    let dest = if small { x } else { 737.0 }
+    let ledge = if small { 369.0 } else { 309.0 }
+    let gold = stage.plain(.Brass)
+    let oak = stage.dyed(.Oak,0xb4522c)
+    let iron = stage.dyed(.Iron,0x244751)
+    let q = stage.STRAIGHT
+    s.tilt = 0.22
+    s.front = 235.0
+    s.meadow(stage.view(input),464.0,-410.0,x,if small { 180.0 } else { 590.0 },12)
+    if !run || world[0]==0.0 { world[3]=input[2] }
+    if run && world[3]<input[2] {
+        world[3]=std.f64.min(input[2],world[3]+dt*5.4)
+        s.moving = true
+    }
+    let n = if run { world[3].ceil().to_u64() } else { count }
+    let a = if n>0 { address(n-1,down) } else { 16u64 }
+    let row = a/4
+    let cost = trips(n,down)
+    let hit = n>1 && cost==trips(n-1,down)
+    let t = if run { world[3]+1.0-n.to_f64() } else { 1.0 }
+    let old = world[4]
+    if world[0]==0.0 || old!=row.to_f64() || (run && n.to_f64()!=world[8] && !hit) {
+        world[5]=old
+        world[4]=row.to_f64()
+        world[6]=if world[0]==0.0 { 1.0 } else { 0.0 }
+    }
+    world[8]=n.to_f64()
+    world[6]=if run { if hit { 1.0 } else { t } } else { std.f64.min(1.0,world[6]+dt*2.5) }
+    let p = world[6]*world[6]*(3.0-2.0*world[6])
+    if p<1.0 { s.moving=true }
+    let stand = y+4.0*d
+    // The archive and shelf share a single timber frame and lifting rail.
+    let left = x-2.0*d-16.0
+    let right = dest+2.0*d+16.0
+    let centre = (left+right)*0.5
+    let span = right-left
+    for pole in [left,right,x+2.0*d+16.0] {
+        s.block(stage.at(pole,248.0,-36.0),stage.at(21.0,437.0,46.0),oak,q,3.0)
+        s.block(stage.at(pole,440.0,-36.0),stage.at(36.0,47.0,61.0),stage.plain(.Stone),q,3.0)
+    }
+    s.block(stage.at(centre,39.0,-36.0),stage.at(span+53.0,20.0,68.0),iron,q,4.0)
+    s.block(stage.at(x,y+2.0*d,-22.0),stage.at(4.0*d+12.0,4.0*d+14.0,26.0),stage.plain(.Walnut),q,4.0)
+    for side in [-1.0f64,1.0] {
+        let foot = stage.at(dest+side*(2.0*d+6.0),ledge+d/2.0,91.0)
+        s.rod(foot,foot.add(stage.at(0.0,441.0-foot.y,0.0)),8.0,iron)
+        s.rod(foot,foot.add(stage.at(0.0,26.0,-128.0)),7.0,iron)
+    }
+    for i in 0u64..16 {
+        let c = stage.at(x+(i%4).to_f64()*d-1.5*d,y+(i/4).to_f64()*d+d*0.5,0.0)
+        let seen = address(i,down)<n
+        tile(mut s,c,d,i,if seen { 0.17 } else { 0.0 })
+        if seen { s.disc(c.add(stage.at(0.0,0.0,9.0)),d*0.093,5.0,iron) }
+        if i==a { s.hoop(c.add(stage.at(0.0,0.0,15.0)),d*0.36,4.5,stage.dyed(.Paint,0xffe675).lit(0.46)) }
+        s.mark(c,if seen { address(i,down).to_f64()+1.0 } else { 0.0 })
+    }
+    let shelf = stage.at(dest,ledge,95.0)
+    s.block(shelf.add(stage.at(0.0,d/2.0+7.0,0.0)),stage.at(d*4.0+40.0,14.0,77.0),oak,q,4.0)
+    s.block(shelf.add(stage.at(0.0,0.0,-15.0)),stage.at(d*4.0+6.0,d,14.0),iron,q,3.0)
+    let dock = stage.at(x,y+(row.to_f64()+0.5)*d,12.0)
+    let cart = dock.toward(shelf,p).add(stage.at(0.0,-38.0*(stage.TAU*p/2.0).sin(),0.0))
+    if row<4 {
+        for side in [-1.0f64,1.0] {
+            let pin = cart.add(stage.at(side*d*1.88, -d*0.5, -8.0))
+            let pulley = stage.at(pin.x,39.0,pin.z)
+            s.pulley(pulley,11.0,cart.y/11.0,iron)
+            s.rod(pulley,pin,1.9,stage.dyed(.Linen,0x6b482d))
+            s.disc(pin.add(stage.at(0.0,0.0,10.0)),5.0,6.0,gold)
+        }
+        s.block(cart.add(stage.at(0.0,0.0,-6.0)),stage.at(4.0*d+7.0,d+4.0,10.0),gold,q,3.0)
+    }
+    for j in 0u64..4 {
+        let off = stage.at((j.to_f64()-1.5)*d,0.0,0.0)
+        let c = cart.add(off)
+        if row<4 { tile(mut s,c,d,row*4+j,0.09) }
+        if world[5]<4.0 && p<1.0 {
+            tile(mut s,shelf.add(off).add(stage.at(0.0,p*100.0,-p*120.0)),d*(1.0-p*0.75),world[5].to_u64()*4+j,0.0)
+        }
+        s.mark(if row<4 { c } else { shelf.add(off) },if row<4 { (row*4+j).to_f64() } else { -1.0 })
+    }
+    let lens = s.glide(mut world,10,dest+((a%4).to_f64()-1.5)*d,if run { 0.08 } else { 0.33 },dt)
+    let eye = stage.at(lens,ledge,112.0)
+    s.rod(eye.add(stage.at(0.0,d*0.35,0.0)),eye.add(stage.at(0.0,d*0.66,0.0)),5.0,gold)
+    s.hoop(eye,d*0.39,5.5,iron)
+    s.hoop(eye.add(stage.at(0.0,0.0,3.0)),d*0.34,2.0,gold)
+    if row<4 && p>0.95 { s.disc(eye,d*0.12,5.0,iron) }
+    let cy = if small { 449.0 } else { 173.0 }
+    let step = if small { 18.0 } else { 23.0 }
+    let rail = stage.at(dest,cy,15.0)
+    s.rod(rail.add(stage.at(-8.5*step,0.0,0.0)),rail.add(stage.at(8.5*step,0.0,0.0)),4.0,iron)
+    for side in [-1.0f64,1.0] {
+        let end = rail.add(stage.at(side*8.5*step,0.0,0.0))
+        s.ball(end,9.0,gold)
+        s.rod(end,stage.at(dest+side*(d*2.0+16.0),cy-32.0,-33.0),5.0,oak)
+    }
+    let pack = if input.len()>9 { input[5] } else { 0.0 }
+    for j in 0u64..16 {
+        let spent = j<cost
+        let slide = s.glide(mut world,12+2*j,if spent { -1.15 } else { 1.15 },0.26,dt)
+        let loaded = pack==0.0 || j.to_f64()<pack
+        let show = s.glide(mut world,46+2*j,if loaded || spent { 1.0 } else { 0.0 },0.28,dt)
+        let bead = rail.add(stage.at((j.to_f64()-7.5+slide)*step*0.88,0.0,0.0))
+        let look = if spent { stage.dyed(.Paint,0xd04c28) } else { stage.dyed(.Linen,0xffe5a7) }
+        s.ball(bead,step*0.39,look.faded(show))
+        if spent && !loaded { s.hoop(bead,step*0.5,1.5,iron) }
+    }
+    s.mark(rail,cost.to_f64())
+    s.mark(eye,if n==0 { -1.0 } else { a.to_f64() })
+    s.mark(stage.at(x,stand,0.0),if hit { 1.0 } else { 0.0 })
+    let wheel = stage.at(dest,39.0,4.0)
+    s.pulley(wheel,19.0,world[3]*1.2+glow*4.0,gold)
+    s.disc(wheel.add(stage.at(0.0,0.0,9.0)),9.0,6.0,stage.dyed(.Paint,if glow>0.1 { 0xffb821 } else { 0x184f43 }).lit(glow))
+    s.finish(mut world,mut ink)
+}

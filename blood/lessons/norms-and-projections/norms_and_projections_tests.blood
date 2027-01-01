@@ -1,0 +1,22 @@
+namespace norms_and_projections
+
+test "the support face has the same distance at every point" {
+    for rule in [0.0f64, 1.0, 2.0] {
+        for m in [-1.0f64, -0.47, 0.0, 0.5, 1.0] {
+            let hit = contact(2.0, 1.5, m, -0.5, rule)
+            for k in 0..11 {
+                let x = hit.a + (hit.b - hit.a) * k.to_f64() / 10.0
+                let dx = (x - 2.0).abs()
+                let dy = (m * x - 2.0).abs()
+                let cost = if rule == 2.0 { dx + dy } else if rule == 1.0 { std.f64.max(dx, dy) } else { (dx * dx + dy * dy).sqrt() }
+                assert (cost - hit.r).abs() < 1e-9
+            }
+        }
+    }
+}
+
+test "a slight tilt breaks the tie" {
+    assert contact(2.0, 1.0, 0.0, 0.0, 1.0).a == 1.0
+    assert contact(2.0, 1.0, 0.01, 0.0, 1.0).a > 2.0
+    assert contact(2.0, 1.0, -0.01, 0.0, 1.0).b < 2.0
+}

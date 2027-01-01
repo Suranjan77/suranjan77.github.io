@@ -1,0 +1,201 @@
+namespace svd_low_rank
+
+fn ridge(mut s: stage.Stage, see: (f64,f64,f64,f64), floor: f64) {
+    let l = see.0 - 80.0
+    let w = see.2 + 160.0
+    let snow = stage.dyed(.Paint,0xd9ebed)
+    s.back = -620.0
+    s.front = std.f64.max(180.0, (see.1+see.3-floor+25.0)/s.tilt)
+    let front = s.front
+    s.sheet(1,1,snow) { u,v => stage.at(l+w*u,floor,-400.0+(front+400.0)*v) }
+    for i in 0u64..2 {
+        let z = -550.0 + 125.0*i.to_f64()
+        let face = stage.dyed(.Paint, if i==0 {0x7a9cbb} else {0x507497})
+        for j in 0u64..12 {
+            let x = l + w*j.to_f64()/11.0 + i.to_f64()*74.0
+            let h = (160.0+stage.chance(44+i,j)*180.0)*(1.0-0.43*i.to_f64())
+            let foot = stage.at(x,floor+50.0,z)
+            let top = foot.add(stage.at(-h*0.22,-h,0.0))
+            let fold = foot.add(stage.at(12.0,0.0,50.0))
+            for side in [-1.0f64,1.0] {
+                let edge = foot.add(stage.at(side*std.f64.max(h,w/10.0),0.0,0.0))
+                s.facet(top,fold,edge,face)
+                let off = stage.at(0.0,0.0,1.0)
+                s.facet(top.add(off),top.toward(fold,0.36).add(off),top.toward(edge,0.27).add(off),snow)
+            }
+        }
+    }
+    for i in 0u64..34 {
+        let x = l+w*stage.chance(205,i)
+        let h = 30.0+stage.chance(20,i)*75.0
+        let z = -340.0+stage.chance(7,i)*280.0
+        s.rod(stage.at(x,floor,z),stage.at(x,floor-h*0.6,z),h*0.035,stage.plain(.Walnut))
+        for j in 0..3 {
+            let p = stage.at(x,floor-h*(0.41+j.to_f64()*0.17),z)
+            let r = h*(0.24-0.044*j.to_f64())
+            s.cone(p,r,h*0.5,stage.dyed(.Paint,0x286465),stage.STRAIGHT)
+            s.cone(p.add(stage.at(0.0,-h*0.07,0.0)),r*0.88,h*0.43,snow,stage.STRAIGHT)
+        }
+    }
+}
+
+fn dye(n: f64) -> stage.Look {
+    stage.dyed(.Linen,if n < 0.0 {0xc33d26} else {0x128976})
+}
+fn patch(a: f64, b: f64, power: f64) -> f64 { a*power*b }
+
+fn ink(n: f64, single: bool) -> stage.Look {
+    let t = std.f64.clamp(if single { n.abs() } else { n },0.0,1.0)
+    let deep = if !single { stage.at(26.0,44.0,71.0) } else if n < 0.0 { stage.at(190.0,44.0,16.0) } else { stage.at(4.0,109.0,80.0) }
+    let c = stage.at(255.0,242.0,205.0).toward(deep,t)
+    stage.dyed(.Linen,c.x.round().to_u32()*65536+c.y.round().to_u32()*256+c.z.round().to_u32())
+}
+
+// A full-scale crossing in the brass sight. A negative thread lies on the opposite side of the centre line.
+fn sight(mut s: stage.Stage, p: stage.V, r: f64, u: f64, v: f64) {
+    let gold = stage.plain(.Brass)
+    let dark = stage.dyed(.Iron,0x19364a)
+    s.disc(p,r+6.0,12.0,dark)
+    s.hoop(p.add(stage.at(0.0,0.0,7.0)),r,4.0,gold)
+    let k = r*0.65
+    let a = u*k
+    let b = v*k
+    for side in [-1.0f64,1.0] {
+        let end = p.add(stage.at(side*k,0.0,9.0))
+        s.rod(p.add(stage.at(0.0,0.0,9.0)),end,0.9,gold)
+        s.rod(p.add(stage.at(0.0,0.0,9.0)),p.add(stage.at(0.0,side*k,9.0)),0.9,gold)
+    }
+    if a.abs()>0.01 { s.block(p.add(stage.at(0.0,-a/2.0,10.0)),stage.at(2.0*k,a.abs(),1.0),dye(u),stage.STRAIGHT,0.0) }
+    if b.abs()>0.01 { s.block(p.add(stage.at(b/2.0,0.0,11.0)),stage.at(b.abs(),2.0*k,1.0),dye(v),stage.STRAIGHT,0.0) }
+    if (a*b).abs()>0.01 { s.block(p.add(stage.at(b/2.0,-a/2.0,12.0)),stage.at(b.abs(),a.abs(),1.0),stage.dyed(.Paint,0xffbd2a).lit(0.45),stage.STRAIGHT,0.0) }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut out: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.21
+    let small = input[0]>0.0
+    let rank = input[1]
+    let single = input[2]==1.0
+    let waiting = input[2]==2.0
+    let pick = input[3].to_u64()
+    let left = if small { 51.0 } else { 307.0 }
+    let top = if small { 54.0 } else { 61.0 }
+    let d = if small { 8.75 } else { 12.0 }
+    let w = 32.0*d
+    let floor = if small { 529.0 } else { 471.0 }
+    ridge(mut s,stage.view(input),floor)
+    let blue = stage.dyed(.Paint,0x18425c)
+    let gold = stage.plain(.Brass)
+    let red = stage.dyed(.Paint,0xb8432f)
+    let mid = if small {180.0} else {500.0}
+    let wide = if small {351.0} else {942.0}
+    let win = s.glide(mut world,1,input[4],0.54,dt)
+    let key = if waiting {-1.0} else {rank+40.0*input[2]+180.0*input[5]}
+    if world[0]==0.0 { world[5]=1.0 } else if world[4]!=key {
+        world[5]=0.0
+        for i in 0..1024 { world[1040+i]=world[10+i] }
+    }
+    world[4]=key
+    let t = std.f64.min(1.0,world[5]+dt*1.7)
+    world[5]=t
+    if t<1.0 { s.moving=true }
+    let sweep = t*t*(3.0-2.0*t)
+    let cx = left+(pick%32).to_f64()*d+d/2.0
+    let cy = top+(pick/32).to_f64()*d+d/2.0
+    let u = input[7+pick/32]
+    let v = input[39+pick%32]
+    let a = input[71+pick]
+    let b = patch(u,v,input[6])
+    let rack = if small {stage.at(231.0,481.0,0.0)} else {stage.at(842.0,402.0,0.0)}
+    let pitch = if small {2.9} else {9.3}
+    let lens = if small {stage.at(69.0,423.0,0.0)} else {stage.at(141.0,208.0,0.0)}
+    s.mark(stage.at(cx,cy,0.0),a)
+    s.mark(stage.at(left,top,0.0),b)
+    s.mark(lens,a+b)
+    s.mark(rack,rank*65.0)
+    s.mark(stage.at(left-22.0,cy,0.0),u)
+    s.mark(stage.at(cx,top-22.0,0.0),v)
+    s.block(stage.at(mid,floor-10.0,-4.0),stage.at(wide,20.0,100.0),blue,stage.STRAIGHT,5.0)
+    for x in [left-22.0,left+w+13.0,rack.x,lens.x] {
+        let y = if x==rack.x { rack.y-32.0*pitch } else if x==lens.x {lens.y} else {top-13.0}
+        s.block(stage.at(x,(y+floor)/2.0,-30.0),stage.at(19.0,floor-y,24.0),blue,stage.STRAIGHT,3.0)
+        s.block(stage.at(x,floor-26.0,-21.0),stage.at(36.0,18.0,55.0),gold,stage.STRAIGHT,2.0)
+    }
+    s.block(stage.at(left+w/2.0,top+w/2.0,-11.0),stage.at(w+10.0,w+10.0,15.0),blue,stage.STRAIGHT,3.0)
+    for j in 0u64..32 {
+        let y = top+(j.to_f64()+0.5)*d
+        let x = left+(j.to_f64()+0.5)*d
+        for k in 0u64..32 {
+            let i = j*32+k
+            let n = if waiting {0.0} else if input[2]==3.0 {input[1095+i]} else {patch(input[7+j],input[39+k],input[6]) + (if single {0.0} else {input[71+i]})}
+            let mix = std.f64.clamp(sweep*35.0-j.to_f64(),0.0,1.0)
+            let value = world[1040+i]*(1.0-mix)+n*mix
+            world[10+i]=value
+            s.block(stage.at(left+(k.to_f64()+0.5)*d,y,-1.0),stage.at(d,d,2.0),ink(value,single),stage.STRAIGHT,0.45)
+        }
+        // The two combs thread one row and one column through each eye.
+        for side in 0u64..2 {
+            let horizontal = side==0
+            let n = input[7+32*side+j]
+            let p = if horizontal {stage.at(left-19.0,y,0.0)} else {stage.at(x,top-19.0,0.0)}
+            let q = stage.spin(if horizontal {0.0} else {stage.TAU/4.0})
+            s.block(p,stage.at(36.0,d-0.5,10.0),gold,q,1.4)
+            s.block(p.add(stage.at(0.0,0.0,5.0)),stage.at(31.0,d-2.0,2.0),blue,q,0.5)
+            if n.abs()>0.0001 {
+                s.block(p.add(q.of(stage.at(-7.5*n,0.0,7.0))),stage.at(15.0*n.abs(),d-2.5,2.0),dye(n).lit(0.4),q,0.2)
+            }
+        }
+    }
+    for side in [0.0f64,1.0] {
+        let x = left-44.0+(w+57.0)*side
+        s.rod(stage.at(x,top-18.0,0.0),stage.at(x,top+w+3.0,0.0),6.0,blue)
+        for y in [top-20.0,top+w+6.0] { s.disc(stage.at(x,y,3.0),10.0,12.0,gold) }
+    }
+    let roll = top-8.0+(w+16.0)*sweep
+    s.rod(stage.at(left-5.0,roll,8.0),stage.at(left+w+10.0,roll,8.0),7.0,red)
+    for x in [left-5.0,left+w+10.0] { s.ball(stage.at(x,roll,8.0),8.0,gold) }
+    let thread = stage.dyed(.Paint,0xe7a21b).lit(0.35)
+    s.rod(stage.at(cx,top-24.0,16.0),stage.at(cx,cy,16.0),1.4,thread)
+    s.rod(stage.at(left-24.0,cy,16.0),stage.at(cx,cy,16.0),1.4,thread)
+    for p in [stage.at(cx,top-22.0,17.0),stage.at(left-22.0,cy,17.0)] { s.disc(p,5.0,5.0,red) }
+    sight(mut s,lens,if small {48.0} else {100.0},u,v)
+    let width = if small {166.0} else {171.0}
+    let stack = s.glide(mut world,6,rank,0.19,dt)
+    s.block(rack,stage.at(width+18.0,10.0,56.0),blue,stage.STRAIGHT,2.0)
+    for i in 0u64..32 {
+        let h = std.f64.clamp(stack-i.to_f64(),0.0,1.0)
+        if h<0.001 { continue }
+        let p = rack.add(stage.at(0.0,-5.0-(i.to_f64()+h/2.0)*pitch,0.0))
+        s.block(p,stage.at(width,h*pitch,31.0),stage.dyed(.Linen,if i%2==0 {0xffdc8a} else {0xf0ab4a}),stage.STRAIGHT,h*pitch*0.17)
+        for x in [-0.32f64,0.32] { s.block(p.add(stage.at(width*x,0.0,16.0)),stage.at(8.0,h*pitch,2.0),red,stage.STRAIGHT,0.2) }
+    }
+    let limit = rack.add(stage.at(0.0,-5.0-1024.0/65.0*pitch,19.0))
+    s.rod(limit.add(stage.at(-width*0.56,0.0,0.0)),limit.add(stage.at(width*0.56,0.0,0.0)),1.5,red)
+    s.mark(limit,1024.0)
+    let knob = rack.add(stage.at(if small {91.0} else {107.0},-5.0-stack*pitch,17.0))
+    s.rod(knob,knob.add(stage.at(-30.0,0.0,0.0)),3.0,gold)
+    s.disc(knob,13.0,7.0,blue)
+    s.hoop(knob.add(stage.at(0.0,0.0,4.0)),14.0,2.0,gold)
+    s.mark(knob,pitch)
+    let beacon = stage.at(rack.x,rack.y-32.0*pitch-16.0,-30.0)
+    s.rod(beacon,beacon.add(stage.at(0.0,22.0,0.0)),5.0,gold)
+    if !small {
+        for x in [rack.x-94.0,rack.x+94.0] {
+            s.rod(stage.at(x,rack.y,-6.0),stage.at(x,limit.y-10.0,-6.0),4.0,gold)
+            s.rod(stage.at(x,limit.y,-6.0),stage.at(x,limit.y,19.0),4.0,red)
+        }
+        s.rod(stage.at(lens.x,lens.y,-10.0),stage.at(left-25.0,lens.y,-10.0),12.0,gold)
+        s.rod(stage.at(left+w,top-20.0,-20.0),stage.at(rack.x,top-20.0,-20.0),5.0,blue)
+        s.rod(stage.at(rack.x,top-20.0,-20.0),beacon,5.0,gold)
+    }
+    if win>0.01 {
+        for j in 0..10 {
+            let q = stage.spin(stage.TAU*j.to_f64()/10.0)
+            s.rod(beacon.add(q.of(stage.at(15.0,0.0,0.0))),beacon.add(q.of(stage.at(15.0+win*11.0,0.0,0.0))),1.8,stage.dyed(.Paint,0xffaf12).lit(win))
+        }
+    }
+    s.ball(beacon,12.0,stage.dyed(.Paint,if win>0.1 {0xffb523} else {0x346477}).lit(win))
+    s.ring(beacon,14.0,2.0,gold,stage.STRAIGHT)
+    s.finish(mut world,mut out)
+}

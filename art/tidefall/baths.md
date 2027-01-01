@@ -1,0 +1,3 @@
+References — north.png
+
+Outpaint a NEW square adjoining ground plate directly to the right of the supplied painting. Keep the last narrow 8% strip along its right edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with 100% pure dark teal water exactly like right edge. Ancient submerged tiled baths with mosaic floors and carved stone avenues dotted with underwater pillars, plenty of open glinting turquoise water in between. NO LAND, no grass . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

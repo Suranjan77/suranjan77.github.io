@@ -1,0 +1,8 @@
+namespace training_objective
+
+test "a diagonal hem squares the error and two pulls can cancel" {
+    assert area(0.0,1.0)==1.0
+    assert area(0.0,-1.0)==1.0
+    assert area(0.5,-1.0)+area(0.5,1.0)>2.0
+    assert 3.0*area(0.5,1.0)+area(0.5,-1.0)==3.0
+}

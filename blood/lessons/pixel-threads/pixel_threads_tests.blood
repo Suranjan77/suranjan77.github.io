@@ -1,0 +1,13 @@
+namespace pixel_threads
+
+test "each tile gets exactly one impression and a mixed head loses four slots" {
+    for mask in 0u64..256 {
+        for g in 0u64..2 {
+            let a = active(mask,g,false)
+            let b = active(mask,g,true)
+            assert a+b==4
+            assert waste(a)==waste(b)
+            if a>0 && b>0 { assert waste(a)==4.0 } else { assert waste(a)==0.0 }
+        }
+    }
+}

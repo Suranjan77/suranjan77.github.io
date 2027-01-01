@@ -1,0 +1,5 @@
+Package {
+    name: "svd_low_rank"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

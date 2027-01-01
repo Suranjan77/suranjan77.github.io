@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Expected } from "./tide-arrays-ledger";
 import { letters } from "./array-blocks";
 import { growStart, growWay, indexStart, indexWay, series, type ArrayReply } from "./arrays";
 import { PythonStatus } from "./CodeDesk";
@@ -92,8 +93,9 @@ export default function ArrayDesk({ job, code, onCode }: {
         {lookup && <code className={styles.series}>steps = [{series.join(", ")}]</code>}
         {reply?.said && <pre>{reply.said}</pre>}
         {row && <>
+          <Expected lookup={lookup} step={step} />
           <table>
-            <thead><tr><th scope="col">{lookup ? "Input" : "Append"}</th><th scope="col">Expected</th><th scope="col">Python returned</th></tr></thead>
+            <thead><tr><th scope="col" style={{whiteSpace:"nowrap",paddingRight:6}}>{lookup ? "Input" : "Append"}</th><th scope="col">Expected</th><th scope="col">Python returned</th></tr></thead>
             <tbody>{reply.rows.map((r, k) => <tr key={r.step} data-selected={k === step || undefined}>
               <th scope="row"><button className="bk-link" type="button" aria-pressed={k === step} onClick={() => setStep(k)}>{r.step}</button></th>
               <td>{lookup ? <>{series[k]} steps</> : <>{letters.slice(0, k + 1).join(" ")} in order</>}</td>

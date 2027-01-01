@@ -1,0 +1,11 @@
+namespace maximum_likelihood
+test "opening the canopy loses on three arrivals yet wins with the fourth" {
+    let lost = 0.0
+    for x in [-1.0f64,0.0,1.0] { lost+=cost(x,0.0,2.0)-cost(x,0.0,1.0) }
+    assert lost>0.0
+    assert lost+cost(5.0,0.0,2.0)<cost(5.0,0.0,1.0)
+}
+test "the height and tape use the same density" {
+    assert (height(5.0,1.25,2.28).ln()+cost(5.0,1.25,2.28)).abs()<1e-10
+    assert cost(1.0,1.0,0.4)<cost(1.0,1.0,0.6)
+}

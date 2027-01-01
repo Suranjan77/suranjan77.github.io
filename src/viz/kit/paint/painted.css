@@ -1,0 +1,78 @@
+[data-tidefall] .nb-page:has(.tf-paper) > :is(.nb-nav,h1) {
+  background:#131314;
+  color:#fff6df;
+  font-family:ui-monospace,Consolas,monospace;
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage {
+  background:var(--deep,#135659);
+  color:var(--chalk);
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(.ls-ask,.ls-below,.ls-more) {
+  background:var(--stock);
+  border-radius:0;
+  border-left:2px dashed var(--thread);
+  color:var(--chalk);
+  box-shadow:none;
+  font:15px/1.35 var(--type);
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(p,strong,summary,label,output,.ls-ask-text,.ls-says) {
+  font:inherit;
+  color:inherit;
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(button,summary) {
+  font:15px/1.2 var(--type);
+  background:none;
+  border-radius:0;
+  color:var(--chalk);
+  box-shadow:none;
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage button { border:1px solid #fff6df6e; }
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(.game-go,button[aria-pressed=true],button[aria-current],button:hover) {
+  background:#411f1b; border-color:var(--thread);
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :focus-visible { outline:2px solid var(--thread);outline-offset:2px; }
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(.raft-name,.raft-word) {
+  fill:var(--chalk); font-family:var(--type); font-weight:600;
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage .paint-name { fill:var(--chalk); font-family:var(--type); font-weight:700; stroke:#14101a; stroke-width:4.5; paint-order:stroke; stroke-linejoin:round; filter:none; }
+[data-tidefall] .nb-page .tf-paper .ls-stage .paint-name[data-on] { fill:#ffd977; }
+[data-tidefall] .nb-page .tf-paper .ls-stage .raft-name {stroke:#121213;stroke-width:4;paint-order:stroke;stroke-linejoin:round}
+.tf-paper .ls-press:is(:hover,:focus-visible) > path:first-of-type {stroke:#fff6df;stroke-width:2}
+@media(min-width:901px) {
+  .tf-paper .ls-stage .scene {max-height:49.7vw;align-self:center}
+  [data-tidefall] .nb-page .tf-paper .ls-stage :is(.ls-ask,.ls-below) {justify-self:center;max-width:100%; width:fit-content;}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .ls-below { display:flex; align-items:center;gap:24px; padding-right:14px; max-width:calc(100% - 340px) }
+  .tf-paper .ls-below .ls-row { flex-shrink:0; }
+}
+@media(max-width:900px) {
+  [data-tidefall] .nb-page .tf-paper .ls-stage :is(.ls-ask,.ls-below,.ls-more) {font-size:14px;padding:6px}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .game-lanterns button {font-size:12px;padding-inline:4px}
+}
+html[data-tidefall]:has(.tf-paper) .site-header {
+  background:#151515; border-bottom:1px dashed #c44831; box-shadow:none;
+}
+[data-tidefall] .nb-page:has(.tf-paper) > .nb-nav button {
+  font:14px/1.2 ui-monospace,Consolas,monospace;
+  background:none; border:1px solid #fff6df66; color:#fff6df; box-shadow:none; border-radius:0;
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(.ls-ask,.ls-below) {
+  clip-path:var(--tear);
+  border:none;
+  padding-inline:16px;
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(.ls-ask,.ls-below)::before {
+  position:absolute; inset:8px auto 8px 6px; content:""; border-left:2px dashed var(--thread);
+}
+[data-tidefall] .nb-page .tf-paper .ls-stage :is(.ls-ask,.ls-below) {position:relative}
+@media(max-width:700px) {
+  [data-tidefall] .nb-page .tf-paper .ls-stage {gap:4px;}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .ls-ask {gap:4px; justify-content:space-between; padding-inline:12px}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .ls-ask button {padding:4px; font-size:12px; min-width:44px;}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .ls-ask-does {gap:4px}
+  .tf-paper .ls-stage .scene {max-width:min(100%, max(314px,38svh))}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .ls-below .ls-row {gap:4px}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .raft-word {font-size:16px!important}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .raft-word tspan {font-size:14px!important}
+  [data-tidefall] .nb-page .tf-paper .ls-below {font-size:13px;padding-inline:10px}
+  [data-tidefall] .nb-page .tf-paper .ls-stage .ls-below button {font-size:14px;padding-inline:6px}
+}

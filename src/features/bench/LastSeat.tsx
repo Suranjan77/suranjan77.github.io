@@ -69,7 +69,7 @@ export default function LastSeat({ work, change }: { work: ThreadWork; change: T
       </div>
       <div className="bn-result">
         <div className="bn-stage is-threads">
-          <Boards memory={memoryAt(SEAT_JOB.shared, moves, moves.length)} lit={last && !over ? `${last.name}-${last.place}` : null} />
+          <Boards yard={{workers:2,moves,seller:true}} memory={memoryAt(SEAT_JOB.shared, moves, moves.length)} lit={last && !over ? `${last.name}-${last.place}` : null} />
           <Says>{says}</Says>
           <Desks count={2} name="Seller" active={last?.thread ?? null}>{(t) => {
             const next = now?.next[t];

@@ -1,0 +1,9 @@
+namespace reverse_sampling
+
+test "the drift is signed and vanishes at the last crossing" {
+    for x in [-1.0f64, -0.188, 0.188, 1.0] {
+        assert land(x,0.0,1.0)==x
+        assert land(x,0.82,0.0)==x
+        assert (land(x,-0.82,1.0)-x+0.82).abs()<1e-10
+    }
+}

@@ -1,0 +1,162 @@
+namespace eigenvectors
+
+// v is already in screen coordinates, so an upward component has negative y.
+fn image(k: u64, v: stage.V) -> stage.V {
+    match k {
+        0 => stage.at(2.0*v.x,-v.y,0.0)
+        1 => stage.at(2.0*v.x,0.0,0.0)
+        2 => stage.at(v.x-v.y,v.y,0.0)
+        3 => stage.at(v.y,-v.x,0.0)
+        _ => v.by(3.0)
+    }
+}
+
+fn front(p: stage.V,z: f64) -> stage.V { p.add(stage.at(0.0,-0.16*z,z)) }
+fn polar(angle: f64) -> stage.V { stage.at(angle.cos(),-angle.sin(),0.0) }
+
+fn dome(mut s: stage.Stage,c: stage.V,r: f64,open: f64,see: (f64,f64,f64,f64)) {
+    let brass = stage.dyed(.Brass,0xd59b45)
+    let black = stage.dyed(.Iron,0x203448)
+    let stone = stage.dyed(.Stone,0x58667b)
+    let w = see.2+300.0
+    let h = see.3+300.0
+    let mid = stage.at(see.0+see.2/2.0,see.1+see.3/2.0,0.0)
+    s.block(front(mid,-126.0),stage.at(w,h,14.0),stone,stage.STRAIGHT,3.0)
+    // The iris sits in an arch built of individual stones.
+    for i in 0u64..24 {
+        let a = (i.to_f64()+0.5)*stage.TAU/24.0
+        let q = stage.spin(-a)
+        s.cut(front(c.add(polar(a).by(1.13*r)),-82.0),[(-r*0.14,-r*0.126),(r*0.14,-r*0.16),(r*0.14,r*0.16),(-r*0.14,r*0.126)],38.0,stage.dyed(.Marble,if i%2==0 { 0xb4a69c } else { 0xc9bcab }),q)
+    }
+    for side in [-1.0f64,1.0] {
+        let a = c.add(stage.at(1.82*r*side,0.0,0.0))
+        s.block(front(a,-74.0),stage.at(r*0.56,h,44.0),black,stage.STRAIGHT,6.0)
+        for j in [-1.0f64,0.0,1.0] {
+            let b = a.add(stage.at(j*r*0.142,0.0,0.0))
+            s.drum(front(b,-38.0),r*0.056,h,stage.dyed(.Marble,0x96a5ae),stage.STRAIGHT,2.0)
+        }
+        for j in [-1.0f64,1.0] {
+            let b = a.add(stage.at(0.0,r*0.86*j,0.0))
+            s.block(front(b,-31.0),stage.at(r*0.56,35.0,65.0),stone,stage.STRAIGHT,5.0)
+            s.block(front(b,-29.0),stage.at(r*0.59,7.0,70.0),brass,stage.STRAIGHT,2.0)
+        }
+        // A sliding bolt holds each half of the shutter shut.
+        let mount = c.add(stage.at(1.41*r*side,0.0,0.0))
+        s.block(front(mount,-12.0),stage.at(r*0.99,56.0,38.0),black,stage.STRAIGHT,8.0)
+        for y in [-17.0f64,17.0] { s.rod(front(mount.add(stage.at(-r*0.45,y,0.0)),14.0),front(mount.add(stage.at(r*0.45,y,0.0)),14.0),3.0,brass) }
+        let latch = mount.add(stage.at((open-0.5)*r*0.48*side,0.0,0.0))
+        s.block(front(latch,21.0),stage.at(48.0,64.0,15.0),brass,stage.STRAIGHT,6.0)
+        s.disc(front(latch,32.0),15.0,12.0,black)
+        s.ball(front(latch,42.0),10.0,stage.dyed(.Paint,if open>0.1 { 0xffcf58 } else { 0x447c83 }).lit(open))
+    }
+    s.disc(front(c,-53.0),r,12.0,stage.dyed(.Paint,0x112844))
+    for i in 0u64..135 {
+        let a = polar(stage.chance(1,i)*stage.TAU)
+        let p = c.add(a.by(r*stage.chance(8,i).sqrt()*0.94))
+        s.grain(front(p,-39.0),0.6+1.8*stage.chance(55,i),stage.dyed(.Paint,0xffe9ad).lit(0.9))
+    }
+    let moon = c.add(stage.at(-0.38*r,-0.41*r,0.0))
+    s.disc(front(moon,-35.0),r*0.21,5.0,stage.dyed(.Paint,0xffdf8a).lit(0.48))
+    s.disc(front(moon.add(stage.at(0.067*r,-0.052*r,0.0)),-29.0),r*0.185,5.0,stage.dyed(.Paint,0x112844))
+    // Only draw the lens-shaped part of each retreating shutter still inside the opening.
+    for side in [-1.0f64,1.0] {
+        let reach = std.f64.min(0.99999,open)
+        let arc = reach.acos()
+        let edge: Vec<(f64,f64)> = []
+        for j in 0u64..=64 {
+            let a = arc*(j.to_f64()/32.0-1.0)
+            edge.push((side*r*a.cos(),r*a.sin()))
+        }
+        if reach<0.999 { s.cut(front(c,-19.0),edge,8.0,stage.dyed(.Iron,if side<0.0 { 0x236171 } else { 0x205566 }),stage.STRAIGHT) }
+        let half = r*(1.0-reach*reach).sqrt()
+        let a = front(c.add(stage.at(side*reach*r,0.0,0.0)),-11.0)
+        s.rod(a.add(stage.at(0.0,-half,0.0)),a.add(stage.at(0.0,half,0.0)),2.1,black)
+    }
+    s.hoop(front(c,-30.0),r+24.0,15.0,black)
+    s.hoop(front(c,-8.0),r+13.0,8.0,brass)
+    s.hoop(front(c,-6.0),r-4.0,2.5,brass)
+    for i in 0u64..72 {
+        let d = polar(i.to_f64()*stage.TAU/72.0)
+        let p = front(c.add(d.by(r-7.0)),0.0)
+        s.rod(p,p.sub(d.by(if i%9==0 { 17.0 } else { 7.0 })),if i%9==0 { 2.5 } else { 1.0 },brass)
+        if i%6==0 { s.disc(front(c.add(d.by(r+6.0)),1.0),4.0,6.0,black) }
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.16
+    s.sun = stage.at(-0.4,-0.56,1.45)
+    let small = input[0]>0.0
+    let c = if small { stage.at(180.0,211.0,0.0) } else { stage.at(500.0,250.0,0.0) }
+    let unit = if small { 39.0 } else { 58.0 }
+    let k = input[2].to_u64()
+    let quick = if input[3]>0.0 { 0.055 } else { 0.42 }
+    let target = input[1]*stage.TAU/360.0
+    let angle = s.glide(mut world,1,target,quick,dt)
+    let open = s.glide(mut world,3,input[4],0.78,dt)
+    let cast = s.glide(mut world,5,input[5],0.65,dt)
+    let v = polar(angle)
+    let n = stage.at(v.y,-v.x,0.0)
+    let horizontal = image(k,stage.at(1.0,0.0,0.0))
+    let vertical = image(k,stage.at(0.0,1.0,0.0))
+    let xx = s.glide(mut world,7,horizontal.x,0.38,dt)
+    let xy = s.glide(mut world,9,horizontal.y,0.38,dt)
+    let yx = s.glide(mut world,11,vertical.x,0.38,dt)
+    let yy = s.glide(mut world,13,vertical.y,0.38,dt)
+    let tip = stage.at(xx*v.x+yx*v.y,xy*v.x+yy*v.y,0.0).by(cast)
+    let along = v.dot(tip)
+    let across = n.dot(tip)
+    let pin = c.add(tip.by(unit))
+    let foot = c.add(v.by(unit*along))
+    let grip = c.add(v.by(3.61*unit))
+    let dark = stage.dyed(.Iron,0x172636)
+    let brass = stage.dyed(.Brass,0xffbe44)
+    let red = stage.dyed(.Paint,0xd74429)
+    let white = stage.dyed(.Paint,0xfff4cf)
+    dome(mut s,c,unit*3.84,open,stage.view(input))
+    if input[6]!=input[1] {
+        let before = polar(input[6]*stage.TAU/360.0).by(unit*3.45)
+        for i in 0u64..19 {
+            let d = i.to_f64()/9.5-1.0
+            s.rod(front(c.add(before.by(d)),2.0),front(c.add(before.by(d+0.051)),2.0),1.2,white.faded(0.36))
+        }
+    }
+    let q = stage.spin(-angle)
+    for side in [-1.0f64,1.0] {
+        let a = c.add(n.by(12.0*side))
+        s.block(front(a,12.0),stage.at(unit*7.18,10.0,14.0),if side<0.0 { brass } else { stage.dyed(.Brass,0xd49948) },q,2.0)
+        let e = front(c.add(v.by(3.58*unit*side)),12.0)
+        s.block(e,stage.at(13.0,34.0,15.0),dark,q,3.0)
+    }
+    let start = front(c.add(n.by(9.0)).sub(v.by(unit*3.0)),21.0)
+    s.ticks(start,start.add(v.by(6.0*unit)),30,5,n.by(8.0),dark)
+    s.arrow(front(c,25.0),front(c.add(v.by(unit)),25.0),3.6,white)
+    s.hoop(front(c,30.0),9.0,2.6,brass)
+    s.disc(front(grip,28.0),18.0,12.0,dark)
+    s.hoop(front(grip,36.0),16.0,2.5,white)
+    s.ball(front(grip,41.0),11.5,brass)
+    if input[7]>0.0 {
+        let catch_at = c.add(v.by(input[8]*unit))
+        s.hoop(front(catch_at,35.0),17.0,3.2,stage.dyed(.Paint,0x73e7c1).lit(0.32))
+    }
+    if cast>0.001 {
+        let slide = front(foot,33.0)
+        let end = front(pin,33.0)
+        s.block(slide,stage.at(13.0,37.0,7.0),stage.dyed(.Steel,0xa0b2b7),q,2.0)
+        if (unit*across).abs()>0.25 {
+            s.rod(slide,end,2.7,white)
+            if (unit*across).abs()>16.0 { s.coil(slide,end,4.7,1.4,5.0,brass) }
+        }
+        s.disc(front(pin,43.0),12.0,14.0,dark)
+        s.hoop(front(pin,51.0),11.0,2.0,white)
+        s.ball(front(pin,54.0),9.0,red.lit(open*0.4))
+    }
+    s.mark(c,unit)
+    s.mark(grip,angle*360.0/stage.TAU)
+    s.mark(pin,across)
+    s.mark(foot,along)
+    s.mark(c.add(v.by(unit)),cast)
+    s.finish(mut world,mut ink)
+}

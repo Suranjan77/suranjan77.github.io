@@ -1,0 +1,3 @@
+References — portrait.webp
+
+Clean background plate for a scrolling game. Edit this exact portrait 9:16 painting at maximum resolution 1152x2048. Erase the dragon and its shadow, the ray, boat, deer, all birds people animals, wagon, smoke, wheel and mill blades. Restore fine windblown grass and glinting teal lake in their places. Leave round empty wheel socket on forge. Keep the exact architectural landmarks, crystal sanctuary, cliffs, mill towers, roads, drowned ruins, cascades, golden light and composition unchanged. Same gloriously crisp saturated Japanese gouache and ink miniature, thousands of individual sharp tiny brushstrokes, rich dark outlines, no blur, no text.

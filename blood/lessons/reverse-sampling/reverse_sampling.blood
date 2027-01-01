@@ -1,0 +1,248 @@
+namespace reverse_sampling
+
+fn land(centre: f64, drift: f64, run: f64) -> f64 { centre + drift*run }
+
+fn boat(mut s: stage.Stage, a: stage.V, k: f64, beam: f64, colour: u32, drift: f64, on: bool, fire: f64) {
+    let paint = stage.dyed(.Paint,colour)
+    let gold = stage.dyed(.Brass,0xfdb533).lit(fire)
+    let trim = if on { gold } else { stage.dyed(.Paint,0xffebb0) }
+    let swing = drift/(1.0+drift.abs())
+    let keel = a.add(stage.at(0.0,-3.0*k,0.0))
+    s.pebble(keel,stage.at(21.0*beam,5.0,9.0).by(k),paint,stage.STRAIGHT)
+    s.pebble(keel.add(stage.at(0.0,-3.0*k,0.0)),stage.at(18.0*beam,3.0,6.5).by(k),stage.dyed(.Walnut,0x63352a),stage.STRAIGHT)
+    for side in [-1.0f64,1.0] {
+        let tip = keel.add(stage.at(side*beam*22.0,-7.0,0.0).by(k))
+        for z in [-1.0f64,1.0] {
+            s.rod(keel.add(stage.at(0.0,-2.5,z*7.0).by(k)),tip,1.5*k,trim)
+        }
+    }
+    let pole = keel.add(stage.at(0.0,-34.0*k,0.0))
+    s.rod(keel,pole,1.45*k,stage.plain(.Walnut))
+    // The two sails share the mast. The larger one fills on the side of the drift.
+    for side in [-1.0f64,1.0] {
+        let reach = (12.0+side*13.0*swing)*k*beam
+        let tint = if side*drift>0.0 { paint } else { stage.dyed(.Linen,0xfff4d5) }
+        s.sheet(7,6,tint) { u,v =>
+            let w = 0.15+v*0.85
+            pole.add(stage.at(side*(1.0*k+reach*u*w),(3.0+22.0*v-2.0*u*u)*k,(2.0+5.0*(u*3.14159).sin()*w)*k))
+        }
+        s.rod(pole.add(stage.at(0.0,25.0,2.0).by(k)),pole.add(stage.at(side*reach,23.0*k,2.0*k)),1.0*k,trim)
+    }
+    s.ball(pole,k*2.2,trim)
+    if on {
+        s.ring(a,22.0*k*beam+4.0*k,2.4*k,gold,stage.STRAIGHT)
+        s.ball(pole.add(stage.at(0.0,-fire*14.0,0.0)),4.0*k,gold)
+    }
+}
+
+fn shrine(mut s: stage.Stage, a: stage.V, r: f64, colour: u32, fire: f64) {
+    let paint = stage.dyed(.Paint,colour)
+    let gold = stage.dyed(.Brass,0xffc044).lit(fire)
+    let tile = stage.dyed(.Paint,0x173f49)
+    for sign in [-1.0f64,1.0] {
+        let c = a.add(stage.at(sign*r*0.72,-21.0,0.0))
+        s.drum(c,0.115*r,47.0,paint,stage.STRAIGHT,1.0)
+        for y in [-14.0f64,15.0] { s.drum(c.add(stage.at(0.0,y,0.0)),0.17*r,5.0,gold,stage.STRAIGHT,1.0) }
+        s.drum(c.add(stage.at(0.0,20.0,0.0)),0.25*r,8.0,tile,stage.STRAIGHT,1.0)
+        let lamp = a.add(stage.at(sign*1.07*r,-29.0,0.0))
+        s.rod(lamp,lamp.add(stage.at(0.0,-15.0,0.0)),1.0,gold)
+        s.pebble(lamp,stage.at(4.5,7.0,4.5),stage.dyed(.Paint,0xff9134).lit(0.35+fire*0.6),stage.STRAIGHT)
+        s.ball(lamp.add(stage.at(0.0,7.0,0.0)),1.9,gold)
+    }
+    s.block(a.add(stage.at(0.0,-32.0,0.0)),stage.at(2.0*r,4.0,5.0),paint,stage.STRAIGHT,1.0)
+    s.block(a.add(stage.at(0.0,-42.0,0.0)),stage.at(2.45*r,8.0,12.0),paint,stage.STRAIGHT,2.0)
+    for sign in [-1.0f64,1.0] {
+        s.sheet(18,5,tile) { u,v =>
+            let x = 2.0*u-1.0
+            a.add(stage.at(r*x*(1.14+v*0.28),-57.0+14.0*v-10.0*x*x*x*x,sign*v*12.0))
+        }
+    }
+    s.disc(a.add(stage.at(0.0,-39.0,7.0)),5.0,2.0,gold)
+}
+
+fn lotus(mut s: stage.Stage, c: stage.V, r: f64, open: bool) {
+    s.drum(c,r,1.5,stage.dyed(.Paint,if open { 0x549763 } else { 0x347d61 }),stage.STRAIGHT,0.6)
+    if !open { return }
+    for i in 0..10 {
+        let a = stage.TAU*i.to_f64()/10.0
+        let d = stage.at(a.cos(),if i%2==0 { -0.4 } else { -1.15 },a.sin())
+        s.pebble(c.add(d.by(r*0.42)),stage.at(0.2,0.43,0.17).by(r),stage.dyed(.Paint,if i%2==0 { 0xef5c93 } else { 0xffb6c9 }),stage.along(d))
+    }
+    s.ball(c.add(stage.at(0.0,-r*0.54,0.0)),r*0.21,stage.dyed(.Paint,0xffbc35))
+}
+
+// Only depth separates neighbours. Never move a boat sideways to avoid a collision.
+fn berths(xs: [f64], wide: f64) -> (Vec<f64>, f64) {
+    let count: u64 = 5
+    loop {
+        let rows: Vec<f64> = []
+        let spacing = 257.0/(count-1).to_f64()
+        let k = std.f64.min(wide,spacing/52.0)
+        for i in 0..16 {
+            for j in 0..count {
+                let row = ((i*3+i/2+j)%count).to_f64()
+                let clear = true
+                for n in 0..i {
+                    if rows[n]==row && (xs[n]-xs[i]).abs()<53.0*k { clear=false }
+                }
+                if clear { rows.push(row); break }
+            }
+            if rows.len()<=i { break }
+        }
+        if rows.len()==16 {
+            for i in 0..16 { rows[i]*=spacing }
+            return (rows,k)
+        }
+        count+=1
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = input[0]>0.0
+    let m = if small { 180.0 } else { 500.0 }
+    let waiting = input[7]>0.0
+    let xs: Vec<f64> = []
+    let extent: f64 = 1.06
+    for i in 0..16 {
+        let centre = if input[13+2*i]>0.0 { input[4] } else { -input[4] }
+        let dest = centre+input[14+2*i]
+        extent=std.f64.max(extent,dest.abs())
+        xs.push(if waiting { centre } else { dest })
+    }
+    let unit = (if small { 132.0 } else { 389.0 })/extent
+    for i in 0..16 { xs[i]*=unit }
+    let layout = berths(xs,if small { 0.88 } else { 1.28 })
+    let beam = if waiting || input[1]==1.0 { std.f64.min(2.27,0.94/layout.1) } else { 1.0 }
+    let floor = 252.0
+    let half = if small { 174.0 } else { 462.0 }
+    let see = stage.view(input)
+    s.tilt = 0.87
+    s.back = std.f64.min(-480.0,(see.1-floor-85.0)/s.tilt)
+    s.front = std.f64.max(480.0,(see.1+see.3-floor+85.0)/s.tilt)
+    let deep = s.back
+    let reach = s.front-deep
+    let chosen = input[6].to_u64()
+    let fire = s.glide(mut world,1,input[9],0.55,dt)
+    let goal = input[8]
+    let gold = stage.dyed(.Brass,0xf5ae26).lit(fire)
+    let rock = stage.dyed(.Marble,0xffdea7)
+    let red: u32 = 0xb8432f
+    let green: u32 = 0x13745e
+    let common = input[3]
+    let width = input[4]
+    let id = input[1]+input[11]*10.0+input[12]*10000.0
+    if world[0]==0.0 { world[4]=1.0 } else if world[3]!=id || (world[5]>0.0 && !waiting) { world[4]=0.0 }
+    if waiting {
+        world[6]=layout.1
+        world[7]=beam
+        for i in 0..16 { world[8+i]=layout.0[i] }
+    }
+    world[3]=id
+    world[5]=input[7]
+    world[4]=std.f64.min(1.0,world[4]+dt/0.93)
+    if world[4]<1.0 { s.moving=true }
+    let run = world[4]
+    s.sheet(90,74,stage.dyed(.Water,0x257b84)) { u,v =>
+        let x = see.0-60.0+(see.2+120.0)*u
+        let z = deep+reach*(1.0-v)
+        stage.at(x,floor+0.72*(z*0.18+2.0*(x*0.04).sin()+run*6.0).sin(),z)
+    }
+    for side in [-1.0f64,1.0] {
+        let seed: u64 = if side>0.0 { 44 } else { 53 }
+        let bank = m+side*half
+        let w = see.2+100.0
+        s.block(stage.at(bank+side*w*0.5,floor+6.0,0.0),stage.at(w,38.0,reach*2.0),stage.dyed(.Grass,0x528462),stage.STRAIGHT,3.0)
+        for j in 0..24 {
+            let z = -690.0+j.to_f64()*60.0
+            s.block(stage.at(bank,floor-5.0,z),stage.at(24.0,35.0,59.0),rock,stage.STRAIGHT,4.0)
+            let a = stage.at(bank+side*(40.0+stage.chance(seed,j)*165.0),floor-12.0,z)
+            s.rod(a,a.add(stage.at(0.0,-58.0,0.0)),5.0,stage.plain(.Walnut))
+            for k in 0..9 {
+                let b = k.to_f64()*2.4
+                s.ball(a.add(stage.at(26.0*b.cos(),-58.0-18.0*(1.8*b).sin(),24.0*b.sin())),22.0+stage.chance(seed+1,j)*14.0,stage.dyed(.Grass,if j%3==0 { 0xed9aaa } else { 0x438a67 }))
+            }
+        }
+        for j in 0..13 {
+            let z = -260.0+39.0*j.to_f64()+14.0*stage.chance(seed+8,j)
+            let a = stage.at(bank-side*(15.0+stage.chance(seed+4,j)*(if small { 9.0 } else { 29.0 })),floor-1.0,z)
+            lotus(mut s,a,if small { 7.0 } else { 14.0 },j%3==1)
+            lotus(mut s,a.add(stage.at(-side*6.0,0.0,15.0)),5.5,false)
+        }
+        for i in 0..33 {
+            let near = 16.0+stage.chance(seed+5,i)*(if small { 19.0 } else { 57.0 })
+            let c = stage.at(bank-side*near,floor-1.0,-305.0+511.0*stage.chance(seed+6,i))
+            s.pebble(c,stage.at(2.8,0.9,2.0),stage.dyed(.Paint,0xffc4c5),stage.STRAIGHT)
+        }
+        let gate = stage.at(m+side*width*unit,floor,-183.0)
+        shrine(mut s,gate,std.f64.min(width*unit*0.68,if small { 19.0 } else { 39.0 }),if side<0.0 { red } else { green },fire)
+        s.mark(gate,common+side*width)
+    }
+    let rail = stage.at(m,floor-15.0,239.0)
+    s.block(rail,stage.at(half*2.0+32.0,20.0,50.0),rock,stage.STRAIGHT,5.0)
+    let line = rail.add(stage.at(0.0,-11.0,-13.0))
+    let ticks = ((half-14.0)*10.0/unit).to_u64()
+    let span = ticks.to_f64()*unit/10.0
+    s.ticks(line.add(stage.at(-span,0.0,0.0)),line.add(stage.at(span,0.0,0.0)),2*ticks,10,stage.at(0.0,0.0,13.0),stage.plain(.Iron))
+    s.mark(line,unit)
+    let mean = line.add(stage.at((input[5]-common)*unit,-4.0,0.0))
+    s.wedge(mean,stage.at(15.0,17.0,8.0),stage.dyed(.Paint,0x713c83),stage.STRAIGHT)
+    s.mark(mean,input[5])
+    let dock = line.add(stage.at((goal-common)*unit,0.0,-8.0))
+    let gap = if input[10]==2.0 { 0.0 } else { 0.1*unit }
+    if input[10]==2.0 {
+        s.disc(dock,6.0,8.0,gold)
+    } else if input[10]>0.0 {
+        s.block(dock,stage.at(2.0*gap,9.0,19.0),gold,stage.STRAIGHT,2.0)
+        for sign in [-1.0f64,1.0] { s.drum(dock.add(stage.at(sign*gap,-6.0,0.0)),2.0,24.0,gold,stage.STRAIGHT,0.5) }
+    }
+    s.mark(dock,gap)
+    for i in 0..16 {
+        let right = input[13+2*i]>0.0
+        let centre = if right { width } else { -width }
+        let delta = input[14+2*i]
+        let on = i==chosen
+        let f = std.f64.clamp((run-0.012*i.to_f64())/0.82,0.0,1.0)
+        let drift = if waiting { 0.0 } else { f*f*(3.0-2.0*f) }
+        let x = land(centre,delta,drift)
+        let home = -183.0
+        let room = 1.0-0.185*fire
+        let z = (149.0+layout.0[i]*room-floor)/s.tilt
+        let launchRound = input[10]==3.0 && world[6]>0.0
+        let start = if launchRound { (149.0+world[8+i]-floor)/s.tilt } else { home }
+        let advance = if launchRound { start+(z-start)*drift } else { home+(z-home)*f }
+        let k = if launchRound { world[6]+(layout.1-world[6])*drift } else { layout.1 }
+        let breadth = if launchRound { world[7]+(beam-world[7])*drift } else { beam }
+        let pos = stage.at(m+x*unit,floor-2.0,if on { advance+(182.0-advance)*fire } else { advance })
+        let paint = if right { green } else { red }
+        let launch = stage.at(m+centre*unit,floor-1.5,home)
+        // A pair of bow waves makes the drift visible even when the fleet is still.
+        if !waiting && delta.abs()>0.001 && drift>0.01 {
+            for side in [-1.0f64,1.0] {
+                for j in 0..28 {
+                    let t = j.to_f64()/28.0
+                    let back = std.f64.min(0.75,74.0/(z-home+(pos.x-launch.x).abs()))*t
+                    let w = 1.0-back*(0.4+t*0.6)
+                    let spray = stage.chance(i+22,j)-0.5
+                    s.grain(stage.at(launch.x+(pos.x-launch.x)*w+side*(10.0+t*12.0+spray*6.0)*k*room,floor-1.0,launch.z+(pos.z-launch.z)*(1.0-back)+spray*3.0),2.3-1.25*t+spray,stage.dyed(.Paint,0xe2ffed).faded(0.73-0.58*t))
+                }
+            }
+        }
+        if on {
+            let wick = stage.dyed(.Linen,0xffe19c)
+            for j in 0..60 {
+                let t = j.to_f64()/60.0
+                let w = t*t*(3.0-2.0*t)
+                s.grain(stage.at(launch.x+(pos.x-launch.x)*w,floor-1.0,launch.z+(pos.z-launch.z)*t),1.9,wick)
+            }
+            if !waiting && delta.abs()>0.001 {
+                s.ring(stage.at(launch.x,floor-1.0,z),7.0,1.5,stage.dyed(.Paint,paint).faded(0.65),stage.STRAIGHT)
+            }
+            s.rod(pos,stage.at(pos.x,floor-2.0,213.0),1.6,gold)
+        }
+        boat(mut s,pos,k*room,breadth,paint,delta*6.0,on,fire)
+        s.mark(pos,x+common)
+    }
+    s.finish(mut world,mut ink)
+}

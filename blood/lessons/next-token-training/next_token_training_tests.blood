@@ -1,0 +1,13 @@
+namespace next_token_training
+
+test "the valve conserves the total and the final levels are equal" {
+    let a = -(0.5f64.ln())
+    let b = -(0.05f64.ln())
+    let c = -(0.25f64.ln())
+    let m = (a+b+c)/3.0
+    for f in [0.0f64,0.27,1.0] {
+        assert (level(a,m,f)+level(b,m,f)+level(c,m,f)-3.0*m).abs()<1e-10
+    }
+    assert (level(a,m,1.0)-level(b,m,1.0)).abs()<1e-10
+    assert ((c-a)-2.0f64.ln()).abs()<1e-10
+}

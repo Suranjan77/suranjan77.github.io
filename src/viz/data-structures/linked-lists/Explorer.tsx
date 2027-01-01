@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { useEffect, useRef, useState } from "react";
 import { Figure, Lesson, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { most, offers, redo, text, type, undo, word, type History } from "./model";
@@ -15,6 +18,7 @@ const next = "#28584e", previous = "#a3432f";
 type Move = "undo" | "redo" | "type" | null;
 
 export default function Explorer() {
+  const tide = useTidefall();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   const [last, setLast] = useState<Move>(null);
@@ -45,6 +49,7 @@ export default function Explorer() {
     return () => window.removeEventListener("keydown", press);
   }, []);
 
+  if (tide) return <Tidefall h={h} go={go} reset={() => { reset(); setLast(null); }} />;
   const s = narrow ? { w: 360, bw: 46, bh: 40, y: 60, row: 104, off: 8 } : { w: 1000, bw: 108, bh: 62, y: 74, row: 132, off: 13 };
   const col = s.w / (most + 1), x = (place: number) => col * (place + .5), low = s.y + s.row;
   const tip = (px: number, py: number, dx: number, dy: number, color: string) => {
@@ -57,18 +62,16 @@ export default function Explorer() {
     const usesRedo = live && place === h.at, usesUndo = live && place + 1 === h.at;
     const wide = (on: boolean) => (on ? (narrow ? 4 : 6) : narrow ? 1.8 : 2.6);
     return <g key={`${y}-${place}`} opacity={live ? 1 : .55}>
-      <g data-tf={621} data-values={[from, to, y, s.off, +usesRedo, +usesUndo].join(" ")} />
-      <g data-paper=""><path d={`M${from} ${y - s.off}H${to - 6}`} stroke={next} strokeWidth={wide(usesRedo)} />{tip(to, y - s.off, 1, 0, next)}
-      <path d={`M${to} ${y + s.off}H${from + 6}`} stroke={previous} strokeWidth={wide(usesUndo)} />{tip(from, y + s.off, -1, 0, previous)}</g>
+      <path d={`M${from} ${y - s.off}H${to - 6}`} stroke={next} strokeWidth={wide(usesRedo)} />{tip(to, y - s.off, 1, 0, next)}
+      <path d={`M${to} ${y + s.off}H${from + 6}`} stroke={previous} strokeWidth={wide(usesUndo)} />{tip(from, y + s.off, -1, 0, previous)}
       {usesRedo && <text x={(from + to) / 2} y={narrow ? y - s.bh / 2 - 7 : y - s.off - 12} textAnchor="middle" style={{ fill: next }} className="is-strong ls-halo">redo</text>}
       {usesUndo && <text x={(from + to) / 2} y={narrow ? y + s.bh / 2 + 16 : y + s.off + 26} textAnchor="middle" style={{ fill: previous }} className="is-strong ls-halo">undo</text>}
     </g>;
   };
   const box = (place: number, y: number, name: string, kind: "here" | "live" | "lost") => (
     <g key={`${kind === "lost" ? "lost" : "box"}-${place}-${name}`} opacity={kind === "lost" ? .6 : 1}>
-      <g data-tf={620} data-values={[x(place), y, s.bw, s.bh, +(kind === "here"), +(kind === "lost")].join(" ")} />
-      <rect data-paper="" x={x(place) - s.bw / 2} y={y - s.bh / 2} width={s.bw} height={s.bh} rx="4" fill={kind === "here" ? "#f4d98f" : kind === "lost" ? "#e2d5bb" : "#fffaf0"} stroke="#382e27" strokeWidth={kind === "here" ? 3 : 1.6} strokeDasharray={kind === "lost" ? "5 4" : undefined} />
-      <text data-ride="" x={x(place)} y={y} textAnchor="middle" dominantBaseline="central" className={kind === "here" ? "is-strong" : undefined} style={{ fontSize: narrow ? 13 : place ? 21 : 18 }}>{name}</text>
+      <rect x={x(place) - s.bw / 2} y={y - s.bh / 2} width={s.bw} height={s.bh} rx="4" fill={kind === "here" ? "#f4d98f" : kind === "lost" ? "#e2d5bb" : "#fffaf0"} stroke="#382e27" strokeWidth={kind === "here" ? 3 : 1.6} strokeDasharray={kind === "lost" ? "5 4" : undefined} />
+      <text x={x(place)} y={y} textAnchor="middle" dominantBaseline="central" className={kind === "here" ? "is-strong" : undefined} style={{ fontSize: narrow ? 13 : place ? 21 : 18 }}>{name}</text>
     </g>);
 
   const height = (cut >= 0 ? low + s.bh / 2 : s.y + s.bh / 2) + (narrow ? 26 : 34);

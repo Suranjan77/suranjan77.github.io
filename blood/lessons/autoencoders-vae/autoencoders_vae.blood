@@ -1,0 +1,165 @@
+namespace autoencoders_vae
+
+pub fn place(mu: stage.V, sigma: stage.V, e: stage.V, unit: f64) -> stage.V {
+    mu.add(stage.at(unit*sigma.x*e.x,-unit*sigma.y*e.y,0.0))
+}
+fn on_face(x: f64, y: f64, z: f64) -> stage.V { stage.at(x,y-0.19*z,z) }
+
+/// Each stitch uses the decoder's ink density, even when there is no dark thread.
+fn swatch(mut s: stage.Stage, p: stage.V, width: f64, ink: [f64], index: u64, border: stage.Look, fold: f64) {
+    let size = width/16.0
+    let edge = width*0.5
+    let rod = stage.plain(.Brass)
+    s.block(p.add(stage.at(0.0,0.0,-6.0)),stage.at(width+11.0,width+14.0,6.0),border,stage.STRAIGHT,2.0)
+    for j in [-1.0f64,1.0] {
+        s.rod(p.add(stage.at(-edge-12.0,j*(edge+6.0),0.0)),p.add(stage.at(edge+12.0,j*(edge+6.0),0.0)),4.4,rod)
+        s.ball(p.add(stage.at(j*(edge+12.0),-edge-6.0,0.0)),6.0,rod)
+    }
+    for i in 0u64..256 {
+        let x = ((i%16).to_f64()-7.5)*size
+        let y = ((i/16).to_f64()-7.5)*size
+        let value = ink[index+i]
+        let lift = fold*(1.0-(y/edge)*(y/edge))*(8.0+6.0*(x*0.1).sin())
+        let tint = 0xffedc9u32-(208.0*value).round().to_u32()*65536-(202.0*value).round().to_u32()*256-(134.0*value).round().to_u32()
+        s.block(p.add(stage.at(x,y,lift)),stage.at(size+0.08,size+0.08,4.0),stage.dyed(.Linen,tint),stage.STRAIGHT,0.32)
+    }
+    for i in 0u64..15 {
+        let a = p.add(stage.at((i.to_f64()-7.0)*size,edge+8.0,0.0))
+        s.rod(a,a.add(stage.at(0.0,8.0+4.0*(i%2).to_f64(),0.0)),1.5,border)
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut out: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.19
+    let small = input[0]>0.0
+    let wide = if small {360.0} else {1000.0}
+    let high = if small {518.0} else {480.0}
+    let x = if small {180.0} else {284.0}
+    let y = if small {182.0} else {241.0}
+    let rx = if small {148.0} else {244.0}
+    let ry = if small {139.0} else {193.0}
+    let origin = on_face(x,y,0.0)
+    let unit = s.glide(mut world,1,input[1],0.26,dt)
+    let sx = s.glide(mut world,3,input[2],0.36,dt)
+    let sy = s.glide(mut world,5,input[3],0.36,dt)
+    let sigma = stage.at(sx,sy,0.0)
+    let ex = s.glide(mut world,7,input[4],0.3,dt)
+    let ey = s.glide(mut world,9,input[5],0.3,dt)
+    // During a simultaneous change of spread and noise the product can overshoot both endpoints.
+    let reach = std.f64.max(2.25,std.f64.max((sx*ex).abs(),(sy*ey).abs()))
+    if input[8]>0.0 { reach=std.f64.max(reach,std.f64.max((sx*input[6]).abs(),(sy*input[7]).abs())) }
+    unit=std.f64.min(unit,(if small {119.0} else {170.0})/reach)
+    let pin = place(origin,sigma,stage.at(ex,ey,0.0),unit)
+    let glow = s.glide(mut world,11,input[11],0.55,dt)
+    let gold = stage.dyed(.Brass,0xf3af2d)
+    let jade = stage.dyed(.Paint,0x165459)
+    let berry = stage.dyed(.Paint,0xa73749)
+    let wood = stage.dyed(.Walnut,0x703944)
+    let see = stage.view(input)
+    s.meadow(see,high+8.0,-340.0,wide*0.5,wide*0.47,36)
+    for side in [-1.0f64,1.0] {
+        for k in 0u64..13 {
+            let root = stage.at(wide*0.5+side*(wide*0.5+30.0+stage.chance(52,k)*300.0),high,-112.0)
+            let tall = 60.0+stage.chance(58,k)*194.0
+            let q = stage.spin((stage.chance(87,k)-0.5)*0.6)
+            let tint = stage.dyed(.Paint,[0x6673acu32,0x388a99,0xbc7aab][k%3])
+            s.block(root.add(q.of(stage.at(0.0,-tall*0.45,0.0))),stage.at(37.0,tall,40.0),tint,q,3.0)
+            s.wedge(root.add(q.of(stage.at(0.0,-tall*0.95-18.0,0.0))),stage.at(37.0,38.0,39.0),tint.lit(0.22),q)
+        }
+    }
+    s.block(stage.at(wide*0.5,high-2.0,-20.0),stage.at(wide+72.0,27.0,156.0),wood,stage.STRAIGHT,4.0)
+    s.block(stage.at(wide*0.5,26.0,-33.0),stage.at(wide+34.0,24.0,50.0),jade,stage.STRAIGHT,4.0)
+    for xx in [x-rx-17.0,x+rx+17.0,wide-15.0] {
+        s.drum(stage.at(xx,high*0.5,-32.0),12.0,high-20.0,wood,stage.STRAIGHT,2.0)
+        for yy in [44.0f64,high-40.0] { s.drum(stage.at(xx,yy,-32.0),16.0,15.0,gold,stage.STRAIGHT,2.0) }
+    }
+    s.block(origin.add(stage.at(0.0,0.0,-28.0)),stage.at(rx*2.0+14.0,ry*2.0+18.0,13.0),jade,stage.STRAIGHT,6.0)
+    for sign in [-1.0f64,1.0] {
+        s.rod(stage.at(x-rx-14.0,y+sign*ry,-8.0),stage.at(x+rx+14.0,y+sign*ry,-8.0),9.0,gold)
+    }
+    // Warp and weft move with the shuttle. The grains keep their standardised offsets.
+    for i in 0u64..60 {
+        let a = i.to_f64()/29.5-1.0
+        let xx = x+a*rx
+        let pull = 12.0*(-((xx-pin.x)*(xx-pin.x))/1800.0).exp()
+        s.rod(stage.at(xx,y-ry,-10.0),stage.at(xx,pin.y,pull-10.0),1.15,stage.dyed(.Linen,0x518c89))
+        s.rod(stage.at(xx,pin.y,pull-10.0),stage.at(xx,y+ry,-10.0),1.15,stage.dyed(.Linen,0x518c89))
+    }
+    for i in 0u64..850 {
+        let a = stage.bell(87,2*i)
+        let b = stage.bell(87,2*i+1)
+        let p = place(origin,sigma,stage.at(a,b,0.0),unit)
+        if (p.x-x).abs()>rx-3.0 || (p.y-y).abs()>ry-4.0 { continue }
+        s.grain(p.add(on_face(0.0,0.0,2.0+stage.chance(9,i)*9.0)),if small {1.7} else {2.4},stage.dyed(.Paint,[0xf6b449u32,0xffdc81,0xff8d5b][i%3]).lit(0.3))
+    }
+    // A one-standard-deviation web pulls against the fixed frame.
+    for j in 0u64..9 {
+        let t = j.to_f64()/4.0-1.0
+        let a = place(origin,sigma,stage.at(t,-1.0,0.0),unit)
+        let b = place(origin,sigma,stage.at(t,1.0,0.0),unit)
+        let c = place(origin,sigma,stage.at(-1.0,t,0.0),unit)
+        let d = place(origin,sigma,stage.at(1.0,t,0.0),unit)
+        let silk = stage.dyed(.Linen,if j%8==0 {0xffdc90} else {0xa69771})
+        s.rod(a,b,0.8,silk)
+        s.rod(c,d,0.8,silk)
+        if j%8==0 {
+            for p in [a,b] {
+                s.rod(p,stage.at(if p.x<x {x-rx} else {x+rx},p.y,-4.0),1.2,gold)
+                s.rod(p,stage.at(p.x,if p.y<y {y-ry} else {y+ry},-4.0),1.2,gold)
+                s.ball(p.add(on_face(0.0,0.0,8.0)),4.2,gold)
+            }
+        }
+    }
+    for i in 0u64..40 {
+        let a = stage.TAU*i.to_f64()/40.0
+        let p = place(origin,sigma,stage.at(a.cos(),a.sin(),0.0),unit)
+        s.ball(p.add(on_face(0.0,0.0,14.0)),2.6,stage.plain(.Paper).lit(0.5))
+    }
+    let elbow = on_face(pin.x,y,15.0)
+    s.rod(origin.add(on_face(0.0,0.0,15.0)),elbow,2.8,gold)
+    s.rod(elbow,pin.add(on_face(0.0,0.0,15.0)),2.8,berry)
+    let centre = origin.add(on_face(0.0,0.0,18.0))
+    s.block(centre,stage.at(23.0,23.0,5.0),stage.plain(.Paper),stage.spin(0.785),2.0)
+    if input[8]>0.0 {
+        let saved = place(origin,sigma,stage.at(input[6],input[7],0.0),unit)
+        s.hoop(saved.add(on_face(0.0,0.0,25.0)),19.0,3.0,stage.dyed(.Paint,0x72edeb))
+    }
+    if input[9]!=0.0 || input[10]!=0.0 {
+        s.hoop(origin.add(on_face(input[9]*unit,-input[10]*unit,25.0)),20.0,4.0,gold.lit(glow))
+    }
+    let grip = pin.add(on_face(0.0,0.0,30.0))
+    s.ball(grip,12.0,stage.dyed(.Paint,0xe82d2d).lit(0.16))
+    s.hoop(grip,15.0,2.4,gold)
+    let width = if small {82.0} else {166.0}
+    let flex = std.f64.min(1.0,(input[4]-ex).abs()+(input[5]-ey).abs()+(input[2]-sx).abs()+(input[3]-sy).abs())
+    let end = if small {3u64} else {4u64}
+    for i in 0u64..end {
+        let kept = input[8]>0.0
+        if i==3 && !kept { continue }
+        let index = if small && i==1 && kept {3u64} else {i}
+        let a = if small {67.0+i.to_f64()*113.0} else if i==2 && !kept {767.0} else {663.0+208.0*(i%2).to_f64()}
+        let b = if small {415.0} else {134.0+(i/2).to_f64()*219.0}
+        let p = on_face(a,b,15.0)
+        for side in [-1.0f64,1.0] {
+            let xx = a+side*width*0.38
+            s.rod(stage.at(xx,if small {y+ry} else {24.0},-14.0),stage.at(xx,b-width*0.5,-14.0),2.0,wood)
+        }
+        let active = i==2
+        if active {
+            let eye = p.add(stage.at(-width*0.5-12.0,-width*0.5-6.0,0.0))
+            let gate = if small {on_face(pin.x,y+ry,21.0)} else {on_face(x+rx,pin.y,21.0)}
+            s.rod(grip,gate,1.8,berry)
+            s.rod(gate,eye,2.2,berry)
+            s.pulley(gate,10.0,(pin.x+pin.y)/10.0,gold)
+        }
+        swatch(mut s,p,width,input,12+index*256,if active {berry.lit(glow)} else if index==3 {jade} else {gold},if active {flex} else {0.0})
+        s.mark(p.add(stage.at(0.0,width*0.5+34.0,0.0)),index.to_f64())
+    }
+    s.mark(grip,unit)
+    s.mark(origin,rx)
+    s.mark(elbow,ry)
+    s.mark(place(origin,sigma,stage.at(1.0,1.0,0.0),unit),glow)
+    s.finish(mut world,mut out)
+}

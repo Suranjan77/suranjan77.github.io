@@ -1,0 +1,185 @@
+namespace maximum_likelihood
+
+fn ridge(mut s: stage.Stage, see: (f64,f64,f64,f64), floor: f64) {
+    let l = see.0 - 80.0
+    let w = see.2 + 160.0
+    let snow = stage.dyed(.Paint,0xd9ebed)
+    s.back = -620.0
+    s.front = std.f64.max(180.0, (see.1+see.3-floor+25.0)/s.tilt)
+    let front = s.front
+    s.sheet(1,1,snow) { u,v => stage.at(l+w*u,floor,-400.0+(front+400.0)*v) }
+    for i in 0u64..2 {
+        let z = -550.0 + 125.0*i.to_f64()
+        let face = stage.dyed(.Paint, if i==0 {0x7a9cbb} else {0x507497})
+        for j in 0u64..12 {
+            let x = l + w*j.to_f64()/11.0 + i.to_f64()*74.0
+            let h = (160.0+stage.chance(44+i,j)*180.0)*(1.0-0.43*i.to_f64())
+            let foot = stage.at(x,floor+50.0,z)
+            let top = foot.add(stage.at(-h*0.22,-h,0.0))
+            let fold = foot.add(stage.at(12.0,0.0,50.0))
+            for side in [-1.0f64,1.0] {
+                let edge = foot.add(stage.at(side*std.f64.max(h,w/10.0),0.0,0.0))
+                s.facet(top,fold,edge,face)
+                let off = stage.at(0.0,0.0,1.0)
+                s.facet(top.add(off),top.toward(fold,0.36).add(off),top.toward(edge,0.27).add(off),snow)
+            }
+        }
+    }
+    for i in 0u64..34 {
+        let x = l+w*stage.chance(205,i)
+        if (x-(see.0+see.2/2.0)).abs()<see.2*0.36 { continue }
+        let h = 30.0+stage.chance(20,i)*75.0
+        let z = -340.0+stage.chance(7,i)*280.0
+        s.rod(stage.at(x,floor,z),stage.at(x,floor-h*0.6,z),h*0.035,stage.plain(.Walnut))
+        for j in 0..3 {
+            let p = stage.at(x,floor-h*(0.41+j.to_f64()*0.17),z)
+            let r = h*(0.24-0.044*j.to_f64())
+            s.cone(p,r,h*0.5,stage.dyed(.Paint,0x286465),stage.STRAIGHT)
+            s.cone(p.add(stage.at(0.0,-h*0.07,0.0)),r*0.88,h*0.43,snow,stage.STRAIGHT)
+        }
+    }
+}
+
+fn cost(x: f64, mu: f64, w: f64) -> f64 {
+    let z = (x-mu)/w
+    0.9189385332046727+w.ln()+0.5*z*z
+}
+fn height(x: f64, mu: f64, w: f64) -> f64 { (-cost(x,mu,w)).exp() }
+
+fn bus(mut s: stage.Stage,p: stage.V,k: f64,tint: u32,lit: f64) {
+    let dark = stage.dyed(.Iron,0x192d43)
+    let paint = stage.dyed(.Paint,tint)
+    s.block(p,stage.at(69.0,32.0,27.0).by(k),paint,stage.STRAIGHT,5.0*k)
+    s.block(p.add(stage.at(0.0,-15.0,0.0).by(k)),stage.at(66.0,5.0,26.0).by(k),stage.plain(.Paper),stage.STRAIGHT,k*2.0)
+    for i in 0..4 {
+        s.block(p.add(stage.at(-24.0+i.to_f64()*16.0,-5.0,14.0).by(k)),stage.at(13.0,12.0,2.0).by(k),dark,stage.STRAIGHT,k)
+    }
+    for side in [-1.0f64,1.0] {
+        let axle = p.add(stage.at(side*21.0,15.0,14.0).by(k))
+        s.disc(axle,k*7.5,k*5.0,dark)
+        s.disc(axle.add(stage.at(0.0,0.0,k*3.0)),k*3.7,k*3.0,stage.plain(.Steel))
+    }
+    s.ball(p.add(stage.at(-32.0,7.0,13.0).by(k)),k*3.5,stage.dyed(.Paint,0xffdc71).lit(lit))
+}
+
+@export("frame")
+pub fn frame(a: [f64],mut world: [f64],mut ink: [f32],dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.27
+    let small = a[0]>0.0
+    let mid = if small {180.0} else {500.0}
+    let unit = if small {41.0} else {111.0}
+    let base = 255.0
+    let scale = 193.0
+    let mu = s.glide(mut world,1,a[1],0.21,dt)
+    let w = s.glide(mut world,3,a[2],0.21,dt)
+    let win = s.glide(mut world,5,a[6],0.8,dt)
+    let present = s.glide(mut world,7,if a[3]==1.0 {1.0} else {0.0},0.42,dt)
+    let x0 = mid-1.5*unit
+    let seam = stage.dyed(.Paint,0xb8432f)
+    let gold = stage.plain(.Brass)
+    let dark = stage.dyed(.Iron,0x233d50)
+    let see = stage.view(a)
+    ridge(mut s,see,463.0)
+    let l = see.0-30.0
+    let wide = see.2+60.0
+    let axle = stage.at(mid,base+54.0,-8.0)
+    // The shelter is stretched over one Gaussian rib. Its front hem is the density scale.
+    for j in 0u64..2 {
+        let fabric = stage.dyed(.Linen,if j==0 {0xe56432} else {0xffc45e})
+        s.sheet(160,8,fabric) { u,v =>
+            let x = l+wide*u
+            let z = -90.0+45.0*(j.to_f64()+v)
+            stage.at(x,base-scale*height((x-x0)/unit,mu,w)-5.0*(v*stage.TAU/2.0).sin(),z)
+        }
+    }
+    let path: Vec<stage.V> = []
+    for j in 0..161 {
+        let x = l+wide*j.to_f64()/160.0
+        path.push(stage.at(x,base-scale*height((x-x0)/unit,mu,w),0.0))
+        if a[4]>0.0 && a[8]>0.0 && j%2==0 { s.ball(stage.at(x,base-scale*height((x-x0)/unit,a[7],a[8]),5.0),2.7,stage.dyed(.Paint,0x165947)) }
+    }
+    s.cord(path,3.5,seam)
+    let peak = stage.at(x0+mu*unit,base-scale*height(mu,mu,w),0.0)
+    let edge = mu+(if a[1]>1.5 {-w} else {w})
+    let peg = stage.at(x0+edge*unit,base-scale*height(edge,mu,w),0.0)
+    let grip = peak.add(stage.at(0.0,-37.0,0.0))
+    s.rod(grip,peak,3.0,dark)
+    s.disc(grip,14.0,11.0,seam)
+    s.hoop(grip.add(stage.at(0.0,0.0,6.0)),15.0,2.0,gold)
+    s.disc(peg,13.0,10.0,stage.dyed(.Paint,0x27619d))
+    s.mark(grip,mu)
+    s.mark(peg,w)
+    s.mark(stage.at(x0,base,0.0),unit)
+    s.block(axle,stage.at(wide,21.0,94.0),dark,stage.STRAIGHT,3.0)
+    for i in 0..8 {
+        let x = x0+(i.to_f64()-2.0)*unit
+        s.rod(stage.at(x,base+48.0,42.0),stage.at(x,base+62.0,42.0),1.6,gold)
+        if i%2==0 || i==7 {
+            s.block(stage.at(x,380.0,-37.0),stage.at(22.0,172.0,37.0),stage.plain(.Stone),stage.STRAIGHT,3.0)
+            s.rod(stage.at(x,base+45.0,-44.0),stage.at(x,base-scale*height(i.to_f64()-2.0,mu,w),-44.0),3.0,dark)
+        }
+    }
+    let k = if small {0.51} else {0.95}
+    let step = if small {13.8} else {39.0}
+    let start = if small {65.0} else {140.0}
+    let road = 420.0
+    let shift = win*(if small {14.0} else {37.0})
+    let van = stage.at(start-37.0*k-shift,road,44.0)
+    bus(mut s,van,k,0x137266,win)
+    for i in 0..8 {
+        let x = x0+(i.to_f64()-2.0)*unit
+        let y = base-scale*height(i.to_f64()-2.0,mu,w)
+        s.rod(stage.at(x,y,-90.0),stage.at(x,y,0.0),1.7,gold)
+    }
+    s.wedge(van.add(stage.at(-40.0,9.0,0.0).by(k)),stage.at(28.0,22.0,35.0).by(k),gold,stage.spin(-0.5))
+    s.block(stage.at(mid,road+23.0*k+12.0,44.0),stage.at(wide,23.0,88.0),dark,stage.STRAIGHT,2.0)
+    let total = 0.0
+    let fixed = 0.0
+    for i in 0u64..4 {
+        let x = if a[3]==2.0 {1.0} else {[-1.0f64,0.0,1.0,5.0][i]}
+        let tint = [0x287a69u32,0x356aac,0x875493,0xc24224][i]
+        let px = x0+unit*x
+        let h = height(x,mu,w)
+        let y = base-scale*h
+        let take = if i==3 {present} else {1.0}
+        let length = cost(x,mu,w)*take
+        if i<3 || take>0.0 {
+            let z = if a[3]==2.0 {i.to_f64()*47.0-66.0} else {0.0}
+            let p = stage.at(px,base+42.0-23.0*k,z)
+            s.rod(stage.at(px,y,0.0),stage.at(px,base,0.0),2.8,stage.dyed(.Paint,tint))
+            s.ball(stage.at(px,y,0.0),4.0,gold)
+            bus(mut s,p.add(stage.at((1.0-take)*mid,0.0,0.0)),k,tint,0.0)
+            let long = step*length
+            let x1 = start+step*total-shift
+            let wagon = stage.at(x1+long/2.0,road,44.0)
+            if long>0.001 {
+                s.block(wagon,stage.at(long,34.0*k,31.0*k),stage.dyed(.Linen,tint),stage.STRAIGHT,std.f64.min(long*0.15,2.0))
+                for side in [-1.0f64,1.0] {
+                    let band = wagon.add(stage.at(long*0.43*side,0.0,0.0))
+                    s.block(band,stage.at(std.f64.min(3.0,long*0.07),35.0*k,32.0*k),gold,stage.STRAIGHT,0.3)
+                }
+                if long>15.0*k { s.disc(wagon.add(stage.at(0.0,17.0*k,7.0*k)),6.0*k,4.0,dark) }
+            }
+            fixed += cost(x,0.0,1.0)*take
+            let pin = stage.at(start+fixed*step,road-28.0,44.0)
+            s.rod(pin.add(stage.at(0.0,49.0,-19.0)),pin,1.6,dark.faded(0.5))
+            s.ball(pin,4.3,stage.dyed(.Paint,tint))
+        }
+        total += length
+        s.mark(stage.at(px,base+89.0,0.0),-length)
+        s.mark(stage.at(px,y,0.0),h)
+    }
+    let end = stage.at(start+step*total-shift,road,44.0)
+    s.mark(end,-total)
+    let gate = stage.at(start+step*a[5],road+22.0,76.0)
+    s.mark(gate,a[5])
+    if a[5]>0.0 {
+        let q = stage.spin(-1.48*win)
+        let up = gate.add(q.of(stage.at(0.0,-83.0,0.0)))
+        s.rod(gate,up,4.0,seam)
+        for i in 0..4 { s.rod(gate.toward(up,i.to_f64()/4.0),gate.toward(up,i.to_f64()/4.0+0.12),4.2,stage.plain(.Paper)) }
+        s.ball(gate,7.0,gold)
+    }
+    s.finish(mut world,mut ink)
+}

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Figure, Press, useNarrow } from "@/viz/kit/Lesson";
+import { useTidefall } from "@/viz/kit/Tide";
+import { Library } from "./tide-counting-library";
 import { deal, key, pairsOf, pairsState, remaining, remark, traysState, twinsAfter, type Pair } from "./model";
 import { NameIt, number, Says, Sizes, Trays } from "./parts";
 import type { Change, Work } from "./store";
@@ -11,6 +13,7 @@ const FEW = [4, 8, 16];
 
 /** Every comparison leaves an arc between two cards, so the amount of work can be seen. */
 export function PairsByHand({ work, change, go }: { work: Work; change: Change; go: (part: string) => void }) {
+  const tide = useTidefall();
   const narrow = useNarrow();
   const [n, setN] = useState(4);
   const [held, setHeld] = useState<number | null>(null);
@@ -39,7 +42,12 @@ export function PairsByHand({ work, change, go }: { work: Work; change: Change; 
   };
   const drawn = new Map(tries.map(pair => [key(...pair), pair]));
 
+  const half = work.pairs[n / 2] ?? [];
+  const reference = n === 4 ? pairsOf(4) : pairsState(n / 2,half).found ? half.length : pairsOf(n / 2);
+  function rest() { setHeld(null); setLast(null); add(remaining(n, tries)); }
+  function reset() { change(w => { const { [n]: _, ...pairs } = w.pairs; return { pairs }; }); size(n); }
   return <>
+    {tide ? <Library hand={{ mode:"pairs", deck, tries, held, pick, size, sizes:FEW, rest, reset, reference, code: () => go("pairs-code") }} /> : <>
     <header className="bn-job">
       <h2>Find two items that are the same</h2>
       <p>A computer cannot glance along a row. It can only compare two cards at a time. Press one card, then another.</p>
@@ -55,9 +63,8 @@ export function PairsByHand({ work, change, go }: { work: Work; change: Change; 
         const twin = !!found && !!deck.twins?.includes(card), lit = held === card || (!found && !!last?.includes(card));
         const face = <g data-lit={lit || undefined} data-twin={twin || undefined}>
           <rect className="bn-arc-hit" x={-gap / 2} y={top - 6} width={gap} height={H - top + 6} />
-          <g data-tf={710} data-values={[wide, tall, top, +lit, +twin].join(" ")} />
-          <rect data-paper="" className="bn-arc-card" x={-wide / 2} y={top} width={wide} height={tall} rx="4" />
-          <text data-ride="" y={top + tall / 2} textAnchor="middle" dominantBaseline="central" style={{ fontSize: twin ? wide * .4 : wide * .44 }} className={twin ? "is-strong" : "is-quiet"}>{twin ? value : "?"}</text>
+          <rect className="bn-arc-card" x={-wide / 2} y={top} width={wide} height={tall} rx="4" />
+          <text y={top + tall / 2} textAnchor="middle" dominantBaseline="central" style={{ fontSize: twin ? wide * .4 : wide * .44 }} className={twin ? "is-strong" : "is-quiet"}>{twin ? value : "?"}</text>
           <text y={H - 4} textAnchor="middle" className="is-quiet">{card}</text>
         </g>;
         return found ? <g key={card} transform={`translate(${x(card)} 0)`}>{face}</g>
@@ -66,10 +73,10 @@ export function PairsByHand({ work, change, go }: { work: Work; change: Change; 
     </Figure>
     <div className="ls-below">
       <div className="ls-row">
-        {!found ? <button type="button" className="bk-btn is-small is-main" onClick={() => { setHeld(null); setLast(null); add(remaining(n, tries)); }}>{comparisons ? "Compare the rest for me" : "Compare them all for me"}</button>
+        {!found ? <button type="button" className="bk-btn is-small is-main" onClick={rest}>{comparisons ? "Compare the rest for me" : "Compare them all for me"}</button>
           : next ? <button type="button" className="bk-btn is-small is-main" onClick={() => size(next)}>Now try {next} cards</button>
             : <button type="button" className="bk-btn is-small is-main" onClick={() => go("pairs-code")}>Write a loop that does this</button>}
-        {comparisons > 0 && <button type="button" className="bk-btn is-small" onClick={() => { change(w => { const { [n]: _, ...pairs } = w.pairs; return { pairs }; }); setHeld(null); setLast(null); }}>Start again</button>}
+        {comparisons > 0 && <button type="button" className="bk-btn is-small" onClick={reset}>Start again</button>}
       </div>
       <Says>{found ? <><strong>{number(comparisons)} comparisons</strong> to be sure about {n} cards. Each card meets {n - 1} others, and every pair is shared by two cards: {n} × {n - 1} ÷ 2 = {pairsOf(n)}.{comparisons > pairsOf(n) ? " You compared some pairs twice, and that work adds nothing." : ""}</>
         : held !== null && !last ? `Card ${held} is ready. Press a card to compare it with.`
@@ -81,6 +88,7 @@ export function PairsByHand({ work, change, go }: { work: Work; change: Change; 
         <span>{size} cards</span><i style={{ width: `${known.includes(size) ? Math.max(4, pairsOf(size) / 1.2) : 0}%` }} />
         <b>{known.includes(size) ? <>{pairsOf(size)}{i > 0 && known.includes(FEW[i - 1]) && <small> × {(pairsOf(size) / pairsOf(FEW[i - 1])).toFixed(1)}</small>}</> : "?"}</b></li>)}</ul>
     </div>}
+    </>}
     <NameIt title="What O(n²) means">
       <dl className="bn-terms">
         <dt>One step</dt><dd>Here a step is one comparison. We count steps and not seconds: a faster computer changes the seconds, but not the steps.</dd>
@@ -97,6 +105,7 @@ const PILES = [8, 16, 32];
 
 /** The cards can be read now, and the last digit decides which of ten trays a card goes into. */
 export function TraysByHand({ work, change, go }: { work: Work; change: Change; go: (part: string) => void }) {
+  const tide = useTidefall();
   const [n, setN] = useState(8);
   const deck = deal(n, [Math.floor(n / 3), n - 1], n + 40);
   const puts = work.puts[n] ?? [];
@@ -109,12 +118,13 @@ export function TraysByHand({ work, change, go }: { work: Work; change: Change; 
   const latest = useRef(put);
   useEffect(() => { latest.current = put; });
   useEffect(() => {
+    if (tide) return;
     const digits = (e: KeyboardEvent) => {
       if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) latest.current(Number(e.key));
     };
     window.addEventListener("keydown", digits);
     return () => window.removeEventListener("keydown", digits);
-  }, []);
+  }, [tide]);
   function rest() {
     const all = [...puts];
     for (let card = 0; card < n; card++) {
@@ -130,6 +140,7 @@ export function TraysByHand({ work, change, go }: { work: Work; change: Change; 
   const text = (card: number) => String(deck.numbers[card]);
 
   return <>
+    {tide ? <Library hand={{ mode:"trays", deck, puts, save, size:setN, sizes:PILES, rest, reset:() => save([]), reference:pairsOf(n), code:() => go("trays-code") }} /> : <>
     <header className="bn-job">
       <h2>Sort first, then compare less</h2>
       <p>Put each card in the tray that matches its <strong>last digit</strong>. Two equal numbers always end up in the same tray, so only the cards in that tray need comparing.</p>
@@ -159,6 +170,7 @@ export function TraysByHand({ work, change, go }: { work: Work; change: Change; 
             : lastPut ? (state.last ? `Compared with ${state.last} ${state.last === 1 ? "card" : "cards"} in tray ${lastPut.tray}, and with none in the other trays.` : `Tray ${lastPut.tray} was empty, so there was nothing to compare.`)
               : "Press the tray, or type its number."}</Says>
     </div>
+    </>}
     <NameIt title="Trays, space and hash functions">
       <dl className="bn-terms">
         <dt>Extra space</dt><dd>The places a method needs besides the cards themselves. Comparing every pair needs none that grows: O(1). Trays hold every card again: O(n).</dd>

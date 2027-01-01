@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import { Trace } from "./tide-counting-sheet";
 import { key, traysState, type Deck, type Move, type Pair, type Put, type Verdict } from "./model";
 
 export const number = (n: number) => n.toLocaleString("en-GB");
@@ -73,7 +75,6 @@ export function Trays({ trays, numbers, onPut, marks }: { trays: number[][]; num
       {trays.map((cards, i) => {
         const inside = <>
           <span className="bn-tray-cards">{cards.map((c) => <span key={c} data-mark={marks?.includes(c) || undefined}>{numbers[c]}</span>)}</span>
-          <svg viewBox="0 0 60 10" data-tf-only="" aria-hidden="true"><g data-tf={711} data-values={cards.length} /></svg>
           <span className="bn-tray-name">{i}</span>
         </>;
         return <li key={i}>
@@ -166,12 +167,16 @@ export function Replay({ deck, moves, verdict, trays = 0, hand, showPairs = true
   </> : null;
   const twins = over ? deck.twins : null;
   const home = over && verdict.kind !== "broken";
+  const tide = useTidefall();
 
   return (
     <div className="bn-replay">
       <div className="bn-stage">
+        {tide ? <Trace deck={deck} done={done} compared={compared} puts={puts} trays={trays} lit={home ? [] : lit}
+          twins={twins} hand={hand} guess={asking ? guess : undefined} show={showPairs || !over} /> : <>
         <Cards deck={deck} open={trays > 0} lit={home ? [] : lit} twins={twins} away={shown ? new Set(puts.map((p) => p.card).filter((c) => !over && !lit.includes(c))) : undefined} onPick={asking && !shown ? guess : undefined} label={(i) => `Card ${i} is next`} />
         {shown && <Trays trays={traysState(deck.numbers, puts, trays).trays} numbers={deck.numbers} marks={lit} onPut={asking ? guess : undefined} />}
+        </>}
         <Says live={!playing || over || asking || !!answered} names={home ? undefined : now?.names}>
           {asking ? <><b>{shown ? "Which tray comes next?" : "Which card comes next?"}</b>{" "}
             {shown ? "Use the current card’s number and the code to predict the next tray." : "Follow the loop to the next comparison. Select a card that joins the pair."}</>
@@ -188,14 +193,14 @@ export function Replay({ deck, moves, verdict, trays = 0, hand, showPairs = true
           <button type="button" className="bk-btn is-small" disabled={over} onClick={() => setAt(end)}>To the end</button>
           {canAsk && <button type="button" className="bk-link" onClick={ask}>Let me guess</button>}
         </>}
-        {trays > 0 && <span className="bn-count">Comparisons <b>{number(compared.length)}</b></span>}
+        {(tide || trays > 0) && <span className="bn-count">Comparisons <b>{number(compared.length)}</b></span>}
       </div>
       {over && <div className="bn-verdict" data-kind={verdict.kind} role="status">
         <h3>{verdict.title}</h3>
         {verdict.text.map((t) => <p key={t}>{t}</p>)}
         {children}
       </div>}
-      {!trays && (showPairs || !over) && <figure className="bn-figure">
+      {!tide && !trays && (showPairs || !over) && <figure className="bn-figure">
         <PairGrid n={deck.numbers.length} hand={hand} program={compared} now={over ? null : now?.kind === "same" ? [now.a, now.b] : null} twins={twins}
           label={`One square for each pair of cards. The program has compared ${new Set(compared.map((p) => key(...p))).size} pairs.`} />
         <figcaption>Each square represents a possible pair. An empty square means the pair was never checked.<span className="bn-count">Comparisons <b>{number(compared.length)}</b></span><i data-kind="program" /> compared by the code{hand && hand.length > 0 && <> <i data-kind="hand" /> only by hand <i data-kind="both" /> both</>}</figcaption>

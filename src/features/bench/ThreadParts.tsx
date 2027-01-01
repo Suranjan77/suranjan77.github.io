@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import { Yard, type YardProps } from "./tide-threads-yard";
 import { Says } from "./parts";
 import { memoryAt, visits, type Memory, type ThreadMove, type ThreadReply, type ThreadVerdict } from "./threads";
 
@@ -8,7 +10,9 @@ const quiet = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-re
 const wait = (step: number) => (step < 4 ? 1250 : step < 12 ? 850 : step < 30 ? 480 : 160);
 
 /** The memory that everybody can see. */
-export function Boards({ memory, lit, away }: { memory: Record<string, { value: number | string; written: boolean }[]>; lit?: string | null; away?: boolean }) {
+export function Boards({ memory, lit, away, yard }: { memory: YardProps["memory"]; lit?: string | null; away?: boolean; yard?: Omit<YardProps,"memory"> }) {
+  if (useTidefall() && yard && Object.values(memory).flat().every(p=>typeof p.value==="number" && Number.isInteger(p.value) && Math.abs(p.value)<1000) &&
+      yard.moves.every(m=>m.value===null || String(m.value).length<5)) return <Yard memory={memory} {...yard}/>;
   return (
     <div className="bn-boards" data-many={Object.values(memory).flat().length > 4 || undefined} data-away={away || undefined}>
       {Object.entries(memory).map(([name, places]) => <ol key={name} start={0} aria-label={`The shared memory ${name}`}>
@@ -22,12 +26,13 @@ export function Boards({ memory, lit, away }: { memory: Record<string, { value: 
 
 /** One square for each order that was tried. */
 export function Orders({ results, complete }: { results: readonly boolean[]; complete: boolean }) {
+  const tide = useTidefall();
   const bad = results.filter((r) => !r).length;
   const across = results.length <= 24 ? 12 : 30;
   return (
     <figure className="bn-orders">
       <svg viewBox={`0 0 ${across * 10} ${Math.ceil(results.length / across) * 10}`} role="img" aria-label={`${results.length} orders tried, ${bad} of them give a wrong answer.`}>
-        {results.map((ok, i) => <rect key={i} x={(i % across) * 10 + 0.7} y={Math.floor(i / across) * 10 + 0.7} width={8.6} height={8.6} data-kind={ok ? "program" : "missed"} />)}
+        {results.map((ok, i) => <g key={i}><rect x={(i % across) * 10 + 0.7} y={Math.floor(i / across) * 10 + 0.7} width={8.6} height={8.6} data-kind={ok ? "program" : "missed"} />{tide && !ok && <path transform={`translate(${(i%across)*10} ${Math.floor(i/across)*10})`} stroke="#fff8df" strokeWidth={1.5} d="M3 3L7 7M7 3L3 7"/>}</g>)}
       </svg>
       <figcaption>One square for each order{complete ? "" : ", drawn by chance"}. <i data-kind="program" /> right: {results.length - bad} <i data-kind="missed" /> wrong: {bad}</figcaption>
     </figure>
@@ -84,7 +89,7 @@ export function ThreadReplay({ start, reply, verdict, threads, onLine, children 
   return (
     <div className="bn-replay">
       <div className="bn-stage is-threads">
-        <Boards memory={memory} lit={over && !stopped ? null : place} />
+        <Boards memory={memory} yard={{workers:threads,moves:moves.slice(0,at),waiting}} lit={over && !stopped ? null : place} />
         <Says live={!playing || over || asking || !!answer}>
           {asking && next ? <><b>What will {next.name}[{next.place}] say after the next step?</b> Follow the highlighted worker’s last read and the next line of code.</>
             : <><b>{answer?.at === at ? (answer.right ? "Yes. " : "Here’s what happened. ") : at > 0 ? `Step ${at}. ` : ""}</b>{description}</>}

@@ -1,0 +1,3 @@
+References — north.png
+
+Outpaint a NEW square adjoining ground plate directly to the left of the supplied painting. Keep the last narrow 8% strip along its left edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with 100% LAND with thick grasses blowing to the right, white and lavender wildflowers marching in long diagonals through slopes of yellow green grass, rocky low outcrops of white stone. Absolutely NO WATER . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

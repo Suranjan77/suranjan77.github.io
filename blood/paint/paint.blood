@@ -1,0 +1,35 @@
+namespace paint
+
+// Centre, signed extent, rotation, opacity and surface operation for each atlas cell.
+struct List { items: Vec<f32> = [] }
+fn List.put(mut l: List,id:f64,x:f64,y:f64,w:f64,h:f64,a:f64,alpha:f64,fx:f64) {
+    for n in [id,x,y,w,h,a,alpha,fx] { l.items.push(n.to_f32()) }
+}
+fn cycle(a:f64) -> f64 { a-a.floor() }
+fn flip(a:f64) -> f64 { if a<0.0 { -1.0 } else { 1.0 } }
+fn List.walk(mut l:List,x:f64,y:f64,w:f64,h:f64,id:f64) {
+    l.put(id,x+h*0.22,y+h*0.14,w,-h*0.34,0.0,0.65,1.0)
+    l.put(id,x,y-h*0.46,w,h,0.0,1.0,16.0)
+}
+fn List.ferry(mut l:List,x:f64,y:f64,size:f64,t:f64,facing:f64,foam:f64) {
+    let wave=(t*1.7).sin()
+    l.put(1.0,x+3.0,y+size*0.11,facing*size,-size*0.24,0.0,0.55,18.0)
+    l.put(foam+1.0,x-facing*size*0.39,y-size*0.024,facing*size*(1.59+wave*0.05),size*0.24,0.0,0.74,15.0)
+    l.put(1.0,x,y-size*0.31,facing*size,size*0.66,0.018*(t*1.7).sin(),1.0,0.0)
+    l.put(foam,x-0.05*facing*size,y-size*0.034,facing*size*1.06,size*0.091,0.0,0.97,15.0)
+}
+@export("frame")
+pub fn frame(input:[f64],mut w:[f64],mut ink:[f32],elapsed:f64) -> u32 {
+    let l=List {}
+    // A browser may stamp a frame before the click that started it. Time never runs back.
+    let dt=if elapsed>0.0 { elapsed } else { 0.0 }
+    w[0]+=dt
+    let t=if input[1]>0.0 { 0.0 } else { w[0] }
+    if input[0]==2.0 { return lake(input,mut w,mut ink,t,dt) }
+    title(mut w,input,mut l,t,if input[1]>0.0 { 0.0 } else { dt })
+    ink[0]=t.to_f32()
+    ink[1]=l.items.len().to_f32()
+    for i in 0u64..11200 { ink[2+i]=w[18000+i].to_f32() }
+    for i in 0u64..l.items.len() { ink[11202+i]=l.items[i] }
+    (l.items.len()+11202).to_u32()
+}

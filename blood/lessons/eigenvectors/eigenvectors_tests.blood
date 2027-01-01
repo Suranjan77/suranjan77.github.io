@@ -1,0 +1,20 @@
+namespace eigenvectors
+
+test "a vertical key reverses, collapses or turns without changing length" {
+    let v = stage.at(0.0,-1.0,0.0)
+    assert image(0,v).dot(v) == -1.0
+    assert image(1,v).long() == 0.0
+    assert image(3,v).dot(v) == 0.0
+    assert image(3,v).long() == 1.0
+}
+
+test "the cross slide and slider reconstruct the pin" {
+    for k in 0u64..5 {
+        for d in [0.0f64,0.001,0.47,1.57,2.65] {
+            let v = stage.at(d.cos(),-d.sin(),0.0)
+            let n = stage.at(v.y,-v.x,0.0)
+            let p = image(k,v)
+            assert p.sub(v.by(p.dot(v))).sub(n.by(p.dot(n))).long()<1e-9
+        }
+    }
+}

@@ -1,11 +1,14 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
+import { useId, useRef } from "react";
 import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { annealingSchedule, freshEnergy, proposalDecision, toyEnergy } from "./model";
 import styles from "./jump.module.css";
 
-const spec = { mode: [0, 0, 1, 1], profile: [0, 0, 1, 1], temp: [2, 0, 5, .001], index: [1, 1, 30, 1], seed: [6, 0, 99, 1], commit: [0, 0, 1, 1], saved: [2, 0, 5, .001] } as const;
+export const spec = { mode: [0, 0, 1, 1], profile: [0, 0, 1, 1], temp: [2, 0, 5, .001], index: [1, 1, 30, 1], seed: [6, 0, 99, 1], commit: [0, 0, 1, 1], saved: [2, 0, 5, .001] } as const;
 const presets = [{}, { temp: 2.3 }, { profile: 1 }, { mode: 1, temp: 3, index: 8 }];
 const luck = .4, slowRate = .94, fastRate = .65;
 const short = (n: number, digits = 1) => String(Number(n.toFixed(digits))).replace("-", "−");
@@ -16,8 +19,9 @@ export default function Explorer() {
   const id = useId();
   const narrow = useNarrow();
   const jumper = useRef<SVGGElement>(null);
-  const [attempt, setAttempt] = useState(0);
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
   const costs = state.profile ? freshEnergy : toyEnergy;
   const paired = Boolean(state.mode);
   const slow = annealingSchedule(costs, state.temp, slowRate, 30, state.seed);
@@ -42,7 +46,6 @@ export default function Explorer() {
   const temper = (temp: number) => set({ temp, commit: 0 });
 
   function jump() {
-    setAttempt(previous => previous + 1);
     set({ commit: 1, saved: state.temp });
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (single.accepted) {
@@ -75,34 +78,28 @@ export default function Explorer() {
         <table><thead><tr><th>Push</th><th>Way</th><th>u</th><th>Slow: height, lowest so far</th><th>Fast: height, lowest so far</th></tr></thead><tbody>{slow.slice(0, state.index).map((one, i) => <tr key={i}><td>{i + 1}</td><td>{one.offset > 0 ? "right" : "left"}</td><td>{one.draw.toFixed(3)}</td><td>{costs[one.next]}, {costs[one.best]}</td><td>{costs[fast[i].next]}, {costs[fast[i].best]}</td></tr>)}</tbody></table></>}
     </>}>
     <Figure size={[wide, high]} label={paired ? `Push ${state.index}. The slow ball is at height ${costs[slowAt]}, the fast ball at height ${costs[fastAt]}.` : `Ground heights ${costs.join(", ")}. The ball is at height ${over ? costs[1] : costs[0]}. At temperature ${short(state.temp, 2)} this push lifts it ${short(reach, 2)}.`}>
-      <g data-tf={590} data-values={[89, 0, 0, wide, high, .25].join(" ")} />
       <defs><linearGradient id={id} x2="0" y2="1"><stop stopColor="#e2682a" stopOpacity="0" /><stop offset="1" stopColor="#e2682a" /></linearGradient></defs>
-      <g data-tf={480} data-values={[left, w, high, hot, ...costs.map(top)].join(" ")} />
-      <g data-paper=""><rect x={left} y="0" width={wide - left} height={high} fill={`url(#${id})`} opacity={.1 + hot * .8} />
+      <rect x={left} y="0" width={wide - left} height={high} fill={`url(#${id})`} opacity={.1 + hot * .8} />
       <path d={`M${left - (narrow ? 6 : 16)} ${top(3.6)}H${left}V${high}H${left - (narrow ? 6 : 16)}Z`} fill="#3c575e" stroke="#26383d" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d={ground} fill="#587b83" stroke="#382e27" strokeWidth="2.5" strokeLinejoin="round" /></g>
+      <path d={ground} fill="#587b83" stroke="#382e27" strokeWidth="2.5" strokeLinejoin="round" />
       {costs.map((cost, i) => <text key={i} x={mid(i)} y={top(cost) + (narrow ? 20 : 30)} textAnchor="middle" className="is-strong" style={{ fill: "#fff", paintOrder: "stroke", stroke: "#2d454b", strokeWidth: 4 }}>{short(cost)}</text>)}
 
       {paired ? <>
-        {[[slowAt, -1, "#28584e"], [fastAt, 1, "#b6472f"]].map(([place, side, fill]) => <g key={fill}>
-          <g data-tf={481} data-values={[mid(+place) + (together ? +side * (r + 2) : 0), top(costs[+place]) - r - 1, r, parseInt(String(fill).slice(1), 16), 0, 0, 0, 0, mid(+place), top(costs[+place]) - r - 1].join(" ")} />
-          <circle data-paper="" className="ls-glide" r={r} fill={String(fill)} stroke="#fffaf0" strokeWidth="2.5"
-          style={{ transform: `translate(${mid(+place) + (together ? +side * (r + 2) : 0)}px, ${top(costs[+place]) - r - 1}px)` }} /></g>)}
+        {[[slowAt, -1, "#28584e"], [fastAt, 1, "#b6472f"]].map(([place, side, fill]) => <circle key={fill} className="ls-glide" r={r} fill={String(fill)} stroke="#fffaf0" strokeWidth="2.5"
+          style={{ transform: `translate(${mid(+place) + (together ? +side * (r + 2) : 0)}px, ${top(costs[+place]) - r - 1}px)` }} />)}
         <text x={mid(slowAt)} y={top(costs[slowAt]) - 2 * r - 9} textAnchor="middle" className="is-strong" style={{ fill: "#1c4a40" }}>{together ? "both" : "slow"}</text>
         {!together && <text x={mid(fastAt)} y={top(costs[fastAt]) - 2 * r - 9} textAnchor="middle" className="is-strong" style={{ fill: "#7d2f1b" }}>fast</text>}
       </> : <>
         {!over && <><path d={`M${left + 4} ${top(reach)}H${left + 2 * w - 6}`} stroke={single.accepted ? "#28584e" : "#913e28"} strokeWidth="3.5" strokeDasharray="9 6" />
         <path d={`M${left + (narrow ? 9 : 16)} ${top(0) - 3}V${top(reach) + 4}`} stroke={single.accepted ? "#28584e" : "#913e28"} strokeWidth="2" />
         <text x={left + 6} y={top(reach) - (narrow ? 7 : 10)} className="is-strong" style={{ fill: single.accepted ? "#28584e" : "#913e28" }}>jump {short(reach, 2)}</text></>}
-        <g data-tf={481} data-values={[mid(over ? 1 : 0), top(costs[over ? 1 : 0]) - r - 1, r, 0x52453e, state.commit ? attempt : 0, single.accepted ? reach * unit : Math.min(reach, single.delta) * unit, w / 2 - r, Number(over), mid(0), top(costs[0]) - r - 1, hot].join(" ")} />
-        <g data-paper="" ref={jumper}><circle cx={mid(over ? 1 : 0)} cy={top(costs[over ? 1 : 0]) - r - 1} r={r} fill="#382e27" stroke="#fffaf0" strokeWidth="2.5" /></g>
+        <g ref={jumper}><circle cx={mid(over ? 1 : 0)} cy={top(costs[over ? 1 : 0]) - r - 1} r={r} fill="#382e27" stroke="#fffaf0" strokeWidth="2.5" /></g>
       </>}
 
-      <g data-tf={482} data-values={[tx, t5, t0, mercury, narrow ? 1 : 0].join(" ")} />
-      <g data-paper=""><path d={`M${tx} ${t5 - 14}V${t0 + 14}`} stroke="#382e27" strokeWidth={narrow ? 20 : 28} strokeLinecap="round" />
+      <path d={`M${tx} ${t5 - 14}V${t0 + 14}`} stroke="#382e27" strokeWidth={narrow ? 20 : 28} strokeLinecap="round" />
       <path d={`M${tx} ${t5 - 14}V${t0 + 14}`} stroke="#fffaf0" strokeWidth={narrow ? 15 : 22} strokeLinecap="round" />
       <circle cx={tx} cy={t0 + (narrow ? 24 : 30)} r={narrow ? 18 : 27} fill="#c5472b" stroke="#382e27" strokeWidth="3" />
-      <path d={`M${tx} ${mercury}V${t0 + 20}`} stroke="#c5472b" strokeWidth={narrow ? 9 : 13} /></g>
+      <path d={`M${tx} ${mercury}V${t0 + 20}`} stroke="#c5472b" strokeWidth={narrow ? 9 : 13} />
       {[0, 1, 2, 3, 4, 5].map(n => <g key={n}><path d={`M${tx + (narrow ? 10 : 15)} ${t0 - (t0 - t5) * n / 5}h${narrow ? 5 : 9}`} stroke="#382e27" strokeWidth="2" />{!narrow && <text x={tx + 30} y={t0 - (t0 - t5) * n / 5 + 6} className="is-quiet">{n}</text>}</g>)}
       <Handle x={tx} y={mercury} axis="y" label="Temperature" text={`${short(state.temp, 2)}. This push lifts the ball ${short(reach, 2)}.`} now={state.temp} min={0} max={5}
         onDrag={to => temper(Math.round((t0 - to.y) / (t0 - t5) * 100) / 20)} onStep={(_, dy) => temper(state.temp + dy * .1)}>

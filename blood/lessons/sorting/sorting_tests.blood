@@ -1,0 +1,13 @@
+namespace sorting
+test "a card slides into its neighbour's slot without overshooting" {
+    for phone in [true,false] {
+        for i in 0u64..7 {
+            let a = bay(phone,i.to_f64())
+            let b = bay(phone,i.to_f64()+1.0)
+            assert clamp_x(a,b,0.0)==a
+            assert clamp_x(a,b,1.0)==b
+            assert clamp_x(a,b,0.5)==(a+b)/2.0
+            assert deck_x(phone,i.to_f64()+1.0)-deck_x(phone,i.to_f64())>=44.0
+        }
+    }
+}

@@ -1,0 +1,132 @@
+namespace random_forests
+
+// The two pans hang at equal radii. The keel supplies a restoring moment
+// three times the combined vote weight at the same radius.
+pub fn tilt(a: f64, b: f64) -> f64 {
+    if a + b == 0.0 { return 0.0 }
+    (b - a).atan2(3.0 * (a + b))
+}
+
+fn pan(mut s: stage.Stage, hook: stage.V, half: f64, drop: f64) {
+    let brass = stage.plain(.Brass)
+    let c = hook.add(stage.at(0.0, drop, 0.0))
+    s.block(c, stage.at(half * 2.0, 10.0, half * 0.6), stage.dyed(.Paint, 0x174d52), stage.STRAIGHT, 4.0)
+    for sign in [-1.0f64, 1.0] {
+        let end = c.add(stage.at(sign * (half - 4.0), -5.0, -8.0))
+        s.rod(hook, end, 1.8, brass)
+        s.ball(end, 5.0, brass)
+    }
+    s.rod(c.add(stage.at(-half, -2.0, half * 0.3)), c.add(stage.at(half, -2.0, half * 0.3)), 2.0, brass)
+    s.hoop(hook, 8.0, 2.5, brass)
+}
+
+// A paper lantern for each unseen day, with the same pin for a tree on every shade.
+fn lamp(mut s: stage.Stage, c: stage.V, r: f64, selected: bool, errors: f64, count: u64, light: f64) {
+    let gold = stage.dyed(.Brass, 0xe8a72c)
+    let dark = stage.dyed(.Iron, 0x26383d)
+    s.rod(c.add(stage.at(0.0,-76.0,-79.0)), c, 1.8, gold)
+    let paper = stage.dyed(.Paper, if selected { 0xffbc3b } else { 0xffedc5 }).lit(light)
+    s.block(c, stage.at(2.0*r,86.0,32.0),paper,stage.STRAIGHT,12.0)
+    for dy in [-43.0f64,43.0] {
+        s.block(c.add(stage.at(0.0,dy,0.0)),stage.at(1.8*r,8.0,31.0),dark,stage.STRAIGHT,2.0)
+    }
+    let step = std.f64.min(11.0, r * 0.27)
+    for j in 0..count {
+        let at = c.add(stage.at(((j%6).to_f64()-2.5)*step,-12.0+(j/6).to_f64()*11.0,18.0))
+        if (errors.to_u64() >> j) & 1 == 1 {
+            for sign in [-1.0f64,1.0] { s.block(at,stage.at(2.6,step*0.94,2.0),stage.dyed(.Paint,0xad291b),stage.spin(0.78*sign),0.6) }
+        } else { s.grain(at, 2.2, stage.dyed(.Paint,0x18584c)) }
+    }
+    if selected {
+        s.ball(c.add(stage.at(0.0,51.0,0.0)),6.0,gold)
+        s.cone(c.add(stage.at(0.0,64.0,0.0)),6.0,19.0,stage.dyed(.Linen,0xc53423),stage.STRAIGHT)
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let phone = input[0] > 0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    let reach = if phone { 101.0 } else { 291.0 }
+    let drop = if phone { 139.0 } else { 109.0 }
+    let half = if phone { 72.0 } else { 161.0 }
+    let size = if phone { 16.0 } else { 25.0 }
+    let axis = stage.at(mid, if phone { 221.0 } else { 225.0 }, 0.0)
+    let ground = if phone { 455.0 } else { 490.0 }
+    s.tilt = 0.23
+    s.meadow(stage.view(input),ground,-550.0,mid,mid,37)
+    let gold = stage.plain(.Brass)
+    let wood = stage.dyed(.Walnut,0x782f25)
+    let teal = stage.dyed(.Paint,0x15474a)
+    let win = s.glide(mut world,1,input[4],0.45,dt)
+    let total = input.len() - 14
+    let a = 0.0f64
+    let b = 0.0f64
+    for i in 0..total {
+        if input[10+i] == 0.0 { a += 1.0 }
+        if input[10+i] == 1.0 { b += 1.0 }
+    }
+    let angle = s.glide(mut world,3,tilt(a,b),0.45,dt)
+    let q = stage.spin(angle)
+    // The blossom bough carries the five lanterns.
+    for side in [-1.0f64,1.0] {
+        let root = stage.at(mid + side*(mid+40.0),ground,-130.0)
+        let path = [root,root.add(stage.at(-28.0*side,-160.0,0.0)),root.add(stage.at(8.0*side,-315.0,0.0)),stage.at(root.x-35.0*side,25.0,-115.0),stage.at(mid,4.0,-92.0)]
+        s.cord(path,26.0,wood)
+        for j in 0..100 {
+            let x = mid + side * (stage.chance(1,j)*(mid+250.0))
+            let y = -50.0+stage.chance(2,j)*65.0+std.f64.max(x.abs()-mid*2.0,0.0)*0.35
+            s.pebble(stage.at(x,y,-176.0+stage.chance(3,j)*43.0),stage.at(56.0,36.0,47.0),stage.dyed(.Grass,if j%3==0 { 0xe48299 } else { 0xffb6c2 }),stage.spin(stage.chance(4,j)))
+        }
+    }
+    s.block(stage.at(mid,ground-11.0,0.0),stage.at(2.0*mid+110.0,24.0,170.0),stage.plain(.Marble),stage.STRAIGHT,5.0)
+    s.cut(stage.at(mid,ground-20.0,-38.0),[(-12.0,axis.y-ground+10.0),(12.0,axis.y-ground+10.0),(45.0,0.0),(-45.0,0.0)],43.0,teal,stage.STRAIGHT)
+    s.block(axis,stage.at(2.0*reach+24.0,15.0,19.0),wood,q,4.0)
+    s.block(axis.add(stage.at(0.0,0.0,10.0)),stage.at(2.0*reach,3.0,2.0),gold,q,0.6)
+    s.rod(axis,axis.add(q.of(stage.at(0.0,98.0,9.0))),4.0,gold)
+    s.disc(axis.add(q.of(stage.at(0.0,98.0,10.0))),18.0,13.0,gold)
+    s.disc(axis.add(stage.at(0.0,0.0,12.0)),24.0,10.0,gold)
+    s.ball(axis.add(stage.at(0.0,0.0,19.0)),16.0,stage.dyed(.Paint,if win>0.0 { 0xffb325 } else { 0x308f91 }).lit(win))
+    let l = axis.add(q.of(stage.at(-reach,0.0,13.0)))
+    let r = axis.add(q.of(stage.at(reach,0.0,13.0)))
+    pan(mut s,l,half,drop)
+    pan(mut s,r,half,drop)
+    s.mark(l,a)
+    s.mark(r,b)
+    s.mark(axis,angle)
+    for j in 0..5 {
+        let selected = input[1] == j.to_f64()
+        let y = s.glide(mut world,5+2*j,if selected { 72.0 } else { 54.0 },0.32,dt)
+        let trial = input[2] == 2.0
+        let shift = if trial { (total.to_f64()-1.0)/2.0 } else { 2.0 }
+        let c = stage.at(mid+(j.to_f64()-shift)*(if phone { 70.0 } else { 142.0 }),if trial { 60.0 } else { y },-20.0)
+        if input[2] == 0.0 { lamp(mut s,c,if phone { 32.0 } else { 45.0 },selected,input[5+j],total,if selected { 0.2+win } else { 0.0 }) }
+        if trial && j < total {
+            lamp(mut s,c,if phone { 32.0 } else { 54.0 },false,0.0,0,if input[10+j] < 0.0 { 0.55 } else { 0.0 })
+        }
+        s.mark(c,input[5+j])
+    }
+    let seen = [0u64,0]
+    for i in 0..total {
+        let vote = input[10+i]
+        let kind = std.f64.max(0.0,vote).to_u64()
+        let n = seen[kind]
+        let count = if kind == 0 { a } else { b }
+        let hook = if kind == 0 { l } else { r }
+        let remaining = std.f64.min(8.0,count-(n/8).to_f64()*8.0)
+        let place = hook.add(stage.at(size*((n%8).to_f64()-(remaining-1.0)/2.0),drop-6.0-size*((n/8).to_f64()+0.5),21.0))
+        let held = mid+(i.to_f64()-(total.to_f64()-1.0)/2.0)*(if phone { 70.0 } else { 142.0 })
+        let goal = if vote < 0.0 && input[2] == 2.0 { stage.at(held,81.0,10.0) } else if vote < 0.0 { stage.at(mid+(i.to_f64()-(total.to_f64()-1.0)/2.0)*(if phone { 14.0 } else { 32.0 }),87.0,12.0) } else { place }
+        if vote < 0.0 && input[2] != 2.0 { s.rod(goal,goal.add(stage.at(0.0,-80.0,-112.0)),1.2,gold) }
+        let p = stage.at(s.glide(mut world,16+i*4,goal.x,0.2,dt),s.glide(mut world,18+i*4,goal.y,0.2,dt),goal.z)
+        let tint = if vote < 0.0 { 0x4c473bu32 } else if kind == 0 { 0x20775f } else { 0xbf452e }
+        let paint = stage.dyed(.Paint,tint)
+        if kind == 0 { s.block(p,stage.at(size*0.9,size*0.9,11.0),paint,stage.STRAIGHT,2.0) }
+        else { s.disc(p,size*0.48,11.0,paint) }
+        if i.to_f64() >= input[3] { s.hoop(p.add(stage.at(0.0,0.0,6.0)),size*0.44,1.5,gold) }
+        s.mark(p,vote)
+        if vote >= 0.0 { seen[kind] += 1 }
+    }
+    s.finish(mut world,mut ink)
+}

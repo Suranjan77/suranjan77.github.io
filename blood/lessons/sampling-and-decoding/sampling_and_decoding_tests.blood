@@ -1,0 +1,12 @@
+namespace sampling_and_decoding
+
+test "the first boundary crosses the pin when four fifths are stretched to full width" {
+    let before = 0.5f64
+    let after = before/0.8
+    assert warp(before,after,0.0)<0.6
+    assert warp(before,after,1.0)==0.625
+    assert warp(before,after,1.0)>0.6
+    for t in [0.0f64,0.4,1.0] {
+        assert warp(before,after,t)<warp(0.8,1.0,t)
+    }
+}

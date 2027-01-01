@@ -4,9 +4,11 @@ import { useId } from "react";
 import { Arrow } from "@/viz/kit/Arrow";
 import { Choices, Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { twoPointPosterior } from "./posterior";
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
 import styles from "./homes.module.css";
 
-const spec = { y: [.15, -3, 3, .01], sigma: [.6, .25, 2, .05], log: [0, 0, 1, 1] } as const;
+export const spec = { y: [.15, -3, 3, .01], sigma: [.6, .25, 2, .05], log: [0, 0, 1, 1] } as const;
 const presets = [{ y: .3 }, { y: 0 }, { y: 0, sigma: 2 }, { y: 2.5 }, { log: 1 }];
 const fmt = (n: number) => (Math.abs(n) < .005 ? "0" : Number(n.toFixed(2)).toString()).replace("-", "−");
 const percent = (p: number) => p > 0 && p < .000001 ? "<0.0001%" : p < .01 ? `${Number((p * 100).toFixed(4))}%` : p > .99 && p < 1 ? ">99%" : `${Math.round(p * 100)}%`;
@@ -16,6 +18,8 @@ export default function Explorer() {
   const clip = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
   const { y, sigma, log } = state;
   const p = twoPointPosterior(y, sigma);
   const height = (at: number) => { const l = twoPointPosterior(at, sigma).logDensity; return log ? l : Math.exp(l); };
@@ -42,10 +46,8 @@ export default function Explorer() {
       {houses.map(([name, at, colour], i) => {
         const chance = i ? p.right : p.left, x = X(at), foot = Y(at) + 6, k = g.house, over = Math.abs(x - ball.x) < 57 * k;
         return <g key={name}>
-          <g data-tf={500} data-values={[ball.x, ball.y - g.r, x, foot - 40 * k, 1 + chance * (narrow ? 13 : 24), Number(over)].join(" ")} />
-          {!over && <path data-paper="" d={`M${ball.x} ${ball.y - g.r}L${x} ${foot - 40 * k}`} stroke="#e0a12c" strokeOpacity=".75" strokeWidth={1 + chance * (narrow ? 13 : 24)} strokeLinecap="round" />}
-          <g data-tf={501} data-values={[x, foot, k, parseInt(colour.slice(1), 16), chance].join(" ")} />
-          <g data-paper="" transform={`translate(${x} ${foot}) scale(${k})`}>
+          {!over && <path d={`M${ball.x} ${ball.y - g.r}L${x} ${foot - 40 * k}`} stroke="#e0a12c" strokeOpacity=".75" strokeWidth={1 + chance * (narrow ? 13 : 24)} strokeLinecap="round" />}
+          <g transform={`translate(${x} ${foot}) scale(${k})`}>
             <path d="M-46 0V-66H46V0Z" fill="#fff4dc" stroke="#382e27" strokeWidth="4" />
             <path d="M-60 -62L0 -112L60 -62Z" fill={colour} stroke="#382e27" strokeWidth="4" strokeLinejoin="round" />
             <rect x="-34" y="-50" width="26" height="26" fill="#f6b83c" fillOpacity={.08 + chance * .92} stroke="#382e27" strokeWidth="3" />
@@ -56,17 +58,15 @@ export default function Explorer() {
         </g>;
       })}
       <g clipPath={`url(#${clip})`}>
-        <g data-tf={502} data-values={[g.end, ...grid.flatMap((at, i) => [X(at), g.top + g.rise * (high - values[i]) / (high - low)])].join(" ")} />
-        <path data-paper="" d={`M${X(-3)} ${g.end}${grid.map((at, i) => `L${X(at).toFixed(1)} ${(g.top + g.rise * (high - values[i]) / (high - low)).toFixed(1)}`).join("")}V${g.end}Z`} fill="#cdd3a6" stroke="#5c6b3f" strokeWidth={narrow ? 3 : 5} strokeLinejoin="round" />
+        <path d={`M${X(-3)} ${g.end}${grid.map((at, i) => `L${X(at).toFixed(1)} ${(g.top + g.rise * (high - values[i]) / (high - low)).toFixed(1)}`).join("")}V${g.end}Z`} fill="#cdd3a6" stroke="#5c6b3f" strokeWidth={narrow ? 3 : 5} strokeLinejoin="round" />
       </g>
       {!log && !narrow && <text x={X(-2.95)} y={g.end - 14} className="is-quiet">higher ground = the ball lands there more often</text>}
       {moved && <Arrow from={[ball.x, ball.y + (narrow ? 9 : 14)]} to={[guess.x - Math.sign(guess.x - ball.x) * 8, ball.y + (narrow ? 9 : 14)]} color="#913e28" width={narrow ? 4 : 6} />}
       <Handle x={ball.x} y={ball.y - g.r} axis="x" hit={narrow ? 26 : 34} label="Where the ball landed" now={y} min={-3} max={3} text={`${fmt(y)}. Best guess ${fmt(p.mean)}.`}
         onDrag={to => set({ y: (to.x - g.x) / g.u })} onStep={by => set({ y: y + by * .05 })}>
-        <g data-tf={504} data-values={[g.r, ball.x, ball.y - g.r].join(" ")} />
-        <circle data-paper="" r={g.r} fill="#f0b64b" stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
+        <circle r={g.r} fill="#f0b64b" stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
       </Handle>
-      <g pointerEvents="none" transform={`translate(${guess.x} ${guess.y})`}>
+      <g pointerEvents="none" transform={`translate(${guess.x.toFixed(6)} ${guess.y.toFixed(6)})`}>
         <path d={`M0 0V${narrow ? 40 : 58}`} stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
         <circle r={narrow ? 5 : 7} fill="#fff9eb" stroke="#382e27" strokeWidth="3" />
         <rect x={narrow ? -41 : -58} y={narrow ? 27 : 38} width={narrow ? 82 : 116} height={narrow ? 21 : 32} rx="3" fill="#fff9eb" stroke="#382e27" strokeWidth="2.5" />

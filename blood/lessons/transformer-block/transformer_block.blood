@@ -1,0 +1,138 @@
+namespace transformer_block
+
+// A parasol is a permission. Bloom is a comparison of the four actual features.
+fn changed(a: [f64], j: u64) -> bool {
+    for k in 0..4 { if (a[j+k]-a[j+k+8]).abs()>1e-12 { return true } }
+    false
+}
+
+fn rain(mut s: stage.Stage, from: stage.V, to: stage.V, cover: f64, run: f64, wet: bool, r: f64, seed: u64) {
+    let water = stage.dyed(.Paint,if wet { 0x128ccc } else { 0x519797 }).lit(0.28)
+    let target = to.add(stage.at(0.0,105.0*(1.0-cover),0.0))
+    let trail: Vec<stage.V> = []
+    for i in 0..=32 {
+        let t = i.to_f64()/32.0
+        let p = from.toward(target,t)
+        trail.push(stage.at(p.x,from.y+(target.y-from.y)*t*t,p.z))
+    }
+    s.cord(trail,if wet { 3.2 } else { 1.3 },water.faded(if wet { 0.82 } else { 0.45 }))
+    if !wet { return }
+    for j in 0..60 {
+        let phase = stage.chance(seed,j)+run*2.0
+        let t = phase-phase.floor()
+        let scatter = stage.bell(seed,j)*2.6
+        let p = from.toward(target,t)
+        s.grain(stage.at(p.x+scatter,from.y+(target.y-from.y)*t*t+scatter,p.z+1.0),1.2+stage.chance(64,j)*2.2,water)
+        let q = stage.chance(seed+6,j)*stage.TAU
+        let d = t*r*0.46
+        s.grain(target.add(stage.at(d*q.cos(),38.0*t*t-40.0*t,d*q.sin())),1.7,water)
+    }
+}
+
+fn shade(mut s: stage.Stage, p: stage.V, radius: f64, open: f64) {
+    let grip = stage.plain(.Brass)
+    let r = radius*open
+    let h = 32.0*open
+    let pole = p.add(stage.at(0.0,0.0,-24.0))
+    s.rod(pole.add(stage.at(0.0,182.0*(1.0-open),0.0)),pole.add(stage.at(0.0,208.0,0.0)),3.0,grip)
+    if open<0.01 { return }
+    for j in 0..12 {
+        let a = stage.TAU*j.to_f64()/12.0
+        let silk = stage.dyed(.Linen,if j%2==0 { 0xc52d32 } else { 0xff8955 })
+        s.sheet(5,5,silk) { u,v =>
+            let q = a+stage.TAU*u/12.0
+            let d = r*v
+            p.add(stage.at(d*q.cos(),h*(v*v*0.65+v*0.35-0.15*v*(u*stage.TAU/2.0).sin()),d*q.sin()*0.55))
+        }
+        let rim = p.add(stage.at(r*a.cos(),h,r*a.sin()*0.55))
+        s.ball(rim,2.8,grip)
+    }
+    s.rod(pole,p,3.5,grip)
+    s.ball(p,6.0,grip)
+}
+
+fn flower(mut s: stage.Stage, p: stage.V, size: f64, bloom: f64, lit: f64) {
+    let gold = stage.dyed(.Paint,0xffb31c).lit(lit)
+    for j in 0..7 {
+        let q = stage.spin(j.to_f64()*stage.TAU/7.0)
+        let d = size*(0.2+0.68*bloom)
+        s.pebble(p.add(q.of(stage.at(0.0,-d,0.0))),stage.at(size*0.4,d,size*0.23),stage.dyed(.Paint,0xff5481).lit(0.24+0.32*lit),q)
+    }
+    s.ball(p.add(stage.at(0.0,0.0,4.0)),size*0.43,gold)
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.26
+    let small = a[0]>0.0
+    let mid = if small { 180.0 } else { 500.0 }
+    let pitch = if small { 116.0 } else { 319.0 }
+    let r = pitch*0.44
+    let step = if small { 10.0 } else { 12.0 }
+    let gold = stage.dyed(.Brass,0xe8ac3b)
+    let jade = stage.dyed(.Clay,0x107466)
+    let stone = stage.dyed(.Marble,0xecd6ad)
+    let dark = stage.dyed(.Walnut,0x70342a)
+    let lit = s.glide(mut world,1,a[5],0.52,dt)
+    let source = s.glide(mut world,3,a[1],0.32,dt)
+    let wet = a[2] != 0.0
+    let from = stage.at(mid+(source-1.0)*pitch,112.0,-74.0)
+    s.meadow(stage.view(a),459.0,-337.0,mid,mid*0.96,34)
+    // The irrigation beam and the stone basin share their supports.
+    for sign in [-1.0f64,1.0] {
+        let x = mid+sign*1.50*pitch
+        s.drum(stage.at(x,250.0,-112.0),r*0.12,428.0,dark,stage.STRAIGHT,2.0)
+        for y in [58.0f64,405.0] { s.drum(stage.at(x,y,-112.0),r*0.16,19.0,gold,stage.STRAIGHT,2.0) }
+    }
+    s.block(stage.at(mid,75.0,-112.0),stage.at(pitch*3.24,29.0,54.0),dark,stage.STRAIGHT,5.0)
+    s.rod(stage.at(mid-1.55*pitch,106.0,-82.0),stage.at(mid+1.55*pitch,106.0,-82.0),7.0,gold)
+    s.block(stage.at(mid,450.0,0.0),stage.at(3.3*pitch,31.0,255.0),stone,stage.STRAIGHT,8.0)
+    s.block(stage.at(mid,433.0,0.0),stage.at(3.2*pitch,9.0,220.0),stage.dyed(.Water,0x389cb1),stage.STRAIGHT,3.0)
+    s.drum(from,16.0,18.0,gold,stage.STRAIGHT,3.0)
+    for i in 0..3 {
+        let x = mid+(i.to_f64()-1.0)*pitch
+        let j = 7+i*17
+        let cell = 5+i*22
+        let own = i.to_f64()==a[1]
+        let allow = own || (a[4]>0.0 && (a[3]==0.0 || i.to_f64()>a[1]))
+        let cover = s.glide(mut world,cell,if allow { 0.0 } else { 1.0 },0.34,dt)
+        let open = s.glide(mut world,cell+2,if changed(a,j+4) { 1.0 } else { 0.0 },0.56,dt)
+        let mix = s.glide(mut world,cell+4,if changed(a,j) { 1.0 } else { 0.0 },0.32,dt)
+        let p = stage.at(x,68.0,-69.0)
+        s.block(p,stage.at(if small { 100.0 } else { 182.0 },56.0,26.0),if own { gold } else { stone },stage.STRAIGHT,6.0)
+        s.mark(p,i.to_f64())
+        let root = stage.at(x,391.0,0.0)
+        let pot = if a[6+i*17]>0.0 { stage.dyed(.Clay,0xce5933).lit(lit*0.38) } else { jade }
+        s.lathe(root,[(0.0,39.0),(r*0.51,39.0),(r*0.74,-5.0),(r*0.74,-14.0),(0.0,-14.0)],pot,stage.STRAIGHT)
+        s.ring(root.add(stage.at(0.0,-10.0,0.0)),r*0.77,4.0,gold,stage.STRAIGHT)
+        let canopy = stage.at(x,185.0,-16.0)
+        shade(mut s,canopy,r,cover)
+        rain(mut s,from,canopy,cover,mix+cover,wet,r,i+80)
+        s.mark(canopy,cover)
+        s.mark(root.add(stage.at(0.0,5.0,r*0.58)),open)
+        for k in 0..4 {
+            let offset = (k.to_f64()-1.5)*r*0.46
+            let u = s.glide(mut world,cell+6+4*k,a[j+k],0.37,dt)
+            let y = s.glide(mut world,cell+8+4*k,a[j+4+k],0.62,dt)
+            let branch = stage.at(x+offset,341.0-u*step,9.0)
+            let tip = stage.at(x+offset,284.0-y*step,9.0)
+            let base = root.add(stage.at(offset*0.3,-12.0,0.0))
+            let green = stage.dyed(.Paint,0x16674c)
+            s.rod(base,branch,3.7,green)
+            s.rod(branch,tip,2.7,green)
+            let leaf = if small { 7.0 } else { 14.0 }
+            s.pebble(base.toward(branch,0.54),stage.at(leaf,23.0,7.0),stage.dyed(.Paint,0x53a636),stage.spin(offset/r))
+            s.ball(branch,5.5+2.0*mix,gold)
+            flower(mut s,tip,if small { 6.1 } else { 16.0 },open,lit*open)
+            for point in [branch,tip] {
+                let old = if point.y==branch.y { 341.0-a[j+8+k]*step } else { 284.0-a[j+12+k]*step }
+                let mark = stage.at(point.x,old,22.0)
+                s.rod(mark.sub(stage.at(leaf,0.0,0.0)),mark.add(stage.at(leaf,0.0,0.0)),1.25,stage.dyed(.Paint,0x2e2335).faded(0.83))
+            }
+            s.mark(branch,u)
+            s.mark(tip,y)
+        }
+    }
+    s.finish(mut world,mut ink)
+}

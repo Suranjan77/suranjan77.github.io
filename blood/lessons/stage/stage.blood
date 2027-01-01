@@ -1,0 +1,506 @@
+// The stage that every lesson stands on. A lesson says what is where, in the units of its picture: x to the right,
+// y down, and z out towards the reader. Whatever has z = 0 is drawn exactly at its x and y, so it can be measured.
+// Things further out are drawn lower down, by `tilt` for every unit of z.
+namespace stage
+
+pub const TAU: f64 = 6.283185307179586
+
+/// A place, a direction or a size.
+@derive(Copy)
+pub struct V { pub x: f64, pub y: f64, pub z: f64 }
+pub fn at(x: f64, y: f64, z: f64) -> V { V { x, y, z } }
+pub fn V.add(a: V, b: V) -> V { V { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+pub fn V.sub(a: V, b: V) -> V { V { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+pub fn V.by(a: V, k: f64) -> V { V { x: a.x * k, y: a.y * k, z: a.z * k } }
+pub fn V.dot(a: V, b: V) -> f64 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn V.cross(a: V, b: V) -> V { V { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x } }
+pub fn V.long(a: V) -> f64 { a.dot(a).sqrt() }
+pub fn V.unit(a: V) -> V {
+    let n = a.long()
+    if n < 1e-12 { V { x: 0.0, y: -1.0, z: 0.0 } } else { a.by(1.0 / n) }
+}
+pub fn V.toward(a: V, b: V, t: f64) -> V { a.add(b.sub(a).by(t)) }
+
+/// A turn.
+@derive(Copy)
+pub struct Turn { pub x: f64, pub y: f64, pub z: f64, pub w: f64 }
+pub const STRAIGHT: Turn = Turn { x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
+/// A turn by `angle` about `axis`. About (0, 0, 1) a positive angle is clockwise as the reader sees it.
+pub fn turn(axis: V, angle: f64) -> Turn {
+    let a = axis.unit().by((angle / 2.0).sin())
+    Turn { x: a.x, y: a.y, z: a.z, w: (angle / 2.0).cos() }
+}
+/// Clockwise in the plane of the picture.
+pub fn spin(angle: f64) -> Turn { turn(at(0.0, 0.0, 1.0), angle) }
+/// First `b`, then `a`.
+pub fn Turn.after(a: Turn, b: Turn) -> Turn {
+    Turn {
+        x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y
+        y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x
+        z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+        w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    }
+}
+pub fn Turn.of(q: Turn, v: V) -> V {
+    let u = at(q.x, q.y, q.z)
+    let t = u.cross(v).by(2.0)
+    v.add(t.by(q.w)).add(u.cross(t))
+}
+/// The turn that takes the y axis, along which rods stand, to `d`.
+pub fn along(d: V) -> Turn {
+    let u = d.unit()
+    if u.y > 0.999999 { return STRAIGHT }
+    if u.y < -0.999999 { return turn(at(1.0, 0.0, 0.0), TAU / 2.0) }
+    turn(at(u.z, 0.0, -u.x), u.y.acos())
+}
+
+/// What a thing is made of.
+@derive(Copy, Eq)
+pub enum Stuff { Oak, Walnut, Brass, Iron, Steel, Stone, Paper, Clay, Linen, Grass, Earth, Sand, Marble, Leather, Paint, Water, Glass, Shade }
+fn Stuff.code(s: Stuff) -> f64 {
+    match s {
+        .Oak => 0.0, .Walnut => 1.0, .Brass => 2.0, .Iron => 3.0, .Steel => 4.0, .Stone => 5.0, .Paper => 6.0
+        .Clay => 7.0, .Linen => 8.0, .Grass => 9.0, .Earth => 10.0, .Sand => 11.0, .Marble => 12.0, .Leather => 13.0
+        .Paint => 14.0, .Water => 15.0, .Glass => 16.0, .Shade => 17.0
+    }
+}
+/// `tint` 0 keeps the colour of the stuff. Any other tint, such as 0x9f3e2b, dyes it. `Shade` is a floor that cannot be
+/// seen, but shows the shadows that fall on it.
+@derive(Copy)
+pub struct Look { pub of: Stuff, pub tint: u32 = 0, pub fade: f64 = 1.0, pub glow: f64 = 0.0 }
+pub fn plain(of: Stuff) -> Look { Look { of } }
+pub fn dyed(of: Stuff, tint: u32) -> Look { Look { of, tint } }
+/// The same look, seen through: 1 is solid and 0 is gone.
+pub fn Look.faded(look: Look, fade: f64) -> Look { Look { fade: look.fade * fade, ..look } }
+pub fn Look.lit(look: Look, glow: f64) -> Look { Look { glow, ..look } }
+
+/// A place in the picture that the page writes a word at, or puts a handle on. `v` is a number that goes with it.
+@derive(Copy)
+pub struct Mark { pub x: f64, pub y: f64, pub v: f64 }
+
+pub struct Stage {
+    /// How much lower a thing is drawn for each unit it stands out, and how much further to the right.
+    pub tilt: f64 = 0.34
+    pub lean: f64 = 0.0
+    /// The space that casts shadows runs from `back` to `front`.
+    pub back: f64 = -160.0
+    pub front: f64 = 160.0
+    /// Towards the sun.
+    pub sun: V = V { x: -0.55, y: -1.0, z: 0.75 }
+    /// True while something is still on its way.
+    pub moving: bool = false
+    priv solids: Vec<f32> = []
+    priv skin: Vec<f32> = []
+    priv marks: Vec<Mark> = []
+}
+pub fn new() -> Stage { Stage {} }
+
+const SOLID: u64 = 16
+const CORNER: u64 = 12
+const HEAD: u64 = 12
+
+fn Stage.solid(mut s: Stage, kind: f64, c: V, half: V, q: Turn, bevel: f64, look: Look) {
+    if look.fade <= 0.002 { return }
+    for n in [c.x, c.y, c.z, q.x, q.y, q.z, q.w, half.x, half.y, half.z, bevel, kind, look.of.code(), look.tint.to_f64(), look.fade, look.glow] { s.solids.push(n.to_f32()) }
+}
+/// A block with softened edges. `size` is its whole width, height and depth.
+pub fn Stage.block(mut s: Stage, c: V, size: V, look: Look, q: Turn, bevel: f64) { s.solid(0.0, c, size.by(0.5), q, bevel, look) }
+/// A disc or a drum that stands along y before it is turned.
+pub fn Stage.drum(mut s: Stage, c: V, r: f64, tall: f64, look: Look, q: Turn, bevel: f64) { s.solid(1.0, c, at(r, tall / 2.0, r), q, bevel, look) }
+/// A disc that faces the reader.
+pub fn Stage.disc(mut s: Stage, c: V, r: f64, thick: f64, look: Look) { s.drum(c, r, thick, look, turn(at(1.0, 0.0, 0.0), TAU / 4.0), std.f64.min(3.0, thick / 3.0)) }
+pub fn Stage.ball(mut s: Stage, c: V, r: f64, look: Look) { s.solid(2.0, c, at(r, r, r), STRAIGHT, r, look) }
+/// A ball that is pulled out of shape: `half` is its reach along each axis.
+pub fn Stage.pebble(mut s: Stage, c: V, half: V, look: Look, q: Turn) { s.solid(2.0, c, half, q, 0.0, look) }
+/// A ring round the y axis, before it is turned. `r` is its outer radius.
+pub fn Stage.ring(mut s: Stage, c: V, r: f64, thick: f64, look: Look, q: Turn) { s.solid(3.0, c, at(r, thick, r), q, thick, look) }
+/// A ring that faces the reader.
+pub fn Stage.hoop(mut s: Stage, c: V, r: f64, thick: f64, look: Look) { s.ring(c, r, thick, look, turn(at(1.0, 0.0, 0.0), TAU / 4.0)) }
+/// A wedge with its edge up. `size` is the width of its foot, its height and its depth.
+pub fn Stage.wedge(mut s: Stage, c: V, size: V, look: Look, q: Turn) { s.solid(4.0, c, size.by(0.5), q, 0.0, look) }
+/// A cone with its point up.
+pub fn Stage.cone(mut s: Stage, c: V, r: f64, tall: f64, look: Look, q: Turn) { s.solid(5.0, c, at(r, tall / 2.0, r), q, 0.0, look) }
+/// A round bar from `a` to `b`, with rounded ends.
+pub fn Stage.rod(mut s: Stage, a: V, b: V, r: f64, look: Look) {
+    let d = b.sub(a)
+    s.solid(1.0, a.toward(b, 0.5), at(r, d.long() / 2.0 + r, r), along(d), r, look)
+}
+
+fn Stage.corner(mut s: Stage, p: V, n: V, u: f64, v: f64, look: Look) {
+    for k in [p.x, p.y, p.z, n.x, n.y, n.z, u, v, look.of.code(), look.tint.to_f64(), look.fade, look.glow] { s.skin.push(k.to_f32()) }
+}
+/// One triangle, flat, with the reader on either side of it.
+pub fn Stage.facet(mut s: Stage, a: V, b: V, c: V, look: Look) {
+    let n = b.sub(a).cross(c.sub(a)).unit()
+    for p in [a, b, c] { s.corner(p, n, p.x, p.z + p.y, look) }
+}
+
+/// One corner of a triangle, with an interpolated normal and texture coordinates.
+pub fn Stage.vertex_uv(mut s: Stage, p: V, n: V, uv: V, look: Look) {
+    s.corner(p,n,uv.x,uv.z,look)
+}
+/// A flat shape cut out of a board. `edge` goes round it once, as x and y about `c`. It must be seen whole from its first point.
+pub fn Stage.cut(mut s: Stage, c: V, edge: [(f64, f64)], thick: f64, look: Look, q: Turn) {
+    let n = edge.len()
+    let area: f64 = 0.0
+    for i in 0..n {
+        let a = edge[i]
+        let b = edge[(i + 1) % n]
+        area += a.0 * b.1 - b.0 * a.1
+    }
+    let out = if area < 0.0 { -1.0 } else { 1.0 }
+    let half = thick / 2.0
+    let front = q.of(at(0.0, 0.0, 1.0))
+    for i in 0..n {
+        let a = edge[i]
+        let b = edge[(i + 1) % n]
+        if i > 0 && i + 1 < n {
+            for p in [edge[0], a, b] { s.corner(c.add(q.of(at(p.0, p.1, half))), front, p.0, p.1, look) }
+            for p in [edge[0], b, a] { s.corner(c.add(q.of(at(p.0, p.1, -half))), front.by(-1.0), p.0, p.1, look) }
+        }
+        let side = q.of(at((b.1 - a.1) * out, (a.0 - b.0) * out, 0.0)).unit()
+        for k in [(a, half), (b, half), (b, -half), (a, half), (b, -half), (a, -half)] { s.corner(c.add(q.of(at(k.0.0, k.0.1, k.1))), side, k.0.0 + k.0.1, k.1, look) }
+    }
+}
+/// A sheet of `nx` by `ny` cells. `f` gives the place of each corner for u and v from 0 to 1. `grain` is the size of its tile.
+pub fn Stage.sheet(mut s: Stage, nx: u64, ny: u64, look: Look, f: (f64, f64) -> V) {
+    let across = nx + 1
+    let points: Vec<V> = []
+    for j in 0..=ny { for i in 0..=nx { points.push(f(i.to_f64() / nx.to_f64(), j.to_f64() / ny.to_f64())) } }
+    let normals: Vec<V> = []
+    for j in 0..=ny { for i in 0..=nx {
+        let l = points[j * across + (if i > 0 { i - 1 } else { i })]
+        let r = points[j * across + (if i < nx { i + 1 } else { i })]
+        let u = points[(if j > 0 { j - 1 } else { j }) * across + i]
+        let d = points[(if j < ny { j + 1 } else { j }) * across + i]
+        normals.push(d.sub(u).cross(r.sub(l)).unit())
+    } }
+    for j in 0..ny { for i in 0..nx {
+        let a = j * across + i
+        for k in [a, a + 1, a + across, a + 1, a + across + 1, a + across] {
+            let p = points[k]
+            s.corner(p, normals[k], p.x, p.z + p.y, look)
+        }
+    } }
+}
+/// A cord, a pipe or a wire through `path`.
+pub fn Stage.cord(mut s: Stage, path: [V], r: f64, look: Look) {
+    let n = path.len()
+    if n < 2 { return }
+    let sides: u64 = 10
+    let rings: Vec<V> = []
+    let outs: Vec<V> = []
+    let side = at(0.0, 0.0, 1.0)
+    let run: f64 = 0.0
+    for i in 0..n {
+        let before = path[if i > 0 { i - 1 } else { 0 }]
+        let after = path[if i + 1 < n { i + 1 } else { i }]
+        let d = after.sub(before).unit()
+        // carry the last ring's side along, so that the cord does not twist
+        side = side.sub(d.by(side.dot(d)))
+        if side.long() < 1e-6 { side = d.cross(at(1.0, 0.3, 0.2)) }
+        side = side.unit()
+        let other = d.cross(side)
+        for k in 0..sides {
+            let turned = (k.to_f64() / sides.to_f64() * TAU).sin_cos()
+            let o = side.by(turned.1).add(other.by(turned.0))
+            outs.push(o)
+            rings.push(path[i].add(o.by(r)))
+        }
+    }
+    for i in 0..n - 1 {
+        let step = path[i + 1].sub(path[i]).long()
+        for k in 0..sides {
+            let a = i * sides + k
+            let b = i * sides + (k + 1) % sides
+            for m in [a, b, a + sides, b, b + sides, a + sides] {
+                s.corner(rings[m], outs[m], run + (if m >= (i + 1) * sides { step } else { 0.0 }), (m % sides).to_f64() * r, look)
+            }
+        }
+        run += step
+    }
+    s.ball(path[0], r, look)
+    s.ball(path[n - 1], r, look)
+}
+/// The way a cord takes past pulleys: straight between the places, and round a circle of radius `r` at each one.
+pub fn bend(way: [V], r: f64) -> Vec<V> {
+    let out: Vec<V> = []
+    let n = way.len()
+    for i in 0..n {
+        let p = way[i]
+        if i == 0 || i + 1 == n {
+            out.push(p)
+        } else {
+            let a = way[i - 1].sub(p)
+            let b = way[i + 1].sub(p)
+            let u = a.unit()
+            let w = b.unit()
+            let open = std.f64.clamp(u.dot(w), -1.0, 1.0).acos()
+            let reach = r / std.f64.max((open / 2.0).tan(), 1e-6)
+            if open > 3.1 || reach < 1e-3 {
+                out.push(p)
+            } else {
+                let keep = std.f64.min(reach, std.f64.min(a.long(), b.long()))
+                let round = keep * (open / 2.0).tan()
+                let hub = p.add(u.add(w).unit().by(keep / (open / 2.0).cos()))
+                let from = p.add(u.by(keep)).sub(hub)
+                let to = p.add(w.by(keep)).sub(hub)
+                let sweep = 3.141592653589793 - open
+                let steps: u64 = 10
+                for k in 0..=steps {
+                    let t = k.to_f64() / steps.to_f64()
+                    let side = from.by(((1.0 - t) * sweep).sin()).add(to.by((t * sweep).sin()))
+                    out.push(hub.add(side.unit().by(round)))
+                }
+            }
+        }
+    }
+    out
+}
+/// How long a way is.
+pub fn length(way: [V]) -> f64 {
+    let sum: f64 = 0.0
+    for i in 1..way.len() { sum += way[i].sub(way[i - 1]).long() }
+    sum
+}
+/// A pulley that faces the reader, turned by `angle`. A cord round it runs at `r` from its centre.
+pub fn Stage.pulley(mut s: Stage, c: V, r: f64, angle: f64, look: Look) {
+    let face = turn(at(1.0, 0.0, 0.0), TAU / 4.0)
+    s.drum(c, r - 1.0, 7.0, look, face, 1.0)
+    for z in [-4.6f64, 4.6] { s.ring(c.add(at(0.0, 0.0, z)), r + 3.0, 2.0, look, face) }
+    for k in 0..4 {
+        let a = angle + k.to_f64() * TAU / 4.0
+        s.drum(c.add(at(a.cos() * r * 0.56, a.sin() * r * 0.56, 4.0)), r * 0.19, 1.6, dyed(.Iron, 0x2b2420), face, 0.4)
+    }
+    s.drum(c.add(at(0.0, 0.0, 5.0)), r * 0.24, 7.0, plain(.Steel), face, 1.5)
+}
+
+/// Something turned on a lathe, about the y axis at `c`. `profile` is a list of radius and height (down is positive).
+pub fn Stage.lathe(mut s: Stage, c: V, profile: [(f64, f64)], look: Look, q: Turn) {
+    let n = profile.len()
+    let around: u64 = 40
+    for i in 0..n - 1 {
+        let a = profile[i]
+        let b = profile[i + 1]
+        let slope = at(a.1 - b.1, b.0 - a.0, 0.0).unit()
+        for k in 0..around {
+            let u = (k.to_f64() / around.to_f64() * TAU).sin_cos()
+            let w = ((k + 1).to_f64() / around.to_f64() * TAU).sin_cos()
+            for m in [(a, u), (b, u), (b, w), (a, u), (b, w), (a, w)] {
+                let p = at(m.0.0 * m.1.1, m.0.1, m.0.0 * m.1.0)
+                let o = at(-slope.x * m.1.1, -slope.y, -slope.x * m.1.0)
+                s.corner(c.add(q.of(p)), q.of(o), m.0.1, m.1.0.atan2(m.1.1) * 30.0, look)
+            }
+        }
+    }
+}
+
+/// One of thousands: a rough ball that costs little. Use `ball` for anything the reader looks at closely.
+pub fn Stage.grain(mut s: Stage, c: V, r: f64, look: Look) { s.solid(6.0, c, at(r, r, r), STRAIGHT, r, look) }
+/// An arrow from `a` to `b`, with its point exactly at `b`.
+pub fn Stage.arrow(mut s: Stage, a: V, b: V, r: f64, look: Look) {
+    let d = b.sub(a)
+    let long = d.long()
+    if long < 0.5 { return }
+    let tip = std.f64.min(r * 4.5, long * 0.6)
+    s.rod(a, a.toward(b, (long - tip) / long), r, look)
+    s.cone(a.toward(b, (long - tip / 2.0) / long), tip * 0.5, tip, look, along(d).after(turn(at(1.0, 0.0, 0.0), TAU / 2.0)))
+}
+/// A gear that faces the reader. `r` is where it meets the next gear, so two gears fit when they stand r + r apart and their
+/// teeth are the same size: teeth and radius must keep the same ratio.
+pub fn Stage.gear(mut s: Stage, c: V, r: f64, teeth: u64, thick: f64, angle: f64, look: Look) {
+    let deep = TAU * r / teeth.to_f64() * 0.30
+    let edge: Vec<(f64, f64)> = []
+    for i in 0..teeth {
+        for k in [(0.0f64, -1.0f64), (0.22, -1.0), (0.32, 1.0), (0.56, 1.0), (0.66, -1.0)] {
+            let a = angle + (i.to_f64() + k.0 - 0.44) / teeth.to_f64() * TAU
+            edge.push((a.cos() * (r + k.1 * deep), a.sin() * (r + k.1 * deep)))
+        }
+    }
+    s.cut_round(c, edge, thick, look)
+    let face = turn(at(1.0, 0.0, 0.0), TAU / 4.0)
+    s.ring(c.add(at(0.0, 0.0, thick / 2.0)), r * 0.78, 2.0, look, face)
+    let holes: u64 = if r > 30.0 { 5 } else { 3 }
+    for k in 0..holes {
+        let a = angle + k.to_f64() / holes.to_f64() * TAU
+        s.drum(c.add(at(a.cos() * r * 0.5, a.sin() * r * 0.5, thick / 2.0)), r * 0.15, 1.0, dyed(.Iron, 0x2b2420), face, 0.3)
+    }
+    s.drum(c.add(at(0.0, 0.0, thick / 2.0)), r * 0.2, 8.0, plain(.Steel), face, 1.5)
+}
+/// Like `cut`, for a shape round its own centre, such as a star.
+pub fn Stage.cut_round(mut s: Stage, c: V, edge: [(f64, f64)], thick: f64, look: Look) {
+    let n = edge.len()
+    let half = thick / 2.0
+    for i in 0..n {
+        let a = edge[i]
+        let b = edge[(i + 1) % n]
+        for p in [(0.0f64, 0.0f64), a, b] { s.corner(c.add(at(p.0, p.1, half)), at(0.0, 0.0, 1.0), p.0, p.1, look) }
+        let side = at(b.1 - a.1, a.0 - b.0, 0.0).unit()
+        for k in [(a, half), (b, half), (b, -half), (a, half), (b, -half), (a, -half)] { s.corner(c.add(at(k.0.0, k.0.1, k.1)), side, k.0.0 + k.0.1, k.1, look) }
+    }
+}
+/// A coil spring from `a` to `b`.
+pub fn Stage.coil(mut s: Stage, a: V, b: V, r: f64, wire: f64, turns: f64, look: Look) {
+    let q = along(b.sub(a))
+    let long = b.sub(a).long()
+    let path: Vec<V> = [a]
+    let steps = (turns * 14.0).to_u64()
+    for i in 0..=steps {
+        let t = i.to_f64() / steps.to_f64()
+        let w = (t * turns * TAU).sin_cos()
+        path.push(a.add(q.of(at(w.1 * r, (0.08 + 0.84 * t) * long, w.0 * r))))
+    }
+    path.push(b)
+    s.cord(path, wire, look)
+}
+/// A ruler's marks: `count` steps from `a` to `b`, each `long` in the direction of `tooth`. Every `big`th is longer.
+pub fn Stage.ticks(mut s: Stage, a: V, b: V, count: u64, big: u64, tooth: V, look: Look) {
+    for i in 0..=count {
+        let p = a.toward(b, i.to_f64() / count.to_f64())
+        s.rod(p, p.add(tooth.by(if i % big == 0 { 1.0 } else { 0.55 })), if i % big == 0 { 0.9 } else { 0.6 }, look)
+    }
+}
+/// A wall or a table top that cannot be seen, but shows the shadows on it. A wall stands at `depth`; a table lies at height `depth`.
+/// What the reader can see, in the units of the picture: left, top, width and height. The page adds it after the lesson's own numbers,
+/// because the scene goes on to the edges of the screen, however wide that is.
+pub fn view(input: [f64]) -> (f64, f64, f64, f64) {
+    let n = input.len()
+    (input[n - 4], input[n - 3], input[n - 2], input[n - 1])
+}
+pub fn Stage.wall(mut s: Stage, depth: f64) { s.sheet(1, 1, plain(.Shade)) { u, v => at(-2000.0 + 5000.0 * u, -1200.0 + 3400.0 * v, depth) } }
+pub fn Stage.table(mut s: Stage, depth: f64) {
+    let far = s.back
+    let near = s.front
+    s.sheet(1, 1, plain(.Shade)) { u, v => at(-2000.0 + 5000.0 * u, depth, far + (near - far) * v) }
+}
+
+fn swell(seed: u64, x: f64, k: f64) -> f64 { (x * 0.0061 * k + seed.to_f64()).sin() * 0.6 + (x * 0.0137 * k + 1.7).sin() * 0.4 }
+/// Open country to the edges of the screen: grass at `floor`, hills behind it, trees, flowers and stones. `see` comes from `view`, and `clear`
+/// is how far to each side of `mid` nothing tall may stand. The grass reaches from `far` behind the picture to `s.front`.
+pub fn Stage.meadow(mut s: Stage, see: (f64, f64, f64, f64), floor: f64, far: f64, mid: f64, clear: f64, seed: u64) {
+    let left = see.0 - 80.0
+    let wide = see.2 + 160.0
+    let front = std.f64.max(s.front, (see.1 + see.3 - floor) / std.f64.max(s.tilt, 0.05) + 20.0)
+    s.back = std.f64.min(s.back, far - 260.0)
+    s.front = front
+    // three ranges of hills, paler with distance
+    for i in 0u64..3 {
+        let deep = far - 40.0 - 80.0 * (2 - i).to_f64()
+        let tall = [150.0f64, 96.0, 50.0][i]
+        let tint = [0x7fa9b0u32, 0x6b9a7c, 0x5c8f45][i]
+        let k = 0.55 + 0.5 * i.to_f64()
+        s.sheet(60, 6, dyed(if i == 2 { .Grass } else { .Paint }, tint)) { u, v =>
+            let x = left + wide * u
+            let top = tall * (1.0 + 0.5 * swell(seed, x + 700.0 * i.to_f64(), k))
+            at(x, floor - top * (1.0 - v * v) + 6.0, deep + 60.0 * v)
+        }
+    }
+    s.sheet(48, 10, dyed(.Grass, 0x639a38)) { u, v =>
+        let x = left + wide * u
+        let z = far + (front - far) * v
+        at(x, floor + swell(seed, x + z * 2.0, 2.0) * 3.0 * (1.0 - v), z)
+    }
+    for i in 0u64..26 {
+        let x = left + wide * chance(seed, i * 5)
+        let z = far + 30.0 * chance(seed, i * 5 + 1)
+        if (x - mid).abs() < clear { continue }
+        let h = 46.0 + 44.0 * chance(seed, i * 5 + 2)
+        s.rod(at(x, floor + 4.0, z), at(x, floor - h * 0.5, z), h * 0.05, plain(.Walnut))
+        let leaf = [0x3f8f4au32, 0x5fa83f, 0xe58fb0, 0x2f7d58][(chance(seed, i * 5 + 3) * 3.99).to_u64()]
+        for j in 0u64..5 {
+            let a = j.to_f64() * 1.257 + x
+            let r = h * 0.27
+            s.ball(at(x + r * 0.8 * a.cos(), floor - h * 0.68 - r * 0.55 * (a * 1.7).sin(), z + r * 0.6 * a.sin()), r, dyed(.Grass, leaf))
+        }
+    }
+    for i in 0u64..150 {
+        let x = left + wide * chance(seed + 1, i * 3)
+        let z = far + (front - far) * chance(seed + 1, i * 3 + 1).sqrt()
+        let kind = chance(seed + 1, i * 3 + 2)
+        if kind < 0.12 { s.pebble(at(x, floor - 1.0, z), at(7.0 + 40.0 * kind, 4.0, 5.0), plain(.Stone), STRAIGHT) } else if kind < 0.62 {
+            for lean_ in [-0.35f64, 0.0, 0.3] { s.cone(at(x + lean_ * 6.0, floor - 5.0, z), 1.5, 12.0, dyed(.Paint, 0x4f8f2f), spin(lean_)) }
+        } else {
+            s.rod(at(x, floor, z), at(x, floor - 7.0, z), 0.7, dyed(.Paint, 0x4f8f2f))
+            s.ball(at(x, floor - 8.5, z), 2.6, dyed(.Paint, [0xf7d14au32, 0xf6efe0, 0xe56a5a, 0xa47bd0][(kind * 40.0).to_u64() % 4]))
+        }
+    }
+}
+
+/// Numbers that look random, and are the same every time. `i` is which one.
+@overflow(wrap)
+pub fn chance(seed: u64, i: u64) -> f64 {
+    let x = (seed + 1) * 0x9e3779b97f4a7c15 + i * 0xd1b54a32d192ed03
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+    x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+    ((x ^ (x >> 31)) >> 11).to_f64() / 9007199254740992.0
+}
+/// The same, from the bell curve with mean 0 and spread 1.
+pub fn bell(seed: u64, i: u64) -> f64 {
+    let far = (-2.0 * std.f64.max(chance(seed, i * 2), 1e-300).ln()).sqrt()
+    far * (TAU * chance(seed, i * 2 + 1)).cos()
+}
+
+/// Where a place in space is seen in the picture.
+pub fn Stage.seen(s: Stage, p: V) -> (f64, f64) { (p.x + s.lean * p.z, p.y + s.tilt * p.z) }
+/// Tells the page where a place is. The page counts marks from 0, in the order they are made.
+pub fn Stage.mark(mut s: Stage, p: V, v: f64) {
+    let q = s.seen(p)
+    s.marks.push(Mark { x: q.0, y: q.1, v })
+}
+
+/// A value that goes to `goal` without a jerk or an overshoot. It keeps itself in two cells of the world, from `i`.
+/// `quick` is about how many seconds it takes. In a new world it starts at its goal.
+pub fn Stage.glide(mut s: Stage, mut world: [f64], i: u64, goal: f64, quick: f64, dt: f64) -> f64 {
+    if world[0] == 0.0 {
+        world[i] = goal
+        world[i + 1] = 0.0
+        return goal
+    }
+    // a critically damped spring, solved exactly, so that any time step gives the same path
+    let k = 6.6 / std.f64.max(quick, 0.01)
+    let off = world[i] - goal
+    let push = world[i + 1] + k * off
+    let left = (-k * dt).exp()
+    world[i] = goal + (off + push * dt) * left
+    world[i + 1] = (world[i + 1] - k * push * dt) * left
+    let small = 1e-4 * std.f64.max(1.0, std.f64.max(goal.abs(), off.abs()))
+    if (world[i] - goal).abs() < small && world[i + 1].abs() < small * 20.0 {
+        world[i] = goal
+        world[i + 1] = 0.0
+    } else { s.moving = true }
+    world[i]
+}
+
+/// Hands the picture to the page. `ink` holds a head of 12 numbers, then the solids, the corners and the marks. If it is
+/// too short, only the head is filled in, and the page asks again with more room. Returns how many numbers there are.
+pub fn Stage.finish(s: Stage, mut world: [f64], mut ink: [f32]) -> u32 {
+    let need = HEAD + s.solids.len() + s.skin.len() + s.marks.len() * 3
+    let sun = s.sun.unit()
+    let head = [(s.solids.len() / SOLID).to_f64(), (s.skin.len() / CORNER).to_f64(), s.marks.len().to_f64(), if s.moving { 1.0 } else { 0.0 }, s.tilt, s.lean, s.back, s.front, sun.x, sun.y, sun.z, need.to_f64()]
+    for i in 0..HEAD { ink[i] = head[i].to_f32() }
+    if need > ink.len() { return need.to_u32() }
+    let i = HEAD
+    for n in s.solids { ink[i] = n; i += 1 }
+    for n in s.skin { ink[i] = n; i += 1 }
+    for m in s.marks {
+        ink[i] = m.x.to_f32()
+        ink[i + 1] = m.y.to_f32()
+        ink[i + 2] = m.v.to_f32()
+        i += 3
+    }
+    world[0] = 1.0
+    need.to_u32()
+}
+
+/// Hands over a field of numbers, such as the heights of a sheet of water, in place of solids. Its length must be a
+/// multiple of 16. The page finds it right after the head.
+pub fn Stage.field(mut s: Stage, values: [f64]) { for v in values { s.solids.push(v.to_f32()) } }
+
+/// Reserve the front of the outdoor depth buffer for the walking character.
+pub fn Stage.cursor(s: Stage) -> (u64,u64) { (s.solids.len(),s.skin.len()) }
+pub fn Stage.foreground(mut s: Stage, start: (u64,u64)) {
+    let i = start.0+14
+    while i<s.solids.len() { s.solids[i]+=2.0f32; i+=SOLID }
+    i=start.1+10
+    while i<s.skin.len() { s.skin[i]+=2.0f32; i+=CORNER }
+}

@@ -1,0 +1,29 @@
+namespace self_attention
+
+test "half the load moves the point half as far" {
+    for phone in [false, true] {
+        let p = plate(phone)
+        for a in [-4.0f64, 0.0, 2.0, 4.0] {
+            let load = centre([p.place(a,0.0), p.place(0.0,2.0), p.place(4.0,-4.0), p.place(1.0,2.0)], [0.5,0.5,0.0,0.0])
+            assert load.sub(p.place(a / 2.0, 1.0)).long() < 1e-8
+            assert rock(p,load,load).tilted(p.centre).sub(p.centre).long() < 1e-8
+        }
+    }
+}
+
+test "the plate tips towards the load about a fixed point without stretching" {
+    for phone in [false, true] {
+        let p = plate(phone)
+        for x in [-4.0f64, 4.0] {
+            for y in [-4.0f64, 4.0] {
+                let a = p.place(-x,-y)
+                let b = p.place(x,y)
+                let t = rock(p,a,b)
+                assert t.tilted(b).y > a.y
+                assert t.tilted(a).sub(a).long() < 1e-8
+                assert t.tilted(b).y < a.y + 40.0
+                assert (t.tilted(b).sub(a).long() - b.sub(a).long()).abs() < 1e-8
+            }
+        }
+    }
+}

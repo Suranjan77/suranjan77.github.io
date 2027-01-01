@@ -1,0 +1,17 @@
+namespace jacobians
+
+test "the brass corners miss the same stitches by the square of the radius" {
+    for fold in [false,true] {
+        for x in [-0.6f64,0.0,0.5] {
+            for r in [0.5f64,0.25,0.015625] {
+                let p = Loom { c: stage.at(0.0,0.0,0.0), dx: if fold {0.0} else {2.0*x}, dy: if fold {2.0*x} else {1.0}, bend:r, folded:fold }
+                for u in [-1.0f64,1.0] {
+                    let actual = stitch(p,u,1.0,true)
+                    let straight = stitch(p,u,1.0,false)
+                    assert ((straight.y-actual.y)*r-r*r).abs()<1e-9
+                    if fold && x==0.0 { assert straight.y==0.0 && actual.y<0.0 }
+                }
+            }
+        }
+    }
+}

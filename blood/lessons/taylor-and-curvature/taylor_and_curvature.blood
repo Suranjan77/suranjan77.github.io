@@ -1,0 +1,210 @@
+namespace taylor_and_curvature
+
+fn pass(mut s: stage.Stage, see: (f64,f64,f64,f64), floor: f64) {
+    let l = see.0 - 120.0
+    let w = see.2 + 240.0
+    s.back = -470.0
+    s.front = std.f64.max(120.0, (see.1 + see.3 - floor) / s.tilt + 50.0)
+    let near = s.front
+    for j in 0u64..2 {
+        let z = -435.0 + j.to_f64() * 138.0
+        let h = if j == 0 { 326.0 } else { 212.0 }
+        for k in 0u64..14 {
+            let x = l + w * k.to_f64() / 13.0
+            let top = floor - h * (0.5 + 0.65 * stage.chance(j+8,k))
+            let a = stage.at(x,top,z)
+            let b = stage.at(x - 234.0,floor,z)
+            let c = stage.at(x + 55.0,floor,z+96.0)
+            let d = stage.at(x + 192.0,floor,z)
+            s.facet(a,c,b,stage.dyed(.Paint,if j==0 { 0xa5c3d1 } else { 0x6793a3 }))
+            s.facet(a,d,c,stage.dyed(.Paint,if j==0 { 0x7697b7 } else { 0x426584 }))
+            let t = a.toward(c,0.46)
+            let cap = stage.at(0.0,0.0,1.2)
+            s.facet(a.add(cap),t.add(cap),a.toward(b,0.33).add(cap),stage.dyed(.Paint,0xf2fafc))
+            s.facet(a.add(cap),a.toward(d,0.28).add(cap),t.add(cap),stage.dyed(.Paint,0xc3ddef))
+        }
+    }
+    s.sheet(42,8,stage.dyed(.Paint,0xe1edf3)) { u,v =>
+        stage.at(l+w*u, floor - 22.0*(u*22.0).sin()*(1.0-v)*(1.0-v), -246.0+(near+246.0)*v)
+    }
+    for i in 0u64..38 {
+        let x = l + w*stage.chance(36,i)
+        let h = 45.0+86.0*stage.chance(4,i)
+        let z = -170.0+92.0*stage.chance(7,i)
+        for j in 0u64..3 {
+            let y = floor - h*(0.15+j.to_f64()*0.24)
+            let r = h*(0.23-j.to_f64()*0.04)
+            s.cone(stage.at(x,y,z),r,h*0.64,stage.dyed(.Paint,0x21595d),stage.STRAIGHT)
+            s.cone(stage.at(x,y-h*0.075,z),r*0.84,h*0.54,stage.dyed(.Paint,0xe2f1ef),stage.STRAIGHT)
+        }
+    }
+}
+
+fn road(x: f64, bowl: bool) -> f64 { if bowl { x*x } else { x*x*x-3.0*x } }
+fn rail(x: f64, h: f64, bowl: bool, plan: f64) -> f64 {
+    let slope = if bowl { 2.0*x } else { 3.0*x*x-3.0 }
+    road(x,bowl)+slope*h+plan*h*h*(if bowl { 1.0 } else { 3.0*x })
+}
+
+@derive(Copy)
+struct Track { mid: f64, base: f64, u: f64, v: f64, bowl: bool }
+fn at(t: Track, x: f64, height: f64, z: f64) -> stage.V {
+    stage.at(t.mid+t.u*x,t.base-t.v*height-0.23*z,z)
+}
+fn bed(t: Track, x: f64) -> stage.V { at(t,x,road(x,t.bowl),0.0) }
+
+fn viaduct(mut s: stage.Stage,t: Track,floor: f64) {
+    let ice = stage.dyed(.Paint,0xe1f4ff)
+    let slate = stage.dyed(.Stone,0x547489)
+    let long = t.u*0.46
+    for j in 0u64..9 {
+        let x = (j.to_f64()-4.0)*0.46
+        let p = bed(t,x)
+        let h = floor-p.y
+        s.block(stage.at(p.x,p.y+h/2.0+14.0,-43.0),stage.at(long*0.24,std.f64.max(8.0,h-17.0),49.0),slate,stage.STRAIGHT,3.0)
+        s.block(stage.at(p.x,floor-13.0,-43.0),stage.at(long*0.47,40.0,66.0),slate,stage.STRAIGHT,4.0)
+        for side in [-1.0f64,1.0] {
+            let top = bed(t,x+side*0.204)
+            let a = stage.at(p.x,p.y+h*0.62,-40.0)
+            let b = stage.at(top.x,top.y+18.0,-40.0)
+            s.rod(a,b,long*0.060,stage.dyed(.Iron,0x385464))
+        }
+    }
+    for z in [-58.0f64,0.0] {
+        s.sheet(168,2,slate) { u,v =>
+            let p = bed(t,4.06*u-2.03)
+            stage.at(p.x,p.y+v*19.0,z)
+        }
+    }
+    s.sheet(168,4,ice) { u,v =>
+        let p = bed(t,4.06*u-2.03)
+        stage.at(p.x,p.y,-58.0*v)
+    }
+    let rim: Vec<stage.V> = []
+    for j in 0u64..=160 {
+        let x = j.to_f64()/40.0-2.0
+        let p = bed(t,x)
+        rim.push(p)
+        if j%4==0 {
+            let a = p.add(stage.at(0.0,7.0,2.0))
+            s.disc(a,2.1,4.0,stage.plain(.Brass))
+        }
+        if j%10==0 {
+            let post = p.add(stage.at(0.0,4.0,-54.0))
+            s.rod(post,post.add(stage.at(0.0,-18.0,0.0)),2.0,slate)
+            s.ball(post.add(stage.at(0.0,-18.0,0.0)),3.2,ice)
+        }
+    }
+    s.cord(rim,3.5,ice)
+}
+
+fn cabin(mut s: stage.Stage, p: stage.V, k: f64, shine: f64) {
+    let red = stage.dyed(.Paint,0xb43824)
+    let ink = stage.dyed(.Iron,0x20394a)
+    let glass = stage.dyed(.Paint,if shine>0.1 { 0xffc943 } else { 0x8cdee1 }).lit(shine)
+    let base = p.add(stage.at(0.0,-4.0,12.0))
+    s.block(base.add(stage.at(0.0,-19.0*k,0.0)),stage.at(54.0,34.0,28.0).by(k),red,stage.STRAIGHT,5.0)
+    for i in [-1.0f64,0.0,1.0] {
+        s.block(base.add(stage.at(i*16.0*k,-23.0*k,14.0*k)),stage.at(13.0,14.0,3.0).by(k),glass,stage.STRAIGHT,2.0)
+    }
+    s.block(base.add(stage.at(0.0,-37.0*k,0.0)),stage.at(60.0,6.0,36.0).by(k),ink,stage.STRAIGHT,2.0)
+    for side in [-1.0f64,1.0] {
+        let w = base.add(stage.at(side*17.0*k,0.0,10.0*k))
+        s.disc(w,6.0*k,6.0,ink)
+        s.disc(w.add(stage.at(0.0,0.0,4.0)),2.8*k,3.0,stage.plain(.Brass))
+    }
+}
+
+// A lattice arm. The two chords and each brace meet at the same sampled station.
+fn ladder(mut s: stage.Stage,t: Track,x: f64,h: f64,plan: f64,ghost: bool) {
+    if h.abs()<0.001 { return }
+    let side = if plan<0.5 { 0xe4961bu32 } else { 0x168261u32 }
+    let edge = stage.dyed(.Paint,side).faded(if ghost { 0.33 } else { 1.0 })
+    let n = std.f64.max(2.0,(h.abs()*t.u/12.0).ceil()).to_u64()
+    let offset = stage.at(0.0,if t.mid<300.0 { 9.0 } else { 15.0 },0.0)
+    let z = if ghost { 29.0 } else { 46.0 }
+    let a = at(t,x,road(x,t.bowl),z)
+    for i in 1u64..=n {
+        let d = h*i.to_f64()/n.to_f64()
+        let b = at(t,x+d,rail(x,d,t.bowl,plan),z)
+        s.rod(a,b,if ghost { 2.5 } else { 3.6 },edge)
+        if !ghost {
+            s.rod(a.add(offset),b.add(offset),2.8,edge)
+            if i%2==0 { s.rod(a.add(offset),b,1.9,edge) } else { s.rod(a,b.add(offset),1.9,edge) }
+        }
+        a = b
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.23
+    let small = input[0]>0.0
+    let quick = if input[7]>0.0 { 0.065 } else { 0.49 }
+    let x = s.glide(mut world,1,input[1],quick,dt)
+    let h = s.glide(mut world,3,input[2],quick,dt)
+    let bowl = input[3]>0.0
+    let plan = s.glide(mut world,5,input[4],0.48,dt)
+    let light = s.glide(mut world,7,input[8],0.52,dt)
+    let reach = s.glide(mut world,9,input[9],0.72,dt)
+    let mid = if small { 180.0 } else { 500.0 }
+    let t = Track { mid,base:if bowl { 366.0 } else { 245.0 },u:if small { 74.0 } else { 213.0 },v:57.0,bowl }
+    let floor = 476.0
+    pass(mut s,stage.view(input),floor)
+    viaduct(mut s,t,floor)
+    let start = bed(t,x)
+    let stop = bed(t,x+h)
+    let straight = rail(x,h,bowl,0.0)
+    let bent = rail(x,h,bowl,1.0)
+    let end = rail(x,h,bowl,plan)
+    let brass = stage.dyed(.Brass,0xffb01c)
+    let iron = stage.dyed(.Iron,0x293745)
+    let lift = if (stop.x-start.x).abs()<49.0 { std.f64.max(72.0,start.y-stop.y+80.0) } else { 72.0 }
+    let flag = start.add(stage.at(0.0,-lift,3.0))
+    s.rod(start,flag,2.8,iron)
+    let side = if x>0.0 { -1.0 } else { 1.0 }
+    s.sheet(12,4,stage.dyed(.Linen,0xffac19)) { u,v =>
+        flag.add(stage.at(side*36.0*u,23.0*v*(1.0-u*0.46)+5.0*u,6.0*(u*7.0).sin()))
+    }
+    s.ball(flag,4.4,brass)
+    if input[5]>0.0 {
+        let d = input[6]
+        let a = at(t,x+d,rail(x,d,bowl,plan),37.0)
+        let b = at(t,x+d,road(x+d,bowl),37.0)
+        s.rod(a,b,3.0,iron.faded(0.48))
+        s.hoop(a,7.0,1.8,iron.faded(0.6))
+    }
+    cabin(mut s,stop,if small { 0.69 } else { 1.1 },light)
+    let d = h*reach
+    ladder(mut s,t,x,d,1.0-input[4],true)
+    ladder(mut s,t,x,d,plan,false)
+    let joint = at(t,x,road(x,bowl),52.0)
+    s.disc(joint,12.0,16.0,iron)
+    s.disc(joint.add(stage.at(0.0,0.0,10.0)),7.0,9.0,brass)
+    let a = at(t,x+d,rail(x,d,bowl,plan),58.0)
+    let b = at(t,x+h,road(x+h,bowl),58.0)
+    let cord = stage.dyed(.Paint,if light>0.1 { 0xffcd35 } else { 0xc23723 }).lit(light*0.6)
+    let ring = b.add(stage.at(0.0,input[10]*t.v,0.0))
+    if input[10]>0.0 {
+        s.rod(ring,b,2.8,brass)
+        s.hoop(ring,8.0,2.6,iron)
+    }
+    if reach>0.999 {
+        if a.sub(ring).long()>0.1 { s.rod(a,ring,3.0,cord) }
+        let c = at(t,x+h,straight,53.0)
+        let e = at(t,x+h,bent,53.0)
+        for point in [c,e] { s.rod(point.add(stage.at(-11.0,0.0,0.0)),point.add(stage.at(11.0,0.0,0.0)),1.9,iron) }
+    }
+    s.disc(a,6.0,8.0,brass)
+    s.hoop(b,9.0,2.8,cord)
+    s.mark(flag,x)
+    s.mark(b,h)
+    s.mark(at(t,x+h,straight,0.0),straight)
+    s.mark(at(t,x+h,bent,0.0),bent)
+    s.mark(stop,road(x+h,bowl))
+    s.mark(a,rail(x,d,bowl,plan))
+    s.mark(start,t.u)
+    s.mark(at(t,x+h,end,0.0),t.v)
+    s.finish(mut world,mut ink)
+}

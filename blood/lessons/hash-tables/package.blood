@@ -1,0 +1,5 @@
+Package {
+    name: "hash_tables"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

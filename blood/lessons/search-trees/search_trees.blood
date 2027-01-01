@@ -1,0 +1,120 @@
+namespace search_trees
+
+fn lane(phone: bool) -> f64 { if phone { 46.0 } else { 124.0 } }
+fn axis(phone: bool, k: f64) -> f64 { (if phone { 180.0 } else { 500.0 }) + (k-4.0)*lane(phone) }
+fn stop_at(depth: f64) -> f64 { 60.0 + 54.0*depth }
+
+fn library(mut s: stage.Stage, view: (f64,f64,f64,f64), phone: bool) {
+    let mid = axis(phone,4.0)
+    let wide = lane(phone)*7.0
+    let wood = stage.plain(.Walnut)
+    let left = view.0-20.0
+    let w = view.2+40.0
+    let dark = stage.dyed(.Paint,0x193f3c)
+    s.sheet(1,1,wood) { u,v => stage.at(left+w*u,view.1-80.0+(view.3+180.0)*v,-130.0) }
+    for i in 0u64..8 {
+        let y = i.to_f64()*115.0-160.0
+        s.block(stage.at(mid,y,-89.0),stage.at(2.0*w,12.0,60.0),stage.plain(.Oak),stage.STRAIGHT,2.0)
+        for j in 0u64..68 {
+            let x = left+w*j.to_f64()/67.0
+            if (x-mid).abs()<wide*0.5 && y>0.0 && y<557.0 { continue }
+            let h = 54.0+44.0*stage.chance(i,j)
+            let tint = [0x6e3025u32,0x1d4740,0x47405a,0x93452f,0x956428][(stage.chance(6+i,j)*4.99).to_u64()]
+            s.block(stage.at(x,y-h/2.0-6.0,-96.0),stage.at(w/68.0,h,43.0),stage.dyed(.Leather,tint),stage.STRAIGHT,2.0)
+            s.block(stage.at(x,y-h-1.0,-74.0),stage.at(w/72.0,2.0,2.0),stage.plain(.Brass),stage.STRAIGHT,0.5)
+        }
+    }
+    s.block(stage.at(mid,246.0,-44.0),stage.at(wide+26.0,498.0,30.0),dark,stage.STRAIGHT,6.0)
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(wide/2.0+7.0)
+        s.drum(stage.at(x,245.0,-14.0),if phone { 9.0 } else { 19.0 },477.0,wood,stage.STRAIGHT,3.0)
+        for y in [12.0f64,73.0,457.0,484.0] { s.drum(stage.at(x,y,-14.0),if phone { 11.0 } else { 23.0 },9.0,stage.plain(.Brass),stage.STRAIGHT,1.5) }
+    }
+    for y in [4.0f64,480.0] { s.block(stage.at(mid,y,-6.0),stage.at(wide+55.0,17.0,72.0),wood,stage.STRAIGHT,3.0) }
+    for i in 0u64..8 {
+        let x = axis(phone,i.to_f64()+0.5)
+        s.rod(stage.at(x,20.0,-23.0),stage.at(x,473.0,-23.0),2.2,stage.dyed(.Brass,0x947546))
+    }
+}
+
+// Each half shutter covers all the earlier or later slots still possible at this check.
+fn shutter(mut s: stage.Stage, x: f64, y: f64, edge: f64, gap: f64, open: f64, side: f64) {
+    let start = x + side*gap
+    let end = edge + (start-edge)*open*0.96
+    let w = (end-start).abs()
+    if open>0.0 { s.rod(stage.at(start,y,-17.0),stage.at(edge,y,-17.0),4.0,stage.plain(.Paper).faded(open*0.2)) }
+    if w<4.0 { return }
+    let z = -4.0
+    let paint = stage.dyed(.Paint,if side<0.0 { 0x327ea2 } else { 0xc55c34 })
+    s.block(stage.at((end+start)/2.0,y,z),stage.at(w,12.0,21.0),paint,stage.STRAIGHT,2.5)
+    s.block(stage.at((end+start)/2.0,y-5.0,z+10.0),stage.at(w,2.0,2.0),stage.plain(.Brass),stage.STRAIGHT,0.5)
+    s.disc(stage.at(end,y,z+10.0),6.0,4.0,stage.plain(.Brass))
+}
+
+fn fall(t: f64, depth: f64) -> f64 {
+    let whole = t.floor()
+    let f = t-whole
+    stop_at(std.f64.min(depth,whole+f*f))-23.0
+}
+
+// phone, selected slot, win, release number, then depth, first and last slot for each alarm.
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.22
+    let phone = input[0]>0.0
+    let key = input[1]
+    let unit = lane(phone)
+    let r = if phone { 15.5 } else { 25.0 }
+    let depth = if key==0.0 { 0.0 } else { input[1+key.to_u64()*3] }
+    let changed = world[1]!=key || world[2]!=input[3] || world[3]!=depth
+    if world[0]==0.0 { world[4]=8.0 } else if changed { world[4]=0.0 }
+    world[1]=key
+    world[2]=input[3]
+    world[3]=depth
+    world[4]+=dt*4.4
+    let t = world[4]
+    if t<depth+0.6 { s.moving=true }
+    let win = s.glide(mut world,5,input[2],0.45,dt)
+    library(mut s,stage.view(input),phone)
+    let gold = stage.dyed(.Brass,0xffb623)
+    for i in 0u64..7 {
+        let k = i.to_f64()+1.0
+        let x = axis(phone,k)
+        let n = input[4+i*3]
+        let a = input[5+i*3]
+        let b = input[6+i*3]
+        let on = n>0.0 && key>=a && key<=b
+        let checked = on && t>=n
+        let face = stage.at(x,38.0,17.0)
+        let w = if phone { 42.0 } else { 98.0 }
+        s.block(face,stage.at(w,39.0,19.0),if key==k { gold } else if n>0.0 { stage.plain(.Paper) } else { stage.dyed(.Paint,0x20765e) },stage.STRAIGHT,5.0)
+        s.mark(face,k)
+        let y = s.glide(mut world,10+i*2,stop_at(n),0.37,dt)
+        let c = stage.at(x,y,8.0)
+        s.mark(c,n)
+        if n==0.0 { continue }
+        let open = if on { std.f64.clamp((t-n)*4.0,0.0,1.0) } else { 0.0 }
+        for side in [-1.0f64,1.0] {
+            let edge = axis(phone,if side<0.0 { a } else { b }) + side*(unit*0.5-3.0)
+            let pass = (key-k)*side>0.0
+            shutter(mut s,x,y,edge,r,if pass { open } else { 0.0 },side)
+            if checked && pass { s.arrow(c.add(stage.at(side*r,0.0,13.0)),stage.at(axis(phone,key),y,21.0),2.4,gold) }
+        }
+        let shell = if checked { gold.lit(win*0.65) } else { stage.dyed(.Brass,0xca8531) }
+        s.drum(c.add(stage.at(0.0,-15.0,0.0)),r*0.31,10.0,shell,stage.STRAIGHT,1.0)
+        s.lathe(c,[(0.0,-14.0),(r*0.55,-13.0),(r*0.8,-8.0),(r*0.85,4.0),(r,10.0),(r,13.0),(0.0,13.0)],shell,stage.STRAIGHT)
+        s.ball(c.add(stage.at(0.0,16.0,0.0)),4.5,stage.plain(.Iron))
+        if checked { s.disc(c.add(stage.at(0.0,0.0,-9.0)),r+4.0,6.0,stage.dyed(.Paint,0xffdd8a).lit(0.3)) }
+    }
+    if key>0.0 {
+        let x = axis(phone,key)
+        let h = fall(t,depth)
+        let p = stage.at(x,h,34.0)
+        s.rod(stage.at(x,56.0,34.0),stage.at(x,std.f64.max(56.0,h),34.0),2.0,stage.dyed(.Paint,0xffea90).lit(0.35))
+        s.ball(p,9.0,stage.dyed(.Paint,0xf35331).lit(win))
+        s.mark(p,depth)
+    }
+    
+    s.finish(mut world,mut ink)
+}

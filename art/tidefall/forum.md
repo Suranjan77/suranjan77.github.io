@@ -1,0 +1,3 @@
+References — shore.png
+
+Outpaint a NEW square adjoining ground plate directly to the right of the supplied painting. Keep the last narrow 8% strip along its right edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with 100% WATER, the same pure teal and turquoise water as the rightmost strip and golden light caustics. A grand circular Roman temple forum with scattered broken pillars of ancient mossy carved stone, all drowned and submerged beneath lake water. No land, NO shore or grass . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

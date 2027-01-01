@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "scratch/**",
     "scripts/data/.venv/**",
     "_temp/**",
+    // three.js, copied unchanged for the standalone sketch.
+    "sketches/lowest-point/vendor/**",
     // Python for the Workbench, copied unchanged from Pyodide.
     "public/bench/python/**",
   ]),

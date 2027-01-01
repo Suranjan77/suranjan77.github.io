@@ -1,0 +1,209 @@
+namespace ride
+
+// A skiff and a dragon. Both answer to the direction that is held and come to
+// rest when nothing is. Lengths are painted pixels, angles are radians.
+extern service Water {
+    fn sail(x:f64,y:f64) -> u32 = "sail"
+}
+
+const TWO_PI:f64 = 6.283185307179586
+const GRAVITY:f64 = 980.0
+const WIDTH:f64 = 48000.0
+const HEIGHT:f64 = 30000.0
+
+// What the dragon is doing.
+const AWAY:f64 = 0.0
+const COMING:f64 = 1.0
+const WAITING:f64 = 2.0
+const SPRING:f64 = 3.0
+const FLYING:f64 = 4.0
+const LANDING:f64 = 5.0
+const LEAVING:f64 = 6.0
+
+fn clamp(x:f64,lo:f64,hi:f64) -> f64 { std.f64.clamp(x,lo,hi) }
+fn wrap(x:f64) -> f64 { x-x.floor() }
+fn gap(x:f64,y:f64) -> f64 { (x*x+y*y).sqrt() }
+fn turn(a:f64,b:f64) -> f64 {
+    let off=a-b
+    off-TWO_PI*((off+TWO_PI*0.5)/TWO_PI).floor()
+}
+
+// Boat: 1 x, 2 y, 3 heading, 4 speed, 5 stroke, 6 rate of turn.
+// The pole pushes in strokes, the hull turns better under way, and water
+// resists with the square of the speed.
+fn row(mut w:[f64],dx:f64,dy:f64,hard:bool,still:bool,dt:f64) needs { Water } {
+    let will=clamp(gap(dx,dy),0.0,1.0)
+    let top=if hard { 430.0 } else { 320.0 }
+    if will>0.02 {
+        let aim=std.f64.atan2(dy,dx)
+        if still { w[3]=aim; w[4]=top*will }
+        else {
+            let off=turn(aim,w[3])
+            let most=1.5+1.3*clamp(w[4]/300.0,0.0,1.0)
+            w[6]+=(clamp(off*3.4,-most,most)-w[6])*clamp(dt*7.0,0.0,1.0)
+            w[5]=wrap(w[5]+dt*(if hard { 1.15 } else { 0.85 }))
+            let push=0.55+0.9*clamp((w[5]*TWO_PI).sin(),0.0,1.0)
+            let want=top*will*clamp(off.cos(),0.0,1.0)
+            w[4]+=clamp((want-w[4])*2.6,-420.0,390.0*push)*dt
+        }
+    } else {
+        w[6]-=w[6]*clamp(dt*4.0,0.0,1.0)
+        w[4]-=w[4]*(1.0+w[4]*0.0032)*dt
+        if w[4]<5.0 || still { w[4]=0.0 }
+    }
+    w[3]=turn(w[3]+w[6]*dt,0.0)
+    let step=w[4]*dt
+    let nx=w[1]+step*w[3].cos()
+    let ny=w[2]+step*w[3].sin()
+    if Water.sail(nx,ny)!=0 { w[1]=nx; w[2]=ny }
+    else if Water.sail(nx,w[2])!=0 { w[1]=nx; w[4]-=w[4]*clamp(dt*5.0,0.0,1.0) }
+    else if Water.sail(w[1],ny)!=0 { w[2]=ny; w[4]-=w[4]*clamp(dt*5.0,0.0,1.0) }
+    else { w[4]=0.0 }
+}
+
+// Dragon: 10 state, 11 x, 12 y, 13 heading, 14 airspeed, 15 height, 16 climb,
+// 17 wingbeat, 18 bank, 19 seconds in this state, 20 and 21 target, 22 effort,
+// 23 height to hold over the target (water has no ground to stand on).
+fn now(mut w:[f64],state:f64) { w[10]=state; w[19]=0.0 }
+
+fn wings(mut w:[f64],aim:f64,pace:f64,height:f64,dt:f64) {
+    let off=turn(aim,w[13])
+    // It banks to turn. The slower it flies, the tighter the circle.
+    let lean=if pace>1.0 { clamp(off*1.7,-0.92,0.92) } else { 0.0 }
+    w[18]+=clamp(lean-w[18],-3.6*dt,3.6*dt)
+    let rate=GRAVITY*w[18].tan()/clamp(w[14],300.0,2000.0)
+    w[13]=turn(w[13]+rate*dt,0.0)
+    let want=pace*clamp(off.cos(),0.12,1.0)
+    let thrust=clamp((want-w[14])*2.1,-680.0,560.0)
+    w[14]=clamp(w[14]+thrust*dt,0.0,1300.0)
+    // Wings carry it when it is fast. When it is slow they have to beat.
+    let lack=clamp(1.0-w[14]/620.0,0.0,1.0)
+    let rise=clamp((height-w[15])*3.2-w[16]*2.9,-520.0,680.0)
+    let effort=clamp(0.14+0.62*lack+rise*0.0011+thrust*0.0006,0.0,1.0)
+    w[22]+=(effort-w[22])*clamp(dt*5.0,0.0,1.0)
+    let beat=0.0
+    if w[22]>0.26 {
+        w[17]=wrap(w[17]+dt*(0.85+0.95*w[22]))
+        beat=(w[17]*TWO_PI).sin()
+    } else { w[17]+=(0.25-w[17])*clamp(dt*5.0,0.0,1.0) }
+    w[16]+=(rise+beat*w[22]*230.0)*dt
+    w[15]+=w[16]*dt
+    if w[15]<0.0 { w[15]=0.0; if w[16]<0.0 { w[16]=0.0 } }
+    w[11]=clamp(w[11]+w[14]*w[13].cos()*dt,60.0,WIDTH-60.0)
+    w[12]=clamp(w[12]+w[14]*w[13].sin()*dt,60.0,HEIGHT-60.0)
+}
+
+// Down to one spot: brake with a constant pull, then settle on the legs.
+fn descend(mut w:[f64],dt:f64) -> bool {
+    let ax=w[20]-w[11]
+    let ay=w[21]-w[12]
+    let d=gap(ax,ay)
+    let aim=if d>45.0 { std.f64.atan2(ay,ax) } else { w[13] }
+    let pace=if d>45.0 { clamp((2.0*300.0*(d-20.0)).sqrt(),0.0,1000.0) } else { 0.0 }
+    let height=if d>150.0 { clamp(60.0+d*0.5,0.0,470.0) } else { w[23] }
+    wings(mut w,aim,pace,height-4.0,dt)
+    if d<150.0 {
+        // The last strokes push it sideways over the spot.
+        let pull=clamp(dt*(1.2+(150.0-d)*0.022),0.0,1.0)
+        w[11]+=(w[20]-w[11])*pull
+        w[12]+=(w[21]-w[12])*pull
+        w[14]-=w[14]*clamp(dt*2.5,0.0,1.0)
+        if w[16] < -190.0 { w[16]=-190.0 }
+    }
+    d<14.0 && w[15]<w[23]+5.0
+}
+
+fn dragon(mut w:[f64],dx:f64,dy:f64,hard:bool,still:bool,dt:f64) {
+    let will=clamp(gap(dx,dy),0.0,1.0)
+    w[19]+=dt
+    if still {
+        // Without motion it is simply there, and moves only while steered.
+        w[18]=0.0; w[17]=0.25; w[14]=0.0; w[16]=0.0
+        if w[10]==COMING || w[10]==LANDING { w[11]=w[20]; w[12]=w[21]; w[15]=w[23]; now(mut w,WAITING); w[19]=9.0 }
+        if w[10]==SPRING { now(mut w,FLYING); w[15]=420.0 }
+        if w[10]==LEAVING { now(mut w,AWAY) }
+        if w[10]==FLYING && will>0.02 {
+            w[13]=std.f64.atan2(dy,dx)
+            w[14]=700.0*will
+            w[11]=clamp(w[11]+w[14]*w[13].cos()*dt,60.0,WIDTH-60.0)
+            w[12]=clamp(w[12]+w[14]*w[13].sin()*dt,60.0,HEIGHT-60.0)
+        }
+        return
+    }
+    if w[10]==COMING || w[10]==LANDING {
+        if descend(mut w,dt) { w[14]=0.0; w[16]=0.0; w[18]=0.0; w[15]=w[23]; now(mut w,WAITING) }
+    } else if w[10]==WAITING {
+        if w[23]>0.0 {
+            w[17]=wrap(w[17]+dt*1.5)
+            w[15]=w[23]+7.0*(w[17]*TWO_PI).sin()
+        } else { w[15]=0.0 }
+    } else if w[10]==SPRING {
+        if w[19]>0.36 { now(mut w,FLYING); w[16]=430.0; w[17]=0.02; w[22]=1.0; if will>0.02 { w[14]=90.0 } }
+    } else if w[10]==FLYING {
+        let aim=if will>0.02 { std.f64.atan2(dy,dx) } else { w[13] }
+        let top=if hard { 1080.0 } else { 740.0 }
+        let pace=if will>0.02 { top*will } else { 0.0 }
+        wings(mut w,aim,pace,if pace>0.0 { 440.0 } else { 370.0 },dt)
+    } else if w[10]==LEAVING {
+        wings(mut w,std.f64.atan2(w[21]-w[12],w[20]-w[11]),980.0,620.0,dt)
+        if w[19]>5.0 { now(mut w,AWAY) }
+    }
+}
+
+// Cels: 0 wings high, 1 level, 2 low, 3 flare, 4 standing, 5 crouched.
+fn pose(w:[f64]) -> f64 {
+    let s=w[10]
+    if s==SPRING { return 5.0 }
+    if s==WAITING && w[23]==0.0 { return if w[19]<0.26 { 5.0 } else { 4.0 } }
+    let d=gap(w[20]-w[11],w[21]-w[12])
+    let down=(s==COMING || s==LANDING) && d<190.0 && w[15]<w[23]+150.0
+    let p=w[17]
+    if down { return if p<0.3 { 0.0 } else { 3.0 } }
+    if w[22]<=0.26 { return 1.0 }
+    if p<0.12 || p>=0.88 { 0.0 } else if p<0.34 { 1.0 } else if p<0.62 { 2.0 } else { 1.0 }
+}
+
+// input: 0 riding (0 nothing, 1 boat, 2 dragon), 1 and 2 direction, 3 hard,
+// 4 still, 5 command, 6 and 7 its place, 8 its angle or height
+@export("frame")
+pub fn frame(input:[f64],mut w:[f64],mut out:[f32],dt:f64) -> u32 needs { Water } {
+    let step=clamp(dt,0.0,0.065)
+    let hard=input[3]>0.0
+    let still=input[4]>0.0
+    let order=input[5]
+    let a=input[6]
+    let b=input[7]
+    let c=input[8]
+    if order==1.0 { w[1]=a; w[2]=b; w[3]=c; w[4]=0.0; w[5]=0.0; w[6]=0.0 }
+    if order==2.0 {
+        if w[10]==AWAY {
+            // It comes in over the left shoulder of the view, already gliding.
+            let from=if a>2600.0 { -1.0 } else { 1.0 }
+            let over=if b>1900.0 { -1.0 } else { 1.0 }
+            w[11]=a+from*1900.0; w[12]=b+over*780.0
+            w[13]=std.f64.atan2(-over*780.0,-from*1900.0)
+            w[14]=900.0; w[15]=560.0; w[16]=0.0; w[18]=0.0; w[22]=0.2
+        }
+        w[20]=a; w[21]=b; w[23]=c
+        now(mut w,COMING)
+    }
+    if order==3.0 && w[10]==WAITING { now(mut w,SPRING) }
+    if order==4.0 && w[10]==FLYING { w[20]=a; w[21]=b; w[23]=c; now(mut w,LANDING) }
+    if order==5.0 && w[10]!=AWAY { w[20]=a; w[21]=b; now(mut w,LEAVING) }
+    if order==6.0 { for i in 0u64..32 { w[i]=0.0 } }
+    // Long frames are divided, so the path doesn't depend on the computer.
+    let parts=(step/0.0169).ceil()
+    if parts>0.0 {
+        for i in 0u64..parts.to_u64() {
+            if input[0]==1.0 { row(mut w,input[1],input[2],hard,still,step/parts) }
+            else if w[4]!=0.0 { row(mut w,0.0,0.0,false,still,step/parts) }
+            if w[10]!=AWAY {
+                if input[0]==2.0 { dragon(mut w,input[1],input[2],hard,still,step/parts) }
+                else { dragon(mut w,0.0,0.0,false,still,step/parts) }
+            }
+        }
+    }
+    let shown=[w[1],w[2],w[3],w[4],w[5],w[10],w[11],w[12],w[13],w[15],w[18],w[14],pose(w),w[19]]
+    for i in 0u64..14 { out[i]=shown[i].to_f32() }
+    14
+}

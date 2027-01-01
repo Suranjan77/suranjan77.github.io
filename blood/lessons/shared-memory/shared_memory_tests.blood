@@ -1,0 +1,6 @@
+namespace shared_memory
+test "a pair waits for the later input" {
+    assert next_level(0.0,0.0)==1.0
+    assert next_level(3.0,1.0)==4.0
+    assert next_level(2.0,3.0)==4.0
+}

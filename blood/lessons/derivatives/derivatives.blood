@@ -1,0 +1,217 @@
+namespace derivatives
+
+fn height(x: f64, corner: bool) -> f64 { if corner { x.abs() } else { x * x } }
+
+// The rail uses the algebraic rise, even when the subtraction in the instrument loses digits.
+pub fn rise(x: f64, h: f64, u: f64, corner: bool) -> f64 {
+    if !corner { return u * (2.0 * x + u * h) }
+    if x.abs() <= h { return (x / h + u).abs() - (x / h).abs() }
+    if x > 0.0 { u } else { -u }
+}
+
+pub fn reading(x: f64, step: f64, corner: bool) -> f64 {
+    if x + step == x { return 99.0 }
+    (height(x + step, corner) - height(x, corner)) / step
+}
+
+fn stud(mut s: stage.Stage, p: stage.V, r: f64, paint: stage.Look) {
+    s.disc(p, r, 8.0, paint)
+    s.hoop(p.add(stage.at(0.0, 0.0, 4.0)), r * 0.81, 1.3, stage.plain(.Brass))
+    s.ball(p.add(stage.at(0.0, 0.0, 4.0)), r * 0.39, stage.plain(.Steel))
+}
+
+// Project the instrument onto the front of the cutting without shifting a contact.
+fn front(p: stage.V, z: f64) -> stage.V { stage.at(p.x, p.y - 0.36 * z, z) }
+pub fn normal(m: f64, scale: f64) -> stage.V { stage.at(m * scale, 1.0, 0.0).unit() }
+
+fn surface(base: stage.V, width: f64, b: f64, corner: bool, u: f64) -> stage.V {
+    base.add(stage.at(width * u, -b * height(2.65 * u, corner), 0.0))
+}
+
+fn cutting(mut s: stage.Stage, base: stage.V, a: f64, b: f64, corner: bool, view: (f64, f64, f64, f64)) {
+    let colours = [0x81472du32, 0xb57851, 0xd39a66, 0x98573c, 0x754339, 0x9a6351, 0x744d40, 0x655152, 0x534650]
+    let seams = [30.0f64, 52.0, 94.0, 108.0, 162.0, 172.0, 235.0, 287.0, 302.0, 2400.0]
+    let width = 2.65 * a
+    // Deep beds fold more gently than the road. Adjacent layers share the same edge.
+    for i in 0..9 {
+        s.sheet(144, 1, stage.dyed(if i < 2 { .Earth } else { .Stone }, colours[i])) { u, v =>
+            let x = view.0 - 32.0 + (view.2 + 64.0) * (1.0 - u)
+            let t = std.f64.clamp((x - base.x) / width, -1.0, 1.0)
+            let d = seams[if v == 0.0 { i } else { i + 1 }]
+            let fold = std.f64.min((d - 30.0) / 260.0, 0.64)
+            let wave = 11.0 * (x * 0.028 + d * 0.013).sin() + 3.0 * (x * 0.071).cos() + 17.0 * (x * 0.013 - d * 0.007).sin()
+            let y = base.y + d - b * height(2.65 * t, corner) * (1.0 - fold) + std.f64.min((d - 30.0) / 68.0, 1.0) * wave
+            stage.at(x, y - (if i == 0 && v == 0.0 { 3.0 } else { 0.0 }), -0.5)
+        }
+    }
+    let size = if a < 100.0 { 0.56 } else { 1.0 }
+    for i in 0..36 {
+        let x = view.0 + view.2 * stage.chance(31, i)
+        let d = 73.0 + 271.0 * stage.chance(42, i)
+        let look = stage.dyed(.Stone, if i % 2 == 0 { 0x82503e } else { 0xab7859 })
+        for k in 0..(1 + i % 4) {
+            let r = size * (7.0 + 15.0 * stage.chance(52, i)) / (1.0 + k.to_f64())
+            let px = x + (stage.chance(46, i) - 0.5) * k.to_f64() * 54.0 * size
+            let t = std.f64.clamp((px - base.x) / width, -1.0, 1.0)
+            let y = surface(base, width, b, corner, t).y
+            let p = stage.at(px, y + d + 26.0 * stage.chance(i, k), -1.0)
+            s.pebble(p, stage.at(r, r * 0.45, 3.5), look, stage.spin(0.5 * stage.chance(35, i) - 0.25))
+        }
+    }
+}
+
+fn road(mut s: stage.Stage, base: stage.V, a: f64, b: f64, corner: bool) {
+    let tar = stage.dyed(.Stone, 0x525765)
+    let line = stage.dyed(.Paint, 0xffdf98)
+    let width = 2.65 * a
+    for layer in 0..2 {
+        let start = if layer == 0 { 0.0 } else { 11.0 }
+        let end = if layer == 0 { 11.0 } else { 30.0 }
+        s.sheet(60, 1, if layer == 0 { tar } else { stage.plain(.Sand) }) { u, v =>
+            surface(base, width, b, corner, 1.0 - 2.0 * u).add(stage.at(0.0, start + v * (end - start), 0.0))
+        }
+    }
+    s.sheet(60, 1, tar) { u, v => surface(base, width, b, corner, 2.0 * u - 1.0).add(stage.at(0.0, 0.0, -85.0 * v)) }
+    s.sheet(60, 3, stage.dyed(.Stone, 0xe5f5ff)) { u, v =>
+        surface(base, width, b, corner, 2.0 * u - 1.0).add(stage.at(0.0, -v * (8.0 + 7.0 * (u * 26.0).sin()), -85.0 - v * 42.0))
+    }
+    for k in 0..24 {
+        let t = k.to_f64() / 12.0 - 1.0
+        let d = stage.at(0.0, -1.0, -42.0)
+        s.rod(surface(base, width, b, corner, t + 0.016).add(d), surface(base, width, b, corner, t + 0.067).add(d), 1.9, line)
+    }
+    for k in 0..11 {
+        let p = surface(base, width, b, corner, (k.to_f64() - 5.0) / 5.3).add(stage.at(0.0, 0.0, -85.0))
+        s.block(p.add(stage.at(0.0, -10.0, 0.0)), stage.at(6.0, 21.0, 6.0), stage.plain(.Paper), stage.STRAIGHT, 1.0)
+        s.block(p.add(stage.at(0.0, -15.0, 0.0)), stage.at(6.5, 6.0, 6.5), tar, stage.STRAIGHT, 0.5)
+    }
+}
+
+fn fan(mut s: stage.Stage, pin: stage.V, r: f64, scale: f64) {
+    let brass = stage.plain(.Brass)
+    let iron = stage.dyed(.Iron, 0x22383e)
+    let zero = front(pin, 12.0)
+    for j in 0..3 {
+        let edge: Vec<(f64, f64)> = [(0.0, 0.0)]
+        let radius = r * [1.0f64, 0.96, 0.71][j]
+        for k in 0..=56 {
+            let d = normal((k.to_f64() - 28.0) / 5.0, scale).by(radius)
+            edge.push((d.x, d.y))
+        }
+        s.cut(front(pin, 8.0 + 3.0 * j.to_f64()), edge, 3.5, [brass, stage.plain(.Paper), iron][j], stage.STRAIGHT)
+    }
+    for k in 0..=20 {
+        let m = (k.to_f64() - 10.0) / 2.0
+        let d = normal(m, scale).by(r)
+        s.rod(zero.add(d.by(0.72)), zero.add(d.by(if k % 2 == 0 { 0.81 } else { 0.76 })), 1.1, iron)
+        if k % 4 == 2 { s.mark(zero.add(d.by(0.88)), m) }
+    }
+    let cord = front(pin, 21.0)
+    let bob = cord.add(stage.at(0.0, r * 1.045, 0.0))
+    s.rod(cord, bob, 1.3, brass)
+    s.lathe(bob, [(0.0, -6.0), (5.0, -6.0), (9.0, 2.0), (0.0, 18.0)], brass, stage.STRAIGHT)
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let small = input[0] != 0.0
+    let corner = input[3] != 0.0
+    let s = stage.new()
+    s.tilt = 0.36
+    s.sun = stage.at(-0.48, -0.85, 1.0)
+    let x = s.glide(mut world, 1, input[1], 0.18, dt)
+    let h = s.glide(mut world, 3, input[2], 0.48, dt)
+    let base = if small { stage.at(180.0, 270.0, 0.0) } else { stage.at(500.0, 310.0, 0.0) }
+    let a = if small { 58.0 } else { 174.0 }
+    let b = if small { 27.0 } else { 33.0 }
+    let radius = if small { 103.0 } else { 153.0 }
+    // On the phone the camera follows the axle for the last part of the journey.
+    base.x -= std.f64.clamp(x * a - 68.0, 0.0, 100.0) + std.f64.clamp(x * a + 68.0, -100.0, 0.0)
+    if !small { base.x = 500.0 }
+    let pin = base.add(stage.at(a * x, -b * height(x, corner), 0.0))
+    let view = stage.view(input)
+    s.back = -460.0
+    for i in 0..2 {
+        let deep = -390.0 + 145.0 * i.to_f64()
+        let colour = if i == 0 { 0x87adccu32 } else { 0x43688au32 }
+        for j in 0..2 {
+            s.sheet(72, 3, stage.dyed(.Stone, if j == 0 { 0xe6f4ff } else { colour })) { u, v =>
+                let pos = view.0 - 20.0 + (view.2 + 40.0) * u
+                let peak = 185.0 + i.to_f64() * 44.0 + 78.0 * (pos * 0.012 + deep).sin().abs() + 22.0 * (pos * 0.05).cos()
+                let cap = 32.0 + 18.0 * (pos * 0.085).sin()
+                stage.at(pos, peak + (if j == 0 { v * cap } else { cap + v * view.3 }), deep + v * 16.0)
+            }
+        }
+    }
+    cutting(mut s, base, a, b, corner, view)
+    road(mut s, base, a, b, corner)
+    for side in [-1.0f64, 1.0] {
+        let edge = surface(base, a * 2.65, b, corner, side)
+        let span = view.2
+        let p = edge.add(stage.at(side * span / 2.0, 0.0, 0.0))
+        s.block(p.add(stage.at(0.0, 0.0, -106.0)), stage.at(span, 12.0, 42.0), stage.dyed(.Stone, 0xe5f5ff), stage.STRAIGHT, 2.0)
+        s.block(p.add(stage.at(0.0, 5.5, -42.5)), stage.at(span, 11.0, 85.0), stage.dyed(.Stone, 0x525765), stage.STRAIGHT, 0.0)
+        s.block(p.add(stage.at(0.0, 20.5, -42.5)), stage.at(span, 19.0, 85.0), stage.plain(.Sand), stage.STRAIGHT, 0.0)
+        for k in 0..9 {
+            let d = side * (k.to_f64() + 0.5) * a / 2.0
+            s.rod(edge.add(stage.at(d - a * 0.13, -1.0, -42.0)), edge.add(stage.at(d + a * 0.13, -1.0, -42.0)), 1.9, stage.dyed(.Paint, 0xffdf98))
+        }
+    }
+    s.mark(pin, x)
+    s.mark(base, a)
+    fan(mut s, pin, radius, b / a)
+    let gold = stage.dyed(.Paint, 0xe8a72c)
+    let bead = if small { 3.7 } else { 4.8 }
+    for sign in [-1.0f64, 1.0] {
+        let left = sign < 0.0
+        let paint = stage.dyed(.Paint, if left { 0x2f7a62 } else { 0xb8432f })
+        let foot = base.add(stage.at(a * (x + sign * h), -b * height(x + sign * h, corner), 0.0))
+        let m = reading(x, sign * h, corner)
+        let hub = front(pin, if left { 29.0 } else { 37.0 })
+        let n = normal(if m == 99.0 { 0.0 } else { m }, b / a)
+        let tip = hub.add(n.by(radius * 0.71))
+        s.mark(tip, m)
+        if m == 99.0 { continue }
+        let bearing = front(foot, hub.z)
+        let reach = stage.at(n.y, -n.x, 0.0).by(sign * (if small { 40.0 } else { 68.0 }))
+        let deck = hub.add(reach.by(std.f64.max(1.0, bearing.sub(hub).long() / reach.long())))
+        s.rod(hub, deck, if small { 5.0 } else { 8.0 }, paint)
+        s.rod(hub.sub(n.by(4.0)), deck.sub(n.by(4.0)), 1.6, stage.plain(.Brass))
+        if h > 0.001 { stud(mut s, bearing, if small { 8.0 } else { 13.0 }, paint) }
+        let old = normal(sign * rise(x, 0.5, sign, corner), b / a)
+        if h < 0.49 { s.rod(hub, hub.add(old.by(radius * 0.71)), 2.0, stage.plain(.Paper).faded(0.33)) }
+        let w: f64 = if left { 9.0 } else { 4.5 }
+        s.cut(hub, [(-w, 0.0), (w, 0.0), (w * 0.55, 0.61 * radius), (0.0, 0.71 * radius), (-w * 0.55, 0.61 * radius)], 4.0, paint, stage.spin(-n.x.atan2(n.y)))
+        if input[5] != 99.0 {
+            s.disc(tip, bead, 2.0, paint)
+            s.hoop(tip.add(stage.at(0.0, -0.9, 2.5)), bead - 0.7, 0.65, stage.plain(.Paper))
+        }
+    }
+    let exact = if !corner { 2.0 * x } else if x == 0.0 { 99.0 } else { x / x.abs() }
+    if input[4] != 0.0 && exact != 99.0 {
+        let p = front(pin, 42.0)
+        s.rod(p, p.add(normal(exact, b / a).by(radius * 0.75)), 1.8, gold)
+    }
+    let glow = s.glide(mut world, 5, input[6], 0.42, dt)
+    if input[5] != 99.0 {
+        // The limits are the ends of a chord. Either bead just touches the rim at its limit.
+        let lo = normal(input[5] - input[7], b / a).by(radius * 0.71)
+        let hi = normal(input[5] + input[7], b / a).by(radius * 0.71)
+        let centre = front(pin, 44.0).add(lo.toward(hi, 0.5))
+        let hole = bead + lo.sub(hi).long() * 0.5
+        s.hoop(centre, hole + 2.2, 2.2, gold.lit(glow))
+        s.mark(centre, hole)
+        let light = front(pin, 23.0).add(stage.at(0.0, -53.0, 0.0))
+        s.rod(front(pin, 23.0), light, 3.5, stage.plain(.Iron))
+        s.ball(light, 12.0, stage.dyed(.Paint, if input[6] > 0.0 { 0xffce42 } else { 0x485060 }).lit(glow))
+        s.cone(light.add(stage.at(0.0, -12.0, 0.0)), 16.0, 14.0, stage.plain(.Brass), stage.STRAIGHT)
+        if glow > 0.01 {
+            for i in 0..9 {
+                let ray = stage.spin(stage.TAU * i.to_f64() / 9.0).of(stage.at(1.0, 0.0, 0.0))
+                s.rod(light.add(ray.by(18.0)), light.add(ray.by(18.0 + 10.0 * glow)), 1.7, gold.lit(glow))
+            }
+        }
+    }
+    stud(mut s, front(pin, 48.0), if small { 13.0 } else { 19.0 }, gold)
+    s.finish(mut world, mut ink)
+}

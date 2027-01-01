@@ -1,0 +1,57 @@
+/* The canvas lies exactly behind the figure, so a mark from Blood and a word on it share one place. */
+.scene { position: relative; width: 100%; border-radius: 10px; background: linear-gradient(#fdf4dd, #f6e3bd); overflow: hidden; }
+.scene[data-narrow] { max-width: 520px; margin-inline: auto; }
+.scene canvas { position: absolute; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.scene[data-ready] canvas { opacity: 1; }
+[data-tidefall] .nb-page .scene > .ls-figure.tide { position: relative; background: none; border: 0; box-shadow: none; padding: 0; margin: 0; overflow: visible; }
+
+/* A lesson that is played fills the screen under the header. The scene runs on behind everything, to every edge. */
+.ls-stage { --head: 106px; position: relative; isolation: isolate; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: 8px; height: calc(100svh - var(--head)); min-height: 600px; padding: 10px max(16px, 2.2vw); overflow: hidden; background: linear-gradient(#6fb6d6, #bfe3e6 38%, #fbe9c4 62%); }
+.ls-stage .scene { position: static; justify-self: center; width: auto; height: 100%; max-width: 100%; background: none; border-radius: 0; overflow: visible; display: grid; }
+.ls-stage .scene, .ls-stage .scene > .ls-figure { position: relative; }
+.ls-stage .scene canvas { z-index: -1; }
+[data-tidefall] .nb-page .ls-stage .ls-ask { z-index: 2; display: flex; align-items: center; gap: 6px 18px; margin: 0; padding: 7px 12px; border: 0; border-radius: 12px; background: #123c39f0; box-shadow: 0 4px 18px #1b1a0f40; }
+[data-tidefall] .ls-stage .ls-below { z-index: 2; margin: 0; padding: 8px 14px; border-radius: 12px; background: #fff6def2; box-shadow: 0 4px 18px #1b1a0f33; }
+[data-tidefall] .ls-stage .ls-below .ls-says { margin: 0; padding: 0; border: 0; background: none; min-height: 0; font-size: clamp(16px, 1.35vw, 19px); }
+.ls-stage .ls-more { position: absolute; z-index: 3; right: max(16px, 2.2vw); bottom: 14px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px; background: #fff6def2; box-shadow: 0 4px 18px #1b1a0f33; }
+.ls-stage .ls-below:has(+ .ls-more) { padding-right: 200px; }
+.ls-stage .ls-more[open] { width: min(430px, 90vw); padding-bottom: 12px; }
+.ls-stage .ls-more summary { padding: 8px 0; font-size: 16px; min-height: 0; }
+
+[data-tidefall] .nb-page .ls-stage .ls-handle:focus-visible { outline: none; }
+.ls-stage .ls-handle:focus-visible > .ls-hit { stroke: #fff; stroke-width: 4; paint-order: stroke; filter: drop-shadow(0 0 2px #123c39) drop-shadow(0 0 2px #123c39); }
+
+.game-lanterns { display: flex; flex: none; gap: 2px; margin: 0; padding: 0; list-style: none; }
+[data-tidefall] .nb-page .ls-ask .game-lanterns button { display: grid; justify-items: center; gap: 3px; min-width: 48px; min-height: 46px; padding: 3px 8px; border: 1px solid transparent; border-radius: 8px; background: none; box-shadow: none; color: #dcd3b8; font-size: 13px; line-height: 1.1; }
+[data-tidefall] .nb-page .ls-ask .game-lanterns button:hover { background: #ffffff1c; color: #fff; }
+[data-tidefall] .nb-page .ls-ask .game-lanterns button[aria-current] { border-color: #e8c987; color: #fff; }
+.game-lanterns i { width: 13px; height: 17px; border: 2px solid currentColor; border-radius: 5px 5px 7px 7px; }
+.game-lanterns [data-lit] i { border-color: #ffd97a; background: #ffc53d; box-shadow: 0 0 12px 3px #ffb52e99; }
+[data-tidefall] .nb-page .ls-ask .game-go { background: linear-gradient(#ffd873, #f2ae33); font-weight: 700; }
+
+/* On that page the title is one slim line, and the reading comes after the game. */
+html[data-tidefall] #main-content .interactive-lesson:has(.ls-stage) { width: 100%; margin: 0; border-radius: 0; box-shadow: none; }
+[data-tidefall] .nb-page:has(.ls-stage) { position: relative; display: flex; flex-direction: column; max-width: none; padding: 0 0 40px; }
+[data-tidefall] .nb-page:has(.ls-stage) > * { order: 2; width: min(1100px, 92%); margin-inline: auto; }
+[data-tidefall] .nb-page:has(.ls-stage) > :is(.nb-nav, .ls) { order: 1; width: 100%; margin: 0; }
+[data-tidefall] .nb-page:has(.ls-stage) > .nb-nav { min-height: 44px; padding: 0 max(16px, 2.2vw); align-items: center; background: #0d2e2d; }
+[data-tidefall] .nb-page:has(.ls-stage) > .nb-nav a { color: #ffe3a4; margin: 0; }
+[data-tidefall] .nb-page:has(.ls-stage) > .nb-nav button { min-height: 34px; height: 34px; padding-block: 0; }
+[data-tidefall] .nb-page:has(.ls-stage) > h1 { position: absolute; top: 0; left: 50%; translate: -50% 0; width: auto; margin: 0; color: #fff4d9; font-size: 21px; line-height: 44px; white-space: nowrap; }
+[data-tidefall] .nb-page:has(.ls-stage) > .lesson-purpose { margin-top: 24px; font-size: 20px; }
+[data-tidefall] .ls:has(> .ls-stage) > details { width: min(1100px, 92%); margin-inline: auto; }
+@media (prefers-reduced-motion: reduce) { .scene canvas { transition: none; } }
+@media (max-width: 900px) {
+  .ls-stage { height: auto; min-height: 0; grid-template-rows: none; padding: 8px; }
+  .ls-stage .scene { width: 100%; height: auto; }
+  [data-tidefall] .nb-page .ls-stage .ls-ask { flex-wrap: wrap; }
+  .ls-stage .ls-ask-text { order: 3; flex-basis: 100%; }
+  .ls-stage .ls-ask-does { flex-flow: row wrap; }
+  [data-tidefall] .nb-page:has(.ls-stage) > h1 { position: static; order: 1; translate: none; width: 100%; padding: 4px 12px 8px; background: #0d2e2d; font-size: 19px; line-height: 1.25; white-space: normal; text-align: center; }
+  .ls-stage .ls-below:has(+ .ls-more) { padding-right: 14px; }
+  .ls-stage .ls-more { position: relative; right: 0; bottom: 0; }
+}
+
+/* Words over a scene sit on a pale backing, whatever ground is behind them. A stroke would cut into a neighbour set in another font, such as × or −. */
+.scene .ls-halo, .scene .ls-halo text { stroke: none; font-weight: 600; }
+.scene text.ls-halo:not(.is-light), .scene .ls-halo text:not(.is-light) { filter: drop-shadow(0 0 2px #fbf1d9) drop-shadow(0 0 2px #fbf1d9) drop-shadow(0 0 1.5px #fbf1d9) drop-shadow(0 0 1px #fbf1d9); }

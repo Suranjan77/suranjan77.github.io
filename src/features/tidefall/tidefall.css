@@ -45,7 +45,7 @@ html[data-tidefall] {
   content:""; position:fixed; inset:0; z-index:-1;
   background:linear-gradient(#062e2fb0,#022c2edf),url(/tidefall/valley.webp) center/cover;
 }
-html[data-tidefall]:has(.tf-valley) body::before { background:#123f3d }
+html[data-tidefall]:has(.tf-valley,.to-world[href*="at=self-attention"]) body::before { background:#123f3d }
 html[data-tidefall] .site-header {
   width:100%; max-width:none;
   padding:5px clamp(14px,3.5vw,60px);
@@ -69,10 +69,6 @@ html[data-tidefall] .site-header {
 [data-tidefall] .bk-head-end .bk-btn.is-small, [data-tidefall] .tf-switch {
   border:1px solid var(--tf-gilt); color:var(--tf-sun); border-radius:6px; padding:0 .9rem;
 }
-[data-tidefall] .bk-head-end .bk-btn.is-small { background:var(--tf-brass); color:#282419; box-shadow:0 2px #885d30 }
-[data-tidefall] .bk-head-end .bk-btn.is-small:hover { background:#ffe8a9 }
-[data-tidefall] :is(.topic-menu,.bk-search) { color:var(--color-ink); border:2px solid var(--tf-gilt); border-radius:8px; box-shadow:var(--tf-edge) }
-[data-tidefall] .bk-search::backdrop { background:#0a2229b5 }
 
 /* Overscan keeps the edge of the painting outside the camera’s travel. */
 [data-tidefall] .tf-valley {
@@ -83,24 +79,24 @@ html[data-tidefall] .site-header {
 }
 .tf-scene {
   position:absolute; inset:-8px -14px;
-  background:url(/tidefall/valley.webp) center/100% 100% no-repeat;
-  transition:translate 450ms ease-out;
+  background:#123f3d;
 }
 .tf-scene canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.tf-scene[data-static] { background: url(/tidefall/valley.webp) center / cover }
+.tf-scene canvas[hidden] { display:none }
 .tf-valley::after {
   content:""; pointer-events:none; position:absolute; inset:0;
   background:linear-gradient(0deg,#041f23ea,transparent 22%), radial-gradient(ellipse at 50% 42%,transparent 54%,#041f232b 100%);
 }
-.tf-scene nav { display:flex; position:absolute; inset:0; align-content:center; justify-content:center; flex-wrap:wrap; gap:16px; z-index:1 }
+.tf-scene nav { position:absolute; inset:0; z-index:1 }
 .tf-scene a strong { font-weight:550 }
 .tf-scene a {
-  position:relative; width:max-content; display:flex; align-items:center; gap:.55rem; padding:4px 16px 4px 6px;
+  position:absolute; translate:-50% -50%; width:max-content; display:flex; align-items:center; gap:.55rem; padding:4px 16px 4px 6px;
   border:1.5px solid var(--tf-sun); border-radius:28px 7px 7px 28px;
   background:var(--tf-sea); box-shadow:var(--tf-edge); text-decoration:none;
   color:var(--tf-foam); min-height:46px; font:550 clamp(.96rem,1.27vw,1.18rem)/1.12 var(--face-roman);
   transition:transform .17s ease-out;
 }
-.tf-scene[data-ready] a { position:absolute; translate:-50% -50% }
 .tf-scene a::before {
   content:""; position:absolute; left:50%; top:-7px; width:12px; height:12px;
   background:var(--tf-sun); border:2px solid #513a1e; rotate:45deg; translate:-50%;
@@ -111,10 +107,11 @@ html[data-tidefall] .site-header {
   width:36px; height:36px; border-radius:50%;
   box-shadow:inset 0 0 0 2px #071d294d;
 }
-.tf-scene [data-region=maths] { --badge:#31568d }
-.tf-scene [data-region=software] { --badge:#913d25 }
-.tf-scene [data-region=hpc] { --badge:#885512 }
-.tf-scene [data-region=ai] { --badge:#633b80 }
+.tf-scene [data-region=dsa] { left:17.5%; top:45.8% }
+.tf-scene [data-region=maths] { --badge:#31568d; left:49%; top:26.6% }
+.tf-scene [data-region=software] { --badge:#913d25; left:30.3%; top:69.2% }
+.tf-scene [data-region=hpc] { --badge:#885512; left:84.6%; top:29.1% }
+.tf-scene [data-region=ai] { --badge:#633b80; left:80.3%; top:66.5% }
 .tf-scene a:is(:hover,:focus-visible) { transform:translateY(-4px); background:var(--tf-brass); color:#192e2c }
 .tf-caption { position:absolute; bottom:clamp(18px,3.8vh,44px); left:4%; z-index:1; text-shadow:0 3px 3px #142322,0 1px 15px #10211b }
 .tf-caption h2 { color:var(--tf-sun); font:580 clamp(3rem,5vw,5rem)/1 var(--face-roman); letter-spacing:-.042em }
@@ -139,7 +136,12 @@ html[data-tidefall] .site-header {
 }
 @media(orientation:portrait), (max-width:650px) {
   [data-tidefall] .tf-valley { height:clamp(max(590px,110vw),calc(100svh - 106px),195vw) }
-  .tf-scene { background-image:url(/tidefall/portrait.webp); inset:-6px -7px }
+
+  .tf-scene [data-region=dsa] { left:24.5%; top:44.5% }
+  .tf-scene [data-region=maths] { left:48.9%; top:19.5% }
+  .tf-scene [data-region=software] { left:24.6%; top:67.4% }
+  .tf-scene [data-region=hpc] { left:75.7%; top:36.9% }
+  .tf-scene [data-region=ai] { left:76.6%; top:64.9% }
   .tf-scene a { max-width:40vw; width:max-content; font-size:clamp(.85rem,3.55vw,1.05rem); padding:.25rem .52rem .25rem .24rem }
   .tf-scene a svg { width:18px }
   .tf-caption { bottom:68px; left:0; width:100%; text-align:center }
@@ -162,7 +164,7 @@ html[data-tidefall] .site-header {
 /* The landscape becomes a header on interior pages. */
 [data-tidefall] .bk-head-end:has(.tf-switch) { gap:.75rem }
 html[data-tidefall]:has(.interactive-lesson) .site-header { max-width:none; padding-block:4px }
-[data-tidefall] :is(#main-content > .bk-wrap, .interactive-lesson) {
+[data-tidefall] :is(#main-content > .bk-wrap:has(.bn-page), .interactive-lesson) {
   display:flow-root;
   background:#f7ecd0 url(/paper.jpg);
   background-blend-mode:multiply;
@@ -171,7 +173,6 @@ html[data-tidefall]:has(.interactive-lesson) .site-header { max-width:none; padd
   border-radius:12px;
   width:min(1152px,94%);
 }
-[data-tidefall] #main-content > .bk-wrap { padding-bottom:24px }
 [data-tidefall] .interactive-lesson { width:min(1216px,95%); margin-top:16px }
 [data-tidefall] .nb-page {
   --nb-green:#155748;
@@ -200,9 +201,10 @@ html[data-tidefall]:has(.interactive-lesson) .site-header { max-width:none; padd
   box-shadow:0 2px 0 #8b653b; background:linear-gradient(#fff9ea,#efdbb3); color:#392e21;
 }
 [data-tidefall] .nb-page :is(.ls-ask,.nb-question) button { background:var(--tf-brass); color:#292619 }
-[data-tidefall] .nb-page button:not(:disabled):hover { border-color:#775025; background:#ffe4a6; color:#302b20 }
+[data-tidefall] .nb-page button:not(:disabled,.is-main,[aria-pressed=true]):hover { border-color:#775025; background:#ffe4a6; color:#302b20 }
 [data-tidefall] .nb-page :is(button.is-main,button[aria-pressed=true]),
 [data-tidefall] .bn-path button[aria-current] { background:var(--tf-sea); color:var(--tf-foam); border-color:#20443a; box-shadow:0 2px #846132 }
+[data-tidefall] .nb-page :is(button.is-main,button[aria-pressed=true]):not(:disabled):hover { background:#1d5a4d; color:var(--tf-foam) }
 [data-tidefall] .nb-page button:active:not(:disabled) { box-shadow:inset 0 2px 2px #32231344 }
 [data-tidefall] .ls-ask :focus-visible { outline:3px solid white; outline-offset:3px }
 [data-tidefall] .nb-page .ls-figure, [data-tidefall] .nb-visual, [data-tidefall] .bk-frontis svg {
@@ -229,39 +231,10 @@ html[data-tidefall]:has(.interactive-lesson) .site-header { max-width:none; padd
 [data-tidefall] #main-content :is(h1,h2,h3) { letter-spacing:-.025em; text-transform:none }
 [data-tidefall] .bk-hero .bk-actions .bk-btn { background:var(--tf-sea); border:1px solid #745024; box-shadow:0 3px #96703c; color:var(--tf-foam); border-radius:6px }
 
-[data-tidefall] [data-region=dsa] { --tf-crop:0% 30% }
-[data-tidefall] [data-region=hpc] { --tf-crop:100% 18% }
-[data-tidefall] [data-region=maths] { --tf-crop:49% 8% }
-[data-tidefall] [data-region=software] { --tf-crop:23% 59% }
-[data-tidefall] [data-region=ai] { --tf-crop:93% 57% }
-[data-tidefall] #lessons [data-region] > h2,
-[data-tidefall] .topic-page > header {
-  position:relative; isolation:isolate; overflow:hidden;
-  background:var(--tf-sea); border-radius:7px;
-  color:var(--tf-foam); padding:20px 24px;
-  min-height:88px; display:flex; align-items:center;
-  border-bottom:3px solid var(--tf-gilt);
-}
-[data-tidefall] #lessons [data-region] > h2::before,
-[data-tidefall] .topic-page > header::before {
-  content:""; position:absolute; z-index:-1; inset:0 0 0 auto; width:47%;
-  background:linear-gradient(90deg,#103333,transparent 60%),url(/tidefall/valley.webp) var(--tf-crop)/220% auto;
-}
-[data-tidefall] .topic-page > header > div { width:60% }
-[data-tidefall] .topic-page > header .bk-emblem { display:none }
-[data-tidefall] .topic-body li, [data-tidefall] #lessons [data-region] li { border-color:#b49965 }
-[data-tidefall] .topic-body li a:hover, [data-tidefall] #lessons [data-region] li a:hover { background:#fffae8 }
-[data-tidefall] #lessons input[type=search] { border-radius:6px; box-shadow:inset 0 2px 5px #53391327; border:1px solid #a18151 }
-[data-tidefall] #lessons fieldset input:checked + span { color:#16493d; border-bottom-color:#a56629 }
-[data-tidefall] #lessons [data-region] section { border-top:0 }
 @media (max-width:50rem) {
-  [data-tidefall] :is(#main-content > .bk-wrap,.interactive-lesson) {
+  [data-tidefall] :is(#main-content > .bk-wrap:has(.bn-page),.interactive-lesson) {
     width:100%; margin-block:0; border-radius:0; box-shadow:none;
   }
-  [data-tidefall] #lessons [data-region] > h2 { padding:14px 28% 14px 14px; font-size:1.42rem }
-  [data-tidefall] .topic-page > header { display:block; padding:16px 14px }
-  [data-tidefall] .topic-page > header::before { width:100%; opacity:.18; background-size:cover }
-  [data-tidefall] .topic-page > header > div { width:auto }
   [data-tidefall] .ls-ask { gap:8px; padding:9px 10px }
   [data-tidefall] .bk-head-end:has(.tf-switch) { gap:.38rem }
 }
@@ -341,3 +314,63 @@ html[data-tidefall] [data-tf][data-painted] + [data-paper] { opacity:0 !importan
 [data-tidefall] .bn-tree:has([data-tf="724"][data-painted]) .bn-row text {
   fill:#4d3925; paint-order:stroke; stroke:#fff4d4; stroke-width:2.5px;
 }
+/* Torn black stock. The clip belongs to the paper so focus stays outside it. */
+.tf-valley, .tf-paper {
+  --stock:#131314f7; --chalk:#fff6df; --thread:#ff482a;
+  --type:ui-monospace,Consolas,"Courier New",monospace;
+  --tear:polygon(0 8%,3% 4%,8% 5%,12% 1%,18% 4%,26% 2%,33% 5%,42% 1%,58% 4%,66% 1%,78% 4%,86% 2%,95% 4%,99% 1%,100% 22%,99% 38%,100% 66%,99% 80%,100% 94%,97% 99%,91% 96%,81% 99%,69% 96%,54% 99%,38% 96%,32% 99%,17% 96%,8% 99%,1% 95%,0 71%,1% 57%,0 35%,1% 20%);
+}
+.tf-valley::after,.tf-valley .tf-scene a span,.tf-valley .tf-caption p {display:none}
+.tf-valley .tf-scene { inset:0 }
+.tf-valley :is(.tf-scene a,.tf-down,.tf-motion,.tf-caption,.tf-world .tf-begin,.tf-scene .tf-travel) {
+  isolation:isolate; border:0; background:none; box-shadow:none; text-shadow:none; color:var(--chalk);
+  font:500 clamp(13px,1vw,17px)/1.15 var(--type); text-align:center; border-radius:0; padding:8px 17px;
+}
+.tf-valley :is(.tf-scene a,.tf-down,.tf-motion,.tf-caption,.tf-world .tf-begin,.tf-scene .tf-travel)::before {
+  content:"";position:absolute;inset:0;clip-path:var(--tear);z-index:-1;background:var(--stock);
+  border:0;rotate:none;translate:none;width:auto;height:auto;
+}
+.tf-valley :is(.tf-scene a,.tf-caption,.tf-world .tf-begin)::after {
+  content:"";position:absolute;inset:7px auto 7px 7px;border-left:2px dashed var(--thread);transform:rotate(3deg)
+}
+.tf-valley .tf-scene a:is(:hover,:focus-visible),.tf-valley .tf-world .tf-begin:hover { color:#ffbda6;transform:none;background:none }
+.tf-valley .tf-scene a:is(:hover,:focus-visible)::after {inset:4px;border:1px dashed var(--thread);transform:none}
+.tf-valley .tf-world .tf-begin { font-weight:bold; padding-inline:26px; font-size:clamp(15px,1.2vw,20px) }
+.tf-valley .tf-begin svg,.tf-down svg {color:var(--thread)}
+.tf-valley .tf-caption { width:auto;left:2%;padding:12px 23px }
+.tf-valley .tf-caption h2 {font:500 clamp(19px,1.9vw,32px)/1.1 var(--type);letter-spacing:.16em;text-transform:uppercase;color:var(--chalk)}
+.tf-valley .tf-motion {padding:0}
+.tf-scene [data-region=dsa] { left:17%;top:48% }
+.tf-scene [data-region=maths] {left:49%;top:32%}
+.tf-scene [data-region=software] {left:30%;top:67%}
+.tf-scene [data-region=hpc] {left:86%;top:36%}
+.tf-scene [data-region=ai] {left:84%;top:64%}
+@media(orientation:portrait),(max-width:650px){
+  .tf-valley .tf-scene a { font-size:clamp(12px,3.3vw,15px); padding:6px 9px 6px 13px;max-width:41vw;justify-content:center }
+  .tf-scene [data-region=dsa] {left:23%;top:47%}
+  .tf-scene [data-region=maths] {left:50%;top:22%}
+  .tf-scene [data-region=software] {left:22%;top:68%}
+  .tf-scene [data-region=hpc] {left:77%;top:40%}
+  .tf-scene [data-region=ai] {left:77%;top:69%}
+  .tf-valley .tf-caption {left:50%;translate:-50%;padding:9px 17px}
+  .tf-valley .tf-world .tf-begin {padding-inline:15px}
+}
+.tf-valley .tf-caption h2 {text-transform:uppercase!important;letter-spacing:.14em!important}
+.tf-valley .tf-scene a strong {font-weight:400}
+@media(orientation:portrait),(max-width:650px){
+  .tf-valley .tf-scene a::before {inset:4px 0}
+  .tf-valley .tf-scene a { font-size:12px }
+  .tf-scene [data-region=ai] {top:68%}
+}
+
+/* ---- the way in ---- */
+.tf-portal { position:fixed; inset:0; width:100vw; height:100vh; z-index:2000; cursor:progress }
+html[data-tf-travel] { overflow:hidden }
+html[data-tf-travel] :is(.pip-rover,.pip-effects,.pip-aside) { visibility:hidden }
+.tf-eddy { transform-origin:16px 16px; transition:transform .9s cubic-bezier(.2,.7,.2,1) }
+.tf-switch:is(:hover,:focus-visible) .tf-eddy { transform:rotate(300deg) scale(.86) }
+.bk-head .bk-head-end:has(.tf-switch) { gap:clamp(.5rem,1.1vw,1rem) }
+@media(prefers-reduced-motion:reduce) { .tf-eddy { transition:none } }
+/* The way back to the world belongs to lessons played as a place. Every lesson page loads this sheet. */
+nav.site-chrome a.to-world, [data-tidefall] .nb-page:has(.ls-stage) .to-topic { display: none; }
+[data-tidefall] .nb-page:has(.ls-stage) nav.site-chrome a.to-world, [data-tidefall] nav.lesson-trail a.to-world { display: inline-flex; }

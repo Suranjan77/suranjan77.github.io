@@ -1,0 +1,5 @@
+Package {
+    name: "vectors_and_dot_product"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="paint/thopa.webp">
+  <title>Did we find the lowest point? · How Computers Work</title>
+  <link rel="preload" href="book.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="page.css">
+  <script type="module" src="page.mjs"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+  <filter id="teal" color-interpolation-filters="sRGB">
+    <feColorMatrix values="1.85 -.60 -.45 0 0   -.12 1.04 .02 0 0   -.2 .12 1.08 0 0   0 0 0 1 0"/>
+  </filter>
+</svg>
+<header>
+  <a href="https://suranjan77.github.io/">How Computers Work</a>
+  <nav>
+    <a href="https://suranjan77.github.io/atlas/">All lessons</a>
+    <a href="https://suranjan77.github.io/atlas/#lookup"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M16 16l8 8"/></svg>Search</a>
+  </nav>
+</header>
+<main>
+  <div class="trail"><a href="https://suranjan77.github.io/atlas/?subject=maths">Maths</a> <span>/</span> Local search</div>
+  <h1>Did we find the lowest point?</h1>
+  <div class="task">
+    <p id="instruction">The lantern can only step downhill. Lift the fog to see what it missed.</p>
+    <div class="tools">
+      <button popovertarget="hint"><img src="paint/thopa.webp" alt=""><span>Tip</span></button>
+      <button id="reset"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M29 12a13 13 0 1 0 0 9M30 4l-1 9-9-1"/></svg><span>Reset</span></button>
+    </div>
+    <div id="hint" popover>Press a white stop or drag the lantern to start again. Compare the heights just beside it. Drag the hills or use the arrow keys to turn the view.</div>
+  </div>
+  <figure aria-label="Four stops on a hillside">
+    <div id="picture" tabindex="0" role="group" aria-label="Turn the hills with the arrow keys or drag the picture">
+      <div id="wash"><div id="sky"></div><div id="peaks"></div><div id="forest"></div><canvas></canvas></div>
+      <button id="fog"><svg viewBox="0 0 50 32" aria-hidden="true"><path d="M10 29a9 9 0 1 1 2-18 13 13 0 0 1 25 1 8.6 8.6 0 1 1 3 17Z"/></svg><span>Lift the fog</span></button>
+      <div id="stops"></div>
+      <div id="lamp" aria-hidden="true"></div>
+    </div>
+    <figcaption aria-live="polite" aria-atomic="true">From C, both steps go uphill. <strong>The search stops here.</strong></figcaption>
+  </figure>
+  <details>
+    <summary>See the working</summary>
+    <p id="values"></p><div id="working"></div>
+  </details>
+</main>
+</body>
+</html>

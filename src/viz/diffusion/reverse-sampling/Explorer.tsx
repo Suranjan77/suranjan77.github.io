@@ -2,9 +2,11 @@
 
 import { Figure, Lesson, More, Press, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { fork, predecessor } from "./forks";
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
 import styles from "./drops.module.css";
 
-const spec = { t: [5, 1, 8, 1], xt: [0, -8, 8, .000000001], branch: [0, 0, 15, 1], component: [7, 0, 999, 1], noise: [4, 0, 999, 1] } as const;
+export const spec = { t: [5, 1, 8, 1], xt: [0, -8, 8, .000000001], branch: [0, 0, 15, 1], component: [7, 0, 999, 1], noise: [4, 0, 999, 1] } as const;
 const presets = [{}, { branch: 1 }, { noise: 5 }, { t: 1 }, { t: 8, xt: 1 }, { t: 4, xt: fork(5, 0, 0, 7, 4).value }];
 const fmt = (n: number) => (Math.abs(n) < .005 ? "0" : Number(n.toFixed(2)).toString()).replace("-", "−");
 const colours = ["#a44a34", "#25594e"];
@@ -13,6 +15,8 @@ const sideNames = ["left", "right"];
 export default function Explorer() {
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
   const { t, xt, branch, component, noise } = state;
   const p = predecessor(t, xt);
   const forks = Array.from({ length: 16 }, (_, i) => fork(t, xt, i, component, noise));
@@ -29,14 +33,14 @@ export default function Explorer() {
     if (t === 1) {
       // Every dot lands on exactly the same number, so they stand in a heap with the chosen one on top.
       const side = forks[i].component, wide = g.drop * 1.1, rows = Math.ceil((sides[side] - Number(side === chosen.component)) / 4);
-      if (i === branch) return { i, x: x(forks[i].value), y: g.floor - rows * g.drop * .90 };
+      if (i === branch) return { i, x: x(forks[i].value), y: g.floor - rows * wide };
       const n = heap[side]++, row = Math.floor(n / 4), last = Math.min(4, sides[side] - Number(side === chosen.component) - row * 4);
-      return { i, x: x(forks[i].value) + (n % 4 - (last - 1) / 2) * wide, y: g.floor - row * g.drop * .90 };
+      return { i, x: x(forks[i].value) + (n % 4 - (last - 1) / 2) * wide, y: g.floor - row * wide };
     }
     const column = Math.round((x(forks[i].value) - g.mid) / (g.drop * 1.12)), level = columns.get(column) ?? 0;
     const hero = i === branch;
     columns.set(column, level + (hero ? g.hero / g.drop : 1));
-    return { i, x: hero ? x(forks[i].value) : g.mid + column * g.drop * 1.12, y: g.floor - level * g.drop * .90 };
+    return { i, x: hero ? x(forks[i].value) : g.mid + column * g.drop * 1.12, y: g.floor - level * g.drop * 1.06 };
   }).sort((a, b) => a.i - b.i);
   const home = t === 1;
 
@@ -49,27 +53,22 @@ export default function Explorer() {
       <p>Always taking the average, {fmt(p.mean)}, would remove the randomness and every start would have one end. This small example knows the exact chances (each step keeps 0.78 of the signal’s variance). A trained model has to estimate them.</p>
     </>}>
     <Figure size={narrow ? [360, 336] : [1000, 396]} label={`From ${fmt(xt)}, ${sides[0]} dots head left and ${sides[1]} head right. The chosen dot lands at ${fmt(chosen.value)}.`}>
-      <g data-tf={590} data-values={[91, 0, 0, narrow ? 360 : 1000, g.floor, .41].join(" ")} />
-      <g data-tf={513} data-values={[g.mid - g.w - 14, g.mid + g.w + 14, g.floor, narrow ? 1 : 0].join(" ")} />
-      <path data-paper="" d={`M${g.mid - g.w - 14} ${g.floor + 2}H${g.mid + g.w + 14}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
+      <path d={`M${g.mid - g.w - 14} ${g.floor + 2}H${g.mid + g.w + 14}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
       {[-1, 1].map((clean, i) => x(clean) > g.mid - g.w - 8 && x(clean) < g.mid + g.w + 8 && <g key={clean}><path d={`M${x(clean)} ${g.floor + 5}l-8 11h16Z`} fill={colours[i]} />
         <text x={x(clean)} y={g.floor + (narrow ? 31 : 35)} textAnchor="middle" className="is-strong" style={{ fill: colours[i] }}>{narrow ? sideNames[i] : `clean answer, ${sideNames[i]}`}</text></g>)}
-      {spots.map(({ i, x: sx, y: sy }) => { const f = forks[i], on = i === branch, top = sy - (on ? g.hero : g.drop); return <g key={i}>
-        <g data-tf={510} data-values={[x(xt), g.start - 6, x(f.centre), g.gate, sx, top, f.component, Number(on), narrow ? 1 : 0, component, noise, t].join(" ")} />
-        <path data-paper="" d={`M${x(xt)} ${g.start - 6}C${x(xt)} ${g.gate - 10} ${x(f.centre)} ${g.gate - 30} ${x(f.centre)} ${g.gate + 6}S${sx} ${top - 40} ${sx} ${top}`}
-        fill="none" stroke={colours[f.component]} strokeWidth={on ? narrow ? 4 : 6 : 1.5} strokeOpacity={on ? 1 : .45} /></g>; })}
+      {spots.map(({ i, x: sx, y: sy }) => { const f = forks[i], on = i === branch, top = sy - (on ? g.hero : g.drop); return <path key={i}
+        d={`M${x(xt)} ${g.start - 6}C${x(xt)} ${g.gate - 10} ${x(f.centre)} ${g.gate - 30} ${x(f.centre)} ${g.gate + 6}S${sx} ${top - 40} ${sx} ${top}`}
+        fill="none" stroke={colours[f.component]} strokeWidth={on ? narrow ? 4 : 6 : 1.5} strokeOpacity={on ? 1 : .45} />; })}
       {p.centres.map((centre, i) => sides[i] > 0 && <g key={i}><rect x={x(centre) - (narrow ? 17 : 26)} y={g.gate - 4} width={narrow ? 34 : 52} height={narrow ? 22 : 32} rx="4" fill="#fff9eb" stroke={colours[i]} strokeWidth="3" />
         <text x={x(centre)} y={g.gate + (narrow ? 12 : 19)} textAnchor="middle" className="is-strong" style={{ fill: colours[i] }}>{sides[i]}</text></g>)}
-      <g data-tf={511} data-values={[x(xt), g.start - g.hero * .46, g.hero * .46].join(" ")} />
-      <circle data-paper="" cx={x(xt)} cy={g.start - g.hero * .46} r={g.hero * .46} fill="#8a7a68" stroke="#231b16" strokeWidth="3" />
+      <circle cx={x(xt)} cy={g.start - g.hero * .46} r={g.hero * .46} fill="#8a7a68" stroke="#231b16" strokeWidth="3" />
       <text x={x(xt) + (xt > 0 ? -1 : 1) * g.hero * .7} y={g.start - g.hero * .46 + 6} textAnchor={xt > 0 ? "end" : "start"}>noisy start</text>
       <text x={narrow ? 4 : 30} y={narrow ? 16 : 32} className="is-strong">{t} noisy {t === 1 ? "step" : "steps"} left</text>
       {spots.map(({ i, x: sx, y: sy }) => { const f = forks[i], on = i === branch; return <Press key={i} pressed={on} label={`Dot ${i + 1}, heading ${sideNames[f.component]}, lands at ${fmt(f.value)}`} onPress={() => set({ branch: i })}>
         <g className={styles.drop} style={{ transform: `translate(${sx}px, ${sy}px)` }}>
           <rect x={-g.drop * .56} y={-g.drop * 1.05} width={g.drop * 1.12} height={g.drop * 1.05} fill="transparent" />
-          <g data-tf={512} data-values={[on ? g.hero * .5 : g.drop * .5, on ? g.hero * .44 : g.drop * .42, f.component, Number(on), component, noise, t].join(" ")} />
-          <g data-paper="">{on ? <circle cy={-g.hero * .5} r={g.hero * .44} fill="#f0b64b" stroke={colours[f.component]} strokeWidth={narrow ? 5 : 7} />
-            : <circle cy={-g.drop * .5} r={g.drop * .42} fill={colours[f.component]} />}</g>
+          {on ? <circle cy={-g.hero * .5} r={g.hero * .44} fill="#f0b64b" stroke={colours[f.component]} strokeWidth={narrow ? 5 : 7} />
+            : <circle cy={-g.drop * .5} r={g.drop * .42} fill={colours[f.component]} />}
         </g>
       </Press>; })}
     </Figure>

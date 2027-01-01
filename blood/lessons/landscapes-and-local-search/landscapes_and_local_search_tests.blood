@@ -1,0 +1,9 @@
+namespace landscapes_and_local_search
+
+test "equal ice layers give the same fall anywhere" {
+    for unit in [11.0f64,39.0,48.0] {
+        assert height(0.0,unit) == 0.0
+        assert height(4.0,unit)-height(2.0,unit) == height(2.0,unit)
+        assert height(5.0,unit)-height(4.0,unit) == unit
+    }
+}

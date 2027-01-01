@@ -1,0 +1,10 @@
+namespace guidance
+
+test "the wind can reverse and can vanish" {
+    for d in [-1.0f64,1.0] {
+        assert score(0.0,2.0,1.0,d,2.0)==4.0*d
+        assert score(2.5,0.0,1.0,d,4.0)== -2.5
+        assert drift(1.0,0.0,d,4.0,12.0)==drift(1.0,0.0,d,0.0,12.0)
+        assert drift(0.0,1.8,d,2.0,1.0)==0.3*d
+    }
+}

@@ -1,29 +1,37 @@
 /** One round of a sort: how many compares it made, how many it could have made, and the cards afterwards. */
-export type Round = { compares: number; most: number; cards: number[] };
+export type Check = { pair: [number, number]; before: number[] };
+export type Round = { checks: Check[]; compares: number; most: number; cards: number[] };
 
 export function insertion(start: readonly number[]): Round[] {
   const cards = [...start];
   return cards.slice(1).map((_, k) => {
     const card = cards[k + 1];
-    let place = k + 1, compares = 0;
+    const checks: Check[] = [];
+    let place = k + 1;
     while (place > 0) {
-      compares++;
+      const before = [...cards];
+      before[place] = card;
+      checks.push({ pair: [cards[place - 1], card], before });
       if (cards[place - 1] <= card) break;
       cards[place] = cards[place - 1];
       place--;
     }
     cards[place] = card;
-    return { compares, most: k + 1, cards: [...cards] };
+    return { checks, compares: checks.length, most: k + 1, cards: [...cards] };
   });
 }
 
 export function selection(start: readonly number[]): Round[] {
   const cards = [...start];
   return cards.slice(1).map((_, k) => {
+    const checks: Check[] = [];
     let least = k;
-    for (let i = k + 1; i < cards.length; i++) if (cards[i] < cards[least]) least = i;
+    for (let i = k + 1; i < cards.length; i++) {
+      checks.push({ pair: [cards[least], cards[i]], before: [...cards] });
+      if (cards[i] < cards[least]) least = i;
+    }
     [cards[k], cards[least]] = [cards[least], cards[k]];
-    return { compares: cards.length - 1 - k, most: cards.length - 1 - k, cards: [...cards] };
+    return { checks, compares: checks.length, most: cards.length - 1 - k, cards: [...cards] };
   });
 }
 
@@ -33,14 +41,17 @@ export function bubble(start: readonly number[]): Round[] {
   let done = false;
   return cards.slice(1).map((_, k) => {
     const most = cards.length - 1 - k;
-    if (done) return { compares: 0, most, cards: [...cards] };
+    const checks: Check[] = [];
+    if (done) return { checks, compares: 0, most, cards: [...cards] };
     let swapped = false;
-    for (let i = 0; i < most; i++) if (cards[i] > cards[i + 1]) {
+    for (let i = 0; i < most; i++) {
+      checks.push({ pair: [cards[i], cards[i + 1]], before: [...cards] });
+      if (cards[i] <= cards[i + 1]) continue;
       [cards[i], cards[i + 1]] = [cards[i + 1], cards[i]];
       swapped = true;
     }
     done = !swapped;
-    return { compares: most, most, cards: [...cards] };
+    return { checks, compares: checks.length, most, cards: [...cards] };
   });
 }
 

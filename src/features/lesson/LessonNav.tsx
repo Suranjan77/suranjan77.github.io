@@ -5,7 +5,8 @@ import { topicFor } from "@/content/library";
 export function LessonNav({ slug, className, local = false }: { slug: string; className: string; local?: boolean }) {
   const topic = topicFor(slug);
   return <nav className={className + " site-chrome"} aria-label="Lesson navigation">
-    <a href={topic.href}>← {topic.title}</a>
+    <a className="to-world" href={`/?at=${slug}`}>← Back to the world</a>
+    <a className="to-topic" href={topic.href}>← {topic.title}</a>
     <CopyButton label={local ? "Copy link" : "Copy view"} />
   </nav>;
 }

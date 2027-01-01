@@ -1,0 +1,17 @@
+namespace residuals_and_normalisation
+
+test "the middle flower stays at two or drops to the shared datum" {
+    let pre = levels(0.0, false, false)
+    let post = levels(0.0, true, false)
+    assert pre.output[1] == 2.0
+    assert post.output[1] == 0.0
+    assert (post.variance - 2.0 / 3.0).abs() < 1e-9
+    let still = levels(0.0, true, true)
+    for x in still.output { assert x == 0.0 }
+}
+test "the three final heights sum to zero after the gate" {
+    for k in 0..41 {
+        let row = levels(k.to_f64() / 20.0 - 1.0, true, false)
+        assert (row.output[0] + row.output[1] + row.output[2]).abs() < 1e-8
+    }
+}

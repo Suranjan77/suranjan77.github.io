@@ -1,0 +1,240 @@
+namespace score_and_denoising
+
+fn share(y: f64, sigma: f64, side: f64) -> f64 {
+    1.0 / (1.0 + (-2.0*side*y/(sigma*sigma)).exp())
+}
+
+fn density(x: f64, sigma: f64) -> f64 {
+    let a = (x-1.0)/sigma
+    let b = (x+1.0)/sigma
+    ((-a*a*0.5).exp()+(-b*b*0.5).exp()) / (2.0*sigma*stage.TAU.sqrt())
+}
+
+fn crest(n: f64, sd: f64, log: bool) -> f64 {
+    let p = density(n,sd)
+    if log { 65.0-1.15*p.ln() } else { 152.0-174.0*p }
+}
+
+fn tower(mut s: stage.Stage, foot: stage.V, r: f64, h: f64, share: f64, colour: u32, fire: f64) {
+    let gold = stage.dyed(.Brass,0xeab342)
+    let paint = stage.dyed(.Paint,colour)
+    let centre = foot.add(stage.at(0.0,-h*0.5-6.0,0.0))
+    for up in [0.0f64,1.0] {
+        s.drum(foot.add(stage.at(0.0,-3.0-(h+6.0)*up,0.0)),r+5.0,6.0,gold,stage.STRAIGHT,1.5)
+    }
+    for side in [-1.0f64,1.0] {
+        s.drum(centre.add(stage.at(side*r,0.0,0.0)),2.8,h,gold,stage.STRAIGHT,0.8)
+    }
+    let tall = h*share
+    if tall>0.001 {
+        s.drum(foot.add(stage.at(0.0,-6.0-tall*0.5,0.0)),r-4.0,tall,paint,stage.STRAIGHT,0.0)
+        for i in 0..640 {
+            let f = stage.chance(8,i)
+            if f>=share { continue }
+            let a = stage.chance(14,i)*stage.TAU
+            s.grain(foot.add(stage.at((r-2.0)*a.cos(),-6.0-h*f,(r-2.0)*a.sin())),std.f64.min(2.7,h*std.f64.min(f,share-f)),paint)
+        }
+    }
+    s.drum(centre,r+1.0,h,stage.dyed(.Glass,0xe7fcff).faded(0.1),stage.STRAIGHT,1.0)
+    let cap = foot.add(stage.at(0.0,-h-12.0,0.0))
+    s.lathe(cap,[(0.0,-0.75*r),(0.3*r,-0.43*r),(0.72*r,-0.19*r),(1.38*r,-0.12*r),(1.28*r,0.0),(0.0,0.0)],paint,stage.STRAIGHT)
+    s.ball(cap.add(stage.at(0.0,-0.78*r,0.0)),r*0.17,gold.lit(fire))
+    s.mark(cap.add(stage.at(0.0,-r,0.0)),share)
+}
+
+fn crystal(mut s: stage.Stage, foot: stage.V, h: f64, lean: f64, violet: bool, fire: f64) {
+    let axis = stage.at(lean,-h,0.0)
+    let tip = foot.add(axis)
+    for j in 0..6 {
+        let a = stage.TAU*j.to_f64()/6.0+0.21
+        let b = a+stage.TAU/6.0
+        let d = stage.at(a.cos(),0.0,a.sin()).by(h*0.18)
+        let e = stage.at(b.cos(),0.0,b.sin()).by(h*0.18)
+        let x = foot.add(d)
+        let y = foot.add(e)
+        let p = x.add(axis.by(0.73))
+        let q = y.add(axis.by(0.73))
+        let skin = stage.dyed(.Paint,if violet { if j%2==0 { 0x9163c6 } else { 0x6643a4 } } else if j%2==0 { 0x46c9e6 } else { 0x3264bd })
+        s.facet(x,p,q,skin)
+        s.facet(x,q,y,skin)
+        s.facet(p,tip,q,stage.dyed(.Paint,if violet { 0xe1b8ff } else { 0xb8fbff }).lit(0.18+0.5*fire))
+    }
+}
+
+fn cherry(mut s: stage.Stage, a: stage.V, k: f64, side: f64, seed: u64) {
+    let bark = stage.dyed(.Walnut,0x612e32)
+    let fork = a.add(stage.at(side*21.0,-89.0,0.0).by(k))
+    s.rod(a,fork,14.0*k,bark)
+    for i in 0..6 {
+        let angle = 2.4*i.to_f64()
+        let crown = fork.add(stage.at(angle.cos()*94.0,-60.0-67.0*stage.chance(seed,i),angle.sin()*83.0).by(k))
+        let elbow = fork.toward(crown,0.68).add(stage.at(0.0,26.0*k,0.0))
+        s.rod(fork,elbow,8.0*k,bark)
+        s.rod(elbow,crown,5.0*k,bark)
+        for j in 0..14 {
+            let b = 2.4*j.to_f64()
+            let f = stage.chance(seed+3,14*i+j)
+            let p = crown.add(stage.at(42.0*b.cos(),(f-0.5)*42.0,40.0*b.sin()).by(k))
+            s.pebble(p,stage.at(38.0,28.0,37.0).by(k*(0.67+f*0.72)),stage.dyed(.Grass,if f<0.4 { 0xffc6c7 } else if f<0.75 { 0xf888a9 } else { 0xca5981 }),stage.STRAIGHT)
+        }
+    }
+}
+
+fn sanctuary(mut s: stage.Stage, input: [f64], m: f64, floor: f64, small: bool, fire: f64) {
+    let view = stage.view(input)
+    let far = (view.1-floor-190.0)/s.tilt
+    let near = (view.1+view.3-floor+90.0)/s.tilt
+    s.back=far
+    s.front=near
+    let white = stage.dyed(.Marble,0xfff8e6)
+    let water = floor+52.0
+    s.sheet(1,1,stage.dyed(.Paint,0x116570)) { a,b =>
+        stage.at(view.0-60.0+a*(view.2+120.0),water+5.0,near+(far-near)*b)
+    }
+    s.sheet(1,1,stage.dyed(.Water,0x146171).faded(0.32)) { a,b =>
+        stage.at(view.0-60.0+a*(view.2+120.0),water,near+(far-near)*b)
+    }
+    let k = if small { 0.51 } else { 1.0 }
+    for step in 0..5 {
+        let n = step.to_f64()
+        s.block(stage.at(m,floor+22.0+10.0*n,143.0+47.0*n),stage.at((if small { 163.0 } else { 421.0 })+n*26.0,25.0,53.0),white,stage.STRAIGHT,3.0)
+    }
+    for side in [-1.0f64,1.0] {
+        let seed: u64 = if side<0.0 { 31 } else { 55 }
+        let bank = m+side*(if small { 164.0 } else { 466.0 })
+        let root = stage.at(bank+side*32.0*k,water-5.0,-760.0)
+        s.drum(root,118.0*k,29.0,white,stage.STRAIGHT,4.0)
+        cherry(mut s,root,1.34*k,side,seed)
+        for i in 0..3 {
+            let c = stage.at(bank+side*(i.to_f64()*251.0-87.0)*k,water-11.0,-139.0+side*19.0-38.0*i.to_f64())
+            s.drum(c,84.0*k,22.0,white,stage.STRAIGHT,3.0)
+            s.drum(c.add(stage.at(0.0,-12.0,0.0)),71.0*k,7.0,stage.dyed(.Brass,0xe2a447),stage.STRAIGHT,2.0)
+            for j in 0..7 {
+                let x = j.to_f64()-3.0
+                let h = k*(131.0-24.0*x.abs()+87.0*stage.chance(seed+6,j+i*7))
+                crystal(mut s,c.add(stage.at(x*15.0*k,-15.0,k*43.0*(x*2.0).cos())),h,x*16.0*k,(j+i)%3==0,fire)
+            }
+        }
+        for j in 0..69 {
+            let f = stage.chance(seed+1,j)
+            let z = -1390.0+f*2030.0
+            let x = bank+side*k*(stage.chance(seed+2,j)*626.0-244.0)
+            let a = stage.at(x,water-2.0,z)
+            if j%4==0 { lotus(mut s,a,(14.0+f*24.0)*k,j%8==0) }
+            else { s.pebble(a,stage.at(7.0,1.0,12.0).by(k),stage.dyed(.Paint,0xffb6cb),stage.STRAIGHT) }
+        }
+    }
+}
+
+fn lotus(mut s: stage.Stage, c: stage.V, r: f64, open: bool) {
+    s.drum(c,r,1.5,stage.dyed(.Paint,if open { 0x549763 } else { 0x347d61 }),stage.STRAIGHT,0.6)
+    if !open { return }
+    for i in 0..10 {
+        let a = stage.TAU*i.to_f64()/10.0
+        let d = stage.at(a.cos(),if i%2==0 { -0.4 } else { -1.15 },a.sin())
+        s.pebble(c.add(d.by(r*0.42)),stage.at(0.2,0.43,0.17).by(r),stage.dyed(.Paint,if i%2==0 { 0xef5c93 } else { 0xffb6c9 }),stage.along(d))
+    }
+    s.ball(c.add(stage.at(0.0,-r*0.54,0.0)),r*0.21,stage.dyed(.Paint,0xffbc35))
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.26
+    let small = input[0]>0.0
+    let m = if small { 180.0 } else { 500.0 }
+    let u = if small { 49.0 } else { 148.0 }
+    let r = if small { 26.0 } else { 51.0 }
+    let h = if small { 112.0 } else { 134.0 }
+    let y = s.glide(mut world,1,input[1],0.12,dt)
+    let sd = s.glide(mut world,3,input[2],0.32,dt)
+    let right = share(y,sd,1.0)
+    let left = share(y,sd,-1.0)
+    let mu = right-left
+    let locked = input[4]>0.0
+    let pivot = s.glide(mut world,5,if locked { input[5] } else { mu },0.44,dt)
+    let released = s.glide(mut world,7,if input[4]==1.0 { 0.0 } else { 1.0 },0.34,dt)
+    let fire = s.glide(mut world,9,input[6],0.56,dt)
+    // Save the last resting support once per move, including a whole drag.
+    if world[0]==0.0 || locked {
+        world[11]=pivot
+        world[12]=pivot
+    } else if world[13]==0.0 && s.moving {
+        world[11]=world[12]
+    }
+    world[13]=if s.moving { 1.0 } else { 0.0 }
+    if !s.moving { world[12]=pivot }
+    let x = m+u*pivot
+    let level = if small { 245.0 } else { 277.0 }
+    let floor = level+112.0
+    let gold = stage.dyed(.Brass,0xf0b033)
+    let jade = stage.dyed(.Paint,0x164c4a)
+    let stone = stage.dyed(.Marble,0xfff7e4)
+    sanctuary(mut s,input,m,floor,small,fire)
+    // Along the crest, height is density (or log density) at the same horizontal coordinate as the ball.
+    let log = input[3]>0.0
+
+    s.sheet(180,18,stage.dyed(.Paint,0x358e92)) { a,b =>
+        let n = (a-0.5)*8.0
+        let fade = std.f64.clamp(4.0-n.abs(),0.0,1.0)
+        let height = (floor-172.0-crest(n,sd,log))*fade
+        stage.at(m+u*n,floor-height*(1.0-b*b)+59.0*b*b+12.0*(1.0-fade),-660.0+b*234.0)
+    }
+    for j in 0..121 {
+        let n = j.to_f64()/20.0-3.0
+        s.ball(stage.at(m+u*n,crest(n,sd,log)+172.0,-660.0),if small { 1.7 } else { 3.6 },stage.dyed(.Paint,0xffdda1))
+    }
+    let at = stage.at(x,level,0.0)
+    let angle = 0.125*(mu-pivot)*released
+    let q = stage.spin(angle)
+    let span = u+r+18.0
+    s.block(stage.at(m,floor-8.0,0.0),stage.at(2.0*span+18.0,25.0,154.0),stone,stage.STRAIGHT,6.0)
+    s.wedge(at.add(stage.at(0.0,47.0,0.0)),stage.at(r*1.85,94.0,66.0),jade,stage.STRAIGHT)
+    s.disc(at.add(stage.at(0.0,0.0,29.0)),10.0,14.0,gold)
+    if !locked && (world[11]-pivot).abs()*u>12.0 {
+        s.hoop(stage.at(m+u*world[11],level,34.0),10.0,2.5,stage.dyed(.Paint,0xfff0bf).faded(0.65))
+    }
+    s.block(at.add(q.of(stage.at(m-x,0.0,0.0))),stage.at(2.0*span,18.0,54.0),jade,q,3.0)
+    for side in [-1.0f64,1.0] {
+        let root = at.add(q.of(stage.at(m-x+side*u,0.0,0.0)))
+        s.disc(root.add(stage.at(0.0,0.0,28.0)),6.5,7.0,gold)
+        tower(mut s,root.add(stage.at(0.0,-9.0,0.0)),r,h,if side>0.0 { right } else { left },if side>0.0 { 0x127e68 } else { 0xc24534 },fire)
+    }
+    let base = stage.at(m,floor-7.0,104.0)
+    s.block(base,stage.at(u*6.0+47.0,64.0,68.0),stone,stage.STRAIGHT,5.0)
+    let track = base.add(stage.at(0.0,-38.0,0.0))
+    s.rod(track.add(stage.at(-3.0*u,0.0,0.0)),track.add(stage.at(3.0*u,0.0,0.0)),5.0,jade)
+    let ball = track.add(stage.at(u*y,-22.0,0.0))
+    s.ball(ball,18.0,stage.dyed(.Paint,0xf5a41e))
+    s.hoop(ball,21.0,1.8,stage.dyed(.Paint,0xfff0c2))
+    let rule = base.add(stage.at(0.0,-24.0,35.0))
+    s.ticks(rule.add(stage.at(-3.0*u,0.0,0.0)),rule.add(stage.at(3.0*u,0.0,0.0)),60,10,stage.at(0.0,12.0,0.0),jade)
+    if !locked || released>0.5 {
+        s.arrow(track.add(stage.at(y*u,0.0,9.0)),track.add(stage.at(mu*u,0.0,9.0)),3.7,gold)
+    }
+    let aim = if input[8]==3.0 { input[5] } else { input[7] }
+    let point = stage.at(m+aim*u,level+7.0,47.0)
+    let gap = if input[8]==2.0 { 0.0 } else { 0.03*u }
+    if input[8]>0.0 {
+        let plate = stage.dyed(.Paint,0x103535)
+        s.block(stage.at(m,point.y,42.0),stage.at(2.0*u+36.0,16.0,7.0),plate,stage.STRAIGHT,2.0)
+        for side in [-1.0f64,1.0] {
+            s.block(point.add(stage.at(side*(gap+4.0),0.0,0.0)),stage.at(8.0,21.0,6.0),gold.lit(fire),stage.STRAIGHT,1.0)
+        }
+        let needle = stage.at(m+u*(if locked && released>0.5 { mu } else { pivot }),point.y,53.0)
+        s.rod(needle.add(stage.at(0.0,-12.0,0.0)),needle.add(stage.at(0.0,11.0,0.0)),1.3,stage.dyed(.Paint,0xfff9cf))
+    }
+    for side in [-1.0f64,1.0] {
+        let lamp = stage.at(m+side*(span+5.0),floor-37.0,0.0)
+        s.drum(lamp,12.0,40.0,jade,stage.STRAIGHT,3.0)
+        s.cone(lamp.add(stage.at(0.0,-32.0-fire*18.0,0.0)),14.0,37.0+fire*36.0,stage.dyed(.Paint,if fire>0.25 { 0xffb12c } else { 0x55c2ca }).lit(fire),stage.STRAIGHT)
+    }
+    s.mark(ball,y)
+    s.mark(at.add(stage.at(0.0,33.0,28.0)),pivot)
+    s.mark(rule,u)
+    s.mark(track.add(stage.at(mu*u,0.0,9.0)),mu)
+    s.mark(point,(mu-y)/(sd*sd))
+    s.mark(at,angle)
+    s.mark(point,gap)
+    s.finish(mut world,mut ink)
+}

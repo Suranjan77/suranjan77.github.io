@@ -1,0 +1,3 @@
+References — forum.png, stillwater.png
+
+Precise edit of first image only. Preserve 100% of the submerged ruins, every course of stonework and details and positions, the exact same composition and scale. REPLACE ALL the crisscross sparkling white lines and the entire net of bright yellow caustics in every area of the water with calm deep jade lake water painted with fine, tiny, subtle horizontal gouache strokes like second image. Absolutely zero net of light anywhere. No diagonal or curved wave texture at all. Quiet horizontal strokes on the surface, subtle depth changes, a little deeper shadows towards right edge. The ruins remain underwater and every detail visible, still crisp. No animals, no fish, no letters or UI. Square image.

@@ -1,0 +1,189 @@
+namespace jacobians
+
+fn pass(mut s: stage.Stage, see: (f64,f64,f64,f64), floor: f64) {
+    let l = see.0 - 120.0
+    let w = see.2 + 240.0
+    s.back = -470.0
+    s.front = std.f64.max(120.0, (see.1 + see.3 - floor) / s.tilt + 50.0)
+    let near = s.front
+    for j in 0u64..2 {
+        let z = -435.0 + j.to_f64() * 138.0
+        let h = if j == 0 { 285.0 } else { 165.0 }
+        for k in 0u64..14 {
+            let x = l + w * k.to_f64() / 13.0
+            let top = floor - h * (0.5 + 0.65 * stage.chance(j+8,k))
+            let a = stage.at(x,top,z)
+            let b = stage.at(x - 234.0,floor,z)
+            let c = stage.at(x + 55.0,floor,z+96.0)
+            let d = stage.at(x + 192.0,floor,z)
+            s.facet(a,c,b,stage.dyed(.Paint,if j==0 { 0xa5c3d1 } else { 0x6793a3 }))
+            s.facet(a,d,c,stage.dyed(.Paint,if j==0 { 0x7697b7 } else { 0x426584 }))
+            let t = a.toward(c,0.46)
+            let cap = stage.at(0.0,0.0,1.2)
+            s.facet(a.add(cap),t.add(cap),a.toward(b,0.33).add(cap),stage.dyed(.Paint,0xf2fafc))
+            s.facet(a.add(cap),a.toward(d,0.28).add(cap),t.add(cap),stage.dyed(.Paint,0xc3ddef))
+        }
+    }
+    s.sheet(42,8,stage.dyed(.Paint,0xe1edf3)) { u,v =>
+        stage.at(l+w*u, floor - 22.0*(u*22.0).sin()*(1.0-v)*(1.0-v), -246.0+(near+246.0)*v)
+    }
+    for i in 0u64..38 {
+        let x = l + w*stage.chance(36,i)
+        let h = 45.0+86.0*stage.chance(4,i)
+        let z = -170.0+92.0*stage.chance(7,i)
+        for j in 0u64..3 {
+            let y = floor - h*(0.15+j.to_f64()*0.24)
+            let r = h*(0.23-j.to_f64()*0.04)
+            s.cone(stage.at(x,y,z),r,h*0.64,stage.dyed(.Paint,0x21595d),stage.STRAIGHT)
+            s.cone(stage.at(x,y-h*0.075,z),r*0.84,h*0.54,stage.dyed(.Paint,0xe2f1ef),stage.STRAIGHT)
+        }
+    }
+}
+
+@derive(Copy)
+struct Loom { c: stage.V, dx: f64, dy: f64, bend: f64, folded: bool }
+
+// The camera follows the centre. One input half-width spans a unit of cloth here.
+fn stitch(p: Loom, u: f64, v: f64, live: bool) -> stage.V {
+    let extra = if live { p.bend * (if !p.folded { u*u } else { v*v }) } else { 0.0 }
+    p.c.add(stage.at(u,-(p.dx*u+p.dy*v+extra),0.0))
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.18
+    let small = input[0] > 0.0
+    let quick = if input[7] > 0.0 { 0.07 } else { 0.46 }
+    let blank = s.glide(mut world,9,input[9],0.38,dt)
+    let stock = s.glide(mut world,11,1.0/2.0f64.pow(input[10]),0.35,dt)
+    let x = s.glide(mut world,1,input[1],quick,dt)
+    let y = s.glide(mut world,3,input[2],quick,dt)
+    let r = s.glide(mut world,5,0.5/(2.0f64.pow(input[3])),0.54,dt)
+    let folded = input[4] > 0.0
+    let shine = s.glide(mut world,7,input[6],0.5,dt)
+    let half = if small { 56.0 } else { 83.0 }
+    let mid = if small { 135.0 } else { 441.0 }
+    let tall = if small { 408.0 } else { 500.0 }
+    let span = if small { 112.0 } else { 302.0 }
+    let c = stage.at(mid+x*(if small { 70.0 } else { 174.0 }),tall*0.546-y*40.0,0.0)
+    let p = Loom { c, dx: if folded { 0.0 } else { 2.0*x }, dy: if folded { 2.0*y } else { 1.0 }, bend:r/half, folded }
+    let gold = stage.dyed(.Brass,0xffbc37).lit(shine*0.6)
+    let dark = stage.dyed(.Iron,0x233441)
+    let red = stage.dyed(.Linen,0xd63822)
+    let white = stage.dyed(.Linen,0xffedd1)
+    pass(mut s,stage.view(input),tall+15.0)
+    let rail = if small { 11.0 } else { 20.0 }
+    let rule = if small { 294.0 } else { 838.0 }
+    let base = if small { 328.0 } else { 399.0 }
+    let scale = if small { 950.0 } else { 1176.0 }
+    let zero = stage.at(rule,base,0.0)
+    let gauge = zero.add(stage.at(0.0,-r*r*scale,0.0))
+    // A roll of blue linen held taut between two bronze spindles.
+    for side in [-1.0f64,1.0] {
+        let a = mid+side*(span+rail)
+        s.drum(stage.at(a,tall*0.5,-rail),rail,tall,stage.dyed(.Linen,0x21667a),stage.STRAIGHT,3.0)
+        for end in [17.0f64,tall-17.0] {
+            s.drum(stage.at(a,end,-rail),rail+3.0,15.0,gold,stage.STRAIGHT,2.0)
+            s.rod(stage.at(a,end,-rail),stage.at(rule,end,-rail),6.0,dark)
+        }
+        s.drum(stage.at(a,tall,-rail),rail*1.55,29.0,dark,stage.STRAIGHT,4.0)
+    }
+    s.sheet(56,8,stage.dyed(.Linen,0x276477)) { u,v =>
+        let depth = -7.0*((u-0.5)*2.0).pow(6.0)*(u*69.0).sin()
+        stage.at(mid+span*(u*2.0-1.0),20.0+(tall-40.0)*v-0.18*depth,depth-2.0)
+    }
+    for i in 0u64..25 {
+        let a = mid+span*(i.to_f64()/12.0-1.0)
+        s.rod(stage.at(a,23.0,0.0),stage.at(a,tall-23.0,0.0),0.61,stage.dyed(.Linen,0x427b84))
+    }
+    // Follow the weft through the bend, including the doubled edge of a fold.
+    for k in 0u64..24 {
+        let v = (k.to_f64()-12.0)*half*0.52
+        let before = stitch(p,mid-span-c.x,v,true)
+        for j in 1u64..=42 {
+            let u = mid+span*(j.to_f64()/21.0-1.0)-c.x
+            let at = stitch(p,u,v,true)
+            if std.f64.max(at.y,before.y)>=24.0 && std.f64.min(at.y,before.y)<=tall-24.0 {
+                let left = std.f64.clamp(before.y,24.0,tall-24.0)
+                let right = std.f64.clamp(at.y,24.0,tall-24.0)
+                let bar = if before.y==at.y { 0.0 } else { (at.x-before.x)/(at.y-before.y) }
+                s.rod(stage.at(before.x+bar*(left-before.y),left,0.0),stage.at(at.x+bar*(right-at.y),right,0.0),0.92,stage.dyed(.Linen,0x53858d))
+            }
+            before = at
+        }
+    }
+    for side in [-1.0f64,1.0] {
+        let a = mid+side*(span-8.0)
+        s.rod(stage.at(a,22.0,4.0),stage.at(a,tall-22.0,4.0),2.0,gold)
+        for i in 0u64..15 {
+            let b = stage.at(a,41.0+(tall-82.0)*i.to_f64()/14.0,4.0)
+            s.block(b,stage.at(10.0,10.0,4.0),gold,stage.spin(0.7854),1.0)
+        }
+    }
+    let front = stage.at(0.0,-1.8,10.0)
+    let low = if folded { std.f64.clamp(-y/r,-1.0,1.0) } else { -1.0 }
+    let hi = if folded && y < 0.0 { -1.0 } else { 1.0 }
+    s.sheet(44,10,red) { u,v => stitch(p,(2.0*u-1.0)*half,(low+(hi-low)*v)*half,true).add(front) }
+    for b in [-half,half] {
+        let a = stitch(p,-half,b,false).add(front.by(2.0))
+        let d = stitch(p,half,b,false).add(front.by(2.0))
+        let e = stitch(p,b,-half,false).add(front.by(2.0))
+        let f = stitch(p,b,half,false).add(front.by(2.0))
+        s.rod(a,d,3.4,gold)
+        if f.sub(e).long()>0.01 { s.rod(e,f,3.4,gold) }
+        for j in 0u64..16 {
+            let u = -half+2.0*half*j.to_f64()/16.0
+            let t = front.by(1.32)
+            s.rod(stitch(p,u,b,true).add(t),stitch(p,u+half*0.08,b,true).add(t),1.55,white)
+        }
+        for pt in [a,d] { s.ball(pt,5.6,gold) }
+    }
+    let a = stitch(p,half,half,false)
+    let d = stitch(p,half,half,true)
+    let tip = front.by(2.6)
+    if a.sub(d).long()>0.1 { s.rod(a.add(tip),d.add(tip),2.4,white) }
+    s.ball(d.add(tip),6.0,white)
+    s.ball(a.add(tip),5.5,gold)
+    if input[5]>0.0 {
+        for end in [stitch(p,half,0.0,false),stitch(p,0.0,half,false)] { s.arrow(c.add(tip),end.add(tip),3.2,dark) }
+    }
+    s.disc(c.add(tip),14.0,12.0,dark)
+    s.hoop(c.add(front.by(3.3)),13.0,2.0,gold)
+    s.ball(c.add(front.by(3.4)),8.0,white)
+    s.block(stage.at(rule+14.0,tall*0.5,-14.0),stage.at(if small { 61.0 } else { 98.0 },tall,24.0),dark,stage.STRAIGHT,7.0)
+    s.block(stage.at(rule+14.0,tall*0.5,0.0),stage.at(if small { 50.0 } else { 84.0 },tall-24.0,5.0),stage.plain(.Paper),stage.STRAIGHT,2.0)
+    s.ticks(zero.add(front),zero.add(front).add(stage.at(0.0,-0.25*scale,0.0)),32,8,stage.at(14.0,0.0,0.0),dark)
+    if r < 0.4999 {
+        let last = zero.add(stage.at(0.0,-std.f64.min(0.25,r*r*4.0)*scale,0.0))
+        s.block(last.add(front),stage.at(28.0,4.0,5.0),dark.faded(0.5),stage.STRAIGHT,1.0)
+    }
+    if input[8]>0.0 {
+        let goal = zero.add(stage.at(0.0,-input[8]*scale,0.0))
+        s.arrow(goal.add(stage.at(44.0,-3.6,20.0)),goal.add(stage.at(13.0,-3.6,20.0)),3.4,stage.dyed(.Paint,0x227758))
+    }
+    s.rod(zero.add(front),gauge.add(front),4.0,red)
+    s.block(gauge.add(tip),stage.at(27.0,5.0,7.0),gold,stage.STRAIGHT,2.0)
+    s.disc(stage.at(rule+14.0,40.0,9.0),13.0,8.0,dark)
+    s.ball(stage.at(rule+14.0,40.0,15.0),9.0,stage.dyed(.Paint,if shine>0.1 { 0xffb616 } else { 0x627578 }).lit(shine))
+    // Before the one cut, lay the unwarped square over the last print at its original scale.
+    if blank>0.001 {
+        let plate = c.add(front.by(4.0+blank*2.0))
+        let width = 2.0*stock*half
+        let face = stage.dyed(.Leather,0x993526).faded(blank)
+        s.block(plate,stage.at(width,width,8.0),face,stage.STRAIGHT,1.0)
+        s.block(plate.add(front.by(0.55)),stage.at(width,width,3.0),gold.faded(blank),stage.STRAIGHT,0.8)
+        let pad = std.f64.min(16.0,width*0.38)
+        s.disc(plate.add(front.by(1.2)),pad,14.0,dark.faded(blank))
+        s.ball(plate.add(front.by(1.9)),pad*0.88,white.faded(blank))
+    }
+    s.mark(c,half/r)
+    s.mark(a,(c.y-a.y)*r/half)
+    s.mark(d,(c.y-d.y)*r/half)
+    s.mark(zero,scale)
+    s.mark(gauge,r*r)
+    s.mark(c.sub(stage.at(x,-(if folded { y*y } else { y+x*x }),0.0).by(half/r)),0.0)
+    s.mark(stitch(p,half,0.0,false),p.dx)
+    s.mark(stitch(p,0.0,half,false),p.dy)
+    s.finish(mut world,mut ink)
+}

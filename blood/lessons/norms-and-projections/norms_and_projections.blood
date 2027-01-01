@@ -1,0 +1,187 @@
+namespace norms_and_projections
+
+@derive(Copy)
+struct Touch { r: f64, a: f64, b: f64 }
+
+// Intersect the supporting face with y = mx + c. The end points are x coordinates.
+fn contact(x: f64, y: f64, m: f64, c: f64, rule: f64) -> Touch {
+    let gap = y - m * x - c
+    if rule == 2.0 {
+        let end = if m.abs() == 1.0 { x + gap * m } else { x }
+        return Touch { r: gap.abs(), a: std.f64.min(x, end), b: std.f64.max(x, end) }
+    }
+    if rule == 1.0 {
+        let r = gap / (1.0 + m.abs())
+        let end = if m < 0.0 { x - r } else { x + r }
+        return Touch { r: r.abs(), a: if m == 0.0 { x - r.abs() } else { end }, b: if m == 0.0 { x + r.abs() } else { end } }
+    }
+    let end = x + m * gap / (1.0 + m * m)
+    Touch { r: gap.abs() / (1.0 + m * m).sqrt(), a: end, b: end }
+}
+
+fn lake(mut s: stage.Stage, view: (f64, f64, f64, f64), mid: f64, clear: f64, rail: stage.V, d: stage.V) {
+    let far = view.1 - 360.0
+    let depth = view.3 + 220.0
+    let left = view.0 - 100.0
+    let width = view.2 + 200.0
+    s.back = far - 120.0
+    s.front = far + depth + 120.0
+    let snow = stage.dyed(.Paint, 0xd9eff2)
+    s.sheet(38, 20, stage.dyed(.Water, 0x226485)) { u, v =>
+        let x = u * width
+        let z = v * depth
+        stage.at(left + x, 259.0 + 1.7 * (z * 0.09 + (x * 0.04).sin()).sin(), far + z)
+    }
+    for i in 0u64..139 {
+        let x = left + width * stage.chance(44, i)
+        let z = far + depth * stage.chance(32, i)
+        let p = stage.at(x, 254.0, z)
+        if (p.sub(rail).cross(d)).long() < 64.0 { continue }
+        let edge = (x - mid).abs() - clear
+        if edge < 0.0 {
+            s.pebble(p, stage.at(5.0, 1.0, 1.2), snow.faded(0.28), stage.STRAIGHT)
+            continue
+        }
+        let r = std.f64.min(edge, 22.0 + stage.chance(16, i) * 65.0)
+        s.pebble(p, stage.at(r, r * 0.32, r * 0.76), stage.dyed(.Stone, 0x7396aa), stage.STRAIGHT)
+        s.pebble(p.sub(stage.at(0.0, r * 0.12, 0.0)), stage.at(r, r * 0.28, r * 0.75), snow, stage.STRAIGHT)
+        if r < 42.0 || i % 2 == 0 { continue }
+        for k in 0..3 {
+            let t = p.sub(stage.at(0.0, r * (0.7 + k.to_f64() * 0.26), 0.0))
+            let w = r * (0.41 - k.to_f64() * 0.08)
+            s.cone(t, w, r * 0.73, stage.dyed(.Paint, 0x134c4b), stage.STRAIGHT)
+            s.cone(t.sub(stage.at(0.0, 8.0, 0.0)), w * 0.88, r * 0.66, snow, stage.STRAIGHT)
+        }
+    }
+    let n = stage.at(-d.z, 0.0, d.x)
+    let reach = width * 0.82 + 170.0
+    let brown = stage.plain(.Walnut)
+    let t = -reach
+    while t < reach {
+        let p = rail.add(d.by(t)).add(stage.at(0.0, 4.0, 0.0))
+        s.block(p, stage.at(10.0, 6.0, 32.0), brown, stage.turn(stage.at(0.0, 1.0, 0.0), -d.z.atan2(d.x)), 1.0)
+        t += 15.0
+    }
+    for side in [-10.0f64, 0.0, 10.0] {
+        let p = rail.add(n.by(side))
+        s.rod(p.sub(d.by(reach)), p.add(d.by(reach)), if side == 0.0 { 1.6 } else { 2.5 }, if side == 0.0 { stage.dyed(.Paint, 0xffdd60) } else { stage.plain(.Steel) })
+    }
+}
+
+fn ice(mut s: stage.Stage, home: stage.V, radius: f64, rule: f64, ghost: bool) {
+    if radius < 0.001 { return }
+    let path: Vec<stage.V> = []
+    let rim = stage.dyed(.Paint, 0xe7ffff)
+    for i in 0u64..=64 {
+        let a = stage.TAU * i.to_f64() / 64.0
+        let x = a.cos()
+        let z = a.sin()
+        let norm = if rule == 2.0 { x.abs() + z.abs() } else if rule == 1.0 { std.f64.max(x.abs(), z.abs()) } else { 1.0 }
+        let p = home.add(stage.at(x, 0.0, z).by(radius / norm))
+        path.push(p)
+        if i == 0 || ghost { continue }
+        let q = path[i - 1]
+        let m = p.toward(q, 0.5).toward(home, 0.14 + stage.chance(82, i) * 0.23)
+        let blue = stage.dyed(.Paint, if i % 2 == 0 { 0x5fcee0 } else { 0x69d7de })
+        s.facet(home, q, m, blue)
+        s.facet(home, m, p, blue)
+        s.facet(m, q, p, stage.dyed(.Paint, 0xa4e9ec))
+        s.facet(p, q, p.add(stage.at(0.0, 9.0, 0.0)), blue)
+        s.facet(q, q.add(stage.at(0.0, 9.0, 0.0)), p.add(stage.at(0.0, 9.0, 0.0)), blue)
+    }
+    s.cord(path, if ghost { 1.4 } else { 2.4 }, if ghost { rim.faded(0.56) } else { rim })
+}
+
+fn lodge(mut s: stage.Stage, p: stage.V, r: f64, win: f64) {
+    let roof = stage.dyed(.Paint, 0xb8432f)
+    let lamp = stage.dyed(.Paint, 0xffad22).lit(win)
+    s.drum(p.add(stage.at(0.0, 3.0, 0.0)), r * 1.25, 10.0, stage.plain(.Walnut), stage.STRAIGHT, 2.0)
+    s.block(p.sub(stage.at(0.0, r * 0.55, 0.0)), stage.at(r * 1.5, 1.1 * r, r * 1.25), stage.plain(.Oak), stage.STRAIGHT, 1.4)
+    s.wedge(p.sub(stage.at(0.0, 1.45 * r, 0.0)), stage.at(2.0 * r, r, r * 1.65), roof, stage.STRAIGHT)
+    s.block(p.add(stage.at(0.0, -0.5 * r, 0.66 * r)), stage.at(r * 0.52, r, 4.0), lamp, stage.STRAIGHT, 1.1)
+    s.block(p.add(stage.at(0.48 * r, -1.7 * r, -0.2 * r)), stage.at(6.0, r, 7.0), stage.plain(.Iron), stage.STRAIGHT, 1.0)
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 1.0
+    let phone = input[0] > 0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    let x = input[1]
+    let y = input[2]
+    let m = input[3]
+    let c = input[4]
+    let rule = input[5]
+    // Fit the railway once for every possible home. Changing rule or walking never moves the camera.
+    let lo = 1.0
+    let hi = 3.0
+    let bottom = 0.5
+    let top = 2.0
+    for hx in [1.0f64, 3.0] {
+        for hy in [0.5f64, 2.0] {
+            let r = (hy - hx * m - c).abs()
+            lo = std.f64.min(lo, hx - r)
+            hi = std.f64.max(hi, hx + r)
+            bottom = std.f64.min(bottom, hy - r)
+            top = std.f64.max(top, hy + r)
+        }
+    }
+    let u = std.f64.min((mid * 2.0 - 64.0) / (hi - lo), (if phone { 328.0 } else { 390.0 }) / (top - bottom))
+    let origin = stage.at(mid - (lo + hi) * 0.5 * u, 250.0, (top + bottom) * 0.5 * u - (if phone { 40.0 } else { 0.0 }))
+    let rail = origin.sub(stage.at(0.0, 0.0, c * u))
+    let d = stage.at(1.0, 0.0, -m).unit()
+    let home = origin.add(stage.at(x * u, 0.0, -y * u))
+    let meet = contact(x, y, m, c, rule)
+    let a = rail.add(stage.at(meet.a * u, 0.0, -m * meet.a * u))
+    let b = rail.add(stage.at(meet.b * u, 0.0, -m * meet.b * u))
+    let reached = input[7] > 0.0 || input[6] >= meet.r - 1e-10
+    let goal = if reached { meet.r } else { input[6] }
+    let radius = std.f64.min(meet.r, s.glide(mut world, 1, goal, 0.5, dt))
+    let win = s.glide(mut world, 3, input[9], 0.6, dt)
+    let end = a.toward(b, input[8])
+    lake(mut s, stage.view(input), mid, (hi - lo) * 0.5 * u + 6.0, rail, d)
+    if rule != 0.0 && reached { ice(mut s, home, contact(x, y, m, c, 0.0).r * u, 0.0, true) }
+    ice(mut s, home, radius * u, rule, false)
+    let red = stage.dyed(.Paint, 0xce3823)
+    let gold = stage.dyed(.Paint, 0xffb42f).lit(win * 1.4)
+    let ready = reached && radius == meet.r
+    let trip = s.glide(mut world, 5, if ready { 1.0 } else { 0.0 }, 0.34, dt)
+    let position = home
+    if ready {
+        let diff = end.sub(home)
+        let k = std.f64.min(diff.x.abs(), diff.z.abs())
+        let diag = stage.at(if diff.x < 0.0 { -k } else { k }, 0.0, if diff.z < 0.0 { -k } else { k })
+        let corner = if rule == 0.0 { end } else if rule == 1.0 { home.add(diag) } else { home.add(stage.at(diff.x, 0.0, 0.0)) }
+        // Moving diagonally costs one step for a king. Spend that part of the budget first.
+        let first = if rule == 1.0 { k } else { corner.sub(home).long() }
+        let done = trip * meet.r * u
+        let elbow = home.toward(corner, std.f64.min(1.0, done / std.f64.max(first, 1e-10)))
+        let sled = if done < first { elbow } else { corner.toward(end, std.f64.clamp((done - first) / std.f64.max(1e-10, end.sub(corner).long()), 0.0, 1.0)) }
+        position = sled
+        if home.sub(elbow).long() > 0.01 { s.rod(home, elbow, 3.6, red) }
+        if sled.sub(elbow).long() > 0.01 { s.rod(elbow, sled, 3.6, red) }
+        if meet.a != meet.b { s.rod(a, b, 5.0, gold) }
+        for p in [a, b] { s.ball(p, 7.0, gold) }
+        for side in [-6.0f64, 6.0] {
+            s.block(sled.add(stage.at(side, -2.0, 0.0)), stage.at(3.0, 4.0, 25.0), stage.plain(.Iron), stage.STRAIGHT, 1.0)
+        }
+        s.block(sled.sub(stage.at(0.0, 6.0, 0.0)), stage.at(14.0, 7.0, 18.0), red, stage.STRAIGHT, 2.0)
+        s.disc(sled.add(stage.at(0.0, -6.0, 6.0)), 4.0, 8.0, gold)
+    }
+    lodge(mut s, home, std.f64.clamp(meet.r * u * 0.29, 6.0, if phone { 11.0 } else { 19.0 }), win)
+    for j in 0..2 {
+        if input[10] <= j.to_f64() { continue }
+        let p = rail.add(stage.at(1.0, 0.0, -m).by(input[11 + j] * u))
+        s.ring(p, 13.0, 2.8, gold, stage.STRAIGHT)
+        let head = p.add(stage.at(18.0, -20.0 * win, 14.0))
+        s.rod(p, head, 2.0, stage.plain(.Brass))
+        s.ball(head, 6.0 + 3.0 * win, gold)
+    }
+    s.mark(origin, u)
+    s.mark(home, radius)
+    s.mark(a, meet.a)
+    s.mark(b, meet.b)
+    s.mark(position, meet.r)
+    s.finish(mut world, mut ink)
+}

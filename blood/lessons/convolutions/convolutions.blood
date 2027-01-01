@@ -1,0 +1,153 @@
+namespace convolutions
+
+fn point(x: f64, y: f64, z: f64) -> stage.V { stage.at(x,y-z*0.24,z) }
+pub fn swing(p: stage.V, score: f64, radius: f64) -> stage.V {
+    let a = score*0.42
+    p.add(stage.at(radius*a.sin(),-radius*a.cos(),0.0))
+}
+pub fn ink(input: [f64], r: f64, c: f64) -> f64 {
+    if r < 0.0 || c < 0.0 || r > 6.0 || c > 6.0 { return 0.0 }
+    input[20+r.to_u64()*7+c.to_u64()]
+}
+
+fn shrine(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, floor: f64, wide: f64) {
+    s.meadow(see,floor+30.0,-470.0,mid,wide,28)
+    let jade = stage.dyed(.Paint,0x16565b)
+    let red = stage.dyed(.Oak,0x953c2f)
+    let gold = stage.plain(.Brass)
+    s.block(stage.at(mid,floor+13.0,0.0),stage.at(2.0*wide+110.0,32.0,168.0),stage.dyed(.Stone,0xb6aec0),stage.STRAIGHT,5.0)
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*wide
+        s.drum(stage.at(x,floor*0.5,-44.0),20.0,floor,red,stage.STRAIGHT,3.0)
+        for y in [48.0f64,floor-49.0,floor-41.0] { s.drum(stage.at(x,y,-44.0),24.0,6.0,gold,stage.STRAIGHT,1.0) }
+        s.drum(stage.at(x,floor-18.0,-44.0),34.0,36.0,jade,stage.STRAIGHT,4.0)
+        for k in 0u64..5 {
+            let tree = stage.at(x+side*(102.0+k.to_f64()*262.0),floor,-200.0)
+            s.rod(tree,tree.add(stage.at(-12.0,-203.0,0.0)),10.0,stage.plain(.Walnut))
+            for j in 0u64..13 {
+                let a = stage.chance(k+4,j)*6.28
+                let end = tree.add(stage.at(a.cos()*83.0,-209.0+a.sin()*55.0,a.sin()*36.0))
+                s.rod(tree.add(stage.at(-8.0,-131.0,0.0)),end,4.0,stage.plain(.Walnut))
+                s.ball(end,37.0,stage.dyed(.Grass,if j%2==0 {0xf0a7bb} else {0xd9819f}))
+            }
+        }
+    }
+    s.block(stage.at(mid,28.0,-40.0),stage.at(2.0*wide+98.0,29.0,57.0),red,stage.STRAIGHT,3.0)
+    for j in 0u64..3 {
+        let y = 18.0-j.to_f64()*12.0
+        s.sheet(40,6,if j==0 {gold} else {jade}) { u,v =>
+            let t = 2.0*u-1.0
+            stage.at(mid+t*(wide+88.0),y-44.0*t*t*t*t-17.0*v,-95.0+121.0*(1.0-v))
+        }
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut out: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.24
+    let small = input[0]>0.0
+    let h = if small {635.0} else {474.0}
+    let mid = if small {180.0} else {500.0}
+    shrine(mut s,stage.view(input),mid,h,mid-11.0)
+    let gold = stage.dyed(.Brass,0xffb92e)
+    let blue = stage.dyed(.Paint,0x10535a)
+    let u = if small {if input[3]>0.0 {35.0} else {44.0}} else {47.0}
+    let x = if small {180.0} else {275.0}
+    let y = if small {195.0} else {252.0}
+    let origin = point(x-u*3.0,y-u*3.0,0.0)
+    let r = s.glide(mut world,1,input[1],0.19,dt)
+    let c = s.glide(mut world,3,input[2],0.19,dt)
+    let centre = origin.add(point((c+1.0)*u,(r+1.0)*u,22.0))
+    s.mark(centre,u)
+    let side = if input[3]>0.0 {9.0} else {7.0}
+    let panel = side*u+11.0
+    for k in [-1.0f64,1.0] { s.rod(stage.at(x+k*panel*0.39,17.0,-19.0),stage.at(x+k*panel*0.39,y,-19.0),4.0,gold) }
+    s.block(stage.at(x,y,-12.0),stage.at(panel,panel,16.0),blue,stage.STRAIGHT,5.0)
+    for i in 0u64..81 {
+        let a = (i/9).to_f64()-1.0
+        let b = (i%9).to_f64()-1.0
+        let rim = a<0.0 || b<0.0 || a>6.0 || b>6.0
+        if rim && side<9.0 { continue }
+        let p = origin.add(stage.at(b*u,a*u,0.0))
+        let on = ink(input,a,b)>0.0
+        s.block(p,stage.at(u-1.8,u-1.8,10.0),stage.dyed(.Marble,if rim {0x95b6bb} else {0xffeed0}),stage.STRAIGHT,2.0)
+        if on { s.disc(p.add(point(0.0,0.0,7.0)),0.39*u,6.0,stage.dyed(.Paint,0x24213e)) }
+        if a==input[9]+1.0 && b==input[10]+1.0 { s.hoop(p.add(point(0.0,0.0,13.0)),u*0.46,3.5,gold) }
+    }
+    let locked = input[5]>0.0
+    let hub = if small {point(180.0,517.0,40.0)} else {point(733.0,265.0,40.0)}
+    let radius = if small {119.0} else {184.0}
+    let sum = 0.0f64
+    for i in 0u64..9 {
+        let v = ink(input,input[1]+(i/3).to_f64(),input[2]+(i%3).to_f64())*input[11+i]
+        sum += s.glide(mut world,10+i*2,if locked {0.0} else {v},0.42,dt)
+    }
+    let spool = radius*0.12
+    let travel = spool*sum*0.42
+    let axle = hub.add(point(0.0,-radius*0.36,-4.0))
+    for sign in [-1.0f64,1.0] {
+        let rail = hub.add(point(sign*radius*0.73,sign*travel,9.0))
+        let corner = point(rail.x,axle.y,39.0)
+        s.pulley(corner,8.0,travel/8.0,gold)
+        s.rod(corner,axle,2.0,stage.plain(.Linen))
+        s.rod(corner,rail.add(point(0.0,radius*0.50,0.0)),2.0,stage.plain(.Linen))
+        for j in 0u64..3 {
+            let p = rail.add(point(0.0,radius*(0.11+0.18*j.to_f64()),0.0))
+            s.hoop(p,radius*0.09,2.0,gold)
+        }
+    }
+    s.coil(axle,hub,8.0,1.6,5.0,stage.plain(.Steel))
+    let lit = s.glide(mut world,7,input[6],0.46,dt)
+    let frame_ = if input[4]>0.0 {gold} else {stage.plain(.Steel)}
+    for i in 0u64..9 {
+        let a = (i/3).to_f64()
+        let b = (i%3).to_f64()
+        let p = centre.add(stage.at((b-1.0)*u,(a-1.0)*u,0.0))
+        let w = input[11+i]
+        let value = ink(input,input[1]+a,input[2]+b)*w
+        let paint = stage.dyed(.Paint,if w>0.0 {0x118160} else if w<0.0 {0xc84935} else {0x56718b})
+        s.mark(p,value)
+        s.hoop(p,u*0.47,3.0,paint)
+        if i.to_f64()==input[8] { s.hoop(p,u*0.38,1.65,gold) }
+        let load = world[10+i*2]
+        if load.abs()>0.001 {
+            let dest = hub.add(point(load.signum()*radius*0.73,radius*(0.11+0.18*(if input[11]==input[12] {b} else {a})),16.0))
+            let t = load.abs()
+            let bead = p.toward(dest.add(point(0.0,load.signum()*travel,0.0)),t).add(stage.at(0.0,-420.0*t*(1.0-t),0.0))
+            s.ball(bead,0.083*radius,stage.dyed(.Paint,if load>0.0 {0x1ec59b} else {0xed5434}).lit(0.15))
+        }
+    }
+    for k in [-1.0f64,1.0] {
+        if k>0.0 { for j in 0u64..4 {
+            let a = (j.to_f64()-1.5)*u
+            s.rod(centre.add(stage.at(a,k*1.5*u,0.0)),centre.add(stage.at(a,-k*1.5*u,0.0)),2.1,frame_)
+            s.rod(centre.add(stage.at(k*1.5*u,a,0.0)),centre.add(stage.at(-k*1.5*u,a,0.0)),2.1,frame_)
+        } }
+        let brace = hub.add(point(k*0.63*radius,-0.68*radius,-60.0))
+        s.rod(brace,stage.at(brace.x,17.0,brace.z),4.0,gold)
+    }
+    let disc = hub.add(point(0.0,0.0,-47.0))
+    s.disc(disc,radius,25.0,stage.dyed(.Brass,0x975121))
+    s.disc(disc.add(point(0.0,0.0,14.0)),radius*0.93,8.0,blue)
+    for k in [0.975f64,0.91,0.63,0.45] { s.hoop(disc.add(point(0.0,0.0,19.0)),k*radius,3.6,gold.lit(lit)) }
+    for i in 0u64..7 {
+        let v = i.to_f64()-3.0
+        let p = swing(hub,v,radius*0.74)
+        s.rod(swing(hub,v,radius*0.86),swing(hub,v,radius*0.91),3.0,gold)
+        if input[7]==v { s.hoop(p,radius*0.15,4.0,gold.lit(lit)) }
+    }
+    for i in 0u64..32 {
+        let a = stage.TAU*i.to_f64()/32.0
+        s.ball(hub.add(point(radius*0.94*a.sin(),radius*0.94*a.cos(),-23.0)),3.2,gold)
+    }
+    let tip = swing(hub,sum,radius*0.59)
+    s.arrow(hub,tip,5.5,gold)
+    s.disc(hub.add(point(0.0,0.0,6.0)),radius*0.15,14.0,gold)
+    s.ball(hub.add(point(0.0,0.0,16.0)),radius*0.105,stage.dyed(.Glass,0xef6547).lit(lit))
+    if lit>0.01 && lit<1.0 { s.hoop(hub,radius*(1.0+0.38*lit),4.0,gold.faded(1.0-lit)) }
+    s.mark(tip,sum)
+    s.mark(hub,radius)
+    s.mark(origin,input[4])
+    s.finish(mut world,mut out)
+}

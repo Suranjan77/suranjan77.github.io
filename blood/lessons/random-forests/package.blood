@@ -1,0 +1,5 @@
+Package {
+    name: "random_forests"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

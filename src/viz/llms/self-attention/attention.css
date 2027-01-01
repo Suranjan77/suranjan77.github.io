@@ -3,4 +3,8 @@
 .att-numbers svg text { font: 14px/1 var(--face-book); }
 .att-ranges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 4px 24px; }
 .att-scroll { overflow-x: auto; }
+.att-balance .att-scroll :is(th, td) { white-space: nowrap; padding-inline: 6px; }
+.att-balance .ls-below button { min-width: 44px; min-height: 44px; }
+.att-balance .ls-more[open] { max-height: 65vh; overflow: auto; }
+.att-balance .ls-press:hover > rect:first-child { stroke: #252a23; stroke-width: 3px; }
 @media (max-width: 700px) { .att-numbers { grid-template-columns: minmax(0, 1fr); } .att-numbers svg { max-width: 280px; margin: auto; } }

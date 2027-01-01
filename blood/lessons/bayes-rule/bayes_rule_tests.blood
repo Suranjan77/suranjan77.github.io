@@ -1,0 +1,15 @@
+namespace bayes_rule
+
+test "the pan changes sides when a missed case replaces false alarms" {
+    assert deflection(9.0, 49.5) < 0.0
+    assert (deflection(9.0, 1.0) - 0.8).abs() < 1e-9
+    assert deflection(9.0, 9.0) == 0.0
+    assert deflection(0.0, 0.0) == 0.0
+}
+
+test "a fractional grain keeps the exact volume" {
+    for n in [0.5f64, 0.1, 0.475, 1.0] {
+        let r = radius(n)
+        assert (r * r * r - n).abs() < 1e-9
+    }
+}

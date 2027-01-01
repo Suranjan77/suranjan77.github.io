@@ -4,17 +4,16 @@ import { catalogue } from "./catalogue";
 
 import { blockText, freshBlocks, type BlockWork } from "./array-blocks";
 import { ChooseRule, DrawCarrying, freshGrowth, growthText, type GrowthWork } from "./ArrayGrowth";
-import dynamic from "next/dynamic";
+import { BiggerBlock, TwoNames } from "./ArrayBlocks";
+import ArrayDesk from "./ArrayDesk";
+import Choose from "./Choose";
 import { FindSlot } from "./ArrayReadings";
 import { growStart, indexStart, questions } from "./arrays";
 import Session, { argued } from "./Session";
 import { nothingArgued, useWork, type Argued } from "./store";
+import { useWatch } from "./tide-arrays-ledger";
 import { watch } from "./watch";
 
-const BiggerBlock = dynamic(() => import("./ArrayBlocks").then(module => module.BiggerBlock));
-const TwoNames = dynamic(() => import("./ArrayBlocks").then(module => module.TwoNames));
-const ArrayDesk = dynamic(() => import("./ArrayDesk"), { loading: () => <p role="status">Loading the code editor…</p> });
-const Choose = dynamic(() => import("./Choose"), { loading: () => <p role="status">Loading the comparison…</p> });
 type Work = Argued & BlockWork & GrowthWork & { answersBySlot: number[]; lookup: string; grow: string };
 const fresh = (): Work => ({
   ...nothingArgued, ...freshBlocks(), ...freshGrowth(), answersBySlot: [], lookup: indexStart, grow: growStart,
@@ -45,6 +44,7 @@ const goals = {
 const lesson = catalogue.TopicTwo;
 
 export default function TopicTwo() {
+  const storage = useWatch();
   const { work, change, clear } = useWork("bench-" + lesson.slug, fresh, "bench-dsa-2");
   return <Session title={lesson.title} goals={goals}
     parts={lesson.parts} chapters={lesson.chapters} file={lesson.slug + ".txt"} text={() => asText(work)} onClear={clear}>
@@ -56,7 +56,7 @@ export default function TopicTwo() {
       {part === "names" && <TwoNames work={work} change={change} />}
       {part === "draw" && <DrawCarrying work={work} change={change} />}
       {part === "rule" && <ChooseRule work={work} change={change} />}
-      {part === "choose" && <Choose of={watch} work={work} change={change} />}
+      {part === "choose" && <Choose of={storage} work={work} change={change} />}
     </>}
   </Session>;
 }

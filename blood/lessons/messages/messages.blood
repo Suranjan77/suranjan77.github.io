@@ -1,0 +1,130 @@
+namespace messages
+
+pub fn delivered(a: f64, b: f64, turn: f64) -> f64 { if a==b { 0.0 } else { turn } }
+pub fn between(t: f64, a: f64, b: f64) -> f64 {
+    let k = std.f64.clamp((t-a)/(b-a),0.0,1.0)
+    k*k*(3.0-2.0*k)
+}
+fn mill(mut s: stage.Stage, x: f64, floor: f64, z: f64, r: f64, a: f64) {
+    let base = stage.at(x, floor, z)
+    let hub = base.add(stage.at(0.0, -1.55*r, 0.48*r))
+    s.lathe(base, [(0.5*r, 0.0), (0.31*r, -1.64*r)], stage.dyed(.Stone, 0xf9dda3), stage.STRAIGHT)
+    s.cone(base.add(stage.at(0.0,-1.86*r,0.0)),0.42*r,0.53*r,stage.dyed(.Clay,0xa33e27),stage.STRAIGHT)
+    for i in 0u64..4 {
+        let q = stage.spin(a + i.to_f64()*stage.TAU/4.0)
+        s.block(hub.add(q.of(stage.at(0.0,-0.5*r,0.0))), stage.at(0.055*r,r,4.0),stage.plain(.Walnut),q,1.0)
+        s.block(hub.add(q.of(stage.at(0.12*r,-0.68*r,0.0))),stage.at(0.2*r,0.64*r,3.0),stage.dyed(.Linen,0xffefc2),q,1.0)
+    }
+    s.disc(hub, r*0.1, 9.0, stage.plain(.Brass))
+}
+
+fn letter(mut s: stage.Stage, p: stage.V, w: f64, paint: stage.Look) {
+    let q = stage.STRAIGHT
+    s.block(p,stage.at(w,w*0.7,8.0),stage.dyed(.Paper,0xfff1ce),q,2.0)
+    for side in [-1.0f64,1.0] {
+        s.rod(p.add(stage.at(side*w*0.47,-w*0.30,5.0)),p.add(stage.at(0.0,0.07*w,5.0)),1.7,paint)
+    }
+    s.disc(p.add(stage.at(0.0,0.07*w,7.0)),w*0.105,4.0,paint)
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt=0.23
+    let small = input[0]>0.0
+    let mid = if small { 180.0 } else { 500.0 }
+    let span = if small { 119.0 } else { 338.0 }
+    let width = if small { 102.0 } else { 247.0 }
+    let w = if small { 42.0 } else { 88.0 }
+    let y = 211.0
+    let q = stage.STRAIGHT
+    let a = input[1]
+    let b = input[2]
+    let turn = input[3]
+    let open = a!=b
+    let win = s.glide(mut world,3,input[4],0.55,dt)
+    if world[0]==0.0 { world[1]=turn }
+    if world[1]!=turn {
+        if turn==0.0 { world[1]=0.0 } else { world[1]=std.f64.min(turn,world[1]+dt*1.18) }
+        s.moving=true
+    }
+    let time = world[1]
+    let t = delivered(a,b,time)
+    let jam = if !open { between(time,0.0,0.65) } else { 0.0 }
+    let iron = stage.dyed(.Iron,0x213841)
+    let gold = stage.plain(.Brass)
+    let wood = stage.plain(.Walnut)
+    let see = stage.view(input)
+    s.meadow(see,448.0,-620.0,mid,mid*0.88,52)
+    s.pebble(stage.at(mid,450.0,-540.0),stage.at(if small { 54.0 } else { 140.0 },24.0,133.0),stage.dyed(.Grass,0x6e9e38),stage.STRAIGHT)
+    mill(mut s,mid,429.0,-540.0,if small { 38.0 } else { 63.0 },0.44+t*2.0)
+    // The mill race flows between the two abutments.
+    let river = span-width*0.42
+    let front = s.front
+    s.sheet(24,30,stage.dyed(.Water,0x428c9c)) { u,v =>
+        stage.at(mid+(2.0*u-1.0)*river,441.0+2.0*(u*31.0+v*65.0+t*8.0).sin(),-605.0+(front+605.0)*v)
+    }
+    for i in 0u64..70 {
+        let x = mid+river*(stage.chance(17,i)*1.9-0.95)
+        let z = -598.0+stage.chance(4,i)*740.0
+        s.pebble(stage.at(x,438.0,z),stage.at(3.0+stage.chance(6,i)*10.0,0.7,2.0),stage.dyed(.Paint,0xb9e0ce),q)
+    }
+    for h in [-0.57f64,0.57] {
+        s.rod(stage.at(mid-span,y+h*w,-16.0),stage.at(mid+span,y+h*w,-16.0),4.0,iron)
+    }
+    for m in 0u64..2 {
+        let side = if m==0 { 1.0 } else { -1.0 }
+        let x = mid-side*span
+        let first = input[1+m]
+        let tint = if m==0 { 0xba4932u32 } else { 0x246e92u32 }
+        let paint = stage.dyed(.Paint,tint)
+        let switching = s.glide(mut world,10+m*2,first,0.35,dt)
+        let ready = if first==0.0 { 1.0-between(t,0.55,0.86) } else { between(t,0.7,1.0)*(1.0-between(t,1.55,1.86)) }
+        let done = t>=2.0
+        let roof = if small { 85.0 } else { 78.0 }
+        let wide = width+11.0
+        s.block(stage.at(x,422.0,-16.0),stage.at(wide,66.0,144.0),stage.plain(.Stone),q,4.0)
+        s.block(stage.at(x,267.0,-57.0),stage.at(width,285.0,65.0),stage.dyed(.Oak,0xd4964f),q,5.0)
+        s.wedge(stage.at(x,roof,-41.0),stage.at(wide,89.0,123.0),paint,q)
+        s.block(stage.at(x,roof+43.0,-40.0),stage.at(wide+3.0,10.0,130.0),wood,q,2.0)
+        for edge in [-1.0f64,1.0] {
+            s.block(stage.at(x+edge*(width/2.0-5.0),266.0,-16.0),stage.at(11.0,269.0,24.0),wood,q,2.0)
+        }
+        s.block(stage.at(x,y,-17.0),stage.at(width*0.84,w*1.36,15.0),iron,q,4.0)
+        let shut = if done { 1.0 } else if !open && a==1.0 { 0.2*(stage.TAU*jam).sin().abs() } else { ready }
+        s.block(stage.at(x,y-(1.0-shut)*0.53*w,-6.0),stage.at(width*0.82,w*(0.1+shut*1.13),9.0),paint,q,2.0)
+        let lever = (switching-0.5)*1.3
+        let knob = stage.at(x,370.0,80.0)
+        s.block(knob.add(stage.at(0.0,-5.0,-26.0)),stage.at(width*0.91,71.0,42.0),stage.plain(.Paper),q,5.0)
+        s.block(knob.add(stage.at(0.0,if t>=1.0 { 9.0 } else { -19.0 },-3.0)),stage.at(width*0.86,26.0,5.0),stage.dyed(.Paint,0xf7c85a).faded(if done { 0.0 } else { 1.0 }),q,2.0)
+        s.disc(knob.add(stage.at(0.0,39.0,0.0)),14.0,10.0,iron)
+        s.rod(knob.add(stage.at(0.0,39.0,4.0)),knob.add(stage.at(23.0*lever.sin(),39.0+23.0*lever.cos(),4.0)),4.0,gold)
+        s.ball(knob.add(stage.at(23.0*lever.sin(),39.0+23.0*lever.cos(),4.0)),8.0,paint)
+        let flag = stage.at(x,41.0-33.0*win,26.0)
+        s.rod(stage.at(x,63.0,26.0),flag,2.0,wood)
+        s.block(flag.add(stage.at(side*width*0.14,11.0,0.0)),stage.at(width*0.28,21.0,4.0),if win>0.1 { stage.dyed(.Paint,0xffba24).lit(win*0.6) } else { paint },q,1.0)
+        s.mark(knob,first)
+        s.mark(stage.at(x,roof+18.0,22.0),if done { 2.0 } else if t>=1.0 { 1.0-first } else { first })
+        // One sealed letter per house. The second cannot enter the rail until the first drops clear.
+        let u = t-first
+        let pickup = 1.0-switching+switching*between(t,0.68,1.0)
+        let trip = between(u,0.0,0.68)
+        let fall = between(u,0.68,1.0)
+        let rest = x+side*(width*0.49+w*0.46)
+        let contact = mid-side*w*0.5
+        let waiting = x+side*width*0.235
+        let mail_x = waiting+(rest-waiting)*pickup+side*width*0.235*fall+(mid+side*span-rest)*trip+(contact-rest)*jam*(1.0-first)
+        let mail_y = y+(1.0-pickup)*85.0+fall*85.0
+        let c = stage.at(mail_x,mail_y,33.0+fall*4.0)
+        if pickup>0.01 && fall<1.0 {
+            let hub = stage.at(mail_x,y-0.57*w,-7.0)
+            s.disc(hub,9.0,17.0,gold)
+            s.rod(hub,c,3.0,iron)
+        }
+        s.block(stage.at(x,301.0+w*0.34,20.0),stage.at(width,8.0,61.0),wood,q,2.0)
+        letter(mut s,c,w,paint)
+        s.mark(c,if u>=1.0 { 1.0 } else { 0.0 })
+    }
+    s.mark(stage.at(mid,if small { 149.0 } else { 103.0 },0.0),t)
+    s.finish(mut world,mut ink)
+}

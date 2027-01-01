@@ -1,10 +1,13 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { useId, useMemo } from "react";
 import { Choices, Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { fixtureHardFit, marginFixture, projectContacts, signedMargin, trainSvm, weights } from "./model";
 
-const spec = { extra: [4, -3, 4, .05], angle: [0, -90, 90, 1], offset: [0, -1.5, 1.5, .05], mode: [0, 0, 1, 1], penalty: [1, .05, 2, .05], reference: [4, -3, 4, .05] } as const;
+export const spec = { extra: [4, -3, 4, .05], angle: [0, -90, 90, 1], offset: [0, -1.5, 1.5, .05], mode: [0, 0, 1, 1], penalty: [1, .05, 2, .05], reference: [4, -3, 4, .05] } as const;
 const presets = [{}, { extra: 1 }, { extra: -2.5, mode: 1 }, { extra: 1, offset: .6 }, { angle: 75 }];
 const names = ["A", "B", "C", "D", "E"];
 /** One unit is 5 metres. */
@@ -19,11 +22,13 @@ function Tree({ size, pot }: { size: number; pot: boolean }) {
 }
 
 export default function Explorer() {
+  const tide = useTidefall();
   const clip = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   const points = useMemo(() => marginFixture(state.extra), [state.extra]);
   const soft = useMemo(() => trainSvm(points, { id: "linear", gamma: 1, degree: 1 }, state.penalty), [points, state.penalty]);
+  if (tide) return <Tidefall {...{ state, set, reset }} />;
   const trial = projectContacts(points, state.angle);
   const before = projectContacts(marginFixture(state.reference), state.angle);
   const best = fixtureHardFit(state.extra);
@@ -60,29 +65,23 @@ export default function Explorer() {
     </>}>
     <Figure size={[wide, high]} label={open ? `A road ${metres(width)} wide between two houses and three trees. Tree E is at ${state.extra.toFixed(2)}.` : "No straight road fits between the houses and the trees."}>
       <defs><clipPath id={clip}><rect width={wide} height={high} rx="4" /></clipPath></defs>
-      <g data-tf={232} data-values={[wide, high].join(" ")} />
-      <rect data-paper="" width={wide} height={high} rx="4" fill="#dfe3bd" stroke="#7c6a42" strokeWidth="1.5" />
+      <rect width={wide} height={high} rx="4" fill="#dfe3bd" stroke="#7c6a42" strokeWidth="1.5" />
       <g clipPath={`url(#${clip})`}>
-        <g data-tf={230} data-values={[cx, cy, turn * Math.PI / 180, open ? half : 0, wide, narrow ? 1 : 0].join(" ")} />
-        <g data-paper="" transform={`translate(${cx} ${cy}) rotate(${turn})`} visibility={open ? undefined : "hidden"}>
+        {open && <g transform={`translate(${cx} ${cy}) rotate(${turn})`}>
           <rect x={-width * unit / 2} y={-wide} width={width * unit} height={2 * wide} fill="#c9c2b4" />
           <path d={`M${-width * unit / 2} ${-wide}V${wide}M${width * unit / 2} ${-wide}V${wide}`} stroke="#382e27" strokeWidth="3.5" />
           <path d={`M0 ${-wide}V${wide}`} stroke="#fffaf0" strokeWidth={narrow ? 3 : 5} strokeDasharray={narrow ? "12 10" : "24 18"} />
-        </g>
+        </g>}
         {!loose && state.extra < 2 && state.reference >= 2 && open && <path d={`M${px(before.upper * across[0]) - 900 * across[1]} ${py(before.upper * across[1]) - 900 * across[0]}L${px(before.upper * across[0]) + 900 * across[1]} ${py(before.upper * across[1]) + 900 * across[0]}`} stroke="#6b5a49" strokeWidth="2" strokeDasharray="6 7" />}
         {turned && best && <path d={`M${px(-2)} 0V${high}M${px(best.gap - 2)} 0V${high}`} stroke="#28584e" strokeWidth="3" strokeDasharray="10 8" />}
         {open && <><path transform={`translate(${cx} ${cy}) rotate(${turn})`} d={`M${-half + 4} 0H${half - 4}M${-half + 4 + head} ${-head * .7}L${-half + 4} 0L${-half + 4 + head} ${head * .7}M${half - 4 - head} ${-head * .7}L${half - 4} 0L${half - 4 - head} ${head * .7}`} fill="none" stroke="#913e28" strokeWidth={narrow ? 3 : 5} strokeLinejoin="round" />
           <text x={cx} y={cy - (narrow ? 14 : 22)} textAnchor="middle" className="is-strong" style={{ fill: "#7d2f1b", fontSize: narrow ? 17 : 27, paintOrder: "stroke", stroke: "#c9c2b4", strokeWidth: narrow ? 7 : 11, strokeLinejoin: "round" }}>{metres(width)}</text></>}
       </g>
       {points.map((p, i) => {
-        const labelRight = px(p.x) < mark * 1.06 || (p.c === 1 && px(p.x) < wide - mark * 1.06);
         const mine = <>
-          <g data-tf={231} data-values={[p.c, mark, Number(i === 4), Number(holds.includes(i)), Number(inside.includes(i)), across[0], -across[1], Number(loose)].join(" ")} />
-          <g data-paper="">
-            {holds.includes(i) && <circle r={mark * .74} fill="#fffaf0" fillOpacity=".7" stroke="#913e28" strokeWidth="3.5" />}
-            {p.c ? <Tree size={mark} pot={i === 4} /> : <House size={mark} />}
-          </g>
-          <text x={labelRight ? mark * .78 : -mark * .78} y={narrow ? -10 : -20} textAnchor={labelRight ? "start" : "end"} className="is-strong" style={{ paintOrder: "stroke", stroke: "#dfe3bd", strokeWidth: 5 }}>{names[i]}</text>
+          {holds.includes(i) && <circle r={mark * .74} fill="#fffaf0" fillOpacity=".7" stroke="#913e28" strokeWidth="3.5" />}
+          {p.c ? <Tree size={mark} pot={i === 4} /> : <House size={mark} />}
+          <text x={p.c ? mark * .78 : -mark * .78} y={narrow ? -10 : -20} textAnchor={p.c ? "start" : "end"} className="is-strong" style={{ paintOrder: "stroke", stroke: "#dfe3bd", strokeWidth: 5 }}>{names[i]}</text>
         </>;
         return i < 4 ? <g key={i} transform={`translate(${px(p.x)} ${py(p.y)})`}>{mine}</g>
           : <Handle key={i} x={px(p.x)} y={py(p.y)} axis="x" label="Tree E" text={`${state.extra.toFixed(2)} across. ${open ? `The road is ${metres(width)} wide.` : "No road fits."}`} now={state.extra} min={-3} max={4} hit={narrow ? 26 : 40}

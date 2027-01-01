@@ -51,3 +51,8 @@ next-env.d.ts
 # scratch verification outputs (keep tracked quiz PDFs in _temp/)
 /_temp/*
 !/_temp/*.pdf
+
+# Blood
+/blood/bake/*.raw
+/public/tidefall/lessons/parts.wasm
+/sketches/lowest-point/vendor/

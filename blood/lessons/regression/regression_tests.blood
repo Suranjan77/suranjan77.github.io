@@ -1,0 +1,12 @@
+namespace regression
+
+test "zero score lies exactly on the half gate" {
+    assert probability(0.0) == 0.5
+    assert probability(-4.0) < 0.02
+}
+test "release cancels net force and torque even with duplicate clues" {
+    let rows = [-2.0f64,0.0,-1.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,2.0,1.0]
+    let fit = release(rows)
+    assert (fit.0-0.3).abs() < 1e-9
+    assert fit.1 == 0.5
+}

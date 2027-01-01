@@ -1,0 +1,3 @@
+References — V3-14-Lake.png
+
+Generate a large landscape 3:2 hand painted WATER TEXTURE plate of the calm lake seen at upper right of the reference. Entire canvas is just open deep viridian turquoise lake seen from above. No horizon. Gently varying green and deep marine teal regions move into one another. Hundreds of very fine, tiny, dark and light broken horizontal paint strokes. Restrained, subtle, calm. Match the painterly texture and slightly rough ink gouache grain of the lake in image 1. Nearly all the detail is in darker tones, and only a few shorter muted green horizontal flecks. No white, no glitter, no crosshatching, no grid, no caustic net. Absolutely no other things in the water, no land, no plants, no people, no text.

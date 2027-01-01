@@ -1,0 +1,111 @@
+// The surfaces that lessons are made of. Each one is a tile that repeats without a seam. Two pictures come out, with
+// the tiles stacked: the colour, and the relief (slope along x, slope along y, roughness).
+namespace bake
+
+const SIDE: u64 = 512
+const COUNT: u64 = 14
+
+@derive(Copy) struct Texel { r: f32, g: f32, b: f32, rough: f32, height: f32 }
+
+fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * std.f32.clamp(t, 0.0, 1.0) }
+fn blend(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) { (mix(a.0, b.0, t), mix(a.1, b.1, t), mix(a.2, b.2, t)) }
+fn wave(x: f32, y: f32, px: i32, py: i32, octaves: u32, seed: u32) -> f32 { noise.periodic_fbm2(x * px.to_f32(), y * py.to_f32(), px, py, octaves, 0.5, seed) }
+
+/// A tile from the catalogue that Bloodshot renders with. `bold` makes its relief that much deeper than life.
+fn known(slug: str, x: f32, y: f32, bold: f32) -> Texel {
+    let .Some(m) = materials.find(slug) else { return Texel { r: 1.0, g: 0.0, b: 1.0, rough: 1.0, height: 0.0 } }
+    let s = materials.eval_recipe(m.recipe, x * m.tile_x_m, y * m.tile_y_m, 7)
+    Texel { r: s.color.r * s.ao, g: s.color.g * s.ao, b: s.color.b * s.ao, rough: s.roughness, height: s.height_m / m.tile_x_m * SIDE.to_f32() * bold }
+}
+
+fn paper(x: f32, y: f32) -> Texel {
+    let fibre = wave(x, y, 40, 90, 3, 11)
+    let cloud = wave(x, y, 4, 4, 3, 12)
+    let c = blend((0.80, 0.70, 0.52), (0.88, 0.81, 0.66), 0.5 + cloud * 0.6 + fibre * 0.25)
+    Texel { r: c.0, g: c.1, b: c.2, rough: 0.82, height: fibre * 1.1 }
+}
+fn grass(x: f32, y: f32) -> Texel {
+    let blade = wave(x, y, 70, 26, 3, 21)
+    let patch = wave(x, y, 5, 5, 4, 22)
+    let sun = wave(x, y, 11, 9, 2, 23)
+    let c = blend((0.055, 0.15, 0.022), (0.27, 0.42, 0.07), 0.45 + blade * 0.9 + patch * 0.5)
+    let d = blend(c, (0.52, 0.50, 0.11), sun * 0.7 - 0.08)
+    Texel { r: d.0, g: d.1, b: d.2, rough: 0.9, height: blade * 5.0 + patch * 3.0 }
+}
+fn earth(x: f32, y: f32) -> Texel {
+    let grit = wave(x, y, 90, 90, 2, 31)
+    let lump = wave(x, y, 12, 12, 4, 32)
+    let c = blend((0.17, 0.085, 0.04), (0.44, 0.26, 0.13), 0.45 + lump * 0.9 + grit * 0.5)
+    Texel { r: c.0, g: c.1, b: c.2, rough: 0.93, height: grit * 2.2 + lump * 5.0 }
+}
+fn sand(x: f32, y: f32) -> Texel {
+    let grit = wave(x, y, 128, 128, 2, 41)
+    let dune = wave(x, y, 6, 14, 3, 42)
+    let c = blend((0.58, 0.39, 0.19), (0.84, 0.66, 0.40), 0.5 + dune * 0.6 + grit * 0.6)
+    Texel { r: c.0, g: c.1, b: c.2, rough: 0.9, height: grit * 1.7 + dune * 4.0 }
+}
+fn stone(x: f32, y: f32) -> Texel {
+    let big = wave(x, y, 5, 5, 5, 51)
+    let pit = std.f32.max(0.0, wave(x, y, 38, 38, 3, 52) - 0.14)
+    let c = blend((0.40, 0.355, 0.29), (0.66, 0.60, 0.50), 0.5 + big * 1.1 - pit * 1.6)
+    Texel { r: c.0, g: c.1, b: c.2, rough: 0.86, height: big * 6.0 - pit * 13.0 }
+}
+
+fn texel(tile: u64, x: f32, y: f32) -> Texel {
+    match tile {
+        0 => known("oak_quartersawn", x, y, 1.0)
+        1 => known("walnut_dark", x, y, 1.0)
+        2 => known("brass_brushed", x, y, 1.0)
+        3 => known("cast_iron_painted", x, y, 1.0)
+        4 => known("steel_brushed", x, y, 1.0)
+        5 => stone(x, y)
+        6 => paper(x, y)
+        7 => known("stoneware_urn", x, y, 1.0)
+        8 => known("linen_natural", x, y, 1.0)
+        9 => grass(x, y)
+        10 => earth(x, y)
+        11 => sand(x, y)
+        12 => known("marble_carrara", x, y, 1.0)
+        _ => known("leather_oxblood", x, y, 1.0)
+    }
+}
+
+fn byte(x: f32) -> u8 { std.f32.round(std.f32.clamp(x, 0.0, 1.0) * 255.0).to_u8() }
+/// Pictures hold colour as the eye sees it, not as light adds up.
+fn seen(x: f32) -> u8 { byte(if x <= 0.0031308 { x * 12.92 } else { 1.055 * std.f32.pow(x, 1.0 / 2.4) - 0.055 }) }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } { bake() }
+}
+
+fn bake() -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let colour: Vec<u8> = []
+    let relief: Vec<u8> = []
+    for tile in 0..COUNT {
+        let cells: Vec<Texel> = []
+        for y in 0..SIDE { for x in 0..SIDE { cells.push(texel(tile, (x.to_f32() + 0.5) / SIDE.to_f32(), (y.to_f32() + 0.5) / SIDE.to_f32())) } }
+        let lo: f32 = 1e9
+        let hi: f32 = -1e9
+        for c in cells {
+            lo = std.f32.min(lo, c.height)
+            hi = std.f32.max(hi, c.height)
+        }
+        std.sys.Stdio.eprintln("tile $tile: height $lo to $hi, colour ${cells[1000].r} ${cells[1000].g} ${cells[1000].b}, rough ${cells[1000].rough}")
+        for y in 0..SIDE { for x in 0..SIDE {
+            let c = cells[y * SIDE + x]
+            colour.push(seen(c.r))
+            colour.push(seen(c.g))
+            colour.push(seen(c.b))
+            let dx = cells[y * SIDE + (x + 1) % SIDE].height - cells[y * SIDE + (x + SIDE - 1) % SIDE].height
+            let dy = cells[((y + 1) % SIDE) * SIDE + x].height - cells[((y + SIDE - 1) % SIDE) * SIDE + x].height
+            relief.push(byte(0.5 - dx * 0.25))
+            relief.push(byte(0.5 - dy * 0.25))
+            relief.push(byte(c.rough))
+        } }
+    }
+    try {
+        std.sys.Fs.write("colour.raw", colour)?
+        std.sys.Fs.write("relief.raw", relief)?
+        0
+    } catch { _ => 1 }
+}

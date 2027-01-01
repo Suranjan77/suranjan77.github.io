@@ -1,0 +1,8 @@
+/* Tidefall figures. Type sits on quiet ground; anything measured has a hard edge. */
+[data-tidefall] .nb-page .ls-figure.tide { background: #fbf1d9; }
+[data-tidefall] .ls-figure.tide :is(.ls-press, .ls-handle) > :is(rect, path, circle):not(.ls-hit) { filter: none; }
+[data-tidefall] .ls-figure.tide :is(.ls-press, .ls-handle):hover { filter: none; }
+.tide text { user-select: none; }
+.tide .is-light { fill: #fff7df; }
+.tide .is-number { font-variant-numeric: tabular-nums lining-nums; }
+.tide .ls-halo { stroke: #fbf1d9; }

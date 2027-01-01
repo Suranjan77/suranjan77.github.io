@@ -1,0 +1,215 @@
+namespace residuals_and_normalisation
+
+@derive(Copy)
+struct Levels {
+    source: [f64; 3], change: [f64; 3], sum: [f64; 3], output: [f64; 3], mean: f64, variance: f64
+}
+
+fn levels(gain: f64, after: bool, equal: bool) -> Levels {
+    let x = if equal { [2.0f64, 2.0, 2.0] } else { [1.0f64, 2.0, 3.0] }
+    let k = [gain, -0.5 * gain, 0.75 * gain]
+    let row = x
+    if after { for j in 0..3 { row[j] += k[j] * x[j] } }
+    let mean = (row[0] + row[1] + row[2]) / 3.0
+    let variance: f64 = 0.0
+    for v in row { variance += (v - mean) * (v - mean) / 3.0 }
+    let spread = (variance + 0.00001).sqrt()
+    let change = x
+    let sum = x
+    let output = x
+    for j in 0..3 {
+        let normal = (row[j] - mean) / spread
+        change[j] = k[j] * (if after { x[j] } else { normal })
+        sum[j] = x[j] + change[j]
+        output[j] = if after { normal } else { sum[j] }
+    }
+    Levels { source: x, change, sum, output, mean, variance }
+}
+
+fn lotus(mut s: stage.Stage, water: stage.V, size: f64, bloom: f64, selected: bool) {
+    let r = size
+    s.pebble(water, stage.at(1.3 * r, 3.2, 1.3 * r), stage.dyed(.Paint, 0x237758), stage.STRAIGHT)
+    if selected { s.ring(water, r * 1.52, 2.0, stage.dyed(.Brass, 0xffbf2a).lit(0.3), stage.STRAIGHT) }
+    for k in 0..12 {
+        let outer = k % 2 == 0
+        let angle = stage.turn(stage.at(0.0, 1.0, 0.0), k.to_f64() * stage.TAU / 12.0)
+        let q = angle.after(stage.spin((if outer { 0.83 } else { 0.39 }) + bloom * 0.56))
+        let tip = r * (if outer { 0.63 } else { 0.53 })
+        let place = water.add(angle.of(stage.at(r * 0.2, -4.0, 0.0))).add(q.of(stage.at(0.0, -tip, 0.0)))
+        let silk = stage.dyed(.Paint, if outer { 0xda4577 } else { 0xffa5bc }).lit(0.13 + bloom * 0.25)
+        s.pebble(place, stage.at(r * 0.24, tip, r * 0.31), silk, q)
+    }
+    s.ball(water.add(stage.at(0.0, -r * (0.52 + 0.5 * bloom), 0.0)), r * 0.35, stage.dyed(.Brass, 0xffc530).lit(bloom))
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.42
+    s.sun = stage.at(-0.46, -0.84, 0.86)
+    let phone = a[0] > 0.0
+    let cx = if phone { 180.0 } else { 500.0 }
+    let span = if phone { 108.0 } else { 274.0 }
+    let half = span * 0.5
+    let unit = if phone { 48.0 } else { 43.0 }
+    let zero = if phone { 352.0 } else { 326.0 }
+    let floor = zero + 95.0
+    let depth = if phone { 44.0 } else { 74.0 }
+    let gold = stage.dyed(.Brass, 0xf5a623)
+    let jade = stage.dyed(.Marble, 0x237368)
+    let stone = stage.dyed(.Stone, 0xf9efe0)
+    let wood = stage.dyed(.Walnut, 0x913b2b)
+    let dark = stage.dyed(.Paint, 0x263746)
+    let water = stage.dyed(.Water, 0x2aa6b3)
+    let after = a[2] > 0.0
+    let v = levels(a[1], after, a[4] > 0.0)
+    let gate = s.glide(mut world, 1, a[2], 0.45, dt)
+    let bloom = s.glide(mut world, 3, a[6], 0.39, dt)
+    pool(mut s, stage.view(a), floor + 22.0, cx)
+    // The three locks share a foundation, a header and a single travelling weir.
+    s.block(stage.at(cx, floor + 11.0, -14.0), stage.at(span * 3.15, 23.0, depth * 2.0 + 45.0), stone, stage.STRAIGHT, 5.0)
+    for j in 0..4 {
+        let x = cx + (j.to_f64() - 1.5) * span
+        let capital = stage.at(x, 111.0, -depth)
+        let thick = if phone { 7.0 } else { 16.0 }
+        s.drum(stage.at(x, (floor + 111.0) * 0.5, -depth), thick, floor - 111.0, wood, stage.STRAIGHT, 1.5)
+        for y in [120.0f64, 140.0, floor - 14.0] {
+            s.drum(stage.at(x, y, -depth), thick * 1.3, 9.0, gold, stage.STRAIGHT, 1.4)
+        }
+        s.block(capital, stage.at(thick * 3.7, 18.0, 48.0), jade, stage.STRAIGHT, 2.5)
+        s.block(stage.at(x, (floor + 158.0) * 0.5, 0.0), stage.at(thick, floor - 158.0, depth * 2.0), stone, stage.STRAIGHT, 2.0)
+        s.block(stage.at(x, 158.0, 0.0), stage.at(thick + 5.0, 10.0, depth * 2.0 + 7.0), jade, stage.STRAIGHT, 2.5)
+        s.ball(stage.at(x, 98.0, -depth), thick, gold)
+    }
+    s.block(stage.at(cx, 99.0, -depth), stage.at(span * 3.18, 14.0, 49.0), jade, stage.STRAIGHT, 3.0)
+    for k in 0..=36 {
+        let x = cx + (k.to_f64() / 12.0 - 1.5) * span
+        s.rod(stage.at(x, 91.0, -depth - 26.0), stage.at(x, 91.0, -depth + 26.0), 3.0, jade)
+    }
+    let seat = stage.at(cx + half, 82.0 + gate * (zero - 82.0 + depth * s.tilt), -depth)
+    s.mark(seat, v.mean)
+    s.mark(stage.at(cx, zero, 0.0), v.variance)
+    // Each input is compared with the same height. In post-norm the arrows move
+    // those inputs before the three levels are centred together.
+    let mean_y = zero - v.mean * unit
+    let rail_z = -depth + 6.0
+    let line = stage.at(cx, mean_y - rail_z * s.tilt, rail_z)
+    let spread = stage.dyed(.Paint, 0x64467b)
+    s.rod(line.add(stage.at(-span * 1.45, 0.0, 0.0)), line.add(stage.at(span * 1.45, 0.0, 0.0)), 2.1, spread)
+    for j in 0..3 {
+        let x = cx + (j.to_f64() - 1.0) * span
+        let selected = a[3].to_u64() == j
+        let value = s.glide(mut world, 6 + j * 2, v.output[j], 0.50, dt)
+        let y = zero - value * unit
+        let pond = stage.at(x, y, 0.0)
+        let width = half - (if phone { 4.0 } else { 9.0 })
+        let source = stage.at(x - width * 0.70, zero - v.source[j] * unit - (depth + 3.0) * s.tilt, depth + 3.0)
+        let sum = stage.at(source.x, source.y - v.change[j] * unit, source.z)
+        let sill = stage.at(x, zero, 0.0)
+        let pin = stage.at(source.x, line.y, rail_z)
+        s.ball(pin, 5.0, spread)
+        s.mark(pond, value)
+        s.mark(source, v.source[j])
+        s.mark(sum, v.sum[j])
+        s.mark(sill, v.change[j])
+        // Water is measured at the centre of the floating leaf. A cut in the front wall exposes its depth.
+        s.sheet(24, 8, stage.dyed(.Water, 0x238599)) { u, f =>
+            stage.at(x + (2.0 * u - 1.0) * width, y + (floor - y) * f, depth)
+        }
+        s.sheet(22, 10, water) { u, f =>
+            let wave = ((u - 0.5) * 19.0 + f * 5.0).sin() * (u - 0.5) * 2.8
+            stage.at(x + (2.0 * u - 1.0) * width, y + wave, depth * (2.0 * f - 1.0))
+        }
+        let start = stage.at(source.x, 114.0, -depth)
+        s.rod(start, stage.at(start.x, source.y, -depth), 4.0, gold)
+        s.rod(stage.at(start.x, source.y, -depth), source, 4.0, gold)
+        s.ball(source, 6.0, gold)
+        s.hoop(source, 9.0, 1.6, dark)
+        if (sum.y - source.y).abs() > 0.5 { s.arrow(source, sum, 3.7, if v.change[j] > 0.0 { jade } else { wood }) }
+        let rail = stage.at(x + width * 0.79, zero - depth * s.tilt - 1.0, depth + 2.4)
+        s.rod(rail.add(stage.at(0.0, unit * 2.0, 0.0)), rail.add(stage.at(0.0, -unit * 4.0, 0.0)), 2.6, dark)
+        s.ticks(rail.add(stage.at(0.0, unit * 2.0, 0.0)), rail.add(stage.at(0.0, -unit * 4.0, 0.0)), 12, 2, stage.at(-9.0, 0.0, 0.0), gold)
+        s.block(rail, stage.at(20.0, 5.0, 5.0), stage.plain(.Paper), stage.STRAIGHT, 1.0)
+        if a[5] > -5.0 && (selected || a[7] == 2.0) {
+            let target = stage.at(x, zero - a[5] * unit, 0.0)
+            if a[7] == 3.0 { s.block(rail.add(stage.at(0.0, -a[5] * unit, 4.0)), stage.at(21.0, 6.0, 5.0), gold.lit(0.5), stage.STRAIGHT, 1.0) }
+            s.ring(target, if phone { 31.0 } else { 59.0 }, 3.0, gold.lit(0.5), stage.STRAIGHT)
+        }
+        lotus(mut s, pond, if phone { 16.0 } else { 30.0 }, bloom, selected && a[7] == 0.0)
+    }
+    s.disc(stage.at(seat.x, seat.y - (depth * 2.0 + 10.0) * s.tilt, depth + 10.0), 14.0, 9.0, gold)
+    if a[7] == 3.0 && a[8] == 0.0 {
+        let aim = s.glide(mut world, 21, a[9], 0.28, dt)
+        let spin = s.glide(mut world, 23, a[10], 0.28, dt)
+        let knob = stage.at(cx - half, 100.0 + 49.0 * aim, depth + 10.0)
+        s.disc(knob, 16.0, 9.0, gold)
+        s.arrow(knob.add(stage.at(0.0, 11.0 * spin, 6.0)), knob.add(stage.at(0.0, -11.0 * spin, 6.0)), 2.1, dark)
+    }
+    s.rod(seat.add(stage.at(-2.0 * span, 0.0, 0.0)), seat.add(stage.at(span, 0.0, 0.0)), 5.0, gold)
+    for side in [-1.0f64,1.0] {
+        let knob = seat.add(stage.at(1.5 * span * side - half, 0.0, 0.0))
+        s.ball(knob, 10.0, gold)
+    }
+    s.finish(mut world, mut ink)
+}
+
+
+fn quartz(mut s: stage.Stage, foot: stage.V, h: f64, lean: f64) {
+    let top = stage.at(h * lean, -h, 0.0)
+    let apex = foot.add(top)
+    let tip = foot.add(top.by(0.72))
+    for i in 0..6 {
+        let a = stage.TAU * i.to_f64() / 6.0 + 0.25
+        let b = a + stage.TAU / 6.0
+        let l = stage.at(a.cos() * h * 0.18, 0.0, a.sin() * h * 0.18)
+        let r = stage.at(b.cos() * h * 0.18, 0.0, b.sin() * h * 0.18)
+        let gem = stage.dyed(.Paint, if i % 2 == 0 { 0x9983ce } else { 0xaea0eb })
+        s.facet(foot.add(l), tip.add(l), tip.add(r), gem)
+        s.facet(foot.add(l), tip.add(r), foot.add(r), gem)
+        s.facet(tip.add(l), apex, tip.add(r), stage.dyed(.Marble, 0xdecfff))
+    }
+}
+
+fn pool(mut s: stage.Stage, view: (f64, f64, f64, f64), y: f64, cx: f64) {
+    let left = view.0 - 100.0
+    let width = view.2 + 200.0
+    let far = -196.0 / s.tilt
+    let near = std.f64.max(300.0, (view.1 + view.3 - y + 24.0) / s.tilt)
+    s.front = near
+    s.back = far - 300.0
+    for i in 0..2 {
+        let z = far - 170.0 + i.to_f64() * 100.0
+        s.sheet(80, 5, stage.dyed(.Paint, if i == 0 { 0xbdd3e3 } else { 0x92c5c2 })) { u, v =>
+            let x = left + width * u
+            let t = (x - cx) * 0.008 + i.to_f64() * 4.0
+            let h = 86.0 + 41.0 * t.sin() + 20.0 * (t * 2.4).cos()
+            stage.at(x, y + 15.0 - h * (1.0 - v * v), z + 90.0 * v)
+        }
+    }
+    s.sheet(1, 1, stage.dyed(.Paint, 0x48999b)) { u, v => stage.at(left + width * u, y + 5.0, far + (near - far) * v) }
+    s.sheet(24, 8, stage.dyed(.Water, 0x56c8c3)) { u, v => stage.at(left + width * u, y, far + (near - far) * v) }
+    let marble = stage.dyed(.Marble, 0xfaf2e6)
+    for side in [-1.0f64, 1.0] {
+        let x = cx + side * (if cx < 300.0 { 277.0 } else { 552.0 })
+        let z = far * 0.53
+        for j in 0..4 {
+            let k = j.to_f64()
+            s.block(stage.at(x, y - 4.0 - k * 11.0, z), stage.at(246.0 - k * 30.0, 14.0, 218.0 - k * 30.0), marble, stage.STRAIGHT, 2.0)
+        }
+        for i in 0..7 {
+            let k = i.to_f64() - 3.0
+            let root = stage.at(x + k * 20.0, y - 44.0, z + k.abs() * 12.0)
+            quartz(mut s, root, 210.0 - k.abs() * 47.0 + side * k * 10.0, k * 0.19)
+        }
+        for j in 0..22 {
+            let pad = stage.at(x + stage.chance(5, j) * 264.0 - 132.0, y - 1.0, 28.0 + stage.chance(6, j) * 178.0)
+            s.drum(pad, 7.0 + 15.0 * stage.chance(1, j), 2.5, stage.dyed(.Paint, if j % 2 == 0 { 0x4d9f7a } else { 0x91bf76 }), stage.STRAIGHT, 0.5)
+            if j % 5 == 0 {
+                for i in 0..5 {
+                    let q = stage.spin(i.to_f64() * 0.51 - 1.02)
+                    s.pebble(pad.add(q.of(stage.at(0.0, -7.0, 0.0))), stage.at(4.0, 8.0, 4.0), stage.dyed(.Paint, 0xffb1cf), q)
+                }
+            }
+        }
+    }
+}

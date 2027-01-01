@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import { Trials } from "./tide-counting-measures";
 import { answer, BOXES, doubled, GROWTHS, type Growth, type Run } from "./boxes";
 import { NameIt, number, Says } from "./parts";
 import type { Change, Work } from "./store";
@@ -35,6 +37,7 @@ export default function MysteryBoxes({ work, change }: { work: Work; change: Cha
   const nextBox = BOXES.find(b => !work.opened.includes(b.id));
 
   const most = Math.max(1, ...runs.map((r) => r.steps));
+  const tide = useTidefall();
   const say = said ?? (!last ? `Box ${id} is closed. Give it 100 cards and see how many steps it takes.`
     : `${number(last.n)} cards took ${number(last.steps)} steps. ${open ? "" : pair ? "What happened to the steps when the cards doubled?" : `Now try ${number(nextSize)} cards.`}`);
 
@@ -47,10 +50,10 @@ export default function MysteryBoxes({ work, change }: { work: Work; change: Cha
       {BOXES.map((b) => <li key={b.id}><button type="button" aria-pressed={b.id === id} data-open={work.opened.includes(b.id) || undefined} onClick={() => choose(b.id)} aria-label={`Box ${b.id}${work.opened.includes(b.id) ? `, ${b.growth}` : ""}`}>
         <strong>{b.id}</strong><span>{work.opened.includes(b.id) ? b.growth : "?"}</span></button></li>)}
     </ol>
-    <ul className={styles.runs} aria-label={`Steps that box ${id} took`}>
+    {tide ? <Trials runs={runs} id={id} /> : <ul className={styles.runs} aria-label={`Steps that box ${id} took`}>
       {runs.slice(-6).map((r, i) => <li key={i}><span>{number(r.n)} cards</span><i style={{ width: `${Math.max(.6, 100 * r.steps / most)}%` }} /><b>{number(r.steps)} steps</b></li>)}
       {!runs.length && <li data-empty><span>100 cards</span><i /><b>? steps</b></li>}
-    </ul>
+    </ul>}
     <div className="ls-below">
       <div className="ls-row">
         {open ? nextBox && <button className="bk-btn is-small is-main" type="button" onClick={() => choose(nextBox.id)}>Test box {nextBox.id}</button>

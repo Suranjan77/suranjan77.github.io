@@ -1,0 +1,156 @@
+namespace tokenisation_bpe
+
+fn box(mut s: stage.Stage, p: stage.V, w: f64, h: f64, d: f64, ink: stage.Look) {
+    s.block(p,stage.at(w,h,d),ink,stage.STRAIGHT,std.f64.min(3.0,h*0.2))
+}
+
+fn socket(pitch: f64, seam: f64, side: f64) -> f64 { seam+side*pitch*0.5 }
+
+fn clasp(mut s: stage.Stage, p: stage.V, pitch: f64, height: f64, material: stage.Look) {
+    let r = pitch*0.064
+    let path: Vec<stage.V> = []
+    for side in [-1.0f64,1.0] {
+        let x = socket(pitch,p.x,side)
+        let foot = stage.at(x,p.y,p.z)
+        let top = stage.at(x,p.y-height,p.z)
+        if side<0.0 { path.push(foot) }
+        path.push(top)
+        if side>0.0 { path.push(foot) }
+    }
+    s.cord(stage.bend(path,r*2.0),r,material)
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let phone = a[0]>0.0
+    let mid = if phone {180.0} else {500.0}
+    let see = stage.view(a)
+    let n = a[4].to_u64()
+    let cols: u64 = if phone {7} else {14}
+    let rows = if n<1 {1u64} else {(n+cols-1)/cols}
+    let gap = if phone {130.0} else {145.0}
+    let pitch = if phone {44.0} else {std.f64.min(107.0,900.0/std.f64.clamp(n.to_f64(),1.0,14.0))}
+    let h = if phone {48.0} else if rows==1 {104.0} else {64.0}
+    let top = if phone {215.0-55.0*std.f64.min(2.0,rows.to_f64()-1.0)} else {268.0-gap*(rows.to_f64()-1.0)*0.5}
+    let floor = top+gap*(rows.to_f64()-1.0)+h*0.5+58.0
+    let glow = s.glide(mut world,1,a[1],0.5,dt)
+    let gold = stage.dyed(.Brass,0xf9b434).lit(glow*0.6)
+    let dark = stage.dyed(.Paint,0x163638)
+    let jade = stage.dyed(.Paint,0x197466)
+    let red = stage.dyed(.Paint,0xba392d)
+    let wide = see.2+100.0
+    let cx = see.0+see.2*0.5
+    s.tilt = 0.34
+    s.back = -350.0
+    s.front = 160.0
+    // Translucent paper screens and the circular window behind the binding press.
+    box(mut s,stage.at(cx,see.1+see.3*0.5,-310.0),wide,see.3+500.0,10.0,stage.dyed(.Paper,0xffcf99))
+    for j in 0u64..=(wide/55.0).to_u64() {
+        box(mut s,stage.at(see.0+55.0*j.to_f64(),0.0,-288.0),4.0,see.3*4.0,8.0,stage.dyed(.Oak,0x9b5836))
+    }
+    for j in 0u64..12 {
+        box(mut s,stage.at(cx,floor-j.to_f64()*67.0,-285.0),wide,5.0,10.0,stage.dyed(.Oak,0x9b5836))
+    }
+    let radius = if phone {192.0} else {327.0}
+    let centre = stage.at(mid,top+57.0,-238.0)
+    s.disc(centre,radius,12.0,stage.dyed(.Paint,0x234657))
+    s.hoop(centre,radius,12.0,dark)
+    s.hoop(centre.add(stage.at(0.0,0.0,6.0)),radius-10.0,3.0,gold)
+    for j in 0u64..120 {
+        let t = stage.chance(3,j)*stage.TAU
+        let r = (radius-20.0)*stage.chance(4,j).sqrt()
+        s.grain(centre.add(stage.at(t.cos()*r,t.sin()*r,9.0)),1.0+stage.chance(8,j)*1.6,stage.dyed(.Paper,0xffecb3).lit(0.5))
+    }
+    let reach = if phone {171.0} else {479.0}
+    let beam = top-h*0.5-(if phone {75.0} else if rows==1 {135.0} else {57.0})
+    box(mut s,stage.at(cx,floor+see.3*0.5,-106.0),wide,see.3+4.0,540.0,stage.dyed(.Oak,0x843c29))
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*reach
+        let r = if phone {7.0} else {18.0}
+        s.drum(stage.at(x,(floor+beam)*0.5,-30.0),r,floor-beam,red,stage.STRAIGHT,2.0)
+        for y in [beam+18.0,floor-16.0] { s.drum(stage.at(x,y,-30.0),r*1.25,12.0,gold,stage.STRAIGHT,1.5) }
+        s.drum(stage.at(x,floor-4.0,-30.0),r*1.45,10.0,dark,stage.STRAIGHT,1.0)
+    }
+    box(mut s,stage.at(mid,beam,-22.0),reach*2.0+60.0,24.0,54.0,jade)
+    box(mut s,stage.at(mid,beam-13.0,-22.0),reach*2.0+73.0,5.0,62.0,gold)
+    let hub = stage.at(mid,beam,15.0)
+    s.disc(hub,22.0,12.0,dark)
+    s.hoop(hub,21.0,3.0,gold)
+    for j in 0u64..6 {
+        let q = stage.spin(j.to_f64()*stage.TAU/6.0+glow)
+        s.pebble(hub.add(q.of(stage.at(0.0,-9.0,7.0))),stage.at(4.0,7.5+4.0*glow,3.0),stage.dyed(.Paint,0xfa7b7a).lit(glow),q)
+    }
+    s.ball(hub.add(stage.at(0.0,0.0,10.0)),6.0,gold)
+    for row in 0..rows {
+        let y = top+row.to_f64()*gap
+        let count = std.f64.min(cols.to_f64(),n.to_f64()-row.to_f64()*cols.to_f64())
+        let base = y+h*0.5
+        box(mut s,stage.at(mid,base+15.0,0.0),reach*2.0,22.0,104.0,dark)
+        box(mut s,stage.at(mid,base+13.0,53.0),reach*2.0,4.0,3.0,gold)
+        box(mut s,stage.at(mid,base+2.0,0.0),reach*2.0,5.0,94.0,jade)
+        let rail = y-h*0.5-(if phone {39.0} else if rows==1 {97.0} else {35.0})
+        s.rod(stage.at(mid-reach,rail,-8.0),stage.at(mid+reach,rail,-8.0),4.0,stage.plain(.Brass))
+        for j in 0..count.to_u64() {
+            let i = row*cols+j
+            let id = a[5+i*2]
+            let kind = a[6+i*2]
+            let x = mid+(j.to_f64()+0.5-count*0.5)*pitch
+            let edge = x+pitch*0.5
+            let closed = kind==0.0 && i+1<n
+            let prev = i>0 && a[3+2*i]==id
+            let linked = closed || prev
+            // A travelling stroke. Delay the next socket until the one to its left is occupied.
+            let wait = 280+i
+            if !closed { world[wait] = 0.0 }
+            if closed {
+                if world[0]==0.0 { world[wait] = 1.0 } else { world[wait] += dt }
+            }
+            let landed = closed && world[wait]>=i.to_f64()*std.f64.min(0.096,0.82/n.to_f64())
+            if closed && !landed { s.moving = true }
+            let join = s.glide(mut world,5+i*4,if landed {1.0} else {0.0},0.24,dt)
+            let push = s.glide(mut world,7+i*4,if closed {1.0} else if kind==4.0 {0.33} else if kind==3.0 {0.52} else if kind==2.0 {1.0} else {0.0},0.36,dt)
+            let previous = if prev && i>0 {world[5+(i-1)*4]} else {0.0}
+            let left = if j==0 {4.0} else {4.0*(1.0-previous)}
+            let right = 4.0*(1.0-join)
+            let body = stage.at(x+(left-right)*0.5,y,0.0)
+            box(mut s,body,pitch-left-right,h,60.0,if linked && (join>0.5 || previous>0.5) {stage.dyed(.Paint,0x64c4aa)} else {stage.dyed(.Marble,0xffebbc)})
+            s.drum(stage.at(x,y-h*0.5,-1.0),pitch*0.125,4.0,dark,stage.STRAIGHT,1.0)
+            s.ring(stage.at(x,y-h*0.5-2.0,-1.0),pitch*0.14,2.0,stage.plain(.Brass),stage.STRAIGHT)
+            s.mark(stage.at(x,y,30.0),id)
+            let split = j+1==cols
+            let span = if split {pitch*0.46} else {pitch}
+            let seam = if split {edge-pitch*0.27} else {edge}
+            let grip = stage.at(edge,base+13.0,58.0)
+            let tap = s.glide(mut world,180+i*2,if a[3]==i.to_f64()+1.0 {1.0} else {0.0},0.22,dt)
+            s.mark(grip,kind)
+            if kind>0.0 {
+                s.disc(grip,(if phone {7.5} else {11.0})+tap*3.5,8.0,if kind>1.0 {gold} else {stage.plain(.Steel)})
+                s.disc(grip.add(stage.at(0.0,0.0,5.0)),4.0,3.0,if kind==3.0 {red} else {dark})
+            }
+            if i+1<n {
+                let z = if kind==3.0 {12.0} else {-1.0}
+                let foot = rail+(y-h*0.5-rail-5.0)*push+8.0*join
+                let reach_down = if phone {17.0} else if rows==1 {39.0} else {14.0}
+                let high = rail+reach_down+(foot-rail-reach_down)*std.f64.max(push,join)
+                let down = high+(y-h*0.5+5.0-high)*join
+                let material = if kind==3.0 {red} else {gold}
+                if push>0.01 || join>0.01 {
+                    let cap = down-reach_down*(1.0-0.8*join)
+                    let p = stage.at(seam,down,z)
+                    clasp(mut s,p,span,down-cap,material.faded(std.f64.min(1.0,(push+join)*4.0)))
+                    if !landed {
+                        s.rod(stage.at(seam,rail,-8.0),stage.at(seam,cap,z),3.0,stage.plain(.Steel))
+                        s.disc(stage.at(seam,cap,z+5.0),if phone {7.0} else {11.0},7.0,material)
+                        if kind==3.0 { for sign in [-1.0f64,1.0] { s.rod(stage.at(seam-5.0,cap-5.0*sign,z+10.0),stage.at(seam+5.0,cap+5.0*sign,z+10.0),1.6,stage.plain(.Paper)) } }
+                    }
+                }
+            }
+        }
+    }
+    for j in 0..a[2].to_u64() {
+        let p = stage.at(mid+(j.to_f64()-(a[2]-1.0)*0.5)*35.0,floor-10.0,65.0)
+        clasp(mut s,p,24.0,16.0,gold)
+    }
+    s.finish(mut world,mut ink)
+}

@@ -6,7 +6,7 @@
  * Add a lesson's line here when it goes live (the curriculum test checks).
  */
 import dynamic from "next/dynamic";
-import type { ComponentType } from "react";
+import { lazy, type ComponentType } from "react";
 
 const scenes: Record<string, ComponentType> = {
   "arrays": dynamic(() => import("@/features/bench/TopicTwo")),
@@ -60,7 +60,8 @@ const scenes: Record<string, ComponentType> = {
   "training-objective": dynamic(() => import("./diffusion/training-objective/Explorer")),
   "tokenisation-bpe": dynamic(() => import("./llms/tokenisation-bpe/Explorer")),
   "embeddings": dynamic(() => import("./llms/embeddings/Explorer")),
-  "self-attention": dynamic(() => import("./llms/self-attention/Explorer")),
+  // Preserve server rendering without preloading the nested Tidefall import in Notebook.
+  "self-attention": lazy(() => import("./llms/self-attention/Explorer")),
   "multi-head-positional": dynamic(() => import("./llms/multi-head-positional/Explorer")),
   "transformer-block": dynamic(() => import("./llms/transformer-block/Explorer")),
   "next-token-training": dynamic(() => import("./llms/next-token-training/Explorer")),

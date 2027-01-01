@@ -4,14 +4,12 @@ import { useMemo } from "react";
 import { Choices, Figure, Lesson, More, Press, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { treePoints } from "../decision-trees/model";
 import { DayMark, dayNames, warmthOf, windOf } from "../shared/days";
-import { growVoteSlip, slipPrediction, tallyVotes, type VoteNode } from "./model";
+import { growVoteSlip, slipPrediction, type VoteNode } from "./model";
 import styles from "./forest.module.css";
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+import { forest, most, newDays, presets, spec } from "./tide";
 
-const most = 24;
-const spec = { count: [1, 1, most, 1], clones: [6, 0, most, 1], seed: [5, 0, 99, 1], chosen: [0, 0, 23, 1], train: [0, 0, 1, 1], row: [2, 0, 11, 1], oob: [0, 0, 1, 1], fixture: [0, 0, 1, 1] } as const;
-const presets = [{}, { fixture: 1, train: 1, row: 1, oob: 1 }];
-const newDays = [{ x: -2.2, y: 1.7, c: 0 }, { x: -1.7, y: .6, c: 1 }, { x: -.2, y: -1.7, c: 1 }, { x: .9, y: -.3, c: 0 }, { x: 1.8, y: 1.5, c: 1 }];
-const fixedBags = [[0, 0, 2, 3], [0, 1, 1, 3], [0, 1, 2, 2]];
 const describe = (p: { x: number; y: number }) => `${warmthOf(p.x).toFixed(0)}°, wind ${windOf(p.y).toFixed(0)}`;
 
 function Rule({ node }: { node: VoteNode }) {
@@ -23,22 +21,9 @@ export default function Explorer() {
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   const grown = useMemo(() => Array.from({ length: most }, (_, i) => growVoteSlip(treePoints, state.seed, i)), [state.seed]);
-  const fixed = Boolean(state.fixture), learned = fixed || Boolean(state.train);
-  const different = Math.min(state.count, most), copies = Math.min(state.clones, most - different);
-  const trees = [...grown.slice(0, different), ...Array.from({ length: copies }, () => grown[0])];
-  const total = fixed ? 3 : trees.length;
-  const days = learned ? treePoints : newDays;
-  const row = fixed ? 1 : Math.min(state.row, days.length - 1);
-  const day = days[row];
-  const bags = fixed ? fixedBags : trees.map(tree => tree.rows);
-  const votes = fixed ? [0, 1, 1] : trees.map(tree => slipPrediction(tree.node, day));
-  const tally = tallyVotes(votes, bags, learned && state.oob ? row : null);
-  const asked = tally.a + tally.b;
-  const right = tally.winner === day.c;
-  const chosen = Math.min(state.chosen, total - 1);
-  // The first tree that may vote, and the first one that disagrees with it.
-  const voters = votes.flatMap((_, i) => tally.included[i] ? [i] : []);
-  const odd = voters.find(i => votes[i] !== votes[voters[0]]);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
+  const { fixed, learned, different, copies, trees, total, days, day, row, bags, votes, tally, asked, right, chosen, odd } = forest(state, grown);
 
   const wide = narrow ? 360 : 1000;
   const left = narrow ? 58 : 190, w = Math.min(narrow ? 44 : 112, (wide - left - (narrow ? 2 : 6)) / total);
@@ -59,20 +44,16 @@ export default function Explorer() {
       <table><thead><tr><th>Tree</th><th>Days it drew</th><th>Vote</th></tr></thead><tbody>{votes.map((vote, i) => <tr key={i}><td>{i + 1}{!fixed && i >= different ? ", a copy" : ""}</td><td>{bags[i].map(d => d + 1).sort((a, b) => a - b).join(" ")}</td><td>{dayNames[vote]}{tally.included[i] ? "" : ", not counted"}</td></tr>)}</tbody></table>
     </>}>
     <Figure size={[wide, high]} label={`${total} trees vote on a day of ${describe(day)}. Kite ${tally.a}, beach ${tally.b}. The day was good for the ${dayNames[day.c]}.`}>
-      <g data-tf={252} data-values={[wide, ground, left, total * w].join(" ")} />
       <path d={`M${narrow ? 2 : 8} ${ground}H${left + total * w + 4}`} stroke="#6d7d4a" strokeWidth={narrow ? 5 : 8} strokeLinecap="round" />
       {!narrow && <g transform={`translate(${left / 2 - 10} ${crown - 34})`}><text textAnchor="middle" className="is-quiet">this day</text><text textAnchor="middle" y="28" className="is-strong">{warmthOf(day.x).toFixed(0)}°</text><text textAnchor="middle" y="54" className="is-strong">{windOf(day.y).toFixed(0)} km/h</text></g>}
       {votes.map((vote, i) => {
         const copy = !fixed && i >= different, counts = tally.included[i], x = mid(i);
-        const bagShape = bags[i].reduce((profile, row, index) => (profile + (row + 1) * (index + 1)) % 97, 0);
-        const canopy = ground - crown - Math.min(ground - crown + leaf, leaf * 3.2) + leaf * .79;
         const art = <g opacity={counts ? 1 : .32}>
-          <g data-tf={250} data-values={[x, crown, ground, leaf, vote, bagShape, Number(copy), Number(i === chosen), Number(counts)].join(" ")} />
-          <g data-paper=""><path d={`M${x} ${ground - 2}V${crown}`} stroke="#6b4a30" strokeWidth={Math.max(3, leaf * .26)} />
+          <path d={`M${x} ${ground - 2}V${crown}`} stroke="#6b4a30" strokeWidth={Math.max(3, leaf * .26)} />
           <path d={`M${x} ${crown + leaf * 1.5}l${-leaf * .6}-${leaf * .6}M${x} ${crown + leaf * 1.25}l${leaf * .6}-${leaf * .5}`} stroke="#6b4a30" strokeWidth={Math.max(2, leaf * .12)} />
-          <path transform={`translate(${x} ${crown - leaf * .1}) scale(${leaf / 44})`} d="M-30 32Q-50 22-44 2-46-22-24-28-12-48 10-38 34-40 40-16 54 2 40 20 28 40 6 34-14 44-30 32Z" fill={vote ? "#efb79c" : "#a9cdb4"} stroke="#382e27" strokeWidth="3" strokeDasharray={copy ? "8 6" : undefined} /></g>
-          <g transform={`translate(${x} ${crown - leaf * .12})`}><g data-tf={251} data-values={[vote, leaf, canopy, bagShape].join(" ")} /><g data-paper=""><DayMark kind={vote} size={leaf * .95} /></g></g>
-          {!narrow && w > 52 && <text x={x} y={Math.max(23, crown - leaf - 11)} textAnchor="middle" style={{ paintOrder: "stroke", stroke: "#eee4cf", strokeWidth: 6 }} className={copy ? "is-quiet" : "is-strong"}>{copy ? "copy" : `tree ${i + 1}`}</text>}
+          <path transform={`translate(${x} ${crown - leaf * .1}) scale(${leaf / 44})`} d="M-30 32Q-50 22-44 2-46-22-24-28-12-48 10-38 34-40 40-16 54 2 40 20 28 40 6 34-14 44-30 32Z" fill={vote ? "#efb79c" : "#a9cdb4"} stroke="#382e27" strokeWidth="3" strokeDasharray={copy ? "8 6" : undefined} />
+          <g transform={`translate(${x} ${crown - leaf * .12})`}><DayMark kind={vote} size={leaf * .95} /></g>
+          {!narrow && w > 52 && <text x={x} y={crown + leaf + 26} textAnchor="middle" style={{ paintOrder: "stroke", stroke: "#eee4cf", strokeWidth: 6 }} className={copy ? "is-quiet" : "is-strong"}>{copy ? "copy" : `tree ${i + 1}`}</text>}
           {narrow && w > 30 && <text x={x} y={crown - leaf - 12} textAnchor="middle" className={copy ? "is-quiet" : "is-strong"}>{copy ? "copy" : i + 1}</text>}
         </g>;
         return <Press key={i} label={copy ? `Tree ${i + 1}, a copy, votes ${dayNames[vote]}. Swap for a new tree` : `Tree ${i + 1} votes ${dayNames[vote]}. See its questions`} pressed={copy ? undefined : i === chosen}

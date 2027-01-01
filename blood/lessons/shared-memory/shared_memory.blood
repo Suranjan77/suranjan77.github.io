@@ -1,0 +1,364 @@
+namespace shared_memory
+
+const RED: u32 = 0xb74226
+const BLUE: u32 = 0x316ca1
+const GREEN: u32 = 0x19574e
+const GOLD: u32 = 0xffbd32
+const WHITE: u32 = 0xffedc2
+
+fn d(x: f64,y: f64,z: f64) -> stage.V { stage.at(x,y,z) }
+
+fn mill(mut s: stage.Stage, p: stage.V, k: f64, angle: f64) {
+    let timber = stage.plain(.Walnut)
+    let wash = stage.dyed(.Clay,0xf9dfac)
+    let centre = p.add(d(0.0,-141.0,69.0).by(k))
+    s.drum(p.add(d(0.0,-69.0,0.0).by(k)),57.0*k,143.0*k,wash,stage.STRAIGHT,4.0*k)
+    s.cone(p.add(d(0.0,-168.0,0.0).by(k)),76.0*k,68.0*k,stage.dyed(.Clay,RED),stage.STRAIGHT)
+    for y in [-82.0f64,-141.0] {
+        s.drum(p.add(d(0.0,y,0.0).by(k)),62.0*k,9.0*k,timber,stage.STRAIGHT,1.0)
+    }
+    s.block(p.add(d(0.0,-27.0,55.0).by(k)),d(30.0,56.0,9.0).by(k),stage.dyed(.Paint,GREEN),stage.STRAIGHT,4.0)
+    for i in 0..4 {
+        let a = angle+stage.TAU*i.to_f64()/4.0
+        let u = d(a.cos(),a.sin(),0.0).by(k)
+        let v = d(-a.sin(),a.cos(),0.0).by(k)
+        s.rod(centre,centre.add(u.by(128.0)),3.6*k,timber)
+        s.block(centre.add(u.by(82.0)).add(v.by(13.0)),d(88.0,23.0,3.0).by(k),stage.dyed(.Linen,WHITE),stage.spin(a),1.0)
+        for j in 0..4 {
+            let t = centre.add(u.by(41.0+28.0*j.to_f64()))
+            s.rod(t,t.add(v.by(26.0)),2.1*k,if j == 3 { stage.dyed(.Paint,RED) } else { stage.plain(.Oak) })
+        }
+    }
+    s.ball(centre,13.0*k,stage.plain(.Brass))
+}
+fn fields(mut s: stage.Stage,input: [f64],mid: f64,turn: f64) {
+    let see = stage.view(input)
+    let phone = input[0] > 0.0
+    s.back = -1060.0
+    s.front = 770.0
+    s.block(d(mid,315.0,-1030.0),d(see.2+160.0,see.3+1400.0,20.0),stage.dyed(.Paint,0x9dcede).lit(0.26),stage.STRAIGHT,0.0)
+    s.meadow(see,322.0,-645.0,mid,115.0,321)
+    mill(mut s,d(mid,326.0,-344.0),if phone { 0.68 } else { 0.76 },turn)
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(mid+if phone { 62.0 } else { 52.0 })
+        mill(mut s,d(x,324.0,-500.0),0.49,-turn)
+        let hay = stage.dyed(.Linen,0xe3a535)
+        for j in 0..6 {
+            let p = d(x+side*(j%3).to_f64()*102.0,275.0-76.0*(j/3).to_f64(),-5.0)
+            s.block(p,d(98.0,84.0,145.0),hay,stage.STRAIGHT,12.0)
+            for u in [-26.0f64,26.0] { s.block(p.add(d(u,0.0,0.0)),d(6.0,87.0,147.0),stage.plain(.Walnut),stage.STRAIGHT,2.0) }
+        }
+        for j in 0..46 {
+            let p = d(x+side*(stage.chance(50,j)*262.0-40.0),323.0,80.0+stage.chance(6,j)*606.0)
+            let flower = p.add(d(12.0, -50.0-stage.chance(9,j)*61.0,0.0))
+            s.rod(p,flower,2.4,stage.dyed(.Paint,0x637d34))
+            s.pebble(flower,d(12.0,15.0,6.0),stage.dyed(.Paint,0xf4b129),stage.STRAIGHT)
+            s.ball(flower.add(d(0.0,0.0,5.0)),6.7,stage.dyed(.Clay,0x67311c))
+        }
+    }
+    let width = mid*1.96
+    for i in 0..17 {
+        s.block(d(mid,312.0,-240.0+52.0*i.to_f64()),d(width,11.0,51.0),stage.plain(.Oak),stage.STRAIGHT,1.7)
+    }
+}
+
+fn helper(mut s: stage.Stage, foot: stage.V,k: f64,tint: u32,reach: f64,cheer: f64) {
+    let coat = stage.dyed(.Linen,tint)
+    let face = stage.dyed(.Clay,if tint == RED { 0xf4ab6b } else { 0xb86c43 })
+    let dark = stage.dyed(.Paint,0x342321)
+    let belt = stage.dyed(.Linen,WHITE)
+    let body = foot.add(d(0.0,-53.0,0.0).by(k))
+    let head = body.add(d(0.0,-54.0,1.0).by(k))
+    s.pebble(body,d(39.0,46.0,32.0).by(k),coat,stage.STRAIGHT)
+    s.drum(body.add(d(0.0,-27.0,1.0).by(k)),34.0*k,13.0*k,belt,stage.STRAIGHT,k*4.0)
+    s.ball(head,36.0*k,face)
+    s.pebble(head.add(d(0.0,-24.0,-7.0).by(k)),d(40.0,29.0,39.0).by(k),coat,stage.STRAIGHT)
+    s.drum(head.add(d(0.0,-21.0,6.0).by(k)),46.0*k,9.0*k,coat,stage.STRAIGHT,3.0*k)
+    s.ball(head.add(d(0.0,-51.0,-8.0).by(k)),7.0*k,stage.dyed(.Paint,GOLD))
+    s.ball(head.add(d(0.0,9.0,35.0).by(k)),6.3*k,face)
+    for side in [-1.0f64,1.0] {
+        let eye = head.add(d(side*15.0,1.0,32.0).by(k))
+        s.ball(eye,5.0*k,dark)
+        s.ball(eye.add(d(-1.0,-1.5,3.6).by(k)),1.7*k,belt)
+        s.ball(head.add(d(side*35.0,7.0,0.0).by(k)),8.0*k,face)
+        let paw = body.add(d(side*(39.0+cheer*17.0),8.0-reach*27.0-cheer*93.0,32.0).by(k))
+        s.rod(body.add(d(side*28.0,-10.0,0.0).by(k)),paw,11.0*k,coat)
+        s.ball(paw,10.5*k,face)
+        s.pebble(foot.add(d(side*18.0,-9.0,7.0).by(k)),d(15.0,12.0,24.0).by(k),dark,stage.STRAIGHT)
+    }
+}
+fn board(mut s: stage.Stage,p: stage.V,w: f64,h: f64,tint: u32) {
+    s.block(p,d(w+10.0,h+10.0,11.0),stage.plain(.Walnut),stage.STRAIGHT,4.0)
+    s.block(p.add(d(0.0,0.0,6.0)),d(w,h,4.0),stage.dyed(.Paint,tint),stage.STRAIGHT,2.0)
+    for side in [-1.0f64,1.0] { s.ball(p.add(d(side*(w/2.0-5.0),0.0,9.0)),2.4,stage.plain(.Brass)) }
+}
+
+fn gate(mut s: stage.Stage, p: stage.V, k: f64,tint: u32) {
+    let oak = stage.plain(.Walnut)
+    for side in [-1.0f64,1.0] {
+        let post = p.add(d(side*110.0,-103.0,0.0).by(k))
+        s.block(post,d(22.0,218.0,36.0).by(k),oak,stage.STRAIGHT,2.0)
+        s.block(post.add(d(0.0,95.0,0.0).by(k)),d(32.0,34.0,41.0).by(k),stage.plain(.Stone),stage.STRAIGHT,3.0)
+        s.rod(post.add(d(0.0,-33.0,0.0).by(k)),post.add(d(-side*56.0,-94.0,0.0).by(k)),8.0*k,oak)
+    }
+    let roof = p.add(d(0.0,-210.0,0.0).by(k))
+    for i in 0..11 {
+        let c = roof.add(d(i.to_f64()*24.0-120.0,0.0,0.0).by(k))
+        s.block(c,d(24.0,18.0,96.0).by(k),stage.dyed(.Paint,if i%2==0 { tint } else { WHITE }),stage.STRAIGHT,2.0)
+        s.pebble(c.add(d(0.0,7.0,44.0).by(k)),d(12.0,17.0,6.0).by(k),stage.dyed(.Linen,if i%2==0 { tint } else { WHITE }),stage.STRAIGHT)
+    }
+    board(mut s,roof.add(d(0.0,-20.0,54.0).by(k)),153.0*k,41.0*k,tint)
+}
+fn guest(mut s: stage.Stage,p: stage.V,k: f64,j: u64) {
+    let tint = [0x6a4986u32,0x227759,0xf4ac31,0xcf4c34,0x358489,0x62509a][j]
+    let coat = stage.dyed(.Paint,tint)
+    let face = stage.dyed(.Clay,if j%2==0 { 0xfac184 } else { 0xb76a43 })
+    let head = p.add(d(0.0,-51.0,0.0).by(k))
+    s.pebble(p.add(d(0.0,-22.0,0.0).by(k)),d(19.0,25.0,15.0).by(k),coat,stage.STRAIGHT)
+    s.ball(head,19.0*k,face)
+    s.drum(head.add(d(0.0,-12.0,1.0).by(k)),23.0*k,7.0*k,stage.dyed(.Paint,0xffba37),stage.STRAIGHT,2.0)
+    s.pebble(head.add(d(0.0,-18.0,0.0).by(k)),d(17.0,12.0,17.0).by(k),coat,stage.STRAIGHT)
+    for side in [-1.0f64,1.0] {
+        s.ball(head.add(d(side*7.0,2.0,17.0).by(k)),2.4*k,stage.dyed(.Paint,0x382320))
+        s.ball(p.add(d(side*9.0,-5.0,4.0).by(k)),6.4*k,stage.plain(.Walnut))
+    }
+}
+fn remaining(n: f64) -> f64 { std.f64.max(0.0,std.f64.min(1.0,n)) }
+fn visitor(mut s: stage.Stage,input: [f64], mid: f64,progress: f64,win: f64) {
+    let phone = input[0] > 0.0
+    let times = input[3]
+    let k = if phone { 0.57 } else { 1.0 }
+    let spread = if phone { 106.0 } else { 312.0 }
+    let main = d(mid,193.0,-15.0)
+    let height = if phone { 85.0 } else { 114.0 }
+    s.block(d(mid,254.0,-22.0),d(24.0,145.0,23.0),stage.plain(.Walnut),stage.STRAIGHT,3.0)
+    board(mut s,main,if phone { 84.0 } else { 175.0 },height,GREEN)
+    let lamp = main.add(d(0.0,-height*0.5-21.0,0.0))
+    s.ball(lamp,14.0,stage.dyed(.Paint,if win>0.0 { GOLD } else { 0x823528 }).lit(win))
+    let done = [0.0f64,0.0]
+    let hand = [-1.0f64,-1.0]
+    let entered = [0.0f64,0.0]
+    let tally = 0.0f64
+    let moving = 2u64
+    let t = progress-progress.floor()
+    let writing = false
+    let before = 0.0f64
+    for j in 0..progress.ceil().to_u64() {
+        let id = input[5+j].to_u64()
+        let f = remaining(progress-j.to_f64())
+        before = tally
+        writing = hand[id] >= 0.0
+        if writing {
+            tally = hand[id]+1.0
+            hand[id] = -1.0
+            done[id] += 1.0
+            entered[id] += f
+        } else { hand[id] = tally }
+        if f < 1.0 { moving = id }
+    }
+    s.mark(main,if writing && t>0.0 && t<0.78 { before } else { tally })
+    let plaque = main.add(d(0.0,height*0.5+27.0,0.0))
+    board(mut s,plaque,if phone { 80.0 } else { 150.0 },if phone { 29.0 } else { 38.0 },WHITE)
+    s.mark(plaque,done[0]+done[1])
+    for id in 0..2 {
+        let side = 2.0*id.to_f64()-1.0
+        let waiting = input[5+input[4].to_u64()]
+        let queued = input[6+input[4].to_u64()] == id.to_f64()
+        let tint = if id==0 { RED } else { BLUE }
+        let entry = d(mid+side*spread,319.0,-182.0)
+        gate(mut s,entry,k,tint)
+        s.mark(entry.add(d(0.0,-230.0,54.0).by(k)),done[id])
+        let arc = if moving == id { 4.0*t*(1.0-t) } else { 0.0 }
+        let paw = d(entry.x-side*(arc*46.0*k+if phone { 0.0 } else { 116.0 }),306.0,if phone { 216.0 } else { 212.0 })
+        helper(mut s,paw,if phone { 0.68 } else { 0.99 },tint,arc,win)
+        let card = paw.add(d(0.0,if phone { -21.0 } else { -37.0 },55.0*k))
+        let carry = if moving==id { if writing { card.toward(main,t) } else { main.toward(card,t) } } else { card }
+        // Keep the moving slip in front of the helper without changing its projected path.
+        let place = carry.add(d(0.0,-64.0*arc,200.0*arc))
+        let value = if moving == id && writing { tally } else { hand[id] }
+        board(mut s,place,if phone { 86.0 } else { 147.0 },if phone { 36.0 } else { 48.0 },if value<0.0 { tint } else { WHITE })
+        s.mark(place,value)
+        s.mark(paw,if moving != id { 0.0 } else if writing { 1.0 } else { -1.0 })
+        for j in 0..times.to_u64() {
+            let u = remaining(entered[id]-j.to_f64())
+            let a = entry.add(d((j.to_f64()-(times-1.0)*0.5)*60.0*k,-12.0,-26.0))
+            let b = d(mid+side*(0.5+j.to_f64())*69.0*k,307.0,552.0)
+            let p = a.toward(b,u).add(d(0.0,-9.0*(u*stage.TAU*2.0).sin().abs(),0.0))
+            if queued && j.to_f64()<waiting && u<1.0 {
+                s.drum(p.add(d(0.0,-3.0,0.0)),30.0*k,7.0,stage.dyed(.Paint,GOLD).lit(0.65),stage.STRAIGHT,2.0)
+                s.ball(p.add(d(0.0,-97.0*k,0.0)),8.0*k,stage.dyed(.Paint,GOLD).lit(0.8))
+            }
+            guest(mut s,p,1.06*k,id*3+j)
+            s.mark(p,u)
+        }
+    }
+}
+
+fn next_level(a: f64,b: f64) -> f64 { std.f64.max(a,b)+1.0 }
+
+fn sack(mut s: stage.Stage,p: stage.V,k: f64,held: bool,raised: bool) {
+    let bag = stage.dyed(.Linen,if held { 0xffb21e } else if raised { 0x24826e } else { 0xdb8d3d })
+    let dark = stage.plain(.Walnut)
+    s.pebble(p,d(42.0,51.0,35.0).by(k),bag,stage.STRAIGHT)
+    s.drum(p.add(d(0.0,-44.0,0.0).by(k)),19.0*k,8.0*k,dark,stage.STRAIGHT,2.0*k)
+    for j in 0..5 {
+        let a = j.to_f64()*stage.TAU/5.0
+        s.ball(p.add(d(13.0*a.cos(),-54.0,13.0*a.sin()).by(k)),10.0*k,bag)
+    }
+    let tag = p.add(d(0.0,2.0,32.0).by(k))
+    s.block(tag,d(69.0,44.0,8.0).by(k),stage.dyed(.Paint,if held { GOLD } else { WHITE }),stage.STRAIGHT,k*5.0)
+}
+fn dock(mid: f64,n: f64,count: f64,i: f64,phone: bool) -> stage.V {
+    let lanes = if phone { std.f64.min(8.0,count) } else { count }
+    let rear = i>=lanes
+    let across = if rear { count-lanes } else { lanes }
+    let pitch = std.f64.min(mid*1.96/across,if phone { 104.0 } else { 211.0 })
+    let x = mid+((if rear { i-lanes } else { i })+0.5-across*0.5)*pitch
+    d(x,306.0,if rear { -215.0 } else if phone || n>8.0 { 458.0 } else { 357.0 })
+}
+fn hoist(mut s: stage.Stage,input: [f64],mid: f64,progress: f64,win: f64,hold: f64) {
+    let phone = input[0] > 0.0
+    let n = input[3]
+    let size = n.to_u64()
+    let rounds: Vec<f64> = []
+    let totals: Vec<f64> = []
+    let used: Vec<bool> = []
+    for j in 0..size {
+        rounds.push(0.0)
+        totals.push(input[6+j])
+        used.push(false)
+    }
+    let depth = 0.0f64
+    let join = progress.floor().to_u64()
+    let t = progress-progress.floor()
+    let k = if phone { if n>4.0 { 0.47 } else { 0.87 } } else if n>8.0 { 0.63 } else if n>4.0 { 1.14 } else { 1.58 }
+    let h = 260.0/n
+    let edge = 6+size
+    for j in 0..join {
+        let a = input[edge+j*2].to_u64()
+        let b = input[edge+j*2+1].to_u64()
+        let level = next_level(rounds[a],rounds[b])
+        rounds.push(level)
+        depth=std.f64.max(depth,level)
+        totals.push(totals[a]+totals[b])
+        used[a]=true
+        used[b]=true
+        used.push(false)
+    }
+    let count = n-join.to_f64()
+    let a = if t>0.0 { input[edge+join*2] } else { -1.0 }
+    let b = if t>0.0 { input[edge+join*2+1] } else { -1.0 }
+    let target = dock(mid,n,count-1.0,count-2.0,phone)
+    let highest = if t>0.0 { next_level(rounds[a.to_u64()],rounds[b.to_u64()]) } else { 0.0 }
+    let oak = stage.plain(.Walnut)
+    let bar = d(mid,if phone { 85.0 } else { 100.0 },-18.0)
+    let reach = if phone && n==16.0 { mid+7.0 } else { mid*0.94 }
+    for side in [-1.0f64,1.0] {
+        let end = bar.add(d(side*reach,0.0,0.0))
+        s.block(end.add(d(0.0,105.0,0.0)),d(17.0,237.0,18.0),oak,stage.STRAIGHT,2.0)
+        s.rod(end.add(d(-side*44.0,0.0,0.0)),end.add(d(0.0,51.0,0.0)),5.0,stage.plain(.Oak))
+    }
+    s.block(bar,d(reach*2.0+28.0,19.0,24.0),stage.dyed(.Paint,RED),stage.STRAIGHT,3.0)
+    for side in [-1.0f64,1.0] {
+        let end = bar.add(d(side*reach*0.71,0.0,21.0))
+        let k_ = if phone { 0.6 } else { 1.0 }
+        s.rod(end,end.add(d(0.0,-61.0*k_,0.0)),3.0,oak)
+        let top = end.add(d(0.0,(-32.0-24.0*win)*k_,0.0))
+        s.block(top.add(d(side*29.0*k_,12.0*k_,0.0)),d(58.0*k_,24.0*k_,3.0),stage.dyed(.Linen,if win>0.0 { GOLD } else { GREEN }).lit(win*0.42),stage.STRAIGHT,1.0)
+        s.ball(end,12.0*k_,stage.plain(.Brass))
+        s.ball(end.add(d(0.0,0.0,9.0)),6.0*k_,stage.plain(.Iron))
+    }
+    let sign = bar.add(d(0.0,-34.0,16.0))
+    board(mut s,sign,if phone { 126.0 } else { 220.0 },if phone { 34.0 } else { 49.0 },GREEN)
+    s.mark(sign,depth)
+    let i = 0.0f64
+    let next = 0.0f64
+    for j in 0..size+join {
+        if used[j] { continue }
+        let id = j.to_f64()
+        let sending = id==a || id==b
+        let start = dock(mid,n,count,i,phone)
+        let base = if t>0.0 && !sending { start.toward(dock(mid,n,count-1.0,next,phone),t) } else { start }
+        let selected = input[5]==id
+        let level = rounds[j]
+        for l in 0..level.to_u64() {
+            let p = base.add(d(0.0,-(l.to_f64()+0.5)*h,0.0))
+            s.block(p,d(87.0*k,h-1.0,66.0*k),stage.dyed(.Paint,if l%2==0 { 0x29594e } else { 0x438471 }),stage.STRAIGHT,3.0)
+            s.block(p.add(d(0.0,2.0-h/2.0,0.0)),d(91.0*k,4.0,71.0*k),stage.plain(.Oak),stage.STRAIGHT,1.0)
+            s.ball(p.add(d(0.0,0.0,34.0*k)),3.1*k,stage.plain(.Brass))
+        }
+        let foot = base.add(d(0.0,-level*h-49.0*k,0.0))
+        let lift = if selected { hold*23.0 } else { 0.0 }
+        let apex = target.add(d(0.0,-highest*h-49.0*k,0.0))
+        let dest = if sending { foot.toward(apex,t).add(d(0.0,-76.0*4.0*t*(1.0-t),0.0)) } else { foot.add(d(0.0,-lift,0.0)) }
+        if (selected || sending || (count==1.0 && win>0.0)) && dest.y-56.0*k>bar.y {
+            let hook = d(dest.x,bar.y,dest.z)
+            s.rod(d(dest.x,bar.y,bar.z),hook,4.0,oak)
+            s.rod(hook,dest.add(d(0.0,-52.0*k,0.0)),2.2,stage.plain(.Brass))
+            s.ball(hook,9.0,stage.dyed(.Paint,GOLD).lit(win))
+        }
+        sack(mut s,dest,k,selected || sending,level>0.0)
+        s.mark(dest.add(d(0.0,2.0*k,35.0*k)),totals[j])
+        s.mark(base,level)
+        s.mark(foot,id)
+        i+=1.0
+        if !sending { next+=1.0 }
+    }
+}
+
+// In a Python replay the interpreter alone decides the contents and the next operation.
+fn workshop(mut s: stage.Stage, input: [f64], mut world: [f64], dt: f64) {
+    let slots = input[3]
+    let workers = input[4]
+    let focus = input[5]
+    let current = input[6]
+    let width = std.f64.min(113.0,348.0/slots)
+    s.block(d(180.0,90.0,-135.0),d(740.0,540.0,12.0),stage.dyed(.Paint,0x457160),stage.STRAIGHT,0.0)
+    for j in 0..9 {
+        s.block(d(180.0,170.0,-120.0+j.to_f64()*45.0),d(600.0,10.0,44.0),stage.plain(.Oak),stage.STRAIGHT,1.0)
+    }
+    for j in 0..slots.to_u64() {
+        let p = d(180.0+(j.to_f64()+0.5-slots*0.5)*width,54.0,-62.0)
+        s.block(p.add(d(0.0,57.0,-12.0)),d(10.0,110.0,12.0),stage.plain(.Walnut),stage.STRAIGHT,2.0)
+        board(mut s,p,width-10.0,50.0,if j.to_f64()==current { GOLD } else { WHITE })
+        s.mark(p,input[7+j])
+    }
+    for j in 0..workers.to_u64() {
+        let x = 180.0+(j.to_f64()+0.5-workers*0.5)*88.0
+        let active = j.to_f64()==focus
+        let l = s.glide(mut world,10+j*2,if active { 1.0 } else { 0.0 },0.24,dt)
+        let p = d(x,163.0,46.0-55.0*l)
+        let tint = [RED,BLUE,GREEN,0x7b4f8f][j]
+        helper(mut s,p,0.53,tint,l,0.0)
+        let tag = p.add(d(0.0,-19.0,33.0))
+        board(mut s,tag,76.0,35.0,if active { GOLD } else { WHITE })
+        s.mark(tag,j.to_f64())
+    }
+}
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64],mut ink: [f32],dt: f64) -> u32 {
+    let s = stage.new()
+    let mid = if input[0] > 0.0 { 180.0 } else { 500.0 }
+    s.tilt = 0.30
+    if input[1]==2.0 {
+        workshop(mut s,input,mut world,dt)
+        return s.finish(mut world,mut ink)
+    }
+    let goal = input[4]
+    if world[0]==0.0 || world[1]>goal { world[1]=goal }
+    if world[2]!=goal {
+        world[2]=goal
+        world[3]=std.f64.max(2.45,(goal-world[1])/3.4)
+    }
+    world[1]=std.f64.min(goal,world[1]+dt*world[3])
+    if world[1]<goal { s.moving=true }
+    let win = s.glide(mut world,4,input[2],0.4,dt)
+    fields(mut s,input,mid,world[1]*0.49+0.54+win)
+    if input[1]==0.0 { visitor(mut s,input,mid,world[1],win) }
+    else {
+        let hold = s.glide(mut world,6,if input[5]>=0.0 { 1.0 } else { 0.0 },0.25,dt)
+        hoist(mut s,input,mid,world[1],win,hold)
+    }
+    s.mark(d(mid,0.0,0.0),win)
+    s.finish(mut world,mut ink)
+}

@@ -1,0 +1,3 @@
+References — glitter.png, stillwater.png
+
+Repaint this square tile of LAKE WATER only, square canvas. Far right third a single soft vertical path of the sun glittering on the water in many tiny irregular broken HORIZONTAL short brush strokes and warm white flecks, fading at top and bottom edges. Rest of image similar in colour and texture to second painting. Pure calm teal water with gentle changes of depth and some little groups of submerged pebbles and dark mossy rocks. Same finely detailed ink gouache. Remove the ENTIRE lattice of light, no caustics at all, no lines except the tiny horizontal broken reflections. Nothing but lake in the picture. No text, no land.

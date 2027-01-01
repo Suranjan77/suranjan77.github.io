@@ -1,12 +1,15 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { useMemo } from "react";
 import { Choices, Figure, Handle, Lesson, More, Press, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { Dressed, things } from "./costume";
 import { bitMaskScore, breedMasks, maskPopulation, maskTournament, runMaskGenerations, targetMask } from "./model";
 import styles from "./family.module.css";
 
-const spec = { mode: [0, 0, 1, 1], a: [0, 0, 7, 1], b: [1, 0, 7, 1], cut: [2, 1, 7, 1], bits: [0, 0, 255, 1], phase: [0, 0, 2, 1], seed: [17, 0, 99, 1], gen: [1, 1, 30, 1], offspring: [0, 0, 7, 1], probability: [.15, 0, 1, .05], elite: [1, 0, 1, 1] } as const;
+export const spec = { mode: [0, 0, 1, 1], a: [0, 0, 7, 1], b: [1, 0, 7, 1], cut: [2, 1, 7, 1], bits: [0, 0, 255, 1], phase: [0, 0, 2, 1], seed: [17, 0, 99, 1], gen: [1, 1, 30, 1], offspring: [0, 0, 7, 1], probability: [.15, 0, 1, .05], elite: [1, 0, 1, 1] } as const;
 const presets = [{}, { bits: 16 }, { phase: 2, bits: 16 }, { mode: 1, gen: 3 }];
 const slots = Array.from({ length: 8 }, (_, i) => i);
 const score = (value: number) => value.toFixed(2).replace("-", "−");
@@ -18,6 +21,7 @@ const from = ["#cfe0d3", "#f3dca9"], edge = ["#28584e", "#8a5a14"];
 export default function Explorer() {
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
   const auto = Boolean(state.mode);
   const history = useMemo(() => runMaskGenerations(state.gen, state.probability, Boolean(state.elite), state.seed), [state.gen, state.probability, state.elite, state.seed]);
   const generation = history[state.gen - 1];
@@ -37,14 +41,16 @@ export default function Explorer() {
   const flipped = slots.filter(i => flips[i]);
   const fresh = flipped.filter(i => first[i] === second[i]);
 
+  if (tide) return <Tidefall state={state} set={set} reset={reset} generation={generation} group={group} groups={groups} weakest={weakest}
+    first={first} second={second} cut={cut} flips={flips} result={result} />;
   // Three strips of eight cards. The cut goes through both parents.
   const left = narrow ? 62 : 178, w = narrow ? 37 : 88, h = narrow ? 46 : 92;
   const rows = narrow ? [12, 78, 184] : [14, 134, 304];
-  const size = narrow ? 38 : 76;
+  const size = narrow ? 44 : 76;
   const line = left + cut * w;
   const wide = narrow ? 360 : 1000, high = narrow ? 236 : 404;
   const strip = (mask: string, row: number) => <>
-    <Dressed bits={mask} x={narrow ? 34 : 78} y={rows[row] + h - (narrow ? 1 : 4)} size={row === 2 ? size * 1.12 : size} />
+    <Dressed bits={mask} x={narrow ? 29 : 78} y={rows[row] + h - (narrow ? 1 : 4)} size={row === 2 ? size * 1.12 : size} />
     {!narrow && <g transform={`translate(${left + 8 * w + 16} ${rows[row] + h / 2})`}>
       <text y="-6" className="is-quiet">score</text>
       <text y="22" className="is-strong" style={{ fontSize: 24 }}>{score(bitMaskScore(mask))}</text>
@@ -54,8 +60,7 @@ export default function Explorer() {
     const source = i < cut ? 0 : 1, used = row === 2 || row === source;
     const on = mask[i] === "1";
     return <g key={i} transform={`translate(${left + i * w} ${rows[row]})`} opacity={used ? 1 : .38}>
-      <g data-tf={460} data-values={[w, h, row === 2 ? source : row, Number(row === 2 && flips[i]), Number(on), row === 2 ? rows[source] - rows[2] : 0, Number(used)].join(" ")} />
-      <rect data-paper="" x="1.5" y="0" width={w - 3} height={h} rx="3" fill={row === 2 && flips[i] ? "#f6c3a6" : used ? from[row === 2 ? source : row] : "#f4ead6"} stroke={row === 2 && flips[i] ? "#913e28" : edge[row === 2 ? source : row]} strokeWidth={row === 2 && flips[i] ? 3 : 1.5} />
+      <rect x="1.5" y="0" width={w - 3} height={h} rx="3" fill={row === 2 && flips[i] ? "#f6c3a6" : used ? from[row === 2 ? source : row] : "#f4ead6"} stroke={row === 2 && flips[i] ? "#913e28" : edge[row === 2 ? source : row]} strokeWidth={row === 2 && flips[i] ? 3 : 1.5} />
       {on ? <g transform={`translate(${w / 2} ${h * (narrow ? .5 : .42)}) scale(${narrow ? .85 : 1.45})`} stroke="#232127" strokeWidth="2" strokeLinejoin="round">{things[i].icon}</g>
         : <path d={`M${w / 2 - 6} ${h * (narrow ? .5 : .42)}h12`} stroke="#8a7866" strokeWidth="3" />}
       {!narrow && <text x={w / 2} y={h - 9} textAnchor="middle" style={{ fontSize: 15.5 }} className={on ? undefined : "is-quiet"}>{on ? things[i].name : "none"}</text>}
@@ -80,13 +85,11 @@ export default function Explorer() {
       {strip(result.child, 2)}
       {slots.map(i => auto ? card(result.child, i, 2)
         : <Press key={i} label={`Child, ${things[i].name}: ${result.child[i] === "1" ? "worn" : "not worn"}, ${flips[i] ? "a surprise" : `from parent ${i < cut ? 1 : 2}`}. Flip it`} pressed={flips[i]} onPress={() => edit({ bits: state.bits ^ 1 << i })}>{card(result.child, i, 2)}</Press>)}
-      <g data-tf={461} data-values={[line, rows[0] - 8, rows[1] + h + 8, Number(auto), narrow ? 3 : 5].join(" ")} />
-      <path data-paper="" d={`M${line} ${rows[0] - 8}V${rows[1] + h + 8}`} stroke="#382e27" strokeWidth="4" strokeDasharray={auto ? "6 5" : undefined} />
+      <path d={`M${line} ${rows[0] - 8}V${rows[1] + h + 8}`} stroke="#382e27" strokeWidth="4" strokeDasharray={auto ? "6 5" : undefined} />
       {!auto && <Handle x={line} y={(rows[0] + rows[1] + h) / 2} axis="x" label="Scissors" text={`cut after ${things[cut - 1].name}`} now={cut} min={1} max={7} hit={narrow ? 23 : 32}
         onDrag={to => edit({ cut: Math.round((to.x - left) / w) })} onStep={dx => edit({ cut: cut + dx })}>
         <circle r={narrow ? 15 : 21} fill="#fffaf0" stroke="#382e27" strokeWidth="3" />
-        <g data-tf={462} data-values={[narrow ? 27 : 37, cut].join(" ")} />
-        <g data-paper="" transform={`scale(${narrow ? .62 : .86})`} fill="none" stroke="#382e27" strokeWidth="3.4" strokeLinecap="round"><path d="M-4 3L8-16M4 3L-8-16" /><circle cx="-7" cy="8" r="5" /><circle cx="7" cy="8" r="5" /></g>
+        <g transform={`scale(${narrow ? .62 : .86})`} fill="none" stroke="#382e27" strokeWidth="3.4" strokeLinecap="round"><path d="M-4 3L8-16M4 3L-8-16" /><circle cx="-7" cy="8" r="5" /><circle cx="7" cy="8" r="5" /></g>
       </Handle>}
     </Figure>
     <Says>

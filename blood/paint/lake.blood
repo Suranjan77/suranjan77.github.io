@@ -1,0 +1,283 @@
+namespace paint
+
+// Measured waterline, sampled at 100 painted pixels. East of this the boots sink.
+fn bank(y:f64) -> f64 {
+    let xs=[2830.0f64,2700.0,2690.0,2740.0,2800.0,2680.0,2640.0,2720.0,2780.0,2810.0,2750.0,2730.0,2780.0,2750.0,2710.0,2770.0,2860.0,2840.0,2910.0,3020.0,3080.0,2990.0,3010.0,3110.0,3170.0]
+    let j=(limit(y,0.0,2399.0)/100.0).to_u64()
+    xs[j]+(xs[j+1]-xs[j])*cycle(y/100.0)
+}
+fn gap(x:f64,y:f64) -> f64 { (x*x+y*y).sqrt() }
+fn limit(v:f64,lo:f64,hi:f64) -> f64 { std.f64.clamp(v,lo,hi) }
+@derive(Copy)
+struct Prop { id:f64,x:f64,y:f64,w:f64,h:f64,r:f64 }
+fn at(id:f64,x:f64,y:f64,w:f64,h:f64,r:f64) -> Prop { Prop {id,x,y,w,h,r} }
+fn orchard() -> Vec<Prop> {
+    let set:Vec<Prop>=[]
+    for j in 0..9 {
+        for i in 0..9 {
+            let k=(i+j*9).to_f64()
+            let x=95.0+i.to_f64()*288.0+92.0*(k*31.1).sin()
+            let y=162.0+j.to_f64()*273.0+91.0*(k*7.12).cos()
+            if gap(x-608.0,y-1150.0)<307.0 || gap(x-2180.0,y-1550.0)<215.0 || (x>1150.0 && x<1900.0 && j>3 && j<7) { continue }
+            let size=155.0+43.0*(k*14.27).cos()
+            if (i+j*2)%7==0 { set.push(at(34.0,x,y,76.0,247.0,24.0)) }
+            else if (i+j*3)%5==1 { set.push(at(35.0,x,y,size*0.69,size*0.5,size*0.21)) }
+            else {
+                let kind=(i*7+j*4)%3
+                set.push(at(31.0+kind.to_f64(),x,y,size*(if kind==2 { 1.48 } else { 1.14 }),size,24.0))
+            }
+        }
+    }
+    for p in [
+        at(56.0,573.0,1188.0,443.0,281.0,179.0),at(57.0,881.0,1264.0,178.0,148.0,72.0),
+        at(58.0,2176.0,1503.0,162.0,155.0,44.0),at(59.0,2301.0,1544.0,77.0,60.0,23.0),
+        at(60.0,2466.0,1637.0,119.0,79.0,32.0),at(60.0,685.0,1327.0,129.0,89.0,31.0),
+        at(36.0,2574.0,697.0,218.0,227.0,64.0),at(36.0,2648.0,2165.0,218.0,228.0,67.0),
+        at(34.0,2478.0,1411.0,93.0,310.0,19.0),at(34.0,2558.0,1434.0,76.0,247.0,18.0),
+        at(31.0,2694.0,1551.0,202.0,169.0,19.0),at(32.0,2705.0,2286.0,215.0,189.0,24.0),
+        at(61.0,3090.0,2105.0,188.0,142.0,0.0),at(62.0,3130.0,2075.0,103.0,78.0,0.0),
+        at(39.0,3049.0,1722.0,141.0,142.0,51.0)
+    ] { set.push(p) }
+    set
+}
+fn clear(x:f64,y:f64,set:[Prop],boat:bool) -> bool {
+    if y<65.0 || y>2377.0 || x<51.0 || x>5700.0 { return false }
+    if boat { return x>bank(y)+102.0 }
+    if x>bank(y)+282.0 { return false }
+    for p in set {
+        let dy=(p.y-y)*1.7
+        let dx=p.x-x+(if p.id==31.0 { p.w*0.17 } else { 0.0 })
+        if p.r>0.0 && dx*dx+dy*dy<p.r*p.r { return false }
+    }
+    true
+}
+// Each animal remembers its own position, alarm time, heading and distance travelled.
+// Grazers browse near the orchard. The front of the herd scatters first.
+fn herd(mut l:List,mut w:[f64],x:f64,y:f64,t:f64,dt:f64) {
+    for i in 0..27 {
+        let k=i.to_f64()
+        let homeX=if i==9 { 2595.0 } else if i<11 { 2065.0+611.0*cycle(0.13+k*0.618) } else { 585.0+1450.0*cycle(k*0.754) }
+        let homeY=if i==9 { 1821.0 } else if i<11 { 1670.0+604.0*cycle(0.33+k*0.421) } else { 313.0+1675.0*cycle(k*0.431) }
+        let j=80+i*5
+        if w[j]==0.0 || t==0.0 {
+            w[j]=homeX; w[j+1]=homeY; w[j+2]=0.0; w[j+3]=flip((k*3.76).cos()); w[j+4]=0.0
+        }
+        let px=w[j]
+        let py=w[j+1]
+        let d=gap(px-x,py-y)
+        let stag=i%7==2
+        let rabbit=i%5==1
+        let h=if rabbit { 33.0 } else if stag { 66.0 } else { 48.0+7.0*(k*4.3).sin() }
+        if d<159.0+23.0*(k*13.45).sin() && t>0.0 { w[j+2]=0.8+0.3*cycle(k*2.39) }
+        let flee=w[j+2]>0.0
+        // Two animals never stand on the same ground. Each one steps aside from the nearest body.
+        if t>0.0 {
+            for m in 0..27 {
+                if m==i { continue }
+                let o=80+m*5
+                if w[o]==0.0 { continue }
+                let ax=px-w[o]
+                let ay=(py-w[o+1])*1.25
+                let near=gap(ax,ay)+0.01
+                if near<66.0 {
+                    let side=limit((66.0-near)*2.0,0.0,70.0)*dt/near
+                    px=limit(px+ax*side,54.0,bank(py)-58.0); py=limit(py+ay*side,92.0,2362.0)
+                }
+            }
+            w[j]=px; w[j+1]=py
+        }
+        let returnHome=gap(px-homeX,py-homeY)>84.0
+        if (flee || returnHome) && t>0.0 {
+            let vx=if flee { px-x } else { homeX-px }
+            let vy=if flee { py-y } else { homeY-py }
+            let stride=dt*(if flee { 239.0+44.0*(k*2.17).sin() } else { 33.0 })
+            let scale=stride/(gap(vx,vy)+0.001)
+            py=limit(py+vy*scale,92.0,2362.0)
+            px=limit(px+vx*scale,54.0,bank(py)-58.0)
+            if vx.abs()>0.01 { w[j+3]=flip(vx) }
+            w[j+2]-=dt
+            w[j+4]+=gap(px-w[j],py-w[j+1])
+            w[j]=px; w[j+1]=py
+        }
+        let phase=cycle(w[j+4]/(if rabbit { 63.0 } else { 107.0 }))
+        let active=flee || returnHome
+        let face=w[j+3]
+        if rabbit {
+            let hop=if active { (phase*3.14159).sin() } else { 0.0 }
+            l.walk(px,py-hop*7.0,face*(if hop>0.3 { 46.0 } else { 29.0 }),h,if hop>0.3 { 76.0 } else { 75.0 })
+        } else if active {
+            let id=(if stag { 71.0 } else { 5.0 })+(phase*4.0).floor()
+            l.walk(px,py,face*h*1.22,h,id)
+        } else if stag {
+            l.walk(px,py,face*h*0.96,h,70.0)
+        } else {
+            let grazing=(k*5.8+t*(0.87+cycle(k*6.9)*0.33)).sin()
+            let head=if d<220.0 || grazing>0.84 { 2.0 } else if grazing>0.53 { 1.0 } else { 0.0 }
+            l.walk(px,py,face*h*1.23,h*(0.91+0.1*head),67.0+head)
+        }
+    }
+}
+fn lake(input:[f64],mut w:[f64],mut ink:[f32],t:f64,dt:f64) -> u32 {
+    let l=List {}
+    let props=orchard()
+    let width=input[2]
+    let height=input[3]
+    if w[1]==0.0 { w[1]=2931.0; w[2]=1805.0; w[5]=1.0; w[13]=1.0 }
+    if input[7]!=w[7] {
+        w[7]=input[7]
+        if input[8]==7.0 { w[1]=2931.0; w[2]=1805.0; w[6]=0.0; w[8]=0.0 }
+        else if input[8]==1.0 {
+            w[8]=1.0; w[9]=w[11]+input[9]; w[10]=w[12]+input[10]
+        } else if input[8]==4.0 && clear(input[9],input[10],props,false) {
+            w[1]=input[9]; w[2]=input[10]
+        } else if input[8]==6.0 && gap(w[1]-3160.0,w[2]-2090.0)<258.0 {
+            w[6]=1.0-w[6]; w[8]=0.0; w[13]=1.0
+            w[1]=if w[6]>0.0 { 3305.0 } else { 3065.0 }; w[2]=2090.0
+        }
+    }
+    let boat=w[6]>0.0
+    let x=w[1]
+    let y=w[2]
+    let dx=input[4]
+    let dy=input[5]
+    if gap(dx,dy)>0.05 { w[8]=0.0 }
+    if w[8]>0.0 { dx=w[9]-x; dy=w[10]-y; if gap(dx,dy)<4.0 { w[8]=0.0; dx=0.0; dy=0.0 } }
+    let d=gap(dx,dy)
+    let run=input[6]>0.0
+    let speed=if boat { 362.0 } else if x>bank(y)-68.0 { if run { 180.0 } else { 106.0 } } else if run { 288.0 } else { 140.0 }
+    if d>0.05 {
+        let step=if w[8]>0.0 && d<speed*dt { d } else { speed*dt }
+        dx=dx*step/d; dy=dy*step/d
+        if clear(x+dx,y,props,boat) { w[1]+=dx }
+        if clear(w[1],y+dy,props,boat) { w[2]+=dy }
+        if x==w[1] && y==w[2] && w[8]>0.0 {
+            // Follow the free edge of an obstacle on the way to a tap.
+            if dx.abs()>dy.abs() && clear(x,y+step,props,boat) { w[2]+=step }
+            else if dy.abs()>dx.abs() && clear(x+step,y,props,boat) { w[1]+=step }
+            else { w[8]=0.0 }
+        }
+        w[4]=dx; w[5]=dy
+    }
+    let dist=gap(w[1]-x,w[2]-y)
+    w[3]+=dist/(if run { 99.0 } else { 63.0 })
+    x=w[1]; y=w[2]
+    let wet=x>bank(y)-68.0 && !boat
+    if boat && dx.abs()>0.01 { w[13]=flip(dx) }
+    // Ripples are fixed in water coordinates. Each sample keeps its position after a turn.
+    if (boat || wet) && dist>0.0 && t-w[14]>0.061 {
+        let i=20+3*w[15].to_u64()
+        w[14]=t; w[15]+=1.0
+        if w[15]>=18.0 { w[15]=0.0 }
+        w[i]=x; w[i+1]=y; w[i+2]=t
+    }
+    for j in 0..18 {
+        let i=20+3*j
+        let age=t-w[i+2]
+        if age>=0.0 && age<1.2 && w[i+2]>0.0 {
+            let r=if boat { 89.0+age*143.0 } else { 28.0+age*59.0 }
+            l.put(81.0,w[i],w[i+1],r*flip(w[4]),r*0.28,0.0,0.41-age*0.34,15.0)
+        }
+    }
+    w[11]=limit(x,width*0.5,5862.0-width*0.5).round()
+    w[12]=limit(y,height*0.5,2406.0-height*0.5).round()
+    let near=gap(x-3160.0,y-2090.0)<258.0
+    let action=if boat { if near { 3.0 } else { 2.0 } } else if near { 1.0 } else if gap(x-3049.0,y-1722.0)<233.0 { 4.0 } else { 0.0 }
+    let head=[t,x,y,w[11],w[12],action,w[8],if wet { 1.0 } else { 0.0 },if dist>0.0 { speed } else { 0.0 },1.0+0.37*(t*0.7).sin(),0.47-0.47*(t*0.028).cos()]
+    for i in 0..11 { ink[i]=head[i].to_f32() }
+    let cx=w[11]
+    let cy=w[12]
+    for p in props {
+        if (p.x-cx).abs()>width*0.5+410.0 || (p.y-cy).abs()>height*0.5+385.0 { continue }
+        let fade=if p.y>y && p.y-y<p.h+24.0 { limit(((p.x-x).abs()-p.w*0.29)/55.0,0.32,1.0) } else { 1.0 }
+        let id=p.id
+        if id==39.0 {
+            l.put(id,p.x+3.0,p.y+22.0,p.w,-77.0,0.0,0.73*fade,18.0)
+            l.put(79.0,p.x,p.y-12.0,157.0,24.0,-0.38,0.91,15.0)
+        } else {
+            l.put(id,p.x+p.h*0.18,p.y+p.h*0.15,p.w,-p.h*0.35,0.0,0.55*fade,1.0)
+        }
+        l.put(id,p.x,p.y-p.h*0.47,p.w,p.h,0.0,fade,if id<35.0 { 9.0 } else { 0.0 })
+        if id<34.0 {
+            for j in 0..4 {
+                let f=cycle(t*0.185+j.to_f64()*0.27+p.x)
+                l.put(0.0,p.x+87.0*(p.y+j.to_f64()*1.4).sin()+f*87.0,p.y+(f-0.62)*p.h,8.0,4.5,t+f,0.95*(f*3.14).sin(),10.0)
+            }
+        }
+    }
+    for i in 0..58 {
+        let k=i.to_f64()
+        let py=35.0+k*41.3+27.0*(k*3.74).cos()
+        let px=bank(py)+94.0+116.0*(k*5.7).sin()
+        let pad=i%3==0
+        if gap(px-3049.0,py-1722.0)<143.0 || gap(px-3090.0,py-2090.0)<120.0 { continue }
+        let h=32.0+14.0*(k*4.1).cos()
+        if pad { l.put(38.0,px+117.0,py,h*1.7,h,0.0,1.0,0.0) }
+        else { l.put(37.0,px,py-h*0.42,h*1.08,h,0.0,0.98,9.0) }
+        if i%6==1 { l.walk(px+61.0,py+39.0,44.0,57.0,4.0) }
+    }
+    herd(mut l,mut w,x,y,t,dt)
+    l.walk(2806.0,1975.0,55.0,54.0,63.0)
+    l.walk(3105.0,2076.0,59.0,54.0,64.0)
+    l.walk(2307.0,1407.0,-61.0,62.0,65.0)
+    l.walk(2495.0,1782.0,61.0,67.0,66.0)
+    l.walk(2668.0,495.0,-58.0,54.0,64.0)
+    l.walk(1005.0,1315.0,65.0,68.0,66.0)
+    for i in 0..5 {
+        let u=t*0.19+i.to_f64()*2.9
+        let dy=274.0+i.to_f64()*409.0+32.0*u.cos()
+        let dx=bank(dy)+261.0+98.0*u.sin()
+        let dir=flip(u.cos())
+        l.put(77.0,dx,dy,dir*54.0,36.0,0.0,1.0,16.0)
+        l.put(78.0,dx-dir*51.0,dy+17.0,dir*47.0,24.0,0.0,1.0,16.0)
+    }
+    for i in 0..11 {
+        let k=i.to_f64()
+        let u=t*0.45+k*2.9
+        l.walk(538.0+k*193.0+146.0*u.sin(),670.0+1510.0*cycle(k*0.62),48.0*flip(u.cos()),66.0,17.0+(6.0*cycle(2.5*u.sin()*flip(u.cos()))).floor())
+    }
+    l.put(0.0,3499.0+247.0*(t*0.21).sin(),1576.0+104.0*(t*0.34).sin(),555.0,217.0,0.08,0.87,2.0)
+    for j in 0..39 {
+        let b=j.to_f64()
+        let a=t*0.31+b*0.083
+        l.put(15.0,3466.0+202.0*a.cos()+34.0*(7.13*b).sin(),1610.0+181.0*a.sin()+24.0*(12.3*b).cos(),-20.0*flip(a.sin()),8.7,-0.39*a.cos(),0.93,14.0)
+    }
+    for i in 0..23 {
+        let k=i.to_f64()
+        let u=0.36*t+1.7*k
+        let px=3110.0+2500.0*cycle(k*0.387)+187.0*u.sin()
+        let py=114.0+2180.0*cycle(k*0.734)+76.0*u.cos()
+        if (px-cx).abs()>width*0.5+340.0 || (py-cy).abs()>height*0.5+215.0 { continue }
+        for j in 0..17 {
+            let b=j.to_f64()
+            let a=u+b*0.061
+            let sx=px+12.0*b+19.0*(k+b*4.8).cos()
+            let sy=py+31.0*(a+b*4.9).sin()+19.0*(a*4.0).cos()
+            if sx>bank(sy)+94.0 { l.put(15.0+(j%2).to_f64(),sx,sy,22.0*flip(u.cos()),9.0,-0.29*a.sin(),0.9,14.0) }
+        }
+    }
+    l.ferry(if boat { x } else { 3305.0 },if boat { y } else { 2090.0 },211.0,t,w[13],79.0)
+    if boat {
+        // Stand on the stern, with the rail in front of the feet.
+        l.put(41.0,x-48.0*w[13],y-50.0-0.86*(t*1.7).sin()*w[13],w[13]*79.0,75.0,0.0,1.0,11.0)
+    } else {
+        let side=w[4].abs()>w[5].abs()*0.77
+        let row=if side { if run { 1.0 } else { 0.0 } } else if w[5]<0.0 { 3.0 } else { 2.0 }
+        let id=40.0+row*4.0+(if dist>0.0 { (cycle(w[3])*4.0).floor() } else { 1.0 })
+        let face=if side { flip(w[4]) } else { 1.0 }
+        l.put(id,x+14.0,y+9.0,face*88.0,-34.0,0.0,0.82,1.0)
+        l.put(id,x,y-36.0+(if wet { 7.0 } else { 0.0 }),face*86.0,82.0,0.0,1.0,if wet { 11.0 } else { 17.0 })
+        if wet {
+            l.put(81.0,x-face*19.0,y,face*112.0,33.0,0.0,0.96,15.0)
+            for j in 0..2 {
+                let f=cycle(t*0.74+j.to_f64()/3.0)
+                l.put(0.0,x,y,43.0+f*81.0,14.0+f*28.0,0.0,1.0-f,4.0)
+            }
+        }
+    }
+    for j in 0..8 {
+        let k=j.to_f64()
+        l.put(11.0+(4.0*cycle(t*1.6+k*0.19)).floor(),3325.0+3200.0*(cycle(0.5+t*0.044)-0.5)-58.0*k,1346.0+27.0*k+35.0*(3.4*k).sin(),61.0,39.0,0.0,1.0,16.0)
+    }
+    for i in 0u64..l.items.len() { ink[11+i]=l.items[i] }
+    (l.items.len()+11).to_u32()
+}

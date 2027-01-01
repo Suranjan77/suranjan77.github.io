@@ -1,0 +1,134 @@
+namespace self_attention
+
+@derive(Copy)
+struct Plate { centre: stage.V, step: f64, depth: f64, radius: f64, width: f64, reach: f64 }
+fn plate(phone: bool) -> Plate {
+    if phone {
+        Plate { centre: stage.at(180.0, 224.0, 0.0), step: 29.0, depth: 32.0, radius: 32.0, width: 310.0, reach: 171.0 }
+    } else {
+        Plate { centre: stage.at(500.0, 225.0, 0.0), step: 94.0, depth: 43.0, radius: 66.0, width: 916.0, reach: 237.0 }
+    }
+}
+fn Plate.place(p: Plate, x: f64, y: f64) -> stage.V { p.centre.add(stage.at(x * p.step, 0.0, -y * p.depth)) }
+
+// The plate is tared. Find the point where moments about both horizontal axes vanish.
+fn centre(spots: [stage.V], mass: [f64]) -> stage.V {
+    let point = stage.at(0.0, 0.0, 0.0)
+    for j in 0..4 { point = point.add(spots[j].by(mass[j])) }
+    point
+}
+
+@derive(Copy)
+struct Rock { pivot: stage.V, q: stage.Turn }
+fn Rock.tilted(b: Rock, v: stage.V) -> stage.V { b.pivot.add(b.q.of(v.sub(b.pivot))) }
+
+// A spring at the point of support resists the load's moment. Limit travel at the rim to 40.
+fn rock(p: Plate, pivot: stage.V, load: stage.V) -> Rock {
+    let d = load.sub(pivot)
+    if d.long() < 1e-8 { return Rock { pivot, q: stage.STRAIGHT } }
+    let u = d.unit()
+    let arm = (p.centre.sub(pivot).dot(u)).abs() + (p.width / 2.0 + 6.0) * u.x.abs() + (p.reach + 6.0) * u.z.abs()
+    let slope = d.long() / (p.step * 5.0)
+    let angle = std.f64.min(slope.atan(), (40.0 / arm).asin())
+    Rock { pivot, q: stage.turn(stage.at(-u.z, 0.0, u.x), angle) }
+}
+
+
+// narrow, query, dragging, four shares, four value pairs, comparison point, four comparison shares, game, target x and y, won, brake
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let phone = input[0] != 0.0
+    let p = plate(phone)
+    let s = stage.new()
+    s.tilt = if phone { 0.94 } else { 0.71 }
+    let mass: Vec<f64> = []
+    let spots: Vec<stage.V> = []
+    let total: f64 = 0.0
+    for j in 0..4 {
+        let w = s.glide(mut world, 1 + j * 2, input[3 + j], 0.48, dt)
+        mass.push(w)
+        total += w
+        let quick = if input[2] != 0.0 { 0.04 } else { 0.42 }
+        let x = s.glide(mut world, 9 + j * 4, input[7 + j * 2], quick, dt)
+        let y = s.glide(mut world, 11 + j * 4, input[8 + j * 2], quick, dt)
+        spots.push(p.place(x, y))
+    }
+    for j in 0..4 { mass[j] = mass[j] / total }
+    let load = centre(spots, mass)
+    let held = input[25] != 0.0
+    let seek = if held { p.place(input[15], input[16]) } else { load }
+    let x = s.glide(mut world, 33, seek.x, 0.76, dt)
+    let z = s.glide(mut world, 35, seek.z, 0.76, dt)
+    let pivot = stage.at(x, p.centre.y, z)
+    let b = rock(p, pivot, seek)
+    let old = p.place(input[15], input[16])
+    let rise: f64 = 0.0
+    let radii: Vec<f64> = []
+    for j in 0..4 {
+        let w = mass[j]
+        radii.push(p.radius * (if w == 0.0 { 0.32 } else { w.sqrt() })) }
+    let heights: Vec<f64> = []
+    let lifts: Vec<f64> = []
+    for j in 0..4 {
+        // Compress the folds vertically at the far edge. The cross section still carries the share.
+        let above: f64 = 0.0
+        let stack: f64 = 0.0
+        for k in 0..4 {
+            if spots[k].sub(spots[j]).long() < 1e-7 {
+                stack += radii[k]
+                if k < j { above += radii[k] }
+            }
+        }
+        let available = std.f64.max(22.0,s.seen(b.tilted(spots[j])).1 - 15.0)
+        let fold = std.f64.min(1.0,available/(2.4*stack))
+        heights.push(fold*radii[j])
+        lifts.push(above*fold*1.85)
+        let dx = (pivot.x-spots[j].x).abs()
+        let dz = (spots[j].z-pivot.z)*s.tilt
+        let near = std.f64.min(radii[j]+15.0-dx,radii[j]+15.0+dz)
+        let cover = std.f64.max(0.0,std.f64.min(1.0,near/18.0))
+        rise = std.f64.max(rise,cover*(lifts[j]+heights[j]*2.4-dz))
+    }
+    let pole = std.f64.min(rise,s.seen(pivot).1 - (if phone { 36.0 } else { 54.0 }))
+    s.mark(pivot, (pivot.x - p.centre.x) / p.step)
+    s.mark(pivot, -pivot.z / p.depth)
+    s.mark(old, 0.0)
+    for i in 0..9 {
+        let col = i.to_f64()-4.0
+        s.mark(b.tilted(p.place(col,0.0)),col)
+        s.mark(b.tilted(p.place(col,-p.reach/p.depth)),col)
+    }
+    for j in 0..4 {
+        let foot = spots[j].add(stage.at(0.0,-lifts[j],0.0))
+        s.mark(b.tilted(spots[j]),mass[j])
+        s.mark(b.tilted(foot.add(stage.at(0.0,-heights[j]*0.925,0.0))),radii[j])
+    }
+    let span = if phone { 336.0 } else { 802.0 }
+    let z = p.reach + (if phone { 112.0 } else { 148.0 })
+    let at = p.centre.add(stage.at(0.0,-74.0,z))
+    for j in 0..4 {
+        let down = s.glide(mut world,25+j*2,if j.to_f64() == input[1] { 1.0 } else { 0.0 },0.3,dt)
+        let t = (j.to_f64()-1.5)/4.0
+        let knot = at.add(stage.at(t*span,18.0-100.0*t*t,0.0))
+        let c = knot.add(stage.at(0.0,30.0-down*9.0,4.0))
+        s.mark(c,down)
+    }
+    let lit = s.glide(mut world, 37, input[24], 0.55, dt)
+    let target = b.tilted(p.place(input[22], input[23]))
+    s.mark(target, lit)
+    for v in [p.centre, p.place(1.0, 0.0), p.place(0.0, 1.0)] { s.mark(b.tilted(v), 0.0) }
+    s.mark(pivot.add(stage.at(0.0,-pole-(if phone { 8.0 } else { 13.0 })*2.6,0.0)),13.0)
+    // Folded height is independent of the horizontal radius that encodes share.
+    for j in 0..4 {
+        s.mark(b.tilted(spots[j].add(stage.at(0.0,-lifts[j],0.0))),heights[j])
+    }
+    // A slow shoal below the glass, independent of the spring and its rest flag.
+    world[40] += dt
+    for j in 0..6 {
+        let a = [0.26f64,0.72,2.3,3.62,4.12,5.4][j] + world[40]*(0.12+0.009*j.to_f64())
+        let r = if j % 2 == 0 { 0.54 } else { 0.89 }
+        let pos = stage.at(r*p.width*0.5*a.cos(),16.0,r*p.reach*a.sin())
+        s.mark(p.centre.add(pos),a+stage.TAU*0.25)
+    }
+    s.finish(mut world, mut ink)
+}

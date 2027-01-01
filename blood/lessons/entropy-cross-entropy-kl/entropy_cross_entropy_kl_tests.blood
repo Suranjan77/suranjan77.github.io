@@ -1,0 +1,10 @@
+namespace entropy_cross_entropy_kl
+test "rain costs more than the sun saves" {
+    let sun = excess(0.5,0.75)
+    let rain = excess(0.5,0.25)
+    assert sun<0.0
+    assert (rain+sun-0.20751874963942).abs()<1e-10
+    assert bits(0.0)==-1.0
+    assert bits(1.0)==0.0
+    assert (bits(0.125)-3.0).abs()<1e-12
+}

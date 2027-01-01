@@ -1,0 +1,15 @@
+namespace gradient_descent_optimisers
+
+test "the flag is at the bottom" {
+    assert loss(BOTTOM) == 0.0
+    for i in 0..1100 { assert loss(i.to_f64() / 100.0) >= 0.0 }
+    assert loss(0.4) > 3.0
+}
+
+test "all three lanes measure the same drop" {
+    let r = Run { zero: 81.0, unit: 79.0, base: 337.0, lift: 39.0, lane: 110.0, radius: 17.0 }
+    for z in [-110.0f64, 0.0, 110.0] {
+        assert (r.place(BOTTOM, z).y - r.place(0.4, z).y - r.lift * loss(0.4)).abs() < 1e-9
+    }
+    assert hop(8.5, 7.5, 1.0) == 7.5
+}

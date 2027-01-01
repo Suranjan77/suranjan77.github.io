@@ -1,0 +1,322 @@
+namespace lln_and_clt
+
+// A carriage is pulled horizontally by identical elastic threads with zero rest length.
+pub fn balance(input: [f64], n: u64) -> f64 {
+    let sum: f64 = 0.0
+    for i in 0..n { sum += input[8 + i] }
+    sum / n.to_f64()
+}
+pub fn xof(left: f64, unit: f64, v: f64, wild: bool) -> f64 {
+    if wild { left + unit * (std.f64.clamp(v, -4.0, 4.0) + 4.0) }
+    else if v > 2.0 { left + unit * 2.0 + 37.0 }
+    else { left + unit * v }
+}
+
+// Roll downhill until touching an earlier bead or the stop. No sideways drift.
+pub fn settle(xs: [f64], depths: [f64], x: f64, diameter: f64) -> f64 {
+    let depth: f64 = 0.0
+    for j in 0..depths.len() {
+        let dx = x - xs[j]
+        if dx.abs() < diameter { depth = std.f64.max(depth, depths[j] + (diameter * diameter - dx * dx).sqrt()) }
+    }
+    depth
+}
+
+fn pass(mut s: stage.Stage, input: [f64], mid: f64, floor: f64, clear: f64) {
+    let view = stage.view(input)
+    let phone = input[0] > 0.0
+    let left = view.0 - 120.0
+    let span = view.2 + 240.0
+    let far = (195.0 - floor) / s.tilt
+    let near = std.f64.max(s.front, (view.1 + view.3 - floor + 90.0) / s.tilt)
+    s.back = far - 310.0
+    s.front = near
+    let snow = stage.dyed(.Paint, 0xd4e9f2)
+    let seed = 29u64
+    // Each ridge folds towards the viewer. Carry its snow line across adjacent faces.
+    for row in 0..2 {
+        let z = far - 185.0 + 85.0 * row.to_f64()
+        let step = if phone { 60.0 } else { 123.0 }
+        let stone = stage.dyed(.Paint, if row == 0 { 0x819fbc } else { 0x476e85 })
+        for i in 0..(span / step + 2.0).to_u64() {
+            let x = left + step * (i.to_f64() + 0.52 * row.to_f64())
+            let height = (if row == 0 { 124.0 } else { 77.0 }) + stage.chance(seed + row, i) * 72.0
+            let peak = stage.at(x, 200.0 - height - z * s.tilt, z)
+            for j in 0..6 {
+                let a = j.to_f64() / 6.0
+                let b = a + 1.0 / 6.0
+                let p = stage.at(x + (a - 0.5) * 2.7 * step, floor + 210.0 * s.tilt, z + 80.0 * (a * 3.14159).sin())
+                let q = stage.at(x + (b - 0.5) * 2.7 * step, floor + 210.0 * s.tilt, z + 80.0 * (b * 3.14159).sin())
+                let l = peak.toward(p, 0.15 + 0.19 * stage.chance(i, j))
+                let r = peak.toward(q, 0.15 + 0.19 * stage.chance(i, j + 1))
+                s.facet(peak, l, r, snow)
+                s.facet(l, p, q, stone)
+                s.facet(l, q, r, stone)
+            }
+        }
+    }
+    s.sheet(76, 32, snow) { u, v =>
+        let x = left + u * span
+        let z = far + v * (near - far)
+        let rim = std.f64.max(0.0, 1.0 - v * 5.0)
+        stage.at(x, floor - rim * (11.0 + 10.0 * (x * 0.018).sin() + 6.0 * (x * 0.041).cos()), z)
+    }
+    let sign = -1.0
+    let hut = mid + sign * (clear + 104.0)
+    let base = stage.at(hut, floor, far + 91.0)
+    let slate = stage.dyed(.Paint, 0x3c6478)
+    let trim = stage.dyed(.Paint, 0xb56c3b)
+    s.drum(base.add(stage.at(0.0, -30.0, 0.0)), 45.0, 60.0, stage.dyed(.Paint, 0xefcca0), stage.STRAIGHT, 2.0)
+    s.ball(base.add(stage.at(0.0, -59.0, 0.0)), 45.0, slate)
+    for y in [-60.0f64, -6.0] { s.drum(base.add(stage.at(0.0, y, 0.0)), 48.0, 8.0, trim, stage.STRAIGHT, 2.0) }
+    let eye = base.add(stage.at(0.0, -85.0, 0.0))
+    let tip = eye.add(stage.at(-sign * 61.0, -34.0, 12.0))
+    s.rod(eye, tip, 9.0, slate)
+    s.rod(tip, tip.toward(eye, 0.16), 12.0, trim)
+    for i in [-1.0f64, 0.0, 1.0] {
+        let c = base.add(stage.at(27.0 * i, -24.0, 45.0 - i.abs() * 8.0))
+        s.block(c, stage.at(15.0, if i == 0.0 { 48.0 } else { 22.0 }, 5.0), slate, stage.STRAIGHT, 3.0)
+        s.disc(c.add(stage.at(0.0, -3.0, 3.0)), 5.0, 1.0, stage.dyed(.Paint, 0xffbb54).lit(0.6))
+    }
+    // A short run of flags marks the path from the telescope to the pass.
+    let pole = base.add(stage.at(sign * 63.0, 0.0, -65.0))
+    let high = pole.add(stage.at(0.0, -135.0, 0.0))
+    let low = high.add(stage.at(-sign * 150.0, 29.0, 1.0))
+    s.rod(pole, high, 2.5, slate)
+    s.rod(low, low.add(stage.at(0.0, 106.0, 0.0)), 2.5, slate)
+    let colours = [0xcd6543u32, 0xf4bd50, 0x247c73, 0xf8edd6, 0x4176a4]
+    for i in 0..9 {
+        let a = i.to_f64() / 9.0
+        let b = a + 1.0 / 9.0
+        let p = high.toward(low, a).add(stage.at(0.0, 44.0 * a * (1.0 - a), 0.0))
+        let q = high.toward(low, b).add(stage.at(0.0, 44.0 * b * (1.0 - b), 0.0))
+        s.rod(p, q, 0.9, slate)
+        s.facet(p, p.toward(q, 0.83), p.add(stage.at(-sign * 3.0, 16.0, 2.0)), stage.dyed(.Linen, colours[i % 5]))
+    }
+    s.disc(tip.add(stage.at(0.0, -3.0, 11.0)), 7.0, 2.0, slate)
+    let track = stage.dyed(.Clay, 0x85a5bd)
+    for i in 0..36 {
+        let t = i.to_f64()
+        let x = hut + sign * (38.0 * (t * 0.22).sin() - t * 2.1)
+        let z = base.z + 54.0 + t * 15.0
+        if z > near { break }
+        let foot = if i % 2 == 0 { 4.0 } else { -4.0 }
+        s.pebble(stage.at(x + foot, floor, z), stage.at(3.8, 1.1, 6.0), track, stage.STRAIGHT)
+        for dx in [32.0f64, 55.0] {
+            let start = stage.at(x + dx * sign, floor, z)
+            let bend = 38.0 * (((t + 1.0) * 0.22).sin() - (t * 0.22).sin()) - 2.1
+            s.rod(start, start.add(stage.at(sign * bend, 0.0, 15.0)), 1.5, track)
+        }
+    }
+    for i in 0..64 {
+        let x = left + span * stage.chance(seed + 7, i)
+        let z = far + stage.chance(seed + 22, i) * (near - far)
+        if (x - mid).abs() < clear + 36.0 || (x - hut).abs() < 101.0 { continue }
+        let h = 50.0 + stage.chance(15, i) * 88.0
+        let c = stage.at(x, floor, z)
+        s.pebble(c, stage.at(0.64 * h, 0.25 * h, h * 0.42), snow, stage.STRAIGHT)
+        if i % 3 == 0 { continue }
+        s.rod(c, c.add(stage.at(0.0, -h * 0.7, 0.0)), 4.5, stage.plain(.Walnut))
+        for j in 0..3 {
+            let r = (0.27 - 0.05 * j.to_f64()) * h
+            let p = c.add(stage.at(0.0, -(0.57 + 0.21 * j.to_f64()) * h, 0.0))
+            s.cone(p, r, 2.0 * r, stage.dyed(.Paint, 0x205257), stage.STRAIGHT)
+            s.cone(p.add(stage.at(0.0, -0.09 * h, 0.0)), r * 0.9, 1.9 * r, snow, stage.STRAIGHT)
+        }
+    }
+}
+
+fn plate(mut s: stage.Stage, x: f64, y: f64, z: f64, w: f64, h: f64) {
+    let c = stage.at(x, y - s.tilt * z, z)
+    s.block(c, stage.at(w, h, 5.0), stage.dyed(.Paint, 0xffedc3).lit(0.52), stage.STRAIGHT, 2.5)
+    for side in [-1.0f64, 1.0] { s.disc(c.add(stage.at(side * (w / 2.0 - 7.0), 0.0, 3.0)), 2.0, 1.0, stage.plain(.Brass)) }
+}
+
+fn bed(x: f64, d: f64) -> stage.V { stage.at(x, 319.0 - 0.6 * d, 155.0 - 0.8 * d) }
+
+// phone, law, readings per row, rows, chosen row, half net, closed, win, readings, averages
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.76
+    s.sun = stage.at(-0.48, -1.0, 0.45)
+    s.back = -220.0
+    s.front = 270.0
+    let phone = input[0] != 0.0
+    let wild = input[1] != 0.0
+    let n = input[2].to_u64()
+    let rows = input[3].to_u64()
+    let chosen = input[4].to_u64()
+    let half = input[5]
+    let closed = input[6] != 0.0
+    let left: f64 = if phone { 30.0 } else { 66.0 }
+    let mid: f64 = if phone { 180.0 } else { 500.0 }
+    let wide = (mid - left) * 2.0
+    let unit = if wild { wide / 8.0 } else { (wide - 53.0) / 2.0 }
+    let right = left + wide
+    let mean = balance(input, n)
+    let to = xof(left, unit, mean, wild)
+    let fresh = world[0] == 0.0
+    let change = world[1] != input[1] || world[2] != input[2] || world[6] != input[6]
+    let select = world[4] != input[4]
+    if fresh { world[10] = 1.0 }
+    if !fresh && (change || select || world[3] != input[3]) {
+        world[10] = 0.0
+        world[11] = if change { 0.0 } else { world[3] }
+        world[12] = if change || select { 1.0 } else { 0.0 }
+        if world[1] == input[1] && !select && world[2] != input[2] { world[13] = world[14]; world[15] = world[5] }
+        if world[1] != input[1] || select { world[13] = 0.0; world[15] = 0.0 }
+    }
+    world[14] = to
+    for i in 1..7 { world[i] = input[i] }
+    world[10] = if closed { 1.0 } else { std.f64.min(1.0, world[10] + dt / 1.25) }
+    s.moving = world[10] < 1.0
+    let x = s.glide(mut world, 16, if closed { mid } else { to }, 0.36, dt)
+    let bell = input[input.len() - 5] != 0.0 && !wild
+    let lit = s.glide(mut world, 18, input[7], 0.4, dt)
+    let brass = stage.plain(.Brass)
+    let dark = stage.dyed(.Iron, 0x1c414c)
+    let gold = stage.dyed(.Paint, 0xf4ac26).lit(lit * 0.55)
+    let red = stage.dyed(.Paint, 0xc73924)
+    let white = stage.dyed(.Paint, 0xfff8df)
+    pass(mut s, input, mid, 355.0, mid - 6.0)
+    let slope = stage.turn(stage.at(1.0, 0.0, 0.0), -0.643501109)
+    let centre = bed(mid, 110.0)
+    s.block(centre.add(stage.at(0.0, 10.0, -7.5)), stage.at(wide + 14.0, 25.0, 230.0), dark, slope, 4.0)
+    s.sheet(72, 32, stage.dyed(.Water, 0x286884)) { u, v =>
+        let wave = (u * 61.0 + 2.0 * (v * 25.0).sin()).cos() + 0.5 * (v * 77.0 + 4.0 * u).sin()
+        bed(left + u * wide, (1.0 - v) * 219.0).add(stage.at(0.0, -0.95 + 0.52 * wave, 0.0))
+    }
+    for side in [left, right] {
+        s.block(stage.at(side, 219.0, -75.0), stage.at(22.0, 272.0, 26.0), dark, stage.STRAIGHT, 4.0)
+        s.rod(bed(side, 0.0), bed(side, 225.0), 6.0, brass)
+        s.rod(stage.at(side, 116.0, -75.0), bed(side, 220.0), 6.0, brass)
+    }
+    s.block(stage.at(mid, 185.0, -95.0), stage.at(wide, 110.0, 4.0), stage.dyed(.Paint, 0xb6d4d9).lit(0.23), stage.STRAIGHT, 1.0)
+    s.block(stage.at(mid, 126.0, -80.0), stage.at(wide + 30.0, 21.0, 26.0), dark, stage.STRAIGHT, 5.0)
+    s.rod(stage.at(left, 184.0, -60.0), stage.at(right, 184.0, -60.0), 6.0, brass)
+    for side in [-1.0f64, 1.0] {
+        let edge = mid + side * (wide / 2.0 + 6.0)
+        s.block(stage.at(edge, 275.0, 55.0), stage.at(17.0, 50.0, 216.0), dark, slope, 3.0)
+        for i in 0..10 {
+            let p = bed(edge, i.to_f64() * 22.0).add(stage.at(0.0, -7.0, 4.0))
+            s.pebble(p, stage.at(10.0, 6.0 + 6.0 * stage.chance(1, i), 16.0), stage.dyed(.Clay, 0xe4ecec), slope)
+        }
+        s.pulley(stage.at(edge, 184.0, -51.0), if phone { 10.0 } else { 17.0 }, x / 17.0, brass)
+    }
+    let centre_x = left + unit
+    let limit = if wild { right } else { left + 2.0 * unit }
+    if !wild {
+        let lip = limit + 17.0
+        s.sheet(1, 1, dark) { u, v => bed(lip + 36.0 * u, 219.0 * (1.0 - v)).add(stage.at(0.0, -3.0, 0.0)) }
+        s.rod(bed(lip, 0.0), bed(lip, 219.0), 3.5, brass)
+    }
+    if !wild {
+        if bell {
+            for sign in [-1.0f64, 1.0] {
+                let edge = centre_x + sign * 2.0 * half * unit
+                if edge < left || edge > limit { continue }
+                for j in 0..12 {
+                    let d = 18.0 * j.to_f64()
+                    let lift = stage.at(0.0, -4.0, 0.0)
+                    s.rod(bed(edge, d).add(lift), bed(edge, d + 11.0).add(lift), 1.8, white)
+                }
+            }
+        }
+        let a = centre_x - half * unit
+        let b = centre_x + half * unit
+        s.sheet(15, 20, stage.dyed(.Linen, 0xffbd43)) { u, v => bed(a + u * (b - a), 216.0 * (1.0 - v)).add(stage.at(0.0, -2.8, 0.0)) }
+        for j in 0..=12 {
+            let d = j.to_f64() * 18.0
+            s.rod(bed(a, d).add(stage.at(0.0, -3.0, 0.0)), bed(b, d).add(stage.at(0.0, -3.0, 0.0)), 0.7, brass)
+        }
+        let threads = std.f64.max(2.0, ((b - a) / 11.0).round()).to_u64()
+        for j in 1..threads {
+            let tx = a + (b - a) * j.to_f64() / threads.to_f64()
+            s.rod(bed(tx, 0.0).add(stage.at(0.0, -3.2, 0.0)), bed(tx, 216.0).add(stage.at(0.0, -3.2, 0.0)), 0.65, brass)
+        }
+        for side in [-1.0f64, 1.0] {
+            let edge = centre_x + side * half * unit
+            let old = centre_x + side * world[15] * unit
+            if world[15] > 0.0 && world[15] != half { s.rod(bed(old, 0.0), bed(old, 215.0), 2.0, white.faded(0.5)) }
+            s.rod(bed(edge, 0.0), bed(edge, 216.0), 3.0, gold)
+            s.ball(bed(edge, 216.0).add(stage.at(0.0, -8.0 - lit * 8.0, 0.0)), 8.0, gold)
+        }
+    }
+    s.block(stage.at(mid, 329.0, 166.0), stage.at(wide + 32.0, 48.0, 22.0), dark, stage.STRAIGHT, 5.0)
+    s.ticks(stage.at(left, 305.0, 155.0), stage.at(limit, 305.0, 155.0), 40, 5, stage.at(0.0, 0.0, 19.0), brass)
+    let hub = stage.at(x, 184.0, -51.0)
+    if !closed && world[13] > 0.0 { s.hoop(stage.at(world[13], 184.0, -50.0), 13.0, 2.0, white.faded(0.7)) }
+    if !closed {
+        for i in 0..n {
+            let v = input[8 + i]
+            let anchor = stage.at(xof(left, unit, v, wild), 121.0, -62.0 + (i % 4).to_f64() * 3.0)
+            let r = if phone { 4.0 } else { 7.0 }
+            s.rod(anchor, hub, if n > 16 { 0.55 } else { 1.25 }, stage.dyed(.Linen, 0x844226))
+            s.ball(anchor, r, if v > (if wild { 4.0 } else { 2.0 }) || v < -4.0 { red } else { gold })
+        }
+    }
+    if !closed { s.disc(hub, 15.0, 13.0, red) }
+    if !closed { s.hoop(hub.add(stage.at(0.0, 0.0, 6.0)), 12.0, 2.3, brass) }
+    let xs: Vec<f64> = []
+    let caught: f64 = 0.0
+    let below: f64 = 0.0
+    let above: f64 = 0.0
+    for j in 0..rows {
+        let value = input[8 + n + j]
+        if value < (if wild { -4.0 } else { 0.0 }) { below += 1.0 }
+        if value > (if wild { 4.0 } else { 2.0 }) { above += 1.0 }
+        if !wild && (value - 1.0).abs() <= half { caught += 1.0 }
+        xs.push(xof(left, unit, value, wild))
+    }
+    let depths: Vec<f64> = []
+    let diameter: f64 = if phone { 17.0 } else { 26.0 }
+    // Shrink beads together only if this many rows would overflow the slope.
+    for _ in 0..20 {
+        let next: Vec<f64> = []
+        let peak: f64 = 0.0
+        for j in 0..rows {
+            let d = settle(xs, next, xs[j], diameter)
+            peak = std.f64.max(peak, d)
+            next.push(d)
+        }
+        depths = next
+        if peak < 166.0 { break }
+        diameter *= 0.93
+    }
+    let chosen_spot = hub
+    if !closed {
+        for j in 0..rows {
+            let marked = j == chosen
+            let moving = j.to_f64() >= world[11] || (marked && world[12] > 0.0)
+            let t = if moving { std.f64.clamp((world[10] - 0.28 - (if marked { 0.0 } else { stage.chance(8, j) * 0.28 })) / 0.44, 0.0, 1.0) } else { 1.0 }
+            // Keep the first row of centres on the same projected line as bead size changes.
+            let goal = bed(xs[j], depths[j] + (23.0 - 0.172 * diameter) / 1.208).add(stage.at(0.0, -3.0 - diameter * 0.4, diameter * 0.3))
+            let c = stage.at(xs[j], 184.0, -45.0).toward(goal, t * t)
+            if marked { chosen_spot = c }
+            if t > 0.0 {
+                s.ball(c, diameter * 0.49, if marked { red } else { white })
+                if marked { s.hoop(c.add(stage.at(0.0, 0.0, 5.0)), diameter * 0.64 + 2.0, 1.7, red) }
+            }
+        }
+    }
+    for side in [-1.0f64, 1.0] {
+        let post = mid + side * 93.0
+        s.rod(stage.at(post, 89.0, -83.0), stage.at(post, 121.0, -80.0), 3.5, brass)
+    }
+    plate(mut s, mid, 18.0, -80.0, if phone { 295.0 } else { 370.0 }, 30.0)
+    if !closed {
+        let pad = if phone { 72.0 } else { 89.0 }
+        let tag = std.f64.clamp(x, pad, mid * 2.0 - pad)
+        plate(mut s, tag, 180.0, 21.0, 2.0 * pad - 5.0, 27.0)
+    }
+    plate(mut s, mid, 494.0, 216.0, if phone { 330.0 } else { 428.0 }, 28.0)
+    s.mark(hub, mean)
+    s.mark(chosen_spot, input[8 + n + chosen])
+    s.mark(stage.at(left, 337.0, 177.0), unit)
+    s.mark(bed(centre_x - half * unit, 0.0), caught)
+    s.mark(bed(centre_x + half * unit, 0.0), half)
+    s.mark(stage.at(mid, 0.0, 0.0), below)
+    s.mark(stage.at(limit + 37.0, 337.0, 177.0), above)
+    s.finish(mut world, mut ink)
+}

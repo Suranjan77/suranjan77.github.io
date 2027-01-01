@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import { GrowthMeasures } from "./tide-counting-measures";
+import { Pack, Sheet } from "./tide-counting-sheet";
 import Editor from "./Editor";
 import { comparisons, deal, firstDifference, firstOtherTray, growth, judge, steps, type Deck, type Pair, type Put, type Reply, type Verdict } from "./model";
 import { Hints, number, Replay, type Hint } from "./parts";
@@ -19,6 +22,8 @@ export function PythonStatus({ state, start }: { state: PythonState; start: () =
 }
 
 export function Growth({ rows }: { rows: { n: number; steps: number }[] }) {
+  const tide = useTidefall();
+  if (tide) return <GrowthMeasures rows={rows} />;
   const ratio = rows.length > 1 ? rows[rows.length - 1].steps / Math.max(1, rows[rows.length - 2].steps) : 0;
   return <table className="bn-growth">
     <thead><tr><th scope="col">Cards</th><th scope="col">Steps</th><th scope="col">Ratio</th></tr></thead>
@@ -80,6 +85,7 @@ export default function CodeDesk({ kind, title, job, hints, deck, code, onCode, 
   const other = run && hand?.length ? firstDifference(hand, program) : null;
   const tray = run && handPuts?.length ? firstOtherTray(handPuts, run.reply.moves) : null;
   const trouble = !!run && run.verdict.kind !== "works";
+  const tide = useTidefall();
 
   return <>
     <header className="bn-job"><h2>{title}</h2><p>{job}</p></header>
@@ -100,6 +106,10 @@ export default function CodeDesk({ kind, title, job, hints, deck, code, onCode, 
         <Hints hints={hints} onUse={edit} />
       </div>
       <div ref={result} className="bn-result">
+        {tide && !run && <div className="tc-trace">
+          <Pack deck={deck} lit={[]} open={!closed} />
+          <Sheet n={deck.numbers.length} compared={[]} title="Pairs in code" />
+        </div>}
         {!run && <p className="bn-empty">Eight cards are ready. Run the program to see which cards it compares and whether it finds the matching pair.</p>}
         {run && <Replay key={run.id} deck={deck} moves={run.reply.moves} verdict={run.verdict} hand={hand} trays={closed ? 0 : run.reply.counts.trays} onLine={setLine}>
           {run.verdict.kind === "missed" && <p>{closed ? "Check where each loop starts and stops. Does it include both positions in the missing pair?" : "Check the tray number and the comparison inside the loop. Equal cards must reach the same tray."}</p>}

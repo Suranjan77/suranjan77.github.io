@@ -1,0 +1,8 @@
+namespace graphs
+test "the two rolls clear one another and four tickets fit" {
+    for phone in [false,true] {
+        assert slot(phone,1.0)-slot(phone,-1.0)>width(phone)
+        assert level(phone,4.0)+pitch(phone)/2.0<490.0
+        assert level(phone,3.0)-level(phone,2.0)==pitch(phone)
+    }
+}

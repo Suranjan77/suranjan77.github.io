@@ -1,10 +1,13 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { head, words } from "./experiment";
 import styles from "./readers.module.css";
 
-const spec = {
+export const spec = {
   shift: [0, 0, 8, 1], gap: [1, 0, 6, 1], rope: [1, 0, 1, 1], projection: [0, 0, 1, 1],
   pinned: [0, 0, 1, 1], oldShift: [0, 0, 8, 1], oldGap: [1, 0, 6, 1], oldRope: [1, 0, 1, 1], oldProjection: [0, 0, 1, 1],
 } as const;
@@ -18,6 +21,8 @@ const free = [1, 4, 5, 6];
 export default function Explorer() {
   const narrow = useNarrow();
   const { state: s, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={s} set={set} reset={reset} />;
   const heads = [0, 1].map(i => head(i, s.shift, s.gap, s.rope, s.projection));
   const before = [0, 1].map(i => head(i, s.oldShift, s.oldGap, s.oldRope, s.oldProjection));
   const shared = !free.includes(s.gap);
@@ -35,15 +40,11 @@ export default function Explorer() {
     const from = at(slots[0]), to = at(slots[i]), side = reader ? 1 : -1, far = slots[i];
     if (narrow) {
       const edge = 180 + side * card.w / 2, out = edge + side * (26 + 15 * far);
-      return [edge, from.y + 8, out, from.y + 8, out, to.y - 14, edge, to.y - 14];
+      return `M${edge} ${from.y + 8}C${out} ${from.y + 8} ${out} ${to.y - 14} ${edge} ${to.y - 14}`;
     }
     const edge = from.y + side * card.h / 2, out = edge + side * (52 + 19 * far);
-    return [from.x + 30, edge, from.x + 40, out, to.x - 40, out, to.x - 38, edge];
+    return `M${from.x + 30} ${edge}C${from.x + 40} ${out} ${to.x - 40} ${out} ${to.x - 38} ${edge}`;
   };
-  const thick = (reader: number, i: number) => 1.5 + heads[reader].weights[i] * (narrow ? 11 : 17);
-  // Degrees and length of an arrow, for the two dials on each card.
-  const angle = ([x, y]: number[]) => Math.round(Math.atan2(y, x) * 180 / Math.PI);
-  const dials = (i: number) => heads.flatMap(h => [angle(h.keys[i]), Math.hypot(...h.keys[i]), angle(h.q)]);
   const toSlot = (to: { x: number; y: number }) => {
     const raw = narrow ? (to.y - 74) / step : (to.x - 192) / step;
     return free.reduce((best, slot) => Math.abs(slot - raw) < Math.abs(best - raw) ? slot : best, 1);
@@ -62,27 +63,21 @@ export default function Explorer() {
     <Figure size={narrow ? [360, 112 + last * step] : [1000, 420]}
       label={`The sentence ${order.map(i => words[i]).join(" ")}. Reader 1 looks at ${looks[0] ?? "all words alike"}. Reader 2 looks at ${looks[1] ?? "several words alike"}.`}>
       {[0, 1].map(reader => <g key={reader}>
-        <g data-tf={830} data-values={[reader, ...[1, 2, 3].flatMap(i => [...arc(reader, i), thick(reader, i), i === heads[reader].most ? 1 : 0]), ...(narrow ? [reader ? 338 : 22, 72, 48] : [44, reader ? 415 : 76, 66])].join(" ")} />
-        <g data-paper="">{order.filter(i => i > 0).map(i => { const [x, y, ...bend] = arc(reader, i); return <path key={i} d={`M${x} ${y}C${bend.join(" ")}`} fill="none" stroke={colours[reader]} strokeWidth={thick(reader, i)} strokeOpacity={i === heads[reader].most ? .95 : .45} strokeLinecap="round" />; })}</g>
+        {order.filter(i => i > 0).map(i => <path key={i} d={arc(reader, i)} fill="none" stroke={colours[reader]} strokeWidth={1.5 + heads[reader].weights[i] * (narrow ? 11 : 17)} strokeOpacity={i === heads[reader].most ? .95 : .45} strokeLinecap="round" />)}
         {narrow ? <text x={reader ? 356 : 4} y="16" textAnchor={reader ? "end" : "start"} className="is-strong" style={{ fill: colours[reader] }}>reader {reader + 1}</text>
           : <text x="4" y={reader ? 338 : 96} className="is-strong" style={{ fill: colours[reader] }}>reader {reader + 1}</text>}
       </g>)}
-      <g data-tf={832} data-values={`${s.shift} ${narrow ? 1 : 0}`} />
-      <g data-paper="">{Array.from({ length: Math.min(8, s.shift) }, (_, n) => narrow
+      {Array.from({ length: Math.min(8, s.shift) }, (_, n) => narrow
         ? <rect key={n} x={136 + n * 3} y={26 - n * 3} width="66" height="15" fill="#e3d3b4" stroke="#776656" />
-        : <rect key={n} x={62 - n * 7} y={236 - n * 9} width="30" height="20" fill="#e3d3b4" stroke="#776656" />)}</g>
+        : <rect key={n} x={62 - n * 7} y={236 - n * 9} width="30" height="20" fill="#e3d3b4" stroke="#776656" />)}
       {s.shift > 0 && <text x={narrow ? 218 : 4} y={narrow ? 35 : 280} className="is-strong">{s.shift} more</text>}
-      {room.map(slot => { const p = at(slot); return <g key={slot}>
-        <g data-tf={833} data-values={[p.x - card.w / 2, p.y - card.h / 2, card.w, card.h].join(" ")} />
-        <rect data-paper="" x={p.x - card.w / 2} y={p.y - card.h / 2} width={card.w} height={card.h} rx="4" fill="#fff9eb" fillOpacity=".25" stroke="#8a7258" strokeDasharray="4 7" />
-      </g>; })}
+      {room.map(slot => { const p = at(slot); return <rect key={slot} x={p.x - card.w / 2} y={p.y - card.h / 2} width={card.w} height={card.h} rx="4" fill="#fff9eb" fillOpacity=".25" stroke="#8a7258" strokeDasharray="4 7" />; })}
       {order.map(i => { const p = at(slots[i]), x = p.x - card.w / 2, y = p.y - card.h / 2; return <g key={i}>
-        <g data-tf={831} data-values={[x, y, card.w, card.h, i === 0 ? 1 : i === 1 ? 2 : 0, narrow ? 1 : 0, ...dials(i)].join(" ")} />
-        <rect data-paper="" x={x} y={y} width={card.w} height={card.h} rx="4" fill={i ? "#fff9eb" : "#f4dfae"} stroke="#5c4b3c" strokeWidth={i ? 2 : 3} strokeDasharray={i === 1 ? "7 4" : undefined} />
-        <g data-ride=""><text x={p.x} y={narrow ? p.y - 2 : p.y + 2} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 18 : 27 }}>{words[i]}</text>
+        <rect x={x} y={y} width={card.w} height={card.h} rx="4" fill={i ? "#fff9eb" : "#f4dfae"} stroke="#5c4b3c" strokeWidth={i ? 2 : 3} strokeDasharray={i === 1 ? "7 4" : undefined} />
+        <text x={p.x} y={narrow ? p.y - 2 : p.y + 2} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 18 : 27 }}>{words[i]}</text>
         <text x={p.x} y={narrow ? p.y + 18 : p.y + 25} textAnchor="middle" className="is-quiet" style={{ fontSize: narrow ? 12 : 16 }}>place {heads[0].positions[i]}</text>
         <text x={narrow ? x + 5 : p.x} y={narrow ? p.y + 18 : y + 24} textAnchor={narrow ? "start" : "middle"} className="is-strong" style={{ fill: colours[0], fontSize: narrow ? 13 : 19 }}>{percent(heads[0].weights[i])}</text>
-        <text x={narrow ? x + card.w - 5 : p.x} y={narrow ? p.y + 18 : y + card.h - 10} textAnchor={narrow ? "end" : "middle"} className="is-strong" style={{ fill: colours[1], fontSize: narrow ? 13 : 19 }}>{percent(heads[1].weights[i])}</text></g>
+        <text x={narrow ? x + card.w - 5 : p.x} y={narrow ? p.y + 18 : y + card.h - 10} textAnchor={narrow ? "end" : "middle"} className="is-strong" style={{ fill: colours[1], fontSize: narrow ? 13 : 19 }}>{percent(heads[1].weights[i])}</text>
       </g>; })}
       <Handle x={chase.x} y={chase.y} axis={narrow ? "y" : "x"} hit={narrow ? 27 : 60} label="Place of the word chase" now={s.gap} min={1} max={6} text={`${s.gap} after cats`}
         onDrag={to => set({ gap: toSlot(to) })}

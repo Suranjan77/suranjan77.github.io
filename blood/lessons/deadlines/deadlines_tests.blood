@@ -1,0 +1,31 @@
+namespace deadlines
+
+test "the shared key always takes four milliseconds before urgent can start" {
+    for i in 0..76 {
+        let m = i.to_f64()
+        for phone in [true,false] {
+            let d = dock(phone)
+            for loan in [0.0f64,1.0] {
+                let q = order(m,loan,0.0)
+                assert q.key() == q.low + 4.0
+                assert d.x(q.end()) - d.x(q.key()) == d.unit*20.0
+                assert q.end() == (if loan == 0.0 { m+24.0 } else { 24.0 })
+                assert (q.end() <= 75.0) == (loan == 1.0 || i <= 51)
+            }
+        }
+    }
+}
+
+test "the coupled wagons can only pass above the cargo" {
+    for m in [1.0f64,51.0,75.0] {
+        for i in 0..101 {
+            let t = i.to_f64()/100.0
+            for q in [order(m,t,0.0), order(m,0.0,t)] {
+                if q.end()>q.medium && q.low<q.medium+m { assert q.high >= 115.9 }
+                assert (q.end()-q.low-24.0).abs() < 1e-8
+            }
+            let empty = order(0.0,t,0.0)
+            assert empty.end() == 24.0 && empty.high == 0.0
+        }
+    }
+}

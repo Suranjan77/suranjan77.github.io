@@ -1,0 +1,3 @@
+References — baths.png
+
+Outpaint a NEW square adjoining ground plate directly to the right of the supplied painting. Keep the last narrow 8% strip along its right edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with pure dark teal deep water. In the right third a wide spectacular submerged stony reef edged with coral fans, sunlit pools of gold light under the water. No architecture, no grass. Every inch alive with currents and ripples . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

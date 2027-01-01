@@ -1,0 +1,7 @@
+namespace k_means
+test "the slider balances equal pulls rounded to tenths" {
+    assert balance(10.0,3.0,5.0)==3.3
+    assert balance(0.0,0.0,5.0)==5.0
+    assert balance(255.0,2.0,0.0)==127.5
+    assert inked(255.0,1.0)==0xff8001
+}

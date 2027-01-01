@@ -1,0 +1,110 @@
+namespace workers
+
+const TIMES: [f64;8] = [10.0,9.0,2.0,2.0,8.0,7.0,1.0,1.0]
+const U: f64 = 9.5
+const BASE: f64 = 438.0
+
+pub fn stacks(lanes: [f64]) -> Vec<f64> {
+    let h: Vec<f64> = [0.0,0.0,0.0,0.0]
+    for i in 0u64..8 { h[lanes[i].to_u64()] += TIMES[i] }
+    h
+}
+pub fn stop(h: [f64]) -> f64 {
+    let high = 0.0f64
+    for x in h { high = std.f64.max(high,x) }
+    BASE - high*U
+}
+
+fn mill(mut s: stage.Stage, x: f64, floor: f64, z: f64, r: f64, a: f64) {
+    let base = stage.at(x, floor, z)
+    let hub = base.add(stage.at(0.0, -1.55*r, 0.48*r))
+    s.lathe(base, [(0.5*r, 0.0), (0.31*r, -1.64*r)], stage.dyed(.Stone, 0xf9dda3), stage.STRAIGHT)
+    s.cone(base.add(stage.at(0.0,-1.86*r,0.0)),0.42*r,0.53*r,stage.dyed(.Clay,0xa33e27),stage.STRAIGHT)
+    for i in 0u64..4 {
+        let q = stage.spin(a + i.to_f64()*stage.TAU/4.0)
+        s.block(hub.add(q.of(stage.at(0.0,-0.5*r,0.0))), stage.at(0.055*r,r,4.0),stage.plain(.Walnut),q,1.0)
+        s.block(hub.add(q.of(stage.at(0.12*r,-0.68*r,0.0))),stage.at(0.2*r,0.64*r,3.0),stage.dyed(.Linen,0xffefc2),q,1.0)
+    }
+    s.disc(hub, r*0.1, 9.0, stage.plain(.Brass))
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.19
+    let phone = input[0] > 0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    let gap = if phone { 77.0 } else { 198.0 }
+    let wide = gap * 0.88
+    let lanes = input[1..9]
+    let h = stacks(lanes)
+    let limit = input[9]
+    let light = s.glide(mut world, 1, input[10], 0.5, dt)
+    let raised = input[11] < 0.0
+    let y = s.glide(mut world, 3, if raised { 58.0 } else { stop(h) }, if input[11] > 0.0 { 1.1 } else { 0.43 }, dt)
+    let wood = stage.plain(.Walnut)
+    let iron = stage.dyed(.Iron,0x254547)
+    let band = stage.dyed(.Paint,0x17776a)
+    let gold = stage.dyed(.Brass,0xffb925)
+    let q = stage.STRAIGHT
+    s.meadow(stage.view(input),482.0,-610.0,mid,mid*0.83,22)
+    mill(mut s,mid+gap*1.12,482.0,-530.0,if phone { 61.0 } else { 111.0 },0.55+y/90.0)
+    s.block(stage.at(mid,460.0,-48.0),stage.at(4.0*gap+44.0,44.0,148.0),wood,q,6.0)
+    for side in [-1.0f64,1.0] {
+        let x = mid + side*(gap*2.0+7.0)
+        s.drum(stage.at(x,238.0,-40.0),8.0,411.0,stage.plain(.Steel),q,2.0)
+        for k in 0u64..=40 {
+            s.ring(stage.at(x,BASE-k.to_f64()*U,-40.0),9.0,1.4,iron,q)
+        }
+        s.block(stage.at(x,y-16.0,-40.0),stage.at(26.0,39.0,116.0),gold,q,4.0)
+        s.disc(stage.at(x,y-16.0,21.0),9.0,7.0,iron)
+        s.ball(stage.at(x,30.0,-40.0),10.0,stage.dyed(.Paint,if light>0.1 { 0xffcc39 } else { 0xbd4836 }).lit(light))
+        if limit>0.0 {
+            s.cone(stage.at(x,BASE-limit*U,18.0),10.0,29.0,gold,stage.spin(-side*stage.TAU/4.0))
+        }
+    }
+    s.block(stage.at(mid,y-15.0,-42.0),stage.at(4.0*gap+9.0,30.0,91.0),band,q,4.0)
+    s.block(stage.at(mid,y-3.0,-42.0),stage.at(4.0*gap+6.0,6.0,94.0),iron,q,1.0)
+    for i in 0u64..4 {
+        let x = mid+(i.to_f64()-1.5)*gap
+        for side in [-1.0f64,1.0] {
+            s.rod(stage.at(x+side*gap*0.47,y-29.0,-40.0),stage.at(x,y-49.0,-40.0),4.0,band)
+            if (x+side*gap*0.38-mid).abs()>70.0 { s.disc(stage.at(x+side*gap*0.38,y-16.0,5.0),4.0,3.0,gold) }
+        }
+    }
+    s.rod(stage.at(mid-gap*1.5,y-49.0,-40.0),stage.at(mid+gap*1.5,y-49.0,-40.0),4.0,iron)
+    for i in 0u64..8 {
+        let lane = lanes[i]
+        let top = 0.0f64
+        for j in 0u64..8 {
+            if lanes[j] == lane && (TIMES[j]>TIMES[i] || (TIMES[j]==TIMES[i] && j<i)) { top += TIMES[j] }
+        }
+        let height = TIMES[i]*U
+        let x = s.glide(mut world,5+i*4,mid+(lane-1.5)*gap,0.36,dt)
+        let cy = s.glide(mut world,7+i*4,BASE-top*U-height/2.0,0.43,dt)
+        let lift = std.f64.min(1.0,(world[6+i*4]/gap).abs()*0.45)
+        let c = stage.at(x,cy-lift*27.0,-44.0+lift*140.0)
+        let dye = [0xe5a12au32,0xd26832,0x4aa596,0x4aa596,0xdb7140,0xe6ab38,0x558fc8,0x558fc8][i]
+        s.block(c,stage.at(wide,height,88.0),stage.dyed(.Linen,dye),q,3.0)
+        for side in [-1.0f64,1.0] {
+            s.block(c.add(stage.at(wide*0.33*side,0.0,0.0)),stage.at(wide*0.045,height,90.0),wood,q,1.0)
+        }
+        s.mark(c.add(stage.at(0.0,0.0,44.0)),TIMES[i])
+    }
+    for i in 0u64..4 {
+        let x = mid+(i.to_f64()-1.5)*gap
+        s.block(stage.at(x,458.0,26.0),stage.at(wide,29.0,5.0),stage.plain(.Paper),q,3.0)
+        s.mark(stage.at(x,458.0,29.0),h[i])
+    }
+    s.mark(stage.at(mid,y-16.0,4.0),(BASE-y)/U)
+    for i in 0u64..4 {
+        let x = mid+(i.to_f64()-1.5)*gap
+        let bottom = BASE-U*h[i]
+        let idle = if raised { 0.0 } else { std.f64.max(0.0,(bottom-y)/U) }
+        if idle>0.1 {
+            s.coil(stage.at(x,y,-40.0),stage.at(x,bottom,-40.0),wide*0.17,2.4,std.f64.max(1.0,idle/2.0),gold)
+        }
+        s.mark(stage.at(x,(bottom+y)/2.0,0.0),idle)
+    }
+    s.finish(mut world,mut ink)
+}

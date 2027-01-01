@@ -1,26 +1,19 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { RaceByHand, SumByHand } from "./RaceByHand";
+import InOrder from "./InOrder";
+import LastSeat from "./LastSeat";
+import ThreadDesk from "./ThreadDesk";
+import { Queue } from "./tide-threads-yard";
 import { catalogue } from "./catalogue";
 
 import { useState } from "react";
-import type { Case } from "./Choose";
+import Choose, { type Case } from "./Choose";
 import { NameIt, number } from "./parts";
 import Session, { argued } from "./Session";
 import { nothingArgued, useWork, type Argued, type ChangeOf } from "./store";
 import { COUNT_JOB, COUNT_PLAIN, COUNT_START, COUNT_WAY, NUMBERS, ORDER_START, SUM_JOB, SUM_START, SUM_WAY, votesJob, VOTES_START, VOTES_WAY } from "./thread-programs";
 import type { Add, ThreadReply } from "./threads";
-
-// A bookmarked programming task can open without downloading either manual simulation.
-const loading = () => <p role="status">Loading the simulation…</p>;
-const RaceByHand = dynamic(() => import("./RaceByHand").then(module => module.RaceByHand), { loading });
-const SumByHand = dynamic(() => import("./RaceByHand").then(module => module.SumByHand), { loading });
-const Choose = dynamic(() => import("./Choose"), { loading: () => <p role="status">Loading the comparison…</p> });
-const InOrder = dynamic(() => import("./InOrder"));
-const LastSeat = dynamic(() => import("./LastSeat"));
-const ThreadDesk = dynamic(() => import("./ThreadDesk"), {
-  loading: () => <p role="status">Loading the code editor…</p>,
-});
 
 /** A student's thread experiments. */
 export type ThreadWork = Argued & { boards: Record<string, number[]>; countCode: string; sold: string[]; trees: Record<string, Add[]>; sumCode: string; votesCode: string; lines: number[] };
@@ -42,7 +35,7 @@ const logs: Case = {
       "It is right. But you send every thread to the same 20 counters. What do they do while one is writing?",
       "And with a million types in place of 20? Is the queue still so long?",
     ] },
-    { id: "own", name: "Each block counts for itself first", facts: (n) => [<><strong>correct</strong> with safe updates and waits</>, <><strong>{number((n / BLOCK) * TYPES)}</strong> additions, at 20 counters</>], against: [
+    { id: "own", name: "Each block counts for itself first", facts: (n) => [<><strong>correct</strong> with safe updates and waits</>, <><strong>{number((n / BLOCK) * TYPES)}</strong> additions, at 20 counters<Queue lines={n} types={TYPES} block={BLOCK}/></>], against: [
       "More code, more places for a mistake. What did you forget to set to zero?",
       "Who tells you that everybody has finished counting before you add up?",
       "With 40 lines and 20 types, does counting at home still help?",

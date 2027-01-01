@@ -1,0 +1,179 @@
+namespace rlhf
+
+// A lantern of weight 0.2 hangs between two horizontal jets.
+// The string balances both components, so dx / dy = (gain - cost) / 0.2.
+fn bob(p: stage.V, length: f64, gain: f64, cost: f64) -> stage.V {
+    p.add(stage.at(gain-cost,0.2,0.0).unit().by(length))
+}
+
+fn wind(mut s: stage.Stage, start: stage.V, end: stage.V, force: f64, scale: f64, phase: f64, tint: u32) {
+    let r = force.abs().sqrt()*scale
+    let brass = stage.dyed(.Brass,0xd89f3b)
+    let paint = stage.dyed(.Paint,tint).lit(0.32)
+    let d = end.sub(start)
+    let side = stage.along(d)
+    s.drum(start, r+7.0,20.0,stage.dyed(.Iron,0x233949),side,2.0)
+    s.ring(start.add(d.unit().by(9.0)),r+6.0,3.0,brass,side)
+    s.mark(start,force)
+    s.mark(start.add(stage.at(0.0,-r,0.0)),r)
+    if r<0.01 { return }
+    s.drum(start.add(d.unit().by(11.0)),r,2.0,paint,side,0.4)
+    s.sheet(32,2,paint.faded(0.21)) { u,v =>
+        let a = u*stage.TAU
+        let width = r*(1.0-0.42*v*v*v)
+        start.toward(end,v).add(stage.at(0.0,width*a.cos(),width*a.sin()))
+    }
+    for i in 0..110 {
+        let a = stage.chance(6,i)*stage.TAU
+        let dist = stage.chance(3,i).sqrt()*r
+        let k = stage.chance(11,i)+phase*(if force<0.0 { -1.0 } else { 1.0 })
+        let t = k-k.floor()
+        let reach = dist*(1.0-0.42*t*t*t)
+        let at = start.toward(end,t).add(stage.at(0.0,reach*a.cos(),reach*a.sin()))
+        let size = std.f64.min(1.6,r*0.12)
+        s.pebble(at,stage.at(2.8*size,size,size),paint,stage.STRAIGHT)
+    }
+    let direction = d.unit().by(if force<0.0 { -1.0 } else { 1.0 })
+    let c = start.toward(end,0.49).add(stage.at(0.0,0.0,r+4.0))
+    let len = std.f64.min(28.0,d.long()*0.23)
+    s.arrow(c.sub(direction.by(len)),c.add(direction.by(len)),std.f64.min(4.6,len*0.31),stage.dyed(.Paint,0x342537))
+}
+
+fn lantern(mut s: stage.Stage, p: stage.V, k: f64, glow: f64) {
+    let dark = stage.dyed(.Paint,0x812427)
+    let gold = stage.dyed(.Brass,0xe8a72c).lit(glow*0.5)
+    let paper = stage.dyed(.Linen,0xff9024).lit(0.24+glow*0.76)
+    s.pebble(p,stage.at(43.0,49.0,43.0).by(k),paper,stage.STRAIGHT)
+    for i in 0..12 {
+        let a = stage.TAU*i.to_f64()/12.0
+        let path: Vec<stage.V> = []
+        for j in 0..17 {
+            let b = (j.to_f64()-8.0)*0.14
+            path.push(p.add(stage.at(43.0*b.cos()*a.cos(),49.0*b.sin(),43.0*b.cos()*a.sin()).by(k)))
+        }
+        s.cord(path,1.7*k,dark)
+    }
+    for sign in [-1.0f64,1.0] {
+        let c = p.add(stage.at(0.0,45.0*k*sign,0.0))
+        s.drum(c,25.0*k,10.0*k,dark,stage.STRAIGHT,1.6)
+        s.ring(c,26.0*k,2.0*k,gold,stage.STRAIGHT)
+    }
+    s.ball(p.add(stage.at(0.0,54.0*k,0.0)),6.0*k,gold)
+    for i in 0..7 {
+        let x = i.to_f64()-3.0
+        s.rod(p.add(stage.at(x,61.0,0.0).by(k)),p.add(stage.at(x*2.0,80.0-x.abs(),0.0).by(k)),1.2*k,dark)
+    }
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.17
+    let small = a[0]>0.0
+    let mid = if small { 180.0 } else { 500.0 }
+    let length = if small { 96.0 } else { 158.0 }
+    let k = if small { 0.55 } else { 0.86 }
+    let pivot = stage.at(mid,if small { 149.0 } else { 128.0 },0.0)
+    let span = if small { 151.0 } else { 414.0 }
+    let w = if small { 296.0 } else { 806.0 }
+    let wood = stage.dyed(.Walnut,0x682d25)
+    let jade = stage.dyed(.Paint,0x126966)
+    let gold = stage.dyed(.Brass,0xe8a72c)
+    let blue = stage.dyed(.Paint,0x254f66)
+    let gain = s.glide(mut world,1,a[1],0.38,dt)
+    let cost = s.glide(mut world,3,a[2],0.38,dt)
+    let lit = s.glide(mut world,5,a[6],0.55,dt)
+    let long = s.glide(mut world,7,a[3],0.14,dt)
+    let four = s.glide(mut world,9,a[4],0.14,dt)
+    let p = bob(pivot,length,gain,cost)
+    let rest = bob(pivot,length,0.0,0.0)
+    let target = bob(pivot,length,a[5],0.0)
+    s.meadow(stage.view(a),473.0,-395.0,mid,0.93*mid,45)
+    let roof = if small { 65.0 } else { 32.0 }
+    for sign in [-1.0f64,1.0] {
+        let x = mid+sign*span
+        let post = stage.at(x,(roof+460.0)/2.0,-52.0)
+        s.drum(post,24.0*k,460.0-roof,wood,stage.STRAIGHT,2.0)
+        for y in [roof+23.0,355.0,440.0] { s.drum(stage.at(x,y,-52.0),30.0*k,14.0,gold,stage.STRAIGHT,2.0) }
+        s.block(stage.at(x,p.y,-25.0),stage.at(18.0,18.0,52.0),blue,stage.STRAIGHT,3.0)
+        let right = sign>0.0
+        wind(mut s,stage.at(x,p.y,0.0),stage.at(p.x+sign*32.0*k,p.y,0.0),if right { cost } else { gain },if small { 24.0 } else { 28.0 },(gain+cost)*1.6,if right { 0xdf4131 } else { 0xf9ad0d })
+    }
+    s.block(stage.at(mid,roof,-44.0),stage.at(span*2.32,29.0,96.0),wood,stage.STRAIGHT,4.0)
+    // Swept jade eaves of the wind shrine.
+    for j in 0..2 {
+        let depth = j.to_f64()
+        s.sheet(50,8,jade) { u,v =>
+            let x = (u-0.5)*2.0
+            stage.at(mid+x*span*(1.0+v*0.24-depth*0.12),roof-59.0+v*42.0-32.0*x*x*x*x-depth*25.0,-90.0+v*125.0)
+        }
+    }
+    // Blossom branches grow in from the outer posts.
+    for sign in [-1.0f64,1.0] {
+        let base = stage.at(mid+sign*(span+24.0),451.0,-137.0)
+        let twig = base.add(stage.at(sign*135.0,-276.0,0.0))
+        s.rod(base,twig,12.0,wood)
+        for i in 0..9 {
+            let bud = twig.add(stage.at(sign*(stage.chance(7,i)-0.5)*183.0,stage.chance(8,i)*165.0-67.0,0.0))
+            s.rod(base.toward(twig,0.6),bud,4.0,wood)
+            for j in 0..20 {
+                let n = i*20+j
+                let p = bud.add(stage.at(stage.bell(1,n)*22.0,stage.bell(2,n)*13.0,stage.chance(3,n)*35.0))
+                s.ball(p,6.0+stage.chance(4,n)*12.0,stage.dyed(.Grass,if j%3==0 { 0xef9fb7 } else { 0xffcace }))
+            }
+        }
+    }
+    s.rod(stage.at(mid,roof+14.0,0.0),pivot,4.0,gold)
+    s.disc(pivot,11.0,16.0,gold)
+    let back = stage.at(0.0,s.tilt*35.0,-35.0)
+    let arc: Vec<stage.V> = []
+    for i in 0..64 {
+        let q = (i.to_f64()/63.0-0.5)*stage.TAU/2.0
+        arc.push(pivot.add(stage.at(q.sin(),q.cos(),0.0).by(length)).add(back))
+    }
+    s.cord(arc,3.4,blue)
+    s.rod(pivot.add(back),rest.add(back),1.9,blue.faded(0.52))
+    s.hoop(rest.add(back),10.0,3.0,blue)
+    if a[5]>0.0 {
+        s.hoop(target.add(back),k*60.0,5.0,gold.lit(lit))
+        if lit>0.01 {
+            for i in 0..52 {
+                let q = stage.TAU*i.to_f64()/52.0
+                let r = k*(64.0+24.0*stage.chance(15,i))*lit
+                s.ball(target.add(stage.at(r*q.cos(),r*q.sin(),14.0)),3.0*lit,gold.lit(lit))
+            }
+        }
+    }
+    s.rod(pivot,p,3.4,wood)
+    lantern(mut s,p,k,lit)
+    s.mark(p,gain-cost)
+    s.mark(rest,length)
+    s.mark(target,a[5])
+    // A fixed reference hem and three adjoining lengths of silk on the same loom.
+    s.block(stage.at(mid,407.0,-4.0),stage.at(w+48.0,101.0,64.0),wood,stage.STRAIGHT,6.0)
+    s.block(stage.at(mid,466.0,0.0),stage.at(w+98.0,24.0,134.0),stage.plain(.Marble),stage.STRAIGHT,4.0)
+    let start = mid-w*0.5
+    for row in 0..2 {
+        let x = start
+        let widths = if row==0 { [0.5f64,0.3,0.2] } else { [long,four,1.0-long-four] }
+        for i in 0..3 {
+            let wide = w*widths[i]
+            let cloth = stage.dyed(.Linen,[0xa7422fu32,0x227b63,0x4674a8][i])
+            let c = stage.at(x+wide*0.5,if row==0 { 374.0 } else { 408.0 },34.0)
+            if wide>0.001 { s.block(c,stage.at(wide,if row==0 { 13.0 } else { 42.0 },8.0),cloth,stage.STRAIGHT,0.0) }
+            x += wide
+            s.mark(stage.at(x,c.y,c.z),widths[i])
+        }
+    }
+    for side in [-1.0f64,1.0] {
+        let c = stage.at(mid+side*(w*0.5+10.0),402.0,34.0)
+        s.drum(c,10.0,81.0,gold,stage.STRAIGHT,2.0)
+        s.ball(c.add(stage.at(0.0,-44.0,0.0)),10.5,jade)
+    }
+    let grip = stage.at(start+(if a[7]>0.0 { long+four } else { long })*w,407.0,43.0)
+    s.block(grip,stage.at(12.0,56.0,10.0),gold,stage.STRAIGHT,3.0)
+    s.disc(grip.add(stage.at(0.0,0.0,8.0)),18.0,10.0,blue)
+    s.mark(grip,w)
+    s.mark(stage.at(mid,roof,0.0),0.0)
+    s.finish(mut world,mut ink)
+}

@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Figure, Lesson, Press, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { beginVisit, busMap, firstDetour, shortestPath, visitStop, type Stop } from "./model";
 
@@ -18,6 +21,7 @@ const links = (n: number) => n === 1 ? "1 link" : `${n} links`;
 const roads = stops.flatMap(from => busMap[from].filter(to => from < to).map(to => [from, to as Stop] as const));
 
 export default function Explorer() {
+  const tide = useTidefall();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   let journey = beginVisit(start);
@@ -26,6 +30,7 @@ export default function Explorer() {
     const stop = stops[Number(d)];
     if (stop && !journey.paths[goal] && journey.waiting.includes(stop)) { journey = visitStop(journey, stop); taken.push(stop); }
   }
+  if (tide) return <Tidefall journey={journey} set={set} reset={reset} />;
   const route = journey.paths[goal], here = journey.visited.at(-1)!, long = route && route.length > shortest.length;
   const s = narrow ? { w: 360, h: 300, r: 19, lift: 30 } : { w: 1000, h: 396, r: 28, lift: 44 };
   const at = (stop: Stop): Step => narrow ? [spots[stop][0] * .352 + 8, spots[stop][1] * .8 - 14 - s.lift] : [spots[stop][0], spots[stop][1] - s.lift];
@@ -42,19 +47,16 @@ export default function Explorer() {
         <p>Checking all stops one link away, then all stops two links away, is breadth-first search. A shorter route would have turned up in an earlier round. Following one road to its end first is depth-first search.</p>
       </>}>
       <Figure size={[s.w, s.h]} label={`Bus map. Checked: ${journey.visited.join(", ")}. ${route ? `Route to Harbour: ${route.join(", ")}, ${links(route.length - 1)}.` : `Found but not checked: ${journey.waiting.join(", ")}.`}`}>
-        <g data-tf={640} data-values={[s.w, s.h, s.r].join(" ")} />
-        <g data-paper="" transform={`translate(0 ${-s.lift})`}><path d={narrow ? "M360 60Q318 90 330 130T300 240Q280 300 236 330H360Z" : "M1000 40Q930 90 950 160T880 330Q840 400 760 440H1000Z"} fill="#b9d3cf" />
+        <g transform={`translate(0 ${-s.lift})`}><path d={narrow ? "M360 60Q318 90 330 130T300 240Q280 300 236 330H360Z" : "M1000 40Q930 90 950 160T880 330Q840 400 760 440H1000Z"} fill="#b9d3cf" />
         <path d={narrow ? "M330 215q6 -5 12 0t12 0M306 290q6 -5 12 0t12 0" : "M930 300q10 -8 20 0t20 0M880 385q10 -8 20 0t20 0M958 365q10 -8 20 0"} fill="none" stroke="#6f9e98" strokeWidth="2.5" /></g>
-        {roads.map(([a, b]) => { const known = journey.visited.includes(a) || journey.visited.includes(b); return <g key={a+b}><g data-tf={641} data-values={[...at(a), ...at(b), s.r, +known].join(" ")} /><path data-paper="" d={d([a, b])} stroke={known ? "#8d7f72" : "#cdbfa9"} strokeWidth={known ? (narrow ? 5 : 8) : narrow ? 3 : 5} strokeDasharray={known ? undefined : "3 9"} /></g>; })}
+        {roads.map(([a, b]) => { const known = journey.visited.includes(a) || journey.visited.includes(b); return <path key={a + b} d={d([a, b])} stroke={known ? "#8d7f72" : "#cdbfa9"} strokeWidth={known ? (narrow ? 5 : 8) : narrow ? 3 : 5} strokeDasharray={known ? undefined : "3 9"} />; })}
         {long && <path d={d(shortest)} fill="none" stroke="#28584e" strokeWidth={narrow ? 5 : 8} strokeDasharray={narrow ? "9 6" : "16 10"} />}
         {route && <path d={d(route)} fill="none" stroke="#c0532f" strokeWidth={narrow ? 7 : 11} strokeLinejoin="round" strokeLinecap="round" />}
-        <g data-tf={642} data-values={[...at(journey.paths[route ? goal : here]?.at(-2) ?? start), ...at(route ? goal : here), s.r].join(" ")} />
         {stops.map(stop => {
           const [x, y] = at(stop), done = journey.visited.includes(stop), found = journey.paths[stop], open = !route && journey.waiting.includes(stop);
           const mark = <>
             {!route && stop === here && <circle r={s.r + (narrow ? 5 : 8)} fill="none" stroke="#f0b64b" strokeWidth={narrow ? 5 : 7} />}
-            <g data-tf={643} data-values={[s.r, +done, +open, digit(stop), +(stop === here)].join(" ")} />
-            <circle data-paper="" r={s.r} fill={done ? "#28584e" : found ? "#f6dfae" : "#e9dcc4"} stroke={found ? "#382e27" : "#a4937f"} strokeWidth={open ? 3.5 : 2.5} strokeDasharray={open ? "7 5" : undefined} />
+            <circle r={s.r} fill={done ? "#28584e" : found ? "#f6dfae" : "#e9dcc4"} stroke={found ? "#382e27" : "#a4937f"} strokeWidth={open ? 3.5 : 2.5} strokeDasharray={open ? "7 5" : undefined} />
             <text textAnchor="middle" y={narrow ? 5 : 7} className="is-strong" style={{ fill: done ? "#fffaf0" : undefined }}>{found ? found.length - 1 : "?"}</text>
           </>;
           return <g key={stop}>

@@ -1,0 +1,171 @@
+namespace guidance
+
+fn score(y: f64, sep: f64, variance: f64, sign: f64, g: f64) -> f64 {
+    let u = (sep * (2.0 / (1.0 + (-2.0 * sep * y / variance).exp()) - 1.0) - y) / variance
+    u + g * ((sign * sep - y) / variance - u)
+}
+
+fn drift(start: f64, sep: f64, sign: f64, g: f64, steps: f64) -> f64 {
+    let y = start
+    for k in 0..12 {
+        let part = std.f64.clamp(steps - k.to_f64(), 0.0, 1.0)
+        y += 0.15 * part * score(y, sep, 1.8 - 0.1 * k.to_f64(), sign, g)
+    }
+    y
+}
+
+fn lake(mut s: stage.Stage, view: (f64,f64,f64,f64), mid: f64) {
+    let l = view.0 - 100.0
+    let w = view.2 + 200.0
+    s.back = -780.0
+    s.front = std.f64.max(650.0, (view.1 + view.3 - 260.0) / s.tilt)
+    let reach = s.front + 260.0
+    for i in 0u64..3 {
+        let j = i.to_f64()
+        s.sheet(90, 7, stage.dyed(.Paint, [0x8ca9c4u32,0x657fa0,0x306b77][i])) { u,v =>
+            let x = l + w*u
+            let h = 55.0 + (1.0 + (x*0.014+j*7.0).sin())*28.0 + (x*0.027+j*3.0).cos()*18.0
+            stage.at(x, 408.0 - h*(1.0-v*v), -620.0 + j*141.0 + v*84.0)
+        }
+    }
+    s.sheet(60,20,stage.dyed(.Paint,0x338b96)) { u,v =>
+        stage.at(l+w*u,335.0+1.5*(u*43.0+v*97.0).sin(),-260.0+reach*v)
+    }
+    for i in 0u64..170 {
+        let x = l+w*stage.chance(32,i)
+        let z = -250.0+reach*stage.chance(51,i)
+        s.pebble(stage.at(x,333.0,z),stage.at(2.0+stage.chance(46,i)*15.0,0.7,1.5),stage.dyed(.Paint,0x86d5d2),stage.STRAIGHT)
+    }
+    for d in [-1.0f64,1.0] {
+        let x = mid + d*(mid+16.0)
+        s.pebble(stage.at(x,332.0,-163.0),stage.at(90.0,29.0,79.0),stage.dyed(.Stone,0x49596b),stage.STRAIGHT)
+        for k in 0u64..6 {
+            let h = 46.0 + 124.0*stage.chance(98,k)
+            let p = stage.at(x+d*(k.to_f64()-2.0)*24.0,325.0,-165.0)
+            let q = stage.spin(d*(0.25-0.1*k.to_f64()))
+            let glass = stage.dyed(.Paint,if k%2==0 { 0xb29bda } else { 0x72bfc9 })
+            s.block(p.add(q.of(stage.at(0.0,-h*0.45,0.0))),stage.at(27.0,h*0.9,27.0),glass,q,2.0)
+            s.wedge(p.add(q.of(stage.at(0.0,-h*0.9-18.0,0.0))),stage.at(27.0,36.0,27.0),glass,q)
+        }
+    }
+}
+
+// A seam for each whole copy of the wind. The eye moves with the free end.
+fn carp(mut s: stage.Stage, a: f64, gap: f64, g: f64, sign: f64, k: f64, flex: f64, lit: f64) {
+    let red = stage.dyed(.Linen,0xd33c24)
+    let gold = stage.dyed(.Brass,0xffb728).lit(lit*0.6)
+    let head = stage.at(a+gap*g,124.0,0.0)
+    let tail = stage.at(a,124.0,0.0)
+    for side in [-1.0f64,1.0] {
+        s.cut(tail,[(0.0,0.0),(-sign*62.0*k,side*53.0*k),(-sign*5.0*k,side*23.0*k)],7.0,red,stage.STRAIGHT)
+        s.rod(tail,tail.add(stage.at(-sign*61.0*k,side*52.0*k,0.0)),2.0,gold)
+    }
+    for j in 0u64..4 {
+        let start = j.to_f64()
+        let part = std.f64.clamp(g-start,0.0,1.0)
+        if (part*gap).abs() < 0.01 { continue }
+        let silk = if j%2==0 { red } else { stage.dyed(.Linen,0xf28a24) }
+        s.sheet(14,24,silk) { u,v =>
+            let t = (start+part*u)/g
+            let r = k*(23.0+18.0*t+11.0*(stage.TAU*t*0.5).sin())
+            let wave = (stage.TAU*t).sin()*flex
+            stage.at(a+(start+part*u)*gap,124.0+wave+r*(stage.TAU*v).cos(),r*(stage.TAU*v).sin())
+        }
+        let t = start/g
+        let r = k*(23.0+18.0*t+11.0*(stage.TAU*t*0.5).sin())
+        s.ring(stage.at(a+start*gap,124.0+(stage.TAU*t).sin()*flex,0.0),r+3.0,3.5,gold,stage.spin(1.570796))
+        for row in [-1.0f64,0.0,1.0] {
+            for i in 0..4 {
+                let f = 0.15+0.22*i.to_f64()
+                if f > part-0.1 || gap.abs()<60.0*k { continue }
+                let at = (start+f)/g
+                let radius = k*(23.0+18.0*at+11.0*(stage.TAU*at*0.5).sin())
+                let p = stage.at(a+(start+f)*gap,124.0+(stage.TAU*at).sin()*flex+row*radius*0.45,radius*(1.0-row.abs()*0.1))
+                s.pebble(p,stage.at(7.0*k,5.0*k,2.0*k),gold,stage.STRAIGHT)
+            }
+        }
+    }
+    for side in [-1.0f64,1.0] {
+        let fin = head.add(stage.at(-sign*10.0*k,side*26.0*k,16.0*k))
+        if g*gap.abs()>100.0*k {
+            s.cut(fin,[(0.0,0.0),(-sign*76.0*k,side*41.0*k),(-sign*56.0*k,0.0)],4.0,red,stage.STRAIGHT)
+            s.rod(fin,fin.add(stage.at(-sign*76.0*k,side*41.0*k,0.0)),2.0,gold)
+        }
+    }
+    s.pebble(head,stage.at(47.0,44.0,42.0).by(k),red,stage.STRAIGHT)
+    s.ring(head.add(stage.at(sign*35.0*k,0.0,0.0)),29.0*k,5.0*k,gold,stage.spin(1.570796))
+    s.disc(head.add(stage.at(0.0,-12.0,40.0).by(k)),22.0*k,7.0*k,stage.plain(.Paper))
+    s.disc(head.add(stage.at(0.0,-12.0,45.0).by(k)),14.0*k,6.0*k,stage.dyed(.Paint,0x172942))
+    s.ball(head.add(stage.at(4.0,-18.0,49.0).by(k)),5.0*k,stage.plain(.Paper))
+    s.mark(head,g)
+}
+
+// narrow, probe, separation, class, strength, followed seed, target (99 when free), won, run, then 48 starts
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.4
+    let phone = a[0]>0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    let k = if phone { 0.58 } else { 1.0 }
+    lake(mut s,stage.view(a),mid)
+    let sign = 2.0*a[3]-1.0
+    let sep = a[2]
+    let u = score(a[1],sep,1.0,sign,0.0)
+    let c = score(a[1],sep,1.0,sign,1.0)
+    let g = s.glide(mut world,1,a[4],0.31,dt)
+    let lit = s.glide(mut world,3,a[7],0.48,dt)
+    let span = std.f64.max(8.0,4.0*(c-u).abs())
+    let unit = (mid-84.0*k)*2.0/span
+    let x = mid-sign*(mid-84.0*k)
+    let gap = (c-u)*unit
+    let edge = x+sign*span*unit
+    let brass = stage.plain(.Brass)
+    let post = stage.dyed(.Paint,0x963524)
+    for p in [x,edge] {
+        s.drum(stage.at(p,207.0,-108.0),10.0*k,286.0,post,stage.STRAIGHT,2.0)
+        for h in [78.0f64,104.0,297.0,322.0] { s.drum(stage.at(p,h,-108.0),14.0*k,9.0,brass,stage.STRAIGHT,1.0) }
+        s.ball(stage.at(p,65.0,-108.0),13.0*k,brass)
+        s.drum(stage.at(p,333.0,-108.0),30.0*k,27.0,stage.plain(.Stone),stage.STRAIGHT,3.0)
+    }
+    s.block(stage.at(mid,105.0,-108.0),stage.at((edge-x).abs()+68.0*k,15.0,22.0),stage.dyed(.Paint,0x194854),stage.STRAIGHT,3.0)
+    s.rod(stage.at(x,124.0,-108.0),stage.at(x,124.0,0.0),4.0,brass)
+    s.arrow(stage.at(x,96.0,-108.0),stage.at(x+gap,96.0,-108.0),4.0,stage.dyed(.Paint,0xffbd33))
+    for p in [x,x+gap] {
+        s.disc(stage.at(p,105.0,-91.0),8.0,10.0,brass)
+        s.mark(stage.at(p,105.0,-91.0),if p==x { u } else { c })
+    }
+    if a[6]!=99.0 {
+        let px = x+unit*(a[6]-u)
+        let p = stage.at(px,166.0,-105.0)
+        s.hoop(p,54.0*k,7.0*k,stage.dyed(.Brass,0xffbd35).lit(lit))
+        s.rod(p.add(stage.at(0.0,-54.0*k,0.0)),stage.at(px,105.0,-105.0),3.0,brass)
+        s.mark(p,a[6])
+    } else { s.mark(stage.at(x,0.0,0.0),99.0) }
+    carp(mut s,x,gap,g,sign,k,std.f64.clamp(world[2],-14.0,14.0)*k,lit)
+    s.mark(stage.at(x+gap*g,124.0,0.0),u+g*(c-u))
+    s.mark(stage.at(x,0.0,0.0),unit)
+    if world[0]==0.0 { world[6]=12.0 }
+    if a[8]!=world[5] && world[0]!=0.0 { world[6]=0.0 }
+    world[5]=a[8]
+    world[6]=std.f64.min(12.0,world[6]+dt*8.0)
+    if world[6]<12.0 { s.moving=true }
+    let scale = mid*0.165
+    for j in 0u64..48 {
+        let z = 35.0+((j*19)%48).to_f64()*5.4
+        let start = a[9+j]
+        let base = drift(start,sep,sign,0.0,world[6])
+        let now = drift(start,sep,sign,g,world[6])
+        let p = stage.at(mid+scale*base,328.0,z)
+        let q = stage.at(mid+scale*now,328.0,z)
+        let picked = j==a[5].to_u64()
+        let r = if picked { 13.0 } else { 7.5 }
+        s.ring(p,r*k,1.5*k,stage.plain(.Paper),stage.STRAIGHT)
+        if picked { if (p.x-q.x).abs()>0.01 { s.rod(p,q,1.4,brass) } }
+        s.pebble(q,stage.at(r,5.0,r).by(k),stage.dyed(.Paint,if picked { 0xffcc22 } else { 0xff7091 }),stage.STRAIGHT)
+        if picked { s.cone(q.add(stage.at(0.0,-12.0,0.0)),6.0,22.0,stage.dyed(.Brass,0xffbf22).lit(lit),stage.STRAIGHT) }
+        s.mark(p,base)
+        s.mark(q,now)
+    }
+    s.finish(mut world,mut ink)
+}

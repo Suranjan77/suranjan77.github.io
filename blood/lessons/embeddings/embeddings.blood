@@ -1,0 +1,59 @@
+namespace embeddings
+
+// Orthographic sight. The missing component is carried in z, towards the far side of the hall.
+pub fn turn(p: stage.V, theta: f64) -> stage.V {
+    stage.at(p.y*theta.cos()+p.z*theta.sin(),-p.x,p.y*theta.sin()-p.z*theta.cos())
+}
+
+// Glass on a long thread. It lags behind when the floor turns, then swings itself to rest.
+fn hang(mut world: [f64], i: u64, x: f64, dt: f64) -> f64 {
+    if world[0]==0.0 || dt<=0.0 {
+        world[i] = x
+        for j in 1u64..4 { world[i+j] = 0.0 }
+        return 0.0
+    }
+    let v = (x-world[i])/dt
+    let pull = std.f64.clamp((v-world[i+1])/dt,-1600.0,1600.0)
+    world[i] = x
+    world[i+1] = v
+    let n = std.f64.max(1.0,(dt*100.0).ceil())
+    let h = dt/n
+    for _ in 0u64..n.to_u64() {
+        world[i+3] += (-11.0*world[i+2]-1.1*world[i+3]+pull*0.0046)*h
+        world[i+2] = std.f64.clamp(world[i+2]+world[i+3]*h,-0.42,0.42)
+    }
+    world[i+2]
+}
+
+// phone, word, other, angle, dial, won, target, then scale, height, across and back of six words, fired
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.0
+    let phone = a[0]>0.0
+    let mid = if phone {180.0} else {500.0}
+    let unit = if phone {65.0} else {156.0}
+    let base = if phone {234.0} else {361.0}
+    let dial = if phone {327.0} else {440.0}
+    let span = if phone {130.0} else {310.0}
+    let theta = s.glide(mut world,1,a[3],0.55,dt)*stage.TAU/360.0
+    let aim = s.glide(mut world,3,a[4],0.17,dt)
+    let light = s.glide(mut world,5,a[5],0.6,dt)
+    let origin = stage.at(mid,base,0.0)
+    let pts: Vec<stage.V> = []
+    for i in 0u64..6 {
+        let j = 7+3*i
+        let scale = s.glide(mut world,10+i*2,a[j],0.4,dt)
+        let p = origin.add(turn(stage.at(scale,a[j+1],if i==1 {-scale} else {a[j+2]}),theta).by(unit))
+        pts.push(p)
+        s.mark(p,-p.z/unit)
+    }
+    let d = pts[a[2].to_u64()].sub(pts[a[1].to_u64()])
+    let screen = stage.at(d.x,d.y,0.0).long()/unit
+    s.mark(stage.at(mid-span+2.0*span*aim/90.0,dial,0.0),aim)
+    s.mark(stage.at(mid-span,dial,0.0),d.long()/unit)
+    s.mark(stage.at(mid+span,dial,0.0),screen)
+    for i in 0u64..6 { s.mark(stage.at(hang(mut world,30+4*i,pts[i].x,dt),0.0,0.0),light) }
+    s.mark(stage.at(theta,unit,0.0),base)
+    s.finish(mut world,mut ink)
+}

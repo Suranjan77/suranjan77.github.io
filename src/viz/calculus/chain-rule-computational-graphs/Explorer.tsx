@@ -1,17 +1,21 @@
 "use client";
 
 import { Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
+import { useTidefall } from "@/viz/kit/Tide";
 import { branchTrace } from "./experiment";
+import Tidefall from "./Tidefall";
 
-const spec = { x: [-1.5, -3, 1, 0.05], h: [0.1, -0.3, 0.3, 0.01], reverse: [0, 0, 1, 1], cover: [0, 0, 2, 1], at: [0, 0, 2, 1] } as const;
+export const spec = { x: [-1.5, -3, 1, 0.05], h: [0.1, -0.3, 0.3, 0.01], reverse: [0, 0, 1, 1], cover: [0, 0, 2, 1], at: [0, 0, 2, 1] } as const;
 const presets = [{}, { x: -0.5, at: 2 }, { reverse: 1, at: 2 }, { h: -0.2, at: 2 }, { cover: 2, at: 2 }];
 const say = (n: number) => String(Number(n.toFixed(3))).replace("-", "−");
 const signed = (n: number) => (Number(n.toFixed(3)) > 0 ? "+" : "") + say(n);
 const colors = ["#9f3e2b", "#25594e"];
 
 export default function Explorer() {
-  const narrow = useNarrow();
+  const narrow = useNarrow(), tide = useTidefall();
   const { state, set, reset } = useExperiment(spec, presets);
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
+
   const { x, h, at } = state;
   const back = !!state.reverse;
   const trace = branchTrace(x, h);
@@ -34,11 +38,10 @@ export default function Explorer() {
   const pipe = (i: number, first: boolean) => {
     const [mx, my] = box.machines[i], [ax, ay] = first ? box.start : box.end;
     return narrow
-      ? [ax + (i ? 26 : -26), ay + (first ? 23 : -23), ax + (i ? 26 : -26), (ay + my) / 2, mx, (ay + my) / 2, mx, my + (first ? -23 : 23)]
-      : [ax + (first ? 95 : -95), ay + (i ? 12 : -12), (ax + mx) / 2, ay + (i ? 12 : -12), (ax + mx) / 2, my, mx + (first ? -95 : 95), my];
+      ? `M${ax + (i ? 26 : -26)} ${ay + (first ? 23 : -23)}C${ax + (i ? 26 : -26)} ${(ay + my) / 2} ${mx} ${(ay + my) / 2} ${mx} ${my + (first ? -23 : 23)}`
+      : `M${ax + (first ? 95 : -95)} ${ay + (i ? 12 : -12)}C${(ax + mx) / 2} ${ay + (i ? 12 : -12)} ${(ax + mx) / 2} ${my} ${mx + (first ? -95 : 95)} ${my}`;
   };
   const step = narrow ? 52 : 58, ruler = narrow ? { x: 180 + step, y: 416 } : { x: 184, y: 302 };
-  const liveStation = at === 2 ? (back ? 0 : 3) : (back ? 3 : 0);
   const next = back ? ["Send them back", "On to x", "Again"] : ["Send the nudge", "On to the total", "Again"];
 
   return (
@@ -50,17 +53,10 @@ export default function Explorer() {
       </>}>
       <Figure size={narrow ? [360, 446] : [1000, 344]} label={`Two routes from x to the total. Route one carries ${say(loads[0])}, route two carries ${say(loads[1])}. Together ${say(loads[0] + loads[1])}.`}>
         {[0, 1].map(i => <g key={i} fill="none" stroke={colors[i]} strokeLinecap="round" opacity={state.cover === i + 1 ? .25 : 1}>
-          {[true, false].map(first => {
-            const points = pipe(i, first);
-            return <g key={String(first)}>
-              <g data-tf={106} data-values={[...points, narrow ? 11 : 15, i, at, first ? 1 : 0, back ? 1 : 0, state.cover === i + 1 ? 0 : 1, loads[i]].join(" ")} />
-              <path data-paper="" d={`M${points[0]} ${points[1]}C${points.slice(2).join(" ")}`} strokeWidth={narrow ? 11 : 15} strokeOpacity=".28" />
-            </g>;
-          })}
+          {[true, false].map(first => <path key={String(first)} d={pipe(i, first)} strokeWidth={narrow ? 11 : 15} strokeOpacity=".28" />)}
         </g>)}
         {[box.start, ...box.machines, box.end].map(([cx, cy], i) => <g key={i} transform={`translate(${cx} ${cy})`} opacity={i === state.cover && i ? .35 : 1}>
-          <g data-tf={107} data-values={[box.w, box.h, i, (at === 1 ? i === 1 || i === 2 : i === liveStation) ? 1 : 0].join(" ")} />
-          <rect data-paper="" x={-box.w / 2} y={-box.h / 2} width={box.w} height={box.h} rx="6" fill={i === 1 ? "#f0d5c8" : i === 2 ? "#d3e1d7" : "#fffaf0"} stroke={i === 1 ? colors[0] : i === 2 ? colors[1] : "#382e27"} strokeWidth="2" />
+          <rect x={-box.w / 2} y={-box.h / 2} width={box.w} height={box.h} rx="6" fill={i === 1 ? "#f0d5c8" : i === 2 ? "#d3e1d7" : "#fffaf0"} stroke={i === 1 ? colors[0] : i === 2 ? colors[1] : "#382e27"} strokeWidth="2" />
           <text textAnchor="middle" y={narrow ? -3 : -4} className="is-strong">{[`x = ${say(x)}`, "square it", "times 3", "total"][i]}</text>
           <text textAnchor="middle" y={narrow ? 15 : 21} className="is-quiet">{[at === 2 && back ? `rate ${say(total)}` : `nudge ${signed(h)}`, `passes on × ${say(2 * x)}`, "passes on × 3", at === 2 && !back ? `changes by ${signed(total)}` : `${say(trace.values[3])}`][i]}</text>
         </g>)}

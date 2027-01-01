@@ -1,0 +1,5 @@
+Package {
+    name: "pixel_threads"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

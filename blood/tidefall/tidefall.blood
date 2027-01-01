@@ -1,9 +1,8 @@
 namespace tidefall
 
 extern service Brush {
-    fn line(x: f64, y: f64, end_x: f64, end_y: f64, width: f64, ink: u32, opacity: f64) = "line"
-    fn oval(x: f64, y: f64, rx: f64, ry: f64, angle: f64, ink: u32, opacity: f64) = "oval"
-    fn camera(x: f64, y: f64) = "camera"
+    fn stamp(id: u32, x: f64, y: f64, sx: f64, sy: f64, angle: f64, alpha: f64) = "oval"
+    fn weather(wind: f64, dusk: f64, night: f64) = "camera"
     fn anchor(index: u32, x: f64, y: f64) = "anchor"
 }
 
@@ -16,15 +15,15 @@ fn landing(id: u32, phone: bool) -> Point {
     if phone {
         return match id {
             0 => Point { x: 0.245, y: 0.445 }
-            1 => Point { x: 0.757, y: 0.393 }
+            1 => Point { x: 0.757, y: 0.369 }
             2 => Point { x: 0.489, y: 0.195 }
-            3 => Point { x: 0.777, y: 0.649 }
+            3 => Point { x: 0.766, y: 0.649 }
             _ => Point { x: 0.246, y: 0.674 }
         }
     }
     match id {
         0 => Point { x: 0.175, y: 0.458 }
-        1 => Point { x: 0.846, y: 0.332 }
+        1 => Point { x: 0.846, y: 0.291 }
         2 => Point { x: 0.490, y: 0.266 }
         3 => Point { x: 0.803, y: 0.665 }
         _ => Point { x: 0.303, y: 0.692 }
@@ -37,76 +36,360 @@ fn project(x: f64, y: f64, height: f64) -> Point {
     Point { x, y: y - height * 0.77 }
 }
 
-fn tern(x: f64, y: f64, height: f64, size: f64, phase: f64) needs { Brush } {
-    let bird = project(x, y, height)
-    let lift = phase.sin()
-    let reach = 1.0 - 0.22 * lift * lift
-    Brush.oval(x + height * 0.23, y, 8.0 * size, 2.4 * size, -0.2, 0, 0.28)
-    for i in 0..2 {
-        let side = if i == 0 { -1.0 } else { 1.0 }
-        let wrist_x = x + (2.5 + side * 3.8) * size
-        let wrist_y = bird.y + (side * 4.0 - 4.0 * lift) * size
-        let tip_x = wrist_x + (side * 4.5 * reach - 3.6) * size
-        let tip_y = wrist_y + (side * 4.5 * reach - 5.4 * (phase - 0.5).sin()) * size
-        Brush.line(x, bird.y, wrist_x, wrist_y, 3.2 * size, 1, 1.0)
-        Brush.line(wrist_x, wrist_y, tip_x, tip_y, 2.1 * size, 1, 1.0)
-        Brush.oval(tip_x, tip_y, 1.1 * size, 0.7 * size, phase, 0, 0.9)
-    }
-    Brush.line(x, bird.y, x + 7.0 * size, bird.y - 2.0 * size, 1.5 * size, 2, 1.0)
-    Brush.oval(x, bird.y, 5.6 * size, 1.9 * size, -0.26, 1, 1.0)
+fn cycle(t: f64) -> f64 { t - t.floor() }
+fn limit(t: f64) -> f64 { std.num.clamp(t,0.0,1.0) }
+fn facing(v: f64) -> f64 { if v < 0.0 { -1.0 } else { 1.0 } }
+
+fn cast(id: u32, x: f64, y: f64, scale: f64, angle: f64) needs { Brush } {
+    Brush.stamp(id,x,y,scale,scale,angle,1.0)
 }
 
-fn flock(t: f64, w: f64, h: f64, phone: bool, unit: f64) needs { Brush } {
-    let across = t / 11.0
-    let u = across - across.floor()
-    for i in 0..5 {
-        let row = ((i + 1) / 2).to_f64()
-        let side = if i % 2 == 0 { 1.0 } else { -1.0 }
-        let x = w * (1.45 * u - 0.14) - 22.0 * row * unit
-        let y = h * (if phone { 0.78 } else { 0.85 }) - h * 0.105 * u + side * row * 13.0 * unit
-        let high = 22.0 + 11.0 * (t + row).sin() + u * 24.0
-        tern(x, y, high * unit, unit * (1.0 - 0.08 * row), t * 8.0 + 1.8 * i.to_f64())
+// The first three pieces share a shoulder rig. Project the same pose
+// on the ground, compressing both the bones and the wing span.
+fn drake(t: f64, x: f64, y: f64, size: f64, bank: f64, dir: f64, shade_pass: bool) needs { Brush } {
+    let beat = (t*3.6 + 0.7*(t*1.4).sin()).sin()
+    let wing = 0.71 + 0.54*beat*(0.65+0.35*(t*0.87).cos())
+    let k = if shade_pass { 100 } else if dir<0.0 { 600 } else { 0 }
+    let a = if shade_pass { 0.29 } else { 1.0 }
+    let w = dir*size
+    let angle = bank*dir
+    Brush.stamp(k,x-w*45.0*bank.cos(),y-size*(if shade_pass { 0.48 } else { 1.0 })*(8.0+45.0*bank.sin()),w,size,angle-dir*wing*0.95,a)
+    Brush.stamp(k+1,x,y,w,size,angle,a)
+    Brush.stamp(k+2,x,y,w,size,angle+dir*wing,a)
+}
+
+fn flight(t: f64, w: f64, phone: bool, call: f64) needs { Brush } {
+    let u = cycle(t/39.7+(if phone { 0.151 } else { 0.174 }))
+    let near = u < 0.5
+    let p = if near { 2.0*u } else { 2.0-2.0*u }
+    let x = mix(w+285.0,-285.0,p)
+    let high = 115.0 + 19.0*(t*0.77).sin()
+    let size = (if near { 0.655 } else { 0.41 }) + 0.065*(t*0.49).sin()
+    let y = (if phone { 194.0 } else { 156.0 }) + (if near { 25.0 } else { -43.0 }) - (if near { 65.0 } else { 29.0 })*(p*7.0-0.9).sin() + 7.0*(t*3.6).sin() + call*23.0
+    let bank = 0.15*(7.0*p-0.9).cos() + 0.09*(t*0.9).sin() - call*0.18
+    let dir = if near { 1.0 } else { -1.0 }
+    if near { drake(t,x+0.44*high,y+high,size*0.87,bank,dir,true) }
+    drake(t,x,y,size,bank,dir,false)
+}
+
+fn shoal(t: f64, x: f64, y: f64, dir: f64) needs { Brush } {
+    for i in 0..23 {
+        let f = i.to_f64()
+        let dx = f*4.5
+        let dy = (f*3.81).sin()*13.0 + 6.0*(f*0.36+t*2.1).sin()
+        Brush.stamp(233,x-dir*dx,y+dy,0.086,0.037,0.23*(t*6.0+f).sin(),0.81)
     }
 }
 
-// Short downstrokes are pinned to the rock lip in each painting.
-fn fall(t: f64, x: f64, y: f64, width: f64, height: f64, drift: f64) needs { Brush } {
-    for i in 0..14 {
-        let p = i.to_f64() / 14.0
-        let cycle = t * (1.4 + 0.17 * (i % 4).to_f64()) + p * 5.3
-        let age = cycle - cycle.floor()
-        let d = age * age
-        let a = x + p * width + drift * age
-        let b = y + d * height
-        Brush.line(a, b, a + drift * 0.08, b + height * 0.14 * age, width * 0.027, 1, 0.76 * (age * 3.14159).sin())
+fn voyage(t: f64, phone: bool, splash: f64, tx: f64) needs { Brush } {
+    let cx = if phone { 532.0 } else { 1010.0 }
+    let cy = if phone { 1210.0 } else { 733.0 }
+    let r = 0.186*t-0.39+0.23*(t*0.37).sin()
+    let x = cx + (if phone { 155.0 } else { 255.0 })*r.sin()
+    let y = cy + 46.0*r.cos()-14.0
+    let size = (if phone { 0.68 } else { 0.74 }) + 0.06*(t*1.47).sin()
+    Brush.stamp(303,x,y,size,size,-r,0.88)
+    shoal(t,x+r.cos()*208.0,y-69.0,r.cos())
+    shoal(t,x-r.cos()*84.0,y+64.0,r.cos())
+
+    let p = 0.118*t+1.04
+    let heading = facing(p.cos())
+    let turn = p.cos().abs()
+    let beam = std.num.min(1.0,0.43+turn*1.5)
+    let away = p.sin()>0.0
+    let view = if turn<0.085 { if away { 39 } else { 40 } } else if turn<0.23 { if away { 38 } else { 41 } } else { 4 }
+    let width = if view==4 { beam } else { 1.0+(turn-0.08)*2.9 }
+    let side = if turn<0.085 { 1.0 } else { heading }
+    let hull = if phone { 0.57 } else { 0.59 }
+    let reach = if phone { 202.0 } else { 318.0 }
+    let bx = cx+reach*p.sin()
+    let by = cy+23.0+44.0*p.cos()+splash*facing(bx-tx)*16.0
+    let roll = 0.05*(t*2.2).sin()+0.16*splash*(t*5.0).sin()
+    for i in 0..10 {
+        let age = cycle(t*0.42+i.to_f64()*0.1)
+        let q = p-0.26*age
+        Brush.stamp(231,cx+reach*q.sin()-q.cos()*(56.0+age*33.0),by+44.0*(q.cos()-p.cos())+q.sin()*11.0,0.47+age*0.96,0.07+age*0.22,0.04,0.64*pulse(age))
+    }
+    Brush.stamp(500+view,bx,by+5.0,side*hull*width,-hull*0.65,-roll,0.44)
+    Brush.stamp(27,bx,by+4.0,1.46*beam,0.17,0.06,0.68)
+    Brush.stamp(view,bx,by,side*hull*width,hull,roll,1.0)
+    Brush.stamp(231,bx,by+6.0,1.36*beam,0.15,roll,0.72)
+}
+
+fn birds(t: f64, w: f64, phone: bool, splash: f64) needs { Brush } {
+    let base = if phone { 1185.0 } else { 680.0 }
+    for i in 0..7 {
+        let f = i.to_f64()
+        let row = ((i+1)/2).to_f64()
+        let side = if i%2 == 0 { 1.0 } else { -1.0 }
+        let x = (w+300.0)*cycle(0.605+t/(if phone { 13.1 } else { 17.6 })) - row*32.0-48.0 + 8.0*(t+f).sin()
+        let y = base + side*row*(12.0+8.0*splash) + 25.0*(0.41*t+row*0.31).sin()
+        let b = project(x,y,48.0+15.0*(1.71*t+f).sin()+splash*(87.0+6.0*f))
+        let flap = (t*(8.0+0.063*f)+2.1*f).sin()
+        let size = 0.257-0.012*row
+        Brush.stamp(27,x+9.0,y,0.26,0.055,0.0,0.6)
+        Brush.stamp(if flap>0.0 { 21 } else { 22 },x,b.y,size,size*(0.54+0.63*flap.abs()),-0.1-splash*0.37,1.0)
     }
 }
 
-fn lagoon(t: f64, w: f64, h: f64, phone: bool, unit: f64) needs { Brush } {
+fn walker(t: f64, x: f64, y: f64, dir: f64, blue: bool, size: f64) needs { Brush } {
+    let s = size*0.18
+    let k = if blue { 13 } else { 10 }
+    let stride = (t*6.3).sin()
+    let hip = y - s*((if blue { 26.0 } else { 44.0 })+4.0*stride.abs())
+    Brush.stamp(27,x+3.0,y,0.17*size,0.043*size,0.0,0.79)
+    Brush.stamp(k,x,hip,s*dir,s,dir*(-0.52+0.49*stride),1.0)
+    Brush.stamp(k+1,x,hip,s*dir,s,dir*(0.58-0.49*stride),1.0)
+    Brush.stamp(k+2,x,hip,s*dir,s,0.025*stride,1.0)
+}
+
+fn crossing(t: f64, x: f64, y: f64, distance: f64, rise: f64, blue: bool) needs { Brush } {
+    let u = cycle(t/(distance*0.087))
+    let p = if u<0.5 { u*2.0 } else { 2.0-2.0*u }
+    let dir = if u<0.5 { 1.0 } else { -1.0 }
+    walker(t,x+distance*p,y-pulse(p)*rise+dir*2.5,dir,blue,0.86)
+}
+
+fn bend(i: u32, phone: bool) -> Point {
     if phone {
-        fall(t, w * 0.455, h * 0.471, w * 0.135, h * 0.041, -w * 0.009)
-        fall(t, w * 0.489, h * 0.542, w * 0.06, h * 0.025, w * 0.02)
-    } else {
-        fall(t, w * 0.417, h * 0.34, w * 0.043, h * 0.043, -w * 0.005)
-        fall(t, w * 0.478, h * 0.443, w * 0.036, h * 0.055, w * 0.01)
-        fall(t, w * 0.518, h * 0.585, w * 0.028, h * 0.049, w * 0.007)
+        return match i {
+            0 => Point { x: 277.0, y: 757.0 }
+            1 => Point { x: 242.0, y: 771.0 }
+            2 => Point { x: 204.0, y: 785.0 }
+            3 => Point { x: 190.0, y: 800.0 }
+            4 => Point { x: 205.0, y: 814.0 }
+            5 => Point { x: 243.0, y: 828.0 }
+            6 => Point { x: 257.0, y: 842.0 }
+            _ => Point { x: 311.0, y: 854.0 }
+        }
     }
-    for i in 0..48 {
-        let x = w * (0.35 + 0.38 * ((i * 23) % 47).to_f64() / 47.0)
-        let y = h * ((if phone { 0.68 } else { 0.699 }) + 0.16 * ((i * 7) % 17).to_f64() / 17.0)
-        let light = std.num.max(0.0, (t * 3.0 + 1.7 * i.to_f64()).sin())
-        Brush.oval(x + 4.0 * light, y, unit * 4.2 * light, unit * 0.85, -0.07, 1, light * light * 0.85)
+    match i {
+        0 => Point { x: 291.0, y: 457.0 }
+        1 => Point { x: 239.0, y: 473.0 }
+        2 => Point { x: 180.0, y: 488.0 }
+        3 => Point { x: 171.0, y: 504.0 }
+        4 => Point { x: 217.0, y: 527.0 }
+        5 => Point { x: 225.0, y: 543.0 }
+        6 => Point { x: 194.0, y: 568.0 }
+        7 => Point { x: 209.0, y: 584.0 }
+        8 => Point { x: 281.0, y: 606.0 }
+        9 => Point { x: 309.0, y: 624.0 }
+        10 => Point { x: 286.0, y: 644.0 }
+        _ => Point { x: 224.0, y: 663.0 }
+    }
+}
+
+fn errands(t: f64, phone: bool) needs { Brush } {
+    if phone {
+        crossing(t,393.0,991.0,180.0,29.0,false)
+        crossing(t+5.7,393.0,991.0,180.0,29.0,true)
+        crossing(t+2.4,413.0,697.0,153.0,21.0,true)
+        let stairs = (t*0.269).sin()
+        walker(t,710.0+38.0*stairs,1047.0-48.0*stairs,facing((t*0.269).cos()),false,0.91)
+    } else {
+        crossing(t+2.7,858.0,539.0,194.0,36.0,false)
+        crossing(t+9.3,858.0,539.0,194.0,36.0,true)
+        crossing(t+3.1,1538.0,598.0,126.0,19.0,true)
+        crossing(t+1.6,739.0,550.0,121.0,12.0,true)
+    }
+    for i in 0..3 {
+        let u = cycle(t/(if phone { 22.8 } else { 39.2 })+0.36*i.to_f64())
+        let p = (if u<0.5 { u*2.0 } else { 2.0-2.0*u })*(if phone { 7.0 } else { 11.0 })
+        let a = bend(p.floor().to_u32(),phone)
+        let b = bend(p.floor().to_u32()+1,phone)
+        let dir = facing(b.x-a.x)*(if u<0.5 { 1.0 } else { -1.0 })
+        walker(t+i.to_f64(),mix(a.x,b.x,cycle(p)),mix(a.y,b.y,cycle(p)),dir,i==1,1.03)
+    }
+}
+
+fn pasture(t: f64, phone: bool, call: f64, tx: f64) needs { Brush } {
+    let x = if phone { 151.0 } else { 272.0 }
+    let y = if phone { 1337.0 } else { 746.0 }
+    let dir = if call>0.3 { facing(tx-x) } else { 1.0 }
+    Brush.stamp(27,x-14.0,y,0.74,0.11,0.02,0.68)
+    Brush.stamp(18,x-18.0,y,dir*0.61,0.61,0.026*(t*1.6).sin(),1.0)
+    for i in 0..3 {
+        let f = i.to_f64()
+        let dx = if i==0 { 46.0 } else { f*42.0-124.0 }
+        let dy = if i==1 { -13.0 } else { 15.0+f*9.0 }
+        let size = if i==0 { 0.53 } else { 0.38 }
+        let look = std.num.max(call,settle(limit(3.0*((t*(0.68+0.07*f)+f*2.4).sin()-0.61))))
+        Brush.stamp(27,x+dx-6.0,y+dy+size*68.0,size,0.08,0.0,0.8)
+        cast(16,x+dx,y+dy,size,0.0)
+        cast(17,x+dx,y+dy,size,-1.58*look+0.06*(t*3.5+f).sin())
+    }
+    for i in 0..7 {
+        let f = i.to_f64()
+        let sx = (if phone { 715.0 } else { 1483.0 })+f*23.0 + 5.0*(t*0.62+f).sin()
+        let sy = (if phone { 645.0 } else { 314.0 })+12.0*(f*2.7).sin()
+        Brush.stamp(27,sx,sy,0.23,0.053,0.0,0.78)
+        Brush.stamp(19,sx,sy,0.36*facing((f+1.0).cos()),0.32,0.061*(2.3*t+f).sin(),1.0)
+    }
+    let p = (0.132*t+0.81).sin()
+    let road = if phone { 738.0 } else { 1438.0 }
+    let wx = road+145.0*p
+    let wy = (if phone { 693.0 } else { 357.0 })+p*(if phone { 39.0 } else { 30.0 })
+    let heading = -facing((0.132*t+0.81).cos())
+    Brush.stamp(27,wx,wy,0.92,0.12,0.18,0.8)
+    Brush.stamp(9,wx,wy+(t*9.0).sin(),heading*0.57,0.54,0.18,1.0)
+}
+
+fn light(x: f64, y: f64, radius: f64, strength: f64) needs { Brush } {
+    Brush.stamp(429,x,y,radius,radius,0.0,strength)
+    Brush.stamp(436,x,y,radius*0.32,radius*0.45,0.0,strength)
+}
+
+fn library(t: f64, x: f64, y: f64, active: f64, night: f64) needs { Brush } {
+    light(x,y,0.79,night*0.7+active*0.38)
+    for i in 0..3 {
+        let f = i.to_f64()
+        let p = cycle(t/6.7+f/3.0)
+        let u = settle(limit(p*1.43))
+        let bx = x+mix(28.0-f*22.0,-67.0,u)
+        let by = y+mix(f*9.0,49.0,u)-pulse(u)*68.0
+        let a = limit(p*19.0)*limit((1.0-p)*7.0)
+        Brush.stamp(436,bx,by,0.45,0.42,0.0,a*(0.46+active*0.53))
+        Brush.stamp(23,bx,by,0.26,0.24,0.25*(9.0*p).sin(),a)
+    }
+}
+
+fn heavens(t: f64, x: f64, y: f64, active: f64) needs { Brush } {
+    cast(8,x,y+31.0,0.47,0.0)
+    cast(7,x,y,0.65,t*0.29)
+    Brush.stamp(34,x,y,0.86,0.81,-t*0.58,1.0)
+    Brush.stamp(34,x,y,0.92,0.46,t*0.87,1.0)
+    light(x,y,0.5,0.55+0.44*active)
+    cast(432,x+47.0*(t*0.58).cos(),y-47.0*(t*0.58).sin(),0.22+active*0.1,0.0)
+}
+
+fn mills(t: f64, phone: bool, active: f64, night: f64) needs { Brush } {
+    for i in 0..3 {
+        let f = i.to_f64()
+        let x = if phone { 687.0+f*104.0 } else { 1418.0+f*97.0 }
+        let y = if i==1 { if phone { 463.0 } else { 148.0 } } else { if phone { 497.0 } else { 173.0 } }
+        let s = if i==1 { 0.59 } else { 0.316 }
+        light(x+6.0,y+61.0*s,s,night+active*0.3)
+        Brush.stamp(5,x,y,s,s,t*(0.69+f*0.14)+f*1.5,1.0)
+    }
+}
+
+fn forge(t: f64, x: f64, y: f64, phone: bool, active: f64, night: f64) needs { Brush } {
+    let stack = if phone { 34.0 } else { 49.0 }
+    let axle = if phone { 92.0 } else { 111.0 }
+    let jib = if phone { 181.0 } else { 216.0 }
+    let heat = 0.77+0.16*(t*13.1).sin()+0.07*(t*24.0).cos()
+    light(x,y,0.61+active*0.43,heat)
+    light(x-56.0,y-55.0,0.38,night*0.86)
+    for i in 0..16 {
+        let f = i.to_f64()
+        let p = cycle(t*0.44+f/16.0)
+        let size = 0.13+0.41*p
+        Brush.stamp(28,x+stack+p*(48.0+13.0*(t*1.2).sin())+5.0*(f*2.0).sin(),y-131.0-p*88.0,size,size*0.94,0.0,0.39*(1.0-p))
+        let u = cycle(t*1.41+f*0.27)
+        Brush.stamp(436,x+u*16.0*(f*7.0).sin(),y-u*42.0,0.038,0.08,0.0,pulse(u))
+    }
+    cast(37,x+axle,y+1.0,0.55,0.0)
+    cast(6,x+axle,y+1.0,0.50,t*1.16)
+    let p = cycle(t/7.6)
+    let up = settle(limit(p*4.0))-settle(limit((p-0.51)*5.0))
+    let along = settle(limit((p-0.25)*4.0))
+    let hook = along-settle(limit((p-0.71)*3.6))
+    let cable = 52.0-33.0*up
+    let swing = hook*22.0
+    Brush.stamp(35,x+jib+swing*0.5,y-92.0+cable*0.5,0.013,(cable*cable+swing*swing).sqrt()/128.0,-(swing/cable).atan(),1.0)
+    cast(24,x+jib+swing,y-92.0+cable,0.058,0.0)
+    let ship = limit((p-0.73)*4.0)
+    let load_x = x+jib+along*22.0+ship*77.0
+    let load_y = y-30.0-33.0*up
+    Brush.stamp(24,load_x,load_y,0.209,0.209,-0.09*up,limit(p*13.0)*limit((1.0-p)*12.0))
+    let walk = (t*0.76).sin()
+    walker(t,x-43.0+25.0*walk,y+16.0,facing((t*0.76).cos()),false,0.78)
+    walker(t,x+jib-22.0+34.0*ship,y-18.0,1.0,true,0.71)
+}
+
+fn spires(t: f64, x: f64, y: f64, active: f64, night: f64) needs { Brush } {
+    for i in 0..4 {
+        let f = i.to_f64()
+        let p = cycle(t*0.24-f*0.155)
+        let a = pulse(limit(p*2.7))
+        let cx = if i==3 { x } else { x+(f-1.0)*73.0 }
+        let cy = if i==1 { y } else if i==3 { y+122.0 } else { y+57.0 }
+        Brush.stamp(430,cx,cy,0.52+0.51*a,0.86+0.46*a,0.0,0.14+night*0.36+a*0.62)
+        cast(432,cx,cy-12.0,a*(0.24+active*0.28),p*2.0)
+    }
+}
+
+fn blossom(t: f64, w: f64, h: f64, dx: f64, dy: f64, wind: f64) needs { Brush } {
+    for i in 0..2 {
+        let side = if i==0 { 1.0 } else { -1.0 }
+        Brush.stamp(20,(if i==0 { -42.0 } else { w+42.0 })-dx*14.0,h-23.0-dy*9.0,side*0.59,0.59,side*(-0.13+0.027*(wind*1.9+side).sin()),1.0)
+    }
+    for i in 0..52 {
+        let f = i.to_f64()
+        let p = cycle(t*(0.09+0.032*(f*2.58).cos())+f*0.382)
+        let x = w*cycle(0.617*f)+138.0*p+32.0*(wind*1.7+f).sin()
+        let y = h*(0.18+0.72*cycle(0.436*f))+p*268.0+9.0*(f+t*2.0).sin()
+        let size = 0.08+0.04*(3.8*f).cos()+0.05*y/h
+        Brush.stamp(26,x,y,size*(t*4.1+f).sin(),size,t*1.59+f,pulse(p))
     }
 }
 
 @export("frame")
-pub fn frame(t: f64, w: f64, h: f64, portrait: bool, dx: f64, dy: f64) needs { Brush } {
-    let unit = std.num.clamp(w / (if portrait { 580.0 } else { 1280.0 }), 0.65, 1.65)
-    Brush.camera(-dx * unit * 7.0, -dy * unit * 4.0)
-    for i in 0..5 {
-        let p = landing(i.to_u32(), portrait)
-        Brush.anchor(i.to_u32(), p.x * w, p.y * h)
+pub fn frame(t: f64, phone: bool, dx: f64, dy: f64, breeze: f64, tx: f64, ty: f64, age: f64, surface: u32,
+    focus: u32, intensity: f64, books: f64, work: f64, orbit: f64, gems: f64, fire: f64) needs { Brush } {
+    if t < 0.0 {
+        for i in 0..5 {
+            let p = landing(i.to_u32(),phone)
+            Brush.anchor(i.to_u32(),p.x,p.y)
+        }
+        return
     }
-    lagoon(t, w, h, portrait, unit)
-    flock(t, w, h, portrait, unit)
+    let w = if phone { 941.0 } else { 1672.0 }
+    let h = if phone { 1672.0 } else { 941.0 }
+    let day = (t*0.026).cos()
+    let dusk = 1.0-day*day
+    let night = settle(limit(0.36-0.66*day))
+    let wind = t+0.43*(t*0.83).sin()+breeze
+    let notice = pulse(limit(age/2.75))
+    let splash = if surface==1 { notice } else { 0.0 }
+    let call = if surface==1 { 0.0 } else { notice }
+    Brush.weather(wind,dusk,night)
+    pasture(t,phone,call,tx)
+    errands(t,phone)
+    library(t+books,if phone { 218.0 } else { 284.0 },if phone { 583.0 } else { 274.0 },if focus==0 { intensity } else { 0.0 },night)
+    mills(wind+work,phone,if focus==1 { intensity } else { 0.0 },night)
+    heavens(t+orbit,if phone { 554.0 } else { 895.0 },if phone { 141.0 } else { 82.0 },if focus==2 { intensity } else { 0.0 })
+    spires(t+gems,if phone { 766.0 } else { 1359.0 },if phone { 851.0 } else { 397.0 },if focus==3 { intensity } else { 0.0 },night)
+    forge(t+fire,if phone { 172.0 } else { 482.0 },if phone { 1009.0 } else { 566.0 },phone,if focus==4 { intensity } else { 0.0 },night)
+    if night>0.0 {
+        light(if phone { 337.0 } else { 425.0 },if phone { 620.0 } else { 294.0 },0.29,night)
+        light(if phone { 213.0 } else { 288.0 },if phone { 513.0 } else { 204.0 },0.35,night)
+        light(if phone { 91.0 } else { 134.0 },if phone { 599.0 } else { 307.0 },0.34,night)
+        light(if phone { 824.0 } else { 1574.0 },if phone { 577.0 } else { 259.0 },0.34,night)
+    }
+    light(if phone { 459.0 } else { 799.0 },if phone { 194.0 } else { 122.0 },0.5,night)
+    voyage(t,phone,splash,tx)
+    for i in 0..4 {
+        let f = i.to_f64()
+        let x = if phone { 148.0+35.0*f } else { 520.0+43.0*f }
+        let y = if phone { 1226.0+f*9.0 } else { 718.0+f*8.0 }
+        let right = i<2
+        let hx = if right { x } else { w-x+(if phone { 144.0 } else { 450.0 }) }
+        Brush.stamp(25,hx,y,if right { 0.34 } else { -0.34 },0.34,0.086*(t*1.9+f).sin(),1.0)
+    }
+    birds(t,w,phone,splash)
+    flight(t,w,phone,call)
+    if call>0.0 {
+        for i in 0..10 {
+            let f = i.to_f64()
+            let p = limit(age/(1.25+0.1*f))
+            let radius = (1.0-(1.0-p)*(1.0-p))*77.0
+            Brush.stamp(26,w*tx+radius*(f*2.4).cos()+p*40.0,h*ty+radius*(f*2.4).sin()+67.0*p*p,0.17,0.16*(f+t*5.0).sin(),f+t*2.6,pulse(p))
+        }
+    }
+    blossom(t,w,h,dx,dy,wind)
 }
+
+
+
+

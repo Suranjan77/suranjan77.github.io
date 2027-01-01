@@ -1,0 +1,163 @@
+namespace decision_trees
+
+// The partition separates two equal-depth tanks. A day takes one unit of width.
+pub fn mix(beach: f64, days: f64) -> f64 {
+    if days == 0.0 { return 0.0 }
+    2.0 * beach * (days - beach) / (days * days)
+}
+
+pub fn levels(a: f64, b: f64, share: f64, open: f64) -> (f64, f64) {
+    // Exactly the volume lost on one side enters the other.
+    let diff = (b - a) * open
+    (a + (1.0 - share) * diff, b - share * diff)
+}
+
+fn day(mut s: stage.Stage, c: stage.V, r: f64, beach: bool) {
+    let white = stage.dyed(.Linen, 0xffedbf)
+    if beach {
+        s.rod(c.add(stage.at(0.0, -r, 0.0)), c.add(stage.at(0.0, r, 0.0)), r * 0.07, stage.plain(.Walnut))
+        for i in 0..10 {
+            let paint = if i % 2 == 0 { stage.dyed(.Linen, 0xd43e25) } else { white }
+            let base = i.to_f64()
+            s.sheet(4, 5, paint) { u, v =>
+                let a = ((base + u) * stage.TAU / 10.0).sin_cos()
+                let reach = r * (v * 1.32).sin()
+                c.add(stage.at(reach * a.1, r * (0.22 - (v * 1.32).cos() + 0.16 * v * v * (u * stage.TAU).cos()), reach * a.0))
+            }
+        }
+        s.ball(c.add(stage.at(0.0, -r * 0.87, 0.0)), r * 0.1, stage.plain(.Brass))
+    } else {
+        let top = c.add(stage.at(0.0, -r * 1.05, 0.0))
+        let foot = c.add(stage.at(0.0, r * 0.65, 0.0))
+        let middle = c.add(stage.at(0.0, -r * 0.38, r * 0.36))
+        for side in [-1.0f64, 1.0] {
+            let end = c.add(stage.at(side * r * 0.81, -r * 0.38, 0.0))
+            let deep = stage.dyed(.Linen, 0x126451)
+            let light = stage.dyed(.Linen, 0x42ae80)
+            s.facet(top, end, middle, if side < 0.0 { deep } else { light })
+            s.facet(foot, end, middle, if side < 0.0 { light } else { deep })
+            s.rod(middle, end, r * 0.026, white)
+        }
+        s.cord([top, middle, foot, foot.add(stage.at(r * 0.18, r * 0.22, 0.0)), foot.add(stage.at(-r * 0.12, r * 0.48, 0.0)), foot.add(stage.at(r * 0.14, r * 0.68, 0.0))], r * 0.036, stage.plain(.Brass))
+    }
+}
+
+fn pool(mut s: stage.Stage, x: f64, w: f64, floor: f64, h: f64, wave: f64) {
+    if h < 0.01 || w < 0.01 { return }
+    let top = floor - h
+    for j in 0..(w / 10.0).to_u64() {
+        let u = stage.chance(24, j)
+        let v = stage.chance(14, j)
+        let r = 0.9 + 2.0 * u
+        if h * v > 5.0 && h * (1.0 - v) > 5.0 {
+            s.grain(stage.at(x + 4.0 + u * (w - 8.0), top + v * h, 3.0), r, stage.dyed(.Glass, 0xc1fff4))
+        }
+    }
+    let body = stage.dyed(.Paint, 0x126899)
+    s.block(stage.at(x + w / 2.0, floor - h / 2.0, -17.0), stage.at(w, h, 32.0), body, stage.STRAIGHT, 0.0)
+    s.sheet(54, 8, stage.plain(.Water)) { u, v =>
+        stage.at(x + u * w, top - 0.6 + wave * (v * 3.0 + u * 25.0).sin(), -33.0 + v * 33.0)
+    }
+    s.sheet(75, 14, stage.plain(.Water)) { u, v =>
+        stage.at(x + u * w, top + v * h, 2.2 + 1.1 * (u * 31.0 + v * 8.0 + wave).sin() + 0.7 * (u * 45.0 - v * 6.0).cos())
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.22
+    let see = stage.view(input)
+    let phone = input[0] > 0.0
+    let left = input[1]
+    let unit = input[2]
+    let scale = input[3]
+    let n = input.len() - 12
+    let cut = input[5]
+    let w = unit * n.to_f64()
+    let x = left + cut * unit
+    let floor = if phone { 342.0 } else { 392.0 }
+    let top = floor - scale * 0.5 - 15.0
+    let brass = stage.plain(.Brass)
+    let dark = stage.dyed(.Iron, 0x233b44)
+    let mid = left + w / 2.0
+    let ground = floor + 61.0
+    s.meadow(see, ground, -420.0, mid, w * 0.49, 63)
+    let lit = s.glide(mut world, 3, input[7], 0.58, dt)
+    let stone = stage.dyed(.Marble, 0xffe6bd)
+    for k in 0..3 {
+        let j = k.to_f64()
+        s.block(stage.at(mid, floor + 19.0 + j * 17.0, -22.0), stage.at(w + 90.0 + j * 88.0, 18.0, 152.0 + j * 65.0), stone, stage.STRAIGHT, 3.0)
+    }
+    for side in [-1.0f64, 1.0] {
+        let cx = mid + side * (w / 2.0 + 26.0)
+        let c = stage.at(cx, floor, -47.0)
+        s.drum(c.add(stage.at(0.0, -floor / 2.0, 0.0)), 17.0, floor + 12.0, stage.dyed(.Paint, 0xa4382c), stage.STRAIGHT, 3.0)
+        for y in [floor, top, 55.0, 28.0] {
+            s.drum(stage.at(cx, y, -47.0), 25.0, 14.0, brass, stage.STRAIGHT, 2.5)
+        }
+    }
+    s.block(stage.at(mid, 48.0, -40.0), stage.at(w + 126.0, 16.0, 35.0), dark, stage.STRAIGHT, 3.0)
+    for layer in 0..2 {
+        let k = layer.to_f64()
+        s.sheet(64, 5, stage.dyed(.Paint, 0x1a5855)) { u, v =>
+            let t = u * 2.0 - 1.0
+            stage.at(mid + t * (w * 0.5 + 113.0 - k * 48.0), 32.0 - 62.0 * k - 60.0 * t*t*t*t*t*t*t*t - 80.0 * (1.0 - v) * (1.0 - v), -143.0 + v * 118.0)
+        }
+    }
+    let a = 0.0f64
+    let b = 0.0f64
+    for j in 0..n {
+        let kind = input[8 + j]
+        if j.to_f64() < cut { a += kind } else { b += kind }
+    }
+    let parent = mix(a + b, n.to_f64())
+    let open = s.glide(mut world, 1, input[4], 0.56, dt)
+    let water = levels(mix(a, cut), mix(b, n.to_f64() - cut), cut / n.to_f64(), open)
+    let ease = s.glide(mut world, 5, cut, 0.34, dt)
+    let wave = 8.0 * open * (1.0 - open) + std.f64.min(2.0, (cut - ease).abs())
+    s.block(stage.at(left + w / 2.0, (top + floor) / 2.0, -36.0), stage.at(w, floor - top, 5.0), stage.dyed(.Glass, 0xb5ded7), stage.STRAIGHT, 1.5)
+    if open == 1.0 {
+        pool(mut s, left, w, floor, water.0 * scale, 0.0)
+    } else {
+        pool(mut s, left, x - left, floor, water.0 * scale, wave)
+        pool(mut s, x, w - cut * unit, floor, water.1 * scale, wave)
+    }
+    for edge in [left - 4.0, left + w + 4.0] {
+        s.block(stage.at(edge, (top + floor) / 2.0, -15.0), stage.at(8.0, floor - top, 38.0), brass, stage.STRAIGHT, 1.5)
+        s.ticks(stage.at(edge, floor, 5.0), stage.at(edge, floor - scale * 0.5, 5.0), 10, 2, stage.at(if edge < left { 10.0 } else { -10.0 }, 0.0, 0.0), dark)
+    }
+    for y in [top, floor + 6.0] {
+        s.block(stage.at(left + w / 2.0, y, -14.0), stage.at(w + 22.0, 10.0, 40.0), dark, stage.STRAIGHT, 2.0)
+        s.rod(stage.at(left - 9.0, y, 6.0), stage.at(left + w + 9.0, y, 6.0), 1.6, brass)
+    }
+    if cut < n.to_f64() {
+        let bottom = floor - open * (floor - top)
+        s.block(stage.at(x, (bottom + 38.0) / 2.0, -10.0), stage.at(5.0, bottom - 38.0, 30.0), brass, stage.STRAIGHT, 1.0)
+        s.block(stage.at(x, bottom, -11.0), stage.at(10.0, 8.0, 35.0), dark, stage.STRAIGHT, 1.0)
+        s.disc(stage.at(x, 36.0, 0.0), 23.0, 10.0, dark)
+        s.hoop(stage.at(x, 36.0, 5.0), 22.5, 2.5, brass)
+    }
+    s.mark(stage.at(x, 36.0, 0.0), cut)
+    s.mark(stage.at(left, floor - scale * parent, 0.0), parent)
+    s.mark(stage.at(left, floor - scale * water.0, 0.0), water.0)
+    s.mark(stage.at(left + w, floor - scale * water.1, 0.0), water.1)
+    s.mark(stage.at(left, floor, 0.0), scale)
+    for j in 0..n {
+        let cx = left + unit * (j.to_f64() + 0.5)
+        s.rod(stage.at(cx, 48.0, -25.0), stage.at(cx, 101.0, -4.0), 0.95, brass)
+        day(mut s, stage.at(cx, 107.0, 0.0), std.f64.min(30.0, unit * 0.41), input[8 + j] > 0.0)
+        s.mark(stage.at(cx, top - 15.0, 0.0), input[8 + j])
+    }
+    if input[6] >= 0.0 {
+        let goal = floor - input[6] * scale
+        let bud = stage.at(mid, goal - 20.0 * lit, 14.0)
+        for j in -3i64..=3 {
+            let a = j.to_f64() * (0.12 + lit * 0.34)
+            s.pebble(bud.add(stage.at(20.0 * a.sin(), -20.0 * a.cos(), j.to_f64())), stage.at(8.0, 21.0, 6.0), stage.dyed(.Paint, 0xe44972).lit(lit * 0.45), stage.spin(a))
+        }
+        s.ball(bud, 8.0, stage.dyed(.Paint, 0xffb120).lit(lit))
+        s.rod(stage.at(left, goal, 8.0), stage.at(left + w, goal, 8.0), 2.0, stage.dyed(.Paint, 0xf5ab25))
+    }
+    s.finish(mut world, mut ink)
+}

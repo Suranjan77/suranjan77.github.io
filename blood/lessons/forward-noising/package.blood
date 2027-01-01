@@ -1,0 +1,5 @@
+Package {
+    name: "forward_noising"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

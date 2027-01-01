@@ -1,0 +1,8 @@
+Package {
+    name: "ride"
+    toolchain: "0.0.28"
+    ffi: Ffi {
+        symbols: ["frame", "sail"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

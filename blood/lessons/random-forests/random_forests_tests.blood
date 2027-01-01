@@ -1,0 +1,13 @@
+namespace random_forests
+
+test "the keel balances the surplus torque" {
+    for a in 0..25 {
+        let b = 24.0-a.to_f64()
+        let q = tilt(a.to_f64(),b)
+        assert ((b-a.to_f64())*q.cos() - 72.0*q.sin()).abs() < 1e-8
+    }
+}
+test "copying every vote leaves the tilt unchanged" {
+    assert tilt(0.0,0.0) == 0.0
+    assert (tilt(3.0,1.0)-tilt(18.0,6.0)).abs() < 1e-10
+}

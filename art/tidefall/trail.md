@@ -1,0 +1,3 @@
+References — field.png
+
+Outpaint a NEW square adjoining ground plate directly to the left of the supplied painting. Keep the last narrow 8% strip along its left edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with sunny meadow with a sinuous narrow worn foot track weaving from top center down to bottom left, intermittent stepping stones, blue and purple lupine drifts and soft-edged bands of long cool leafy shadows in the lush grasses. No buildings . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

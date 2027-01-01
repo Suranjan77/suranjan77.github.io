@@ -1,5 +1,7 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import { Post } from "./tide-arrays-post";
 import { useState } from "react";
 import { series, questions } from "./arrays";
 import { Says } from "./parts";
@@ -22,6 +24,14 @@ export function FindSlot({ answers, onChange }: { answers: number[]; onChange: (
     }
   }
 
+  const reset = () => { onChange([]); setReview(false); setAttempt(null); };
+  if (useTidefall()) return <Post mode={0} selected={chosen} reset={reset} pick={i => correct ? setAttempt(i) : choose(i)}
+    ask={<>Sam’s watch stores one step count per acorn. {question.prompt.replace("box","slot")}</>}
+    says={correct && chosen === question.slot ? question.explanation : attempt === null ? question.approach
+      : <>Index {chosen} holds {series[chosen]} steps for minute {chosen+1}. {!correct && question.hint.replace("above","below")}</>}
+    controls={correct && (complete ? <button type="button" onClick={reset}>Try again</button>
+      : <button type="button" className="is-main" onClick={() => { setReview(false); setAttempt(null); }}>Next question</button>)} />;
+
   return <div className={styles.lesson}>
     <header className="bn-job">
       <h2>The first four minutes of a walk</h2>
@@ -35,7 +45,6 @@ export function FindSlot({ answers, onChange }: { answers: number[]; onChange: (
           aria-label={`Index ${slot}, ${steps} steps`} aria-pressed={chosen === slot}
           onClick={() => correct ? setAttempt(slot) : choose(slot)}>
           <span>Index {slot}</span>
-          <svg viewBox="0 0 100 64" data-tf-only="" aria-hidden="true"><g data-tf={700} data-values={[steps, +(chosen === slot), slot].join(" ")} /></svg>
           <b>{steps}</b>
           <small>steps</small>
         </button>)}

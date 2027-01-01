@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { useId } from "react";
 import { Choices, Figure, Lesson, More, Press, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { probeBudget, probeCases, replayProbes, type ProbeAction } from "./model";
@@ -9,7 +12,7 @@ const logKeys = ["a01", "a02", "a03", "a04", "a05", "a06", "a07", "a08", "a09", 
 const codeBounds = [0, 0, 32, 1] as const;
 const logBounds = Object.fromEntries(logKeys.map(key => [key, codeBounds])) as Record<typeof logKeys[number], typeof codeBounds>;
 // `restart` is kept for old links. A far cell in the picture does its work now.
-const spec = { ...logBounds, caseId: [0, 0, 2, 1], reach: [0, 0, 1, 1], show: [0, 0, 1, 1], restart: [0, 0, 11, 1] } as const;
+export const spec = { ...logBounds, caseId: [0, 0, 2, 1], reach: [0, 0, 1, 1], show: [0, 0, 1, 1], restart: [0, 0, 11, 1] } as const;
 const presets = [{}, { a01: 2, a02: 4 }, { caseId: 2 }, { caseId: 1, reach: 1 }];
 const emptyLog = Object.fromEntries(logKeys.map(key => [key, 0]));
 const nameOf = (cell: number) => String.fromCharCode(65 + cell);
@@ -29,6 +32,8 @@ export default function Explorer() {
   const glow = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} reset={reset} keys={logKeys} />;
   const grid = probeCases[state.caseId];
   const history = logKeys.filter(key => state[key] > 0);
   const map = replayProbes(grid, history.map(key => decode(state[key])), state.reach + 1);
@@ -85,33 +90,26 @@ export default function Explorer() {
       <defs>
         <radialGradient id={glow}><stop stopColor="#ffd774" stopOpacity=".8" /><stop offset=".55" stopColor="#ffcf63" stopOpacity=".26" /><stop offset="1" stopColor="#ffcf63" stopOpacity="0" /></radialGradient>
         <linearGradient id={glow + "sky"} x2="0" y2="1"><stop stopColor="#21373f" /><stop offset="1" stopColor="#48635f" /></linearGradient>
-        <filter id={glow + "mist"} x="-24%" y="-25%" width="148%" height="142%">
-          <feGaussianBlur stdDeviation={narrow ? 6 : 10} />
-        </filter>
         <clipPath id={glow + "clip"}><rect width={wide} height={high} rx="4" /></clipPath>
       </defs>
-      <g data-tf={454} data-values={[wide, high, state.show, map.evaluated.length / grid.costs.length].join(" ")} />
-      <rect data-paper="" width={wide} height={high} rx="4" fill={`url(#${glow}sky)`} />
+      <rect width={wide} height={high} rx="4" fill={`url(#${glow}sky)`} />
       <g clipPath={`url(#${glow}clip)`}>
         {grid.costs.map((cost, cell) => {
           const { x, base, top } = place(cell);
           const near = map.legal.includes(cell), seen = lit(cell);
           return <Press key={cell} label={`${nameOf(cell)}, ${seen || shown ? `height ${cost}` : "in fog"}: ${does(cell)}`} onPress={() => press(cell)}>
             <rect x={x} y={Math.max(0, base - lane)} width={w} height={lane} fill="transparent" />
-            <g data-tf={450} data-values={[x + 1, base, w - 2, rows > 1 ? lane * .52 : lane * .62, seen || shown ? top : base, seen ? 2 : shown ? 1 : 0, Number(near)].join(" ")} />
-            <g data-tf={453} filter={`url(#${glow}mist)`} data-values={[x + 1, base, w - 2, rows > 1 ? lane * .52 : lane * .62, 0, seen || shown ? 1 : 0].join(" ")} />
-            <g data-paper="">{seen || shown ? <g opacity={seen ? 1 : .82}>
+            {seen || shown ? <g opacity={seen ? 1 : .82}>
               <rect x={x + 1} y={top} width={w - 2} height={base - top} fill={seen ? "#8a6a45" : "#5c6a5f"} />
               <rect x={x + 1} y={top} width={w - 2} height={rows > 1 ? 7 : 12} fill={seen ? "#a9bf68" : "#83947d"} />
               {!seen && <rect x={x + 3} y={top + 2} width={w - 6} height={base - top - 4} fill="none" stroke="#dfe8e0" strokeWidth="1.5" strokeDasharray="6 5" />}
-            </g> : <Fog x={x + 1} base={base} w={w - 2} h={rows > 1 ? lane * .52 : lane * .62} />}</g>
+            </g> : <Fog x={x + 1} base={base} w={w - 2} h={rows > 1 ? lane * .52 : lane * .62} />}
             {near && !seen && !shown && <rect x={x + 5} y={base - (rows > 1 ? lane * .52 : lane * .62) + 5} width={w - 10} height={(rows > 1 ? lane * .52 : lane * .62) - 10} rx="6" fill="none" stroke="#7a5310" strokeWidth="2.5" strokeDasharray="8 6" />}
             <text x={x + w / 2} y={base - (rows > 1 ? 10 : narrow ? 14 : 20)} textAnchor="middle" className="is-strong" style={{ fill: seen || shown ? "#fffaf0" : "#20353a", fontSize: rows > 1 ? undefined : narrow ? 17 : 26 }}>
               {nameOf(cell)}: {seen || shown ? cost : "?"}</text>
           </Press>;
         })}
-        <g data-tf={451} data-values={[stand.x + w / 2, stand.top, size / 64, w * (state.reach + 1.35), Math.min(lane * .7, w * 1.1)].join(" ")} />
-        <g data-paper="" className="ls-glide" style={{ transform: `translate(${stand.x + w / 2}px, ${stand.top}px)`, pointerEvents: "none" }}>
+        <g className="ls-glide" style={{ transform: `translate(${stand.x + w / 2}px, ${stand.top}px)`, pointerEvents: "none" }}>
           <ellipse cy={-size * .2} rx={w * (state.reach + 1.35)} ry={Math.min(lane * .7, w * 1.1)} fill={`url(#${glow})`} />
           <g transform={`scale(${size / 64}) translate(0 -15)`}>
             <path d="M-8-15a8 9 0 0 1 16 0" fill="none" stroke="#f4dfae" strokeWidth="3" />

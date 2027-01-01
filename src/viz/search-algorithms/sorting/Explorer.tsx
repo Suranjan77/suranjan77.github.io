@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Figure, Handle, Lesson, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { bubble, insertion, moveCard, selection, slowest, total } from "./model";
 
@@ -25,9 +28,11 @@ function shuffled(cards: readonly number[]): number[] {
 }
 
 export default function Explorer() {
+  const tide = useTidefall();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
   const cards = read(state.cards), round = state.round;
+  if (tide) return <Tidefall cards={cards} round={round} set={set} reset={reset} shuffle={() => shuffled(cards)} />;
   const put = (next: readonly number[]) => set({ cards: Number(next.join("")) });
   const sorts = [
     { name: "Insertion", rounds: insertion(cards), rule: "Slide the next card left until it fits.", settled: (i: number) => i <= round },
@@ -53,17 +58,16 @@ export default function Explorer() {
           return <Handle key={card} axis="x" x={s.cx + at * s.dx} y={s.cy} hit={narrow ? 23 : 36} label={`Card ${card}`} text={`place ${at + 1} of ${n}`} now={at + 1} min={1} max={n}
             onDrag={to => { const next = Math.max(0, Math.min(n - 1, Math.round((to.x - s.cx) / s.dx))); if (next !== at) put(moveCard(cards, at, next)); }}
             onStep={dx => put(moveCard(cards, at, at + dx))}>
-            <g data-tf={630} data-values={[s.cw, s.ch, card, at, s.dx].join(" ")} />
-            <rect data-paper="" x={-s.cw / 2} y={-s.ch / 2} width={s.cw} height={s.ch} rx="5" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
-            <text data-ride="" y={narrow ? 8 : 12} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 23 : 36 }}>{card}</text>
+            <rect x={-s.cw / 2} y={-s.ch / 2} width={s.cw} height={s.ch} rx="5" fill="#fffaf0" stroke="#382e27" strokeWidth="2.5" />
+            <text y={narrow ? 8 : 12} textAnchor="middle" className="is-strong" style={{ fontSize: narrow ? 23 : 36 }}>{card}</text>
           </Handle>;
         })}
         {sorts.map((sort, j) => <g key={sort.name} transform={`translate(${s.x + j * s.col} 0)`}>
           <text x="0" y={s.head} className="is-strong">{sort.name}</text>
           <text x="0" y={s.head + (narrow ? 19 : 28)}>{sort.compares} compares</text>
           {round > 0 && <rect x={-s.gap * .55} y={s.top + (round - 1.5) * s.gap} width={(n - 1) * s.gap + s.gap * .1} height={s.gap} rx={s.gap / 2} fill="#f6dfae" stroke="#8a5a14" strokeWidth="1.5" />}
-          {sort.rounds.map((r, k) => Array.from({ length: r.most }, (_, i) => <g key={`${k}-${i}`}><g data-tf={631} data-values={[i * s.gap, s.top + k * s.gap, s.dot, +(i < r.compares), +(k + 1 === round)].join(" ")} /><circle data-paper="" cx={i * s.gap} cy={s.top + k * s.gap} r={i < r.compares ? s.dot : s.dot * .7}
-            fill={i < r.compares ? "#28584e" : "none"} stroke={i < r.compares ? "#28584e" : "#a4937f"} strokeWidth="1.4" /></g>))}
+          {sort.rounds.map((r, k) => Array.from({ length: r.most }, (_, i) => <circle key={`${k}-${i}`} cx={i * s.gap} cy={s.top + k * s.gap} r={i < r.compares ? s.dot : s.dot * .7}
+            fill={i < r.compares ? "#28584e" : "none"} stroke={i < r.compares ? "#28584e" : "#a4937f"} strokeWidth="1.4" />))}
           {(round ? sort.rounds[round - 1].cards : cards).map((card, i) => <g key={i} transform={`translate(${(i - .5) * s.mini + s.mini / 2} ${s.my})`}>
             <rect x={-s.mini / 2 + 1} y={narrow ? -12 : -19} width={s.mini - (narrow ? 1 : 3)} height={narrow ? 24 : 38} fill={sort.settled(i) && round ? "#f0b64b" : "#fffaf0"} stroke="#382e27" strokeWidth="1.2" />
             <text y={narrow ? 5 : 7} textAnchor="middle">{card}</text>

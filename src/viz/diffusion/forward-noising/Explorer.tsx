@@ -3,10 +3,12 @@
 import { useMemo, type PointerEvent } from "react";
 import { Choices, Figure, Handle, Lesson, More, pointIn, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { alphaAt, chainStepAt, chainSteps, fixtureIndex, forwardChain, noiseField, pixelTerms, portrait, side } from "./pixels";
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
 import styles from "./portrait.module.css";
 
 const pixels = side * side - 1;
-const spec = { t: [.15, 0, 1, .01], r: [8, 0, side - 1, 1], c: [10, 0, side - 1, 1], seed: [19, 0, 999, 1], fixture: [1, 0, 1, 1], schedule: [0, 0, 1, 1],
+export const spec = { t: [.15, 0, 1, .01], r: [8, 0, side - 1, 1], c: [10, 0, side - 1, 1], seed: [19, 0, 999, 1], fixture: [1, 0, 1, 1], schedule: [0, 0, 1, 1],
   clean: [0, 0, 1, 1], chainMode: [0, 0, 1, 1], pinMode: [0, 0, 1, 1], pin: [fixtureIndex, 0, pixels, 1], pinT: [0, 0, 1, .01], pinSeed: [19, 0, 999, 1],
   pinFixture: [1, 0, 1, 1], pinSchedule: [0, 0, 1, 1] } as const;
 const presets = [{ t: 0 }, { t: .25 }, { t: .5 }, { t: .25, schedule: 1 }, { t: .25, fixture: 0, seed: 20 }];
@@ -24,13 +26,15 @@ function colour(value: number) {
 export default function Explorer() {
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
   const { t, r, c, seed, fixture, schedule, clean, chainMode, pin, pinT, pinSeed, pinFixture, pinSchedule, pinMode } = state;
   const i = r * side + c;
   const alpha = alphaAt(chainMode ? chainStepAt(t) / chainSteps : t, schedule);
   const { field, image } = useMemo(() => {
     const field = noiseField(seed, !!fixture);
-    return { field, image: clean ? portrait : portrait.map((v, n) => chainMode ? forwardChain(n, seed, t, schedule).value : pixelTerms(v, field[n], alpha).value) };
-  }, [clean, chainMode, seed, t, schedule, fixture, alpha]);
+    return { field, image: tide || clean ? portrait : portrait.map((v, n) => chainMode ? forwardChain(n, seed, t, schedule).value : pixelTerms(v, field[n], alpha).value) };
+  }, [tide, clean, chainMode, seed, t, schedule, fixture, alpha]);
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
   const chain = forwardChain(i, seed, t, schedule);
   const from = chainMode ? chain.previous : portrait[i], draw = chainMode ? chain.innovation : field[i];
   const terms = chainMode ? chain : pixelTerms(portrait[i], field[i], alpha);
@@ -57,15 +61,12 @@ export default function Explorer() {
         <text textAnchor="middle" y={narrow ? 21 : 32}>{name}</text>
       </g>)}
 
-      <g data-tf={492} data-values={[g.x, g.y, wide, g.cell].join(" ")} />
-      <rect data-paper="" x={g.x} y={g.y} width={wide} height={wide} fill="#fff6e0" />
-      <g data-tf={490} data-values={[g.x, g.y, g.cell, side, ...image].join(" ")} />
-      <g data-paper="" shapeRendering="crispEdges">{image.map((value, n) => <rect key={n} x={g.x + n % side * g.cell} y={g.y + Math.floor(n / side) * g.cell} width={g.cell + .4} height={g.cell + .4} fill={colour(value)} />)}</g>
+      <rect x={g.x} y={g.y} width={wide} height={wide} fill="#fff6e0" />
+      <g shapeRendering="crispEdges">{image.map((value, n) => <rect key={n} x={g.x + n % side * g.cell} y={g.y + Math.floor(n / side) * g.cell} width={g.cell + .4} height={g.cell + .4} fill={colour(value)} />)}</g>
       <rect x={g.x} y={g.y} width={wide} height={wide} fill="transparent" stroke="#5c4b3c" strokeWidth={narrow ? 3 : 5} style={{ cursor: "pointer" }} onPointerDown={press} />
       <Handle x={spot.x} y={spot.y} hit={narrow ? 18 : 22} label="Chosen pixel" text={`Row ${r + 1}, column ${c + 1}: ${fmt(terms.value)}`} now={i} min={0} max={pixels}
         onDrag={to => pick(to.x, to.y)} onStep={(dx, dy) => set({ c: cell(c + dx), r: cell(r - dy) })}>
-        <g data-tf={493} data-values={[g.cell, image[i], i].join(" ")} />
-        <rect data-paper="" x={-g.cell / 2 - 2} y={-g.cell / 2 - 2} width={g.cell + 4} height={g.cell + 4} fill={colour(image[i])} stroke="#fff" strokeWidth={narrow ? 5 : 7} />
+        <rect x={-g.cell / 2 - 2} y={-g.cell / 2 - 2} width={g.cell + 4} height={g.cell + 4} fill={colour(image[i])} stroke="#fff" strokeWidth={narrow ? 5 : 7} />
         <rect x={-g.cell / 2 - 2} y={-g.cell / 2 - 2} width={g.cell + 4} height={g.cell + 4} fill="none" stroke="#c23f1f" strokeWidth={narrow ? 3 : 4} />
       </Handle>
 
@@ -74,8 +75,7 @@ export default function Explorer() {
         const x = narrow ? 8 + n * 122 : 722, y = narrow ? 280 : 46 + n * 128, last = n === 2;
         return <g key={n} transform={`translate(${x} ${y})`}>
           {last && !narrow && <path d="M0 -14h270" stroke="#5c4b3c" strokeWidth="3" />}
-          <g data-tf={491} data-values={[box, value, Number(last)].join(" ")} />
-          <rect data-paper="" width={box} height={box} fill={colour(value)} stroke={last ? "#c23f1f" : "#5c4b3c"} strokeWidth={last ? 4 : 2} />
+          <rect width={box} height={box} fill={colour(value)} stroke={last ? "#c23f1f" : "#5c4b3c"} strokeWidth={last ? 4 : 2} />
           <text x={box + (narrow ? 7 : 16)} y={narrow ? 14 : 22} className={last ? "is-strong" : undefined}>{name}</text>
           <text x={box + (narrow ? 7 : 16)} y={narrow ? 35 : 52} className="is-strong" style={{ fontSize: narrow ? 17 : 26 }}>{fmt(part)}</text>
           {!narrow && !last && <text x={box + 90} y="51" className="is-quiet">= {fmt(times)} × {fmt(value)}</text>}

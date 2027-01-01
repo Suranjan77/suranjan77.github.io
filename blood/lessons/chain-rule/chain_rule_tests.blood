@@ -1,0 +1,50 @@
+namespace chain_rule
+
+const NARROW: [bool; 2] = [false, true]
+
+/// How long the cord is when both planks are level.
+fn whole(p: Plan, narrow: bool, mark: f64) -> f64 { stage.length(way(p, narrow, p.red.x + mark * p.unit, 0.0, 0.0, p.rule.y)) }
+
+test "the weight adds the two clips exactly" (seed: u64, mut t: std.Tape) {
+    for narrow in NARROW {
+        let p = plan(narrow)
+        let push = t.pick(61).to_f64() / 100.0 - 0.3
+        let mark = t.pick(81).to_f64() / 10.0 - 6.0
+        let a = rise(p, push, mark)
+        let b = rise(p, push, 3.0)
+        // the cord keeps its length, so the weight must stand where `draw` puts it
+        let now = stage.length(way(p, narrow, p.red.x + mark * p.unit, a, b, p.rule.y - 2.0 * (a + b)))
+        assert (now - whole(p, narrow, mark)).abs() < 0.01
+    }
+}
+
+test "sliding the red clip along a level plank moves nothing else" {
+    for narrow in NARROW {
+        let p = plan(narrow)
+        for m in [-6.0f64, -3.0, 0.0, 2.0] { assert (whole(p, narrow, m) - whole(p, narrow, 1.0)).abs() < 0.01 }
+    }
+}
+
+test "a clip stays on its plank" {
+    let p = plan(false)
+    let q = stage.spin(-angle(p, 0.3))
+    let on = q.of(stage.at(1.0, 0.0, 0.0))
+    // go along the plank until it is above mark -6 of a level ruler: that is the height of the clip there
+    assert (on.y / on.x * -6.0 * p.unit + rise(p, 0.3, -6.0)).abs() < 1e-9
+}
+
+test "the picture comes to rest at its goal" {
+    let world: Vec<f64> = []
+    for _ in 0..64 { world.push(0.0) }
+    let first = draw(Input { narrow: false, push: 0.0, mark: -3.0, unhooked: 0.0, held: false, game: false, target: 0.0, lit: false, see: (0.0, 0.0, 1000.0, 540.0) }, mut world, 0.016)
+    assert !first.moving
+    world[0] = 1.0
+    let steps: u64 = 0
+    while steps < 400 {
+        let s = draw(Input { narrow: false, push: 0.2, mark: -3.0, unhooked: 0.0, held: false, game: false, target: 0.0, lit: false, see: (0.0, 0.0, 1000.0, 540.0) }, mut world, 0.016)
+        steps += 1
+        if !s.moving { break }
+    }
+    assert steps < 300
+    assert world[1] == 0.2
+}

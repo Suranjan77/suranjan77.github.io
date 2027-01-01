@@ -1,0 +1,11 @@
+namespace rlhf
+
+test "equal jets cancel and a doubled cost can reverse the lantern" {
+    let p = stage.at(0.0,0.0,0.0)
+    let first = bob(p,186.0,0.3,0.19274476)
+    let next = bob(p,186.0,0.3,0.38548952)
+    assert first.x>0.0 && next.x<0.0
+    assert (first.long()-186.0).abs()<1e-8
+    assert (next.x/next.y-(0.3-0.38548952)/0.2).abs()<1e-8
+    assert bob(p,186.0,1.0,1.0).x==0.0
+}

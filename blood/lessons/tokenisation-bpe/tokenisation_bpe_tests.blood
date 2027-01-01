@@ -1,0 +1,8 @@
+namespace tokenisation_bpe
+
+test "adjacent clasps need the same socket" {
+    for pitch in [44.0f64,65.0,107.0] {
+        assert socket(pitch,0.0,1.0)==socket(pitch,pitch,-1.0)
+        assert socket(pitch,0.0,1.0)<socket(pitch,2.0*pitch,-1.0)
+    }
+}

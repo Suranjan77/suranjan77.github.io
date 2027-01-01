@@ -7,6 +7,7 @@ import "@/viz/kit/notebook.css";
 import "./site.css";
 import "@/components/book/book.css";
 import "@/features/tidefall/tidefall.css";
+import "@/features/tidefall/notes.css";
 import { fontVariables } from "./fonts";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";

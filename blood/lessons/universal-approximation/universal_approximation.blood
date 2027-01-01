@@ -1,0 +1,328 @@
+namespace universal_approximation
+
+fn curve(x: f64) -> f64 { x * x / 4.0 - 0.75 }
+
+// The slope of the chord from a to b is (a+b)/4. A joint adds the difference of successive slopes.
+fn height(a: [f64], x: f64, edit: bool, omit: bool) -> f64 {
+    let n = a[7].to_u64()
+    let y = 1.5 + (x + 3.0) * (a[9] - 3.0) / 4.0
+    for j in 0..n {
+        let picked = edit && j == a[1].to_u64()
+        if picked && omit { continue }
+        let dx = x - a[9 + j] - (if picked { a[2] } else { 0.0 })
+        let c = (a[10 + j] - a[8 + j]) / 4.0 + (if picked { a[3] } else { 0.0 })
+        y += c * (if edit && a[4] != 0.0 { dx } else { std.f64.max(dx, 0.0) })
+    }
+    y
+}
+
+fn read(a: [f64], x: f64) -> (f64, f64) {
+    let y = height(a, x, true, false)
+    let ref = if a[5] == 1.0 { curve(x) } else { height(a, x, a[5] == 2.0, true) }
+    (y, ref)
+}
+
+fn point(x: f64, y: f64, z: f64, p: stage.V) -> stage.V { stage.at(p.x + x * p.y, p.z - y - z * 0.29, z) }
+
+fn tick(mut s: stage.Stage, a: stage.V, q: stage.Turn, distance: f64, lng: f64, r: f64) {
+    let centre = a.add(q.of(stage.at(distance, (lng * 0.5 - 1.5) * r, 5.6)))
+    s.block(centre, stage.at(1.2, lng * r, 0.9), stage.dyed(.Paint, 0xfff7cf), q, 0.2)
+}
+
+/// Input: phone, selected joint, shift, extra slope, straight, comparison, probe, joint count, knots including both ends.
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.29
+    s.sun = stage.at(-0.38, -0.55, 1.3)
+    s.back = -180.0
+    s.front = 60.0
+    let phone = a[0] > 0.0
+    let n = a[7].to_u64()
+    let pick = a[1].to_u64()
+    let probe = a[6]
+    let straight = a[4] != 0.0
+    let changed = n > 0 && (straight || a[2] != 0.0 || a[3] != 0.0)
+    let xs: Vec<f64> = []
+    let same = true
+    for k in 1..(10 + n) { if k != 6 && world[10 + k] != a[k] { same = false } }
+    if !same || world[0] == 0.0 {
+        for k in 0..(10 + n) { world[10 + k] = a[k] }
+        for k in 0..121 { world[200 + k] = world[400 + k] }
+        world[1] = 0.0
+        world[2] = 0.0
+    }
+    let t = s.glide(mut world, 1, 1.0, 0.56, dt)
+    let lo: f64 = -0.75
+    let hi: f64 = 1.5
+    let worst: f64 = -3.0
+    let gap: f64 = -1.0
+    // Include the exact joints of both wires between samples.
+    let extra = if n > 0 { a[9 + pick] + a[2] } else { 3.0 }
+    let j: u64 = 0
+    let taken = extra <= -3.0
+    for k in 0..121 {
+        let x = k.to_f64() / 20.0 - 3.0
+        while j < n && a[9 + j] < x {
+            if !taken && extra < a[9 + j] { xs.push(extra); taken = true }
+            xs.push(a[9 + j])
+            j += 1
+        }
+        if !taken && extra < x { xs.push(extra); taken = true }
+        xs.push(x)
+        let distance = (height(a, x, true, false) - curve(x)).abs()
+        if distance > gap + 1e-9 { gap = distance; worst = x }
+    }
+    // The leaves are straight even while folding. Interpolate only at their pivots,
+    // then read every moving position, including the gauge, from the resulting leaf.
+    let cuts: Vec<f64> = []
+    let heights: Vec<f64> = []
+    for x in xs {
+        let cut = x == -3.0 || x == 3.0 || (!straight && x == extra)
+        for k in 0..n { if !straight && k != pick && x == a[9 + k] { cut = true } }
+        let pair = read(a, x)
+        if changed || a[5] == 2.0 {
+            lo = std.f64.min(lo, pair.1)
+            hi = std.f64.max(hi, pair.1)
+        }
+        if !cut || (cuts.len() > 0 && cuts[cuts.len() - 1] == x) { continue }
+        let pos = (x + 3.0) * 20.0
+        let i = std.f64.min(pos.floor(), 119.0).to_u64()
+        let start = world[200 + i] + (world[201 + i] - world[200 + i]) * (pos - i.to_f64())
+        let y = start + (pair.0 - start) * t
+        lo = std.f64.min(lo, y)
+        hi = std.f64.max(hi, y)
+        cuts.push(x)
+        heights.push(y)
+    }
+    let span = if phone { 221.0 } else { 272.0 }
+    let unit = span / (hi - lo)
+    let p = stage.at(if phone { 180.0 } else { 500.0 }, if phone { 50.0 } else { 144.0 }, 93.0 + hi * unit)
+    let r = if phone { 3.2 } else { 5.5 }
+    let brass = stage.plain(.Brass)
+    let dark = stage.dyed(.Paint, 0x253941)
+    let gold = stage.dyed(.Paint, 0xe8a72c)
+    let base = span + 188.0
+    let see = stage.view(a)
+    let mode = a[10 + n]
+    let target = a[11 + n]
+    let shine = s.glide(mut world, 30, a[12 + n], 0.36, dt)
+    pool(mut s, see, base - 9.0, p.x)
+    // A cut through turf and bedrock. Only the near edge is the measured section.
+    s.sheet(96, 16, stage.dyed(.Grass, 0x86a542)) { u, v =>
+        let x = 6.0 * u - 3.0
+        let lift = v * (12.0 + 11.0 * (6.0 * x + v * 7.0).sin() + 5.0 * (13.0 * x - 5.0 * v).cos())
+        stage.at(p.x + p.y * x, p.z - curve(x) * unit - lift, -v * 137.0)
+    }
+    for band in 0..4 {
+        let look = if band == 0 { stage.dyed(.Grass, 0x58852e) } else if band == 1 { stage.dyed(.Earth, 0x99643c) } else if band == 2 { stage.dyed(.Sand, 0xd69f5e) } else { stage.dyed(.Stone, 0xad754e) }
+        s.sheet(96, 3, look) { u, v =>
+            let x = 6.0 * u - 3.0
+            let y = p.z - curve(x) * unit
+            let h = base - 19.0 - y
+            let seam = (x * 5.0).sin() * 0.028 + (x * 11.0).sin() * 0.009
+            let layers = [0.0f64, 10.0 / h + seam * 0.5, 0.30 + seam, 0.43 + seam * 1.7, 1.0]
+            stage.at(p.x + p.y * x, y + h * (layers[band] * (1.0 - v) + layers[band + 1] * v), 0.0)
+        }
+    }
+    s.block(stage.at(p.x, base - 14.0, -64.0), stage.at(p.y * 6.0 + 14.0, 12.0, 146.0), dark, stage.STRAIGHT, 3.0)
+    let edge: Vec<stage.V> = []
+    for k in 0..121 {
+        let x = k.to_f64() / 20.0 - 3.0
+        edge.push(point(x, curve(x) * unit, 1.0, p))
+    }
+    s.cord(edge, 2.1, stage.dyed(.Paint, 0x184934))
+    let active = stage.dyed(.Paint, 0xb8432f)
+    let ref_wire = stage.dyed(.Paint, 0x435766)
+    let last = point(-3.0, height(a, -3.0, true, false) * unit, 6.0, p)
+    let start = last
+    let old = last
+    let back = last
+    let index: u64 = 0
+    let leaf: u64 = 1
+    for x in xs {
+        let pair = read(a, x)
+        let now = last
+        let rest = point(x, pair.1 * unit, 2.0, p)
+        while leaf + 1 < cuts.len() && x > cuts[leaf] { leaf += 1 }
+        let fraction = (x - cuts[leaf - 1]) / (cuts[leaf] - cuts[leaf - 1])
+        let high = heights[leaf - 1] + (heights[leaf] - heights[leaf - 1]) * fraction
+        let tip = point(x, high * unit, 6.0, p)
+        if x == (index.to_f64() / 20.0 - 3.0) && index < 121 { world[400 + index] = high; index += 1 }
+        if x > -3.0 && tip.x > last.x + 0.001 {
+            if changed || a[5] == 2.0 {
+                let cloth = stage.dyed(.Linen, 0xefac32).faded(0.67)
+                s.facet(back, rest, tip, cloth)
+                s.facet(back, tip, now, cloth)
+                s.rod(back, rest, r * 0.56, ref_wire)
+            }
+        }
+        let cut = x == cuts[leaf]
+        if x == -3.0 { start = tip }
+        if cut && tip.x > start.x {
+            let d = tip.sub(start)
+            let q = stage.spin(d.y.atan2(d.x))
+            let mid = start.toward(tip, 0.5)
+            s.block(mid, stage.at(d.long(), 3.8 * r, 8.0), stage.plain(.Steel), q, 1.6)
+            s.block(mid.add(stage.at(0.0, 0.0, 4.0)), stage.at(d.long(), 3.1 * r, 3.0), active, q, 1.0)
+            let ticks = (d.x / p.y * 10.0).ceil().to_u64()
+            for k in 1..ticks {
+                let lng = if k % 5 == 0 { 1.5 } else { 0.82 }
+                tick(mut s, start, q, k.to_f64() * p.y * d.long() / (d.x * 10.0), lng, r)
+            }
+        }
+        if cut { start = tip }
+        back = rest
+        last = tip
+        if x == worst { old = tip }
+    }
+
+    let foot = point(worst, curve(worst) * unit, 18.0, p)
+    let head = stage.at(foot.x, old.y - 12.0 * s.tilt, 18.0)
+    s.rod(foot, head, r * 0.56, dark)
+    for end in [foot, head] { s.block(end, stage.at(r * 4.0, 3.0, 4.0), dark, stage.STRAIGHT, 1.0) }
+    s.mark(head, (foot.y - head.y) / unit)
+    s.mark(foot, worst)
+    s.mark(stage.at(p.x, base, 0.0), p.y)
+    let measure = read(a, probe)
+    let sampled = world[400 + ((probe + 3.0) * 20.0).round().to_u64()]
+    let pin = point(probe, sampled * unit, 23.0, p)
+    let low = point(probe, measure.1 * unit, 23.0, p)
+    s.mark(pin, sampled)
+    s.mark(low, measure.1)
+    if mode == 0.0 && (changed || a[5] > 0.0) {
+        s.rod(pin, low, 2.0, stage.dyed(.Paint, 0x3d6ea5))
+        s.hoop(pin, r * 2.1, 2.4, stage.dyed(.Paint, 0x3d6ea5))
+        s.disc(low, 3.2, 4.0, dark)
+    }
+    s.mark(stage.at(0.0, p.z, 0.0), unit)
+    for sign in [-1.0f64, 1.0] {
+        let anchor = point(sign * 3.0, world[if sign < 0.0 { 400 } else { 520 }] * unit, 9.0, p)
+        s.disc(anchor, r * 1.6, 9.0, dark)
+        s.disc(anchor.add(stage.at(0.0, 0.0, 6.0)), r, 6.0, brass)
+    }
+    for k in 0..n {
+        let x = if k == pick { extra } else { a[9 + k] }
+        let pos = std.f64.clamp(x, -3.0, 3.0)
+        let y = height(a, pos, true, false)
+        for j in 0..cuts.len() { if cuts[j] == pos { y = heights[j] } }
+        let hub = point(pos, y * unit, 12.0, p)
+        if !straight && pos == x {
+            s.disc(hub, r * 2.8, 10.0, dark)
+            s.disc(hub.add(stage.at(0.0, 0.0, 5.0)), r * 2.25, 6.0, if k == pick { gold } else { brass })
+            s.disc(hub.add(stage.at(0.0, 0.0, 9.0)), r * 0.83, 3.0, dark)
+            if k == pick { s.hoop(hub, r * 3.65, 1.6, gold) }
+        }
+        s.mark(hub, x)
+    }
+    for k in 0..=n {
+        let x = (a[8 + k] + a[9 + k]) / 2.0
+        let c = point(x, curve(x) * unit - (if phone { 33.0 } else { 39.0 }), 5.0, p)
+        if (mode == 0.0 || (mode == 1.0 && (target - x).abs() < 0.01)) && n < 5 && !changed && a[9 + k] - a[8 + k] >= 0.4 - 1e-9 {
+            s.disc(c, if phone { 16.0 } else { 21.0 }, 6.0, dark)
+            s.disc(c.add(stage.at(0.0, 0.0, 3.0)), if phone { 14.0 } else { 18.0 }, 8.0, gold)
+            for q in [stage.STRAIGHT, stage.spin(stage.TAU / 4.0)] { s.block(c.add(stage.at(0.0, 0.0, 8.0)), stage.at(16.0, 3.5, 3.0), dark, q, 1.0) }
+        }
+        s.mark(c, x)
+    }
+    if mode > 0.0 {
+        let x = if mode == 3.0 { 3.0 } else { target }
+        let h = if mode == 3.0 { target } else { curve(x) }
+        let lamp = point(x, h * unit, 29.0, p)
+        let glass = stage.dyed(.Glass, if shine > 0.0 { 0xffb532 } else { 0x6445ae }).lit(shine)
+        s.hoop(lamp, 16.0, 3.5, brass)
+        for side in [-1.0f64, 1.0] {
+            let at = lamp.add(stage.at(0.0, side * (21.0 + shine * 10.0), 0.0))
+            s.cone(at, 8.0, 18.0, glass, stage.spin(if side > 0.0 { stage.TAU / 2.0 } else { 0.0 }))
+        }
+        if shine > 0.01 {
+            for k in 0..24 {
+                let ang = k.to_f64() * 2.4
+                let d = (18.0 + 25.0 * stage.chance(12, k)) * shine
+                s.grain(lamp.add(stage.at(d * ang.cos(), d * ang.sin(), 3.0)), 2.0, gold.lit(0.8))
+            }
+        }
+        if mode == 3.0 {
+            // Set the ratchet before releasing the joint. One notch is a quarter unit of slope.
+            let dial = point(1.0, -0.5 * unit, 27.0, p)
+            let tick = s.glide(mut world, 34, a[13 + n], 0.25, dt)
+            s.disc(dial, 18.0, 6.0, dark)
+            let turn = stage.spin(-stage.TAU / 4.0 * tick)
+            s.rod(dial.add(stage.at(0.0, 0.0, 5.0)), dial.add(turn.of(stage.at(0.0, -15.0, 5.0))), 2.5, gold)
+        }
+        s.mark(lamp, h)
+    }
+    s.finish(mut world, mut ink)
+}
+
+
+fn cherry(mut s: stage.Stage, root: stage.V, side: f64, h: f64) {
+    let bark = stage.dyed(.Walnut, 0x674451)
+    let fork = root.add(stage.at(-side * h * 0.15, -h * 0.45, 0.0))
+    s.rod(root, fork, h * 0.054, bark)
+    for j in 0..5 {
+        let k = j.to_f64() - 2.0
+        let tip = root.add(stage.at(side * h * (k * 0.26 - 0.08), -h * (1.1 - k.abs() * 0.17), k * h * 0.17))
+        let elbow = fork.add(tip.sub(fork).by(0.57)).add(stage.at(-side * h * 0.11, 0.0, 0.0))
+        s.rod(fork, elbow, h * 0.031, bark)
+        s.rod(elbow, tip, h * 0.022, bark)
+        for i in 0..12 {
+            let a = i.to_f64() * 2.4
+            let c = tip.add(stage.at(h * a.cos() * 0.19, h * (a * 2.1).sin() * 0.095, h * a.sin() * 0.16))
+            let pink = stage.dyed(.Paint, [0xeb91abu32, 0xffc0ce, 0xf4aabe, 0xffdbd9][(i + j) % 4])
+            s.pebble(c, stage.at(h * 0.176, h * 0.105, h * 0.14), pink, stage.spin(a * 0.018))
+            s.grain(c.add(stage.at(0.0, h * stage.chance(j, i) * 0.41, 13.0)), h * 0.012, pink)
+        }
+    }
+}
+
+fn quartz(mut s: stage.Stage, foot: stage.V, h: f64, lean: f64) {
+    let top = stage.at(h * lean, -h, 0.0)
+    let apex = foot.add(top)
+    let tip = foot.add(top.by(0.72))
+    for i in 0..6 {
+        let a = stage.TAU * i.to_f64() / 6.0 + 0.25
+        let b = a + stage.TAU / 6.0
+        let l = stage.at(a.cos() * h * 0.18, 0.0, a.sin() * h * 0.18)
+        let r = stage.at(b.cos() * h * 0.18, 0.0, b.sin() * h * 0.18)
+        let gem = stage.dyed(.Paint, if i % 2 == 0 { 0x9983ce } else { 0xaea0eb })
+        s.facet(foot.add(l), tip.add(l), tip.add(r), gem)
+        s.facet(foot.add(l), tip.add(r), foot.add(r), gem)
+        s.facet(tip.add(l), apex, tip.add(r), stage.dyed(.Marble, 0xdecfff))
+    }
+}
+
+fn pool(mut s: stage.Stage, view: (f64, f64, f64, f64), y: f64, cx: f64) {
+    let left = view.0 - 100.0
+    let width = view.2 + 200.0
+    let far = -196.0 / s.tilt
+    let near = std.f64.max(300.0, (view.1 + view.3 - y + 24.0) / s.tilt)
+    s.front = near
+    s.back = far - 300.0
+    for i in 0..2 {
+        let z = far - 170.0 + i.to_f64() * 100.0
+        s.sheet(80, 5, stage.dyed(.Paint, if i == 0 { 0xbdd3e3 } else { 0x92c5c2 })) { u, v =>
+            let x = left + width * u
+            let t = (x - cx) * 0.008 + i.to_f64() * 4.0
+            let h = 86.0 + 41.0 * t.sin() + 20.0 * (t * 2.4).cos()
+            stage.at(x, y + 15.0 - h * (1.0 - v * v), z + 90.0 * v)
+        }
+    }
+    s.sheet(1, 1, stage.dyed(.Paint, 0x48999b)) { u, v => stage.at(left + width * u, y + 5.0, far + (near - far) * v) }
+    s.sheet(24, 8, stage.dyed(.Water, 0x56c8c3)) { u, v => stage.at(left + width * u, y, far + (near - far) * v) }
+    let marble = stage.dyed(.Marble, 0xfaf2e6)
+    for side in [-1.0f64, 1.0] {
+        let x = cx + side * (if cx < 300.0 { 231.0 } else { 552.0 })
+        let z = far * 0.53
+        for j in 0..4 {
+            let k = j.to_f64()
+            s.block(stage.at(x, y - 4.0 - k * 11.0, z), stage.at(246.0 - k * 30.0, 14.0, 218.0 - k * 30.0), marble, stage.STRAIGHT, 2.0)
+        }
+        cherry(mut s, stage.at(x, y - 44.0, z), side, if cx < 300.0 { 100.0 } else { 186.0 + side * 18.0 })
+        for i in 0..5 {
+            let k = i.to_f64() - 2.0
+            let root = stage.at(x + k * 26.0, y + 7.0, -80.0 + k * k * 16.0)
+            quartz(mut s, root, 126.0 - k.abs() * 30.0 + side * k * 12.0, k * 0.27)
+        }
+    }
+}

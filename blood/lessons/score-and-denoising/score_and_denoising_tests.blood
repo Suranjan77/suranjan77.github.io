@@ -1,0 +1,14 @@
+namespace score_and_denoising
+
+test "the support equalises moments and the log slope gives its offset" {
+    for sd in [0.25f64,0.6,1.0,2.0] {
+        for y in [-3.0f64,-0.41,0.0,0.3,3.0] {
+            let l = share(y,sd,-1.0)
+            let r = share(y,sd,1.0)
+            let x = r-l
+            assert (l*(1.0+x)-r*(1.0-x)).abs()<1e-12
+            let slope = (density(y+1e-6,sd).ln()-density(y-1e-6,sd).ln())/2e-6
+            assert (x-y-slope*sd*sd).abs()<1e-7
+        }
+    }
+}

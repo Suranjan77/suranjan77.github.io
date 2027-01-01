@@ -1,0 +1,443 @@
+namespace paint
+
+// The title valley. Lengths are painted pixels, time is in seconds.
+// Everything here has a position and a velocity. The painting underneath never moves.
+// Memory: 10 dragon, 40 boat, 50 ray, 100 herd, 200 walkers, 400 river, 4000 spray, 6000 shore mask, 18000 height, 30000 speed.
+
+struct Node { x:f64,y:f64,hx:f64,hy:f64,kind:f64 }
+// Kinds of reach: 0 stream, 1 free fall, 2 out of sight under a bridge, 8 joins the main river, 9 reaches the lake.
+fn node(x:f64,y:f64,hx:f64,hy:f64,kind:f64) -> Node { Node {x,y,hx,hy,kind} }
+fn river(p:bool) -> Vec<Node> {
+    if p { return [
+        node(415.0,432.0,8.0,3.0,0.0),node(445.0,462.0,10.0,4.0,0.0),node(494.0,482.0,27.0,3.0,1.0),node(500.0,536.0,24.0,4.0,0.0),
+        node(470.0,556.0,22.0,5.0,0.0),node(484.0,584.0,18.0,4.0,0.0),node(508.0,598.0,17.0,3.0,1.0),node(510.0,638.0,18.0,4.0,0.0),
+        node(482.0,668.0,26.0,6.0,0.0),node(480.0,700.0,22.0,6.0,2.0),node(524.0,780.0,20.0,4.0,0.0),
+        node(512.0,826.0,52.0,4.0,1.0),node(504.0,892.0,54.0,5.0,0.0),node(462.0,926.0,36.0,6.0,0.0),node(480.0,944.0,38.0,5.0,0.0),
+        node(516.0,956.0,42.0,4.0,1.0),node(520.0,1002.0,44.0,4.0,2.0),node(500.0,1082.0,26.0,4.0,9.0),
+        node(276.0,1088.0,16.0,3.0,1.0),node(322.0,1146.0,22.0,4.0,9.0),
+        node(512.0,826.0,52.0,4.0,1.0),node(504.0,892.0,54.0,5.0,8.0)
+    ] }
+    [
+        node(636.0,193.0,8.0,3.0,0.0),node(594.0,214.0,9.0,4.0,0.0),node(655.0,227.0,12.0,4.0,0.0),
+        node(697.0,239.0,14.0,2.0,1.0),node(692.0,282.0,14.0,4.0,0.0),node(667.0,294.0,11.0,4.0,0.0),node(690.0,311.0,13.0,4.0,0.0),
+        node(737.0,331.0,15.0,2.0,1.0),node(738.0,349.0,12.0,2.0,2.0),node(790.0,357.0,8.0,2.0,2.0),
+        node(841.0,368.0,28.0,3.0,1.0),node(843.0,411.0,31.0,5.0,0.0),node(882.0,431.0,16.0,8.0,0.0),node(930.0,445.0,16.0,7.0,0.0),
+        node(969.0,455.0,24.0,3.0,1.0),node(964.0,493.0,25.0,4.0,0.0),node(938.0,510.0,27.0,3.0,1.0),node(941.0,555.0,29.0,5.0,0.0),
+        node(962.0,566.0,14.0,5.0,2.0),node(1000.0,588.0,14.0,2.0,2.0),node(1002.0,598.0,23.0,2.0,1.0),node(1010.0,651.0,28.0,4.0,9.0),
+        node(713.0,643.0,11.0,2.0,1.0),node(745.0,689.0,20.0,4.0,9.0),
+        node(785.0,361.0,11.0,2.0,1.0),node(789.0,409.0,12.0,3.0,8.0)
+    ]
+}
+fn roll(mut w:[f64]) -> f64 { w[5]+=1.0; cycle((w[5]*12.9898).sin()*43758.5453+0.5) }
+
+// The lake is a sheet of 160 by 70 points joined by springs. Any push spreads, meets the shore and comes back.
+struct Lake { x:f64,y:f64,w:f64,h:f64 }
+fn basin(p:bool) -> Lake { if p { Lake {x:130.0,y:1100.0,w:757.0,h:420.0} } else { Lake {x:520.0,y:590.0,w:1400.0,h:420.0} } }
+fn cell(p:bool,x:f64,y:f64) -> u64 {
+    let b=basin(p)
+    let i=limit((x-b.x)/b.w*160.0,1.0,158.0).to_u64()
+    let j=limit((y-b.y)/b.h*70.0,1.0,68.0).to_u64()
+    i+j*160
+}
+// A blow makes a dent and a rim of the same volume, so no water is lost.
+fn push(mut w:[f64],p:bool,x:f64,y:f64,force:f64) {
+    let c=30000+cell(p,x,y)
+    let set=w[c-24001]+w[c-23999]+w[c-24160]+w[c-23840]
+    if set<3.5 { return }
+    w[c]-=force
+    for o in [c-1,c+1,c-160,c+160] { w[o]+=force*0.25 }
+}
+fn waves(mut w:[f64],p:bool,dt:f64) {
+    let b=basin(p)
+    // Distances across the picture are foreshortened by 0.6 from front to back.
+    let c=74.0*dt*160.0/b.w
+    let d=74.0*dt*70.0*0.6/b.h
+    let cx=c*c/dt
+    let cy=d*d/dt
+    let calm=1.0-0.55*dt
+    for j in 1u64..69 {
+        for i in 1u64..159 {
+            let k=i+j*160
+            if w[6000+k]<0.5 { continue }
+            let h=w[18000+k]
+            // At the bank the neighbour has the same height, so the wave is reflected.
+            let sum=cx*((if w[6001+k]>0.5 { w[18001+k]-h } else { 0.0 })+(if w[5999+k]>0.5 { w[17999+k]-h } else { 0.0 }))
+            sum+=cy*((if w[6160+k]>0.5 { w[18160+k]-h } else { 0.0 })+(if w[5840+k]>0.5 { w[17840+k]-h } else { 0.0 }))
+            w[30000+k]=(w[30000+k]+sum)*calm
+        }
+    }
+    for k in 161u64..11039 { w[18000+k]=(w[18000+k]+w[30000+k]*dt)*(1.0-0.12*dt) }
+}
+
+// Spray flies and falls back. Foam rides away from the foot of the fall on the outflow, slowing with drag.
+fn splash(mut w:[f64],x:f64,y:f64,vx:f64,vy:f64,life:f64,kind:f64) {
+    let i=4000+(w[6].to_u64()%230)*7
+    w[6]+=1.0
+    w[i]=x; w[i+1]=y; w[i+2]=vx; w[i+3]=vy; w[i+4]=life; w[i+5]=kind; w[i+6]=life
+}
+fn water(mut l:List,mut w:[f64],p:bool,t:f64,dt:f64,start:bool) {
+    let path=river(p)
+    let low=if p { 11u64 } else { 10u64 }
+    let mill=if p { 18u64 } else { 22u64 }
+    let side=mill+2
+    for n in 0u64..460 {
+        let i=400+n*6
+        let source=if n<70 { mill } else if n<115 { side } else if n<235 { 0u64 } else { low }
+        if start {
+            // Spread the first drops along the whole course so that the river is already running.
+            let reaches=if source==mill || source==side { 1.0 } else if source==0 { low.to_f64() } else { (mill-low-1).to_f64() }
+            w[i]=source.to_f64()+(roll(mut w)*reaches).floor()
+            w[i+1]=roll(mut w); w[i+2]=roll(mut w)*2.0-1.0; w[i+3]=50.0+60.0*roll(mut w); w[i+4]=roll(mut w)
+        }
+        let s=w[i].to_u64()
+        let a=path[s]
+        let b=path[s+1]
+        let rise=b.y-a.y
+        let run=b.x-a.x
+        let long=gap(run,rise)
+        let near=0.45+0.55*limit((a.y-150.0)/(if p { 900.0 } else { 480.0 }),0.0,1.0)
+        let fall=a.kind==1.0
+        // Free fall: gravity only. Stream: the slope pulls, the bed holds back in proportion to speed squared.
+        let pull=if fall { 330.0*near } else { near*(95.0+160.0*limit(rise/long,0.0,1.0))-0.018*w[i+3]*w[i+3]/near }
+        w[i+3]=limit(w[i+3]+pull*dt,9.0,420.0)
+        w[i+1]+=w[i+3]*dt/long
+        let lane=w[i+2]
+        let f=if w[i+1]>1.0 { 1.0 } else { w[i+1] }
+        let x=a.x+run*f+lane*(a.hx+(b.hx-a.hx)*f)
+        let y=a.y+rise*f+lane*(a.hy+(b.hy-a.hy)*f)
+        if w[i+1]>=1.0 {
+            let speed=w[i+3]
+            w[i]+=1.0; w[i+1]=0.0
+            if fall {
+                // The water lands, loses most of its speed and throws up spray.
+                w[i+3]=speed*0.22
+                if roll(mut w)<0.55 { splash(mut w,x,y,(roll(mut w)-0.5)*70.0*near,-(0.25+0.4*roll(mut w))*speed,0.75,0.0) }
+            }
+            if b.kind==9.0 {
+                push(mut w,p,x+18.0*(roll(mut w)-0.5),y+6.0+10.0*roll(mut w),speed*0.16)
+                let out=roll(mut w)*3.6-0.25
+                splash(mut w,x,y+3.0,out.cos()*(38.0+40.0*roll(mut w))*near,(out.sin()+0.25)*25.0*near,2.8+1.8*roll(mut w),1.0)
+            }
+            if b.kind==8.0 { w[i]=(low+2).to_f64(); w[i+3]=40.0 }
+            if b.kind==9.0 { w[i]=source.to_f64(); w[i+3]=34.0; w[i+2]=roll(mut w)*2.0-1.0 }
+            if path[w[i].to_u64()].kind==1.0 { w[i+3]=w[i+3]*0.4 }
+            continue
+        }
+        if a.kind==2.0 { continue }
+        let size=near*(0.75+0.6*w[i+4])
+        if fall { l.put(0.0,x,y,size*2.7,size*(7.0+w[i+3]*0.085),0.05*run/long,0.8-0.3*lane.abs(),20.0) }
+        else {
+            let angle=std.f64.atan2(rise,run)
+            l.put(0.0,x,y,size*(5.0+w[i+3]*0.055),size*2.8,angle,0.46*(1.0-0.4*lane.abs()),20.0)
+        }
+    }
+    for n in 0u64..230 {
+        let i=4000+n*7
+        if w[i+4]<=0.0 { continue }
+        w[i+4]-=dt
+        w[i]+=w[i+2]*dt; w[i+1]+=w[i+3]*dt
+        let age=w[i+4]/w[i+6]
+        if w[i+5]==0.0 {
+            w[i+3]+=330.0*dt
+            l.put(0.0,w[i],w[i+1],2.3,2.3,0.0,limit(age*2.0,0.0,0.8),20.0)
+        } else {
+            let drag=1.0-0.42*dt
+            w[i+2]*=drag; w[i+3]*=drag
+            l.put(0.0,w[i],w[i+1],7.0+9.0*(1.0-age),2.2,0.0,0.62*age,20.0)
+        }
+    }
+}
+
+// Flight. Gravity always acts. The downstroke lifts and pushes, the upstroke costs height, and a glide trades height for speed.
+// A turn needs a bank: the tilted wings pull the body round the curve and hold it up less.
+fn dragon(mut l:List,mut w:[f64],p:bool,dt:f64,start:bool) {
+    // 10 x, 11 depth, 12 height, 13 climb, 14 speed, 15 heading, 16 bank, 17 wing phase, 18 beating, 19 leg
+    let wide=if p { 887.0 } else { 1920.0 }
+    let mid=wide*0.5
+    if start {
+        w[10]=if p { 640.0 } else { 1290.0 }; w[11]=0.12; w[12]=if p { 590.0 } else { 400.0 }; w[13]=0.0; w[14]=190.0
+        w[15]=3.1416; w[16]=0.0; w[17]=0.1; w[18]=1.0; w[19]=0.0
+    }
+    let reach=wide*0.5+330.0
+    let legs:Vec<f64>=[mid-reach-120.0,mid-reach*2.2,mid+reach*2.9,mid+reach+60.0]
+    let depths=[0.06f64,0.72,0.82,0.14]
+    let heights=if p { [560.0f64,520.0,560.0,620.0] } else { [375.0f64,440.0,470.0,430.0] }
+    let leg=w[19].to_u64()
+    let dx=legs[leg]-w[10]
+    let dz=(depths[leg]-w[11])*1400.0
+    if gap(dx,dz)<190.0 { w[19]=((leg+1)%4).to_f64() }
+    let aim=std.f64.atan2(dz,dx)
+    let off=aim-w[15]
+    off=off-6.28318*((off+3.14159)/6.28318).floor()
+    let bank=limit(off*1.5,-0.95,0.95)
+    w[16]+=limit(bank-w[16],-1.1*dt,1.1*dt)
+    w[15]+=230.0*w[16].tan()/w[14]*dt
+    let low=heights[leg]-w[12]
+    if low>14.0 || w[13]<-46.0 { w[18]=1.0 }
+    if low<-26.0 && w[13]>0.0 { w[18]=0.0 }
+    let beating=w[18]>0.0 || (w[17]>0.24 && w[17]<0.97)
+    let lift=230.0*0.9*w[14]*w[14]/36100.0
+    let thrust=0.0
+    if beating {
+        w[17]=cycle(w[17]+dt*(if w[17]<0.46 { 0.98 } else { 1.22 }))
+        if w[17]<0.46 { let beat=(w[17]/0.46*3.14159).sin(); lift+=300.0*beat; thrust=120.0*beat }
+        else { lift-=72.0 }
+    }
+    w[13]+=(lift*w[16].cos()-230.0-1.15*w[13])*dt
+    w[14]=limit(w[14]+(thrust-0.00105*w[14]*w[14]-0.5*w[13])*dt,130.0,290.0)
+    w[12]+=w[13]*dt
+    w[10]+=w[14]*w[15].cos()*dt
+    w[11]=limit(w[11]+w[14]*w[15].sin()*dt/1400.0,-0.1,1.0)
+    let s=1.0/(1.0+w[11]*2.3)
+    let ground=if p { 330.0+900.0*s } else { 90.0+600.0*s }
+    let x=mid+(w[10]-mid)*s
+    let y=ground-w[12]*s
+    w[20]=x+w[12]*s*0.3; w[21]=ground
+    let size=s*(if p { 330.0 } else { 440.0 })
+    if x<-size || x>wide+size { return }
+    let pose=if beating { [0u64,1,2,3,4,5,5,6,7,7,2,1][(w[17]*12.0).floor().to_u64()] } else { 2u64 }
+    let row=pose/2
+    let high=[252.0f64,252.0,302.0,205.0][row]
+    let offset=high*0.5-[179.0f64,179.0,179.0,128.0][row]
+    let px=size/768.0
+    let turn=w[15].cos()
+    let face=-flip(turn)*(if turn.abs()<0.45 { 0.45 } else { turn.abs() })
+    let climb=limit(std.f64.atan2(w[13],w[14]),-0.45,0.45)+0.16*w[16].abs()
+    let id=23.0+pose.to_f64()
+    l.put(id,w[20],ground,size*0.8*face,high*px*0.34,0.0,0.5*limit(1.1-w[11],0.3,1.0),1.0)
+    l.put(id,x,y+offset*px,size*face,high*px,climb*flip(face),1.0,0.0)
+}
+
+// Animals occupy an oval on the ground. Two bodies may never share ground, whatever each one wants to do.
+fn grazers(mut l:List,mut w:[f64],p:bool,t:f64,dt:f64,start:bool) {
+    // x, y, vx, vy, face, distance, timer, goal x, goal y, alarm
+    let cx=if p { 130.0 } else { 408.0 }
+    let cy=if p { 1408.0 } else { 808.0 }
+    let rx=if p { 82.0 } else { 128.0 }
+    let ry=if p { 34.0 } else { 47.0 }
+    let scale=if p { 0.58 } else { 0.84 }
+    let tall=[72.0f64,51.0,53.0,30.0,29.0]
+    for i in 0u64..5 {
+        let k=100+i*10
+        if start {
+            let a=i.to_f64()*1.2566+0.4
+            w[k]=cx+rx*0.78*a.cos(); w[k+1]=cy+ry*0.8*a.sin(); w[k+4]=flip(-a.cos())
+            w[k+2]=0.0; w[k+3]=0.0; w[k+5]=0.0; w[k+6]=1.0+5.0*roll(mut w); w[k+7]=w[k]; w[k+8]=w[k+1]; w[k+9]=0.0
+        }
+        w[k+6]-=dt; w[k+9]-=dt
+        let fawn=i>2
+        if w[k+6]<0.0 {
+            let a=roll(mut w)*6.283
+            let r=roll(mut w).sqrt()
+            w[k+7]=cx+rx*r*a.cos(); w[k+8]=cy+ry*r*a.sin(); w[k+6]=7.0+11.0*roll(mut w)
+        }
+        // A fawn stays beside its mother, out of her way.
+        if fawn {
+            let m=100+(i-2)*10
+            if gap(w[m]-w[k],(w[m+1]-w[k+1])*1.7)>96.0*scale { w[k+7]=w[m]-w[m+4]*62.0*scale; w[k+8]=w[m+1]+9.0*scale }
+        }
+        // The shadow of the dragon scares them.
+        let sx=w[k]-w[20]
+        let sy=(w[k+1]-w[21])*1.7
+        if gap(sx,sy)<300.0*scale && w[11]<0.4 { w[k+9]=1.3 }
+        let gx=w[k+7]-w[k]
+        let gy=(w[k+8]-w[k+1])*1.7
+        let away=gap(gx,gy)
+        let pace=if w[k+9]>0.0 { 88.0 } else if away<5.0 { 0.0 } else if fawn { 21.0 } else { 15.0 }
+        if w[k+9]>0.0 { gx=sx; gy=sy*0.3; away=gap(gx,gy)+0.01 }
+        let vx=if pace>0.0 { gx/away*pace*scale } else { 0.0 }
+        let vy=if pace>0.0 { gy/away*pace*scale*0.59 } else { 0.0 }
+        // Legs can only change the speed of a body so fast.
+        let grip=(if w[k+9]>0.0 { 210.0 } else { 34.0 })*dt
+        w[k+2]+=limit(vx-w[k+2],-grip,grip); w[k+3]+=limit(vy-w[k+3],-grip,grip)
+    }
+    let oldx:Vec<f64>=[]
+    let oldy:Vec<f64>=[]
+    for i in 0u64..5 { let k=100+i*10; oldx.push(w[k]); oldy.push(w[k+1]); w[k]+=w[k+2]*dt; w[k+1]+=w[k+3]*dt }
+    // Settle contacts. A heavier animal gives way less.
+    for pass in 0u64..(if start { 60u64 } else { 10u64 }) {
+        for i in 0u64..5 {
+            for j in (i+1)..5 {
+                let a=100+i*10
+                let b=100+j*10
+                let dx=w[b]-w[a]
+                let dy=w[b+1]-w[a+1]
+                // Side by side they need two half lengths. One behind the other needs the height of the nearer one.
+                let wide=(tall[i]+tall[j])*0.56*scale-dx.abs()
+                let deep=(if dy>0.0 { tall[j] } else { tall[i] })*0.94*scale-dy.abs()
+                if wide<=0.0 || deep<=0.0 { continue }
+                let share=tall[j]/(tall[i]+tall[j])
+                let ease=if start { 1.0 } else { 0.34 }
+                if wide<deep {
+                    let over=wide*ease*flip(dx)
+                    w[a]-=over*share; w[b]+=over*(1.0-share)
+                } else {
+                    let over=deep*ease*flip(dy)
+                    w[a+1]-=over*share; w[b+1]+=over*(1.0-share)
+                }
+            }
+        }
+        for i in 0u64..5 {
+            let k=100+i*10
+            let ex=(w[k]-cx)/rx
+            let ey=(w[k+1]-cy)/ry
+            let e=gap(ex,ey)
+            if e>1.0 { w[k]=cx+ex/e*rx; w[k+1]=cy+ey/e*ry }
+        }
+    }
+    // Farther animals first, so a nearer one covers them.
+    let order=[0u64,1,2,3,4]
+    for pass in 0u64..4 { for i in 0u64..4 { if w[101+order[i]*10]>w[101+order[i+1]*10] { let s=order[i]; order[i]=order[i+1]; order[i+1]=s } } }
+    for i in order {
+        let k=100+i*10
+        let moved=gap(w[k]-oldx[i],(w[k+1]-oldy[i])*1.7)
+        let speed=if dt>0.0 { moved/dt } else { 0.0 }
+        w[k+5]+=moved
+        let h=tall[i]*scale
+        if w[k+2]*w[k+4]<-5.0 { w[k+4]=flip(w[k+2]) }
+        let face=w[k+4]
+        // The foot on the ground stays put: one stride of the drawing covers one stride of ground.
+        let step=(cycle(w[k+5]/(h*1.05))*4.0).floor()
+        if i==0 { l.walk(w[k],w[k+1],face*h*0.94,h,9.0) }
+        else if speed>3.0 { l.walk(w[k],w[k+1],face*h*1.15,h,5.0+step) }
+        else if w[k+9]>-2.0 || cycle(t*0.07+i.to_f64()*0.37)<0.3 { l.walk(w[k],w[k+1],face*h*1.15,h,5.0) }
+        else { l.walk(w[k],w[k+1],face*h*0.97,h*0.74,10.0) }
+    }
+}
+
+// The road, including the middle of the bridge deck. Walkers hold this line and keep a pace behind the one in front.
+struct Spot { x:f64,y:f64 }
+fn spot(x:f64,y:f64) -> Spot { Spot {x,y} }
+fn walkers(mut l:List,mut w:[f64],p:bool,dt:f64,start:bool) {
+    let road:Vec<Spot>=if p { [
+        spot(228.0,866.0),spot(208.0,842.0),spot(240.0,818.0),spot(300.0,803.0),spot(390.0,790.0),spot(446.0,774.0),spot(458.0,760.0),
+        spot(440.0,742.0),spot(472.0,727.0),spot(498.0,719.0),spot(522.0,717.0),spot(550.0,720.0),spot(576.0,727.0),spot(600.0,738.0)
+    ] } else { [
+        spot(868.0,609.0),spot(905.0,605.0),spot(948.0,597.0),spot(985.0,590.0),spot(1008.0,580.5),spot(1030.0,571.5),spot(1060.0,564.5),
+        spot(1095.0,560.5),spot(1126.0,563.0),spot(1152.0,568.0),spot(1166.0,564.0),spot(1152.0,546.0),spot(1127.0,529.0),spot(1132.0,515.0),
+        spot(1165.0,504.0),spot(1186.0,488.0),spot(1210.0,476.0),spot(1250.0,463.0)
+    ] }
+    let total=0.0
+    for i in 1u64..road.len() { total+=gap(road[i].x-road[i-1].x,road[i].y-road[i-1].y) }
+    let seen:Vec<f64>=[]
+    for n in 0u64..7 {
+        // distance along the road, speed, ground covered
+        let k=200+n*5
+        let back=n>3
+        if start { w[k]=total*(if back { (n-4).to_f64()*0.31+0.16 } else { n.to_f64()*0.24+0.05 }); w[k+1]=12.0; w[k+2]=n.to_f64()*7.0 }
+        let ahead=total
+        for m in 0u64..7 { if m!=n && (m>3)==back { let d=w[200+m*5]-w[k]; if d<0.0 { d+=total }; if d<ahead { ahead=d } } }
+        let want=limit((ahead-38.0)*1.2,0.0,11.5+2.2*cycle(n.to_f64()*0.618))
+        w[k+1]+=limit(want-w[k+1],-26.0*dt,26.0*dt)
+        w[k]+=w[k+1]*dt; w[k+2]+=w[k+1]*dt
+        if w[k]>total { w[k]-=total }
+        let s=if back { total-w[k] } else { w[k] }
+        let end=if s<total-s { s } else { total-s }
+        let i=1u64
+        for j in 1u64..road.len()-1 { if i==j { let d=gap(road[j].x-road[j-1].x,road[j].y-road[j-1].y); if s>d { s-=d; i=j+1 } } }
+        let a=road[i-1]
+        let b=road[i]
+        let f=s/gap(b.x-a.x,b.y-a.y)
+        let dx=(b.x-a.x)*(if back { -1.0 } else { 1.0 })
+        if w[k+3]==0.0 || dx.abs()>5.0 { w[k+3]=flip(dx) }
+        let y=a.y+(b.y-a.y)*f
+        let h=if p { 23.0 } else { 22.0+(y-560.0)*0.05 }
+        for v in [a.x+(b.x-a.x)*f,y+(if back { -1.6 } else { 1.4 }),w[k+3]*h*0.79,h,17.0+(cycle(w[k+2]/(h*0.95))*6.0).floor(),limit(end/14.0,0.0,1.0)] { seen.push(v) }
+    }
+    let order=[0u64,1,2,3,4,5,6]
+    for pass in 0u64..6 { for i in 0u64..5 { if seen[order[i]*6+1]>seen[order[i+1]*6+1] { let s=order[i]; order[i]=order[i+1]; order[i+1]=s } } }
+    for n in order {
+        let i=n*6
+        l.put(seen[i+4],seen[i]+3.0,seen[i+1]+1.5,seen[i+2],-seen[i+3]*0.3,0.0,0.5*seen[i+5],1.0)
+        l.put(seen[i+4],seen[i],seen[i+1]-seen[i+3]*0.48,seen[i+2],seen[i+3],0.0,seen[i+5],0.0)
+    }
+}
+
+// Steer a hull or a swimmer round a ring of marks. It can only turn while it moves.
+fn steer(mut w:[f64],at:u64,marks:[Spot],speed:f64,rate:f64,dt:f64) {
+    let m=marks[w[at+4].to_u64()]
+    let dx=m.x-w[at]
+    let dy=(m.y-w[at+1])*1.7
+    if gap(dx,dy)<46.0 { w[at+4]+=1.0; if w[at+4].to_u64()>=marks.len() { w[at+4]=0.0 } }
+    let off=std.f64.atan2(dy,dx)-w[at+2]
+    off=off-6.28318*((off+3.14159)/6.28318).floor()
+    w[at+2]+=limit(off,-rate*dt,rate*dt)
+    w[at+3]+=(speed-w[at+3])*0.5*dt
+    w[at]+=w[at+3]*w[at+2].cos()*dt
+    w[at+1]+=w[at+3]*w[at+2].sin()*dt/1.7
+}
+fn afloat(mut l:List,mut w:[f64],p:bool,t:f64,dt:f64,start:bool) {
+    if start {
+        w[40]=if p { 560.0 } else { 1220.0 }; w[41]=if p { 1290.0 } else { 812.0 }; w[42]=0.0; w[43]=20.0; w[44]=0.0
+        w[50]=if p { 360.0 } else { 1010.0 }; w[51]=if p { 1330.0 } else { 785.0 }; w[52]=0.0; w[53]=30.0; w[54]=0.0
+    }
+    let boat=if p { [spot(690.0,1290.0),spot(640.0,1345.0),spot(330.0,1330.0),spot(370.0,1270.0)] } else { [spot(1400.0,805.0),spot(1370.0,860.0),spot(930.0,850.0),spot(960.0,775.0)] }
+    let ray=if p { [spot(600.0,1260.0),spot(620.0,1390.0),spot(330.0,1420.0),spot(290.0,1260.0)] } else { [spot(1250.0,775.0),spot(1235.0,855.0),spot(985.0,845.0),spot(970.0,775.0)] }
+    steer(mut w,50,ray,34.0,0.42,dt)
+    let s=w[52].sin()
+    l.put(0.0,w[50],w[51],(if p { 250.0 } else { 330.0 })*(1.0-0.33*s*s),(if p { 96.0 } else { 126.0 })*(1.0-0.2*(1.0-s*s)),std.f64.atan2(w[52].sin()*0.62,w[52].cos()),0.82,2.0)
+    let x=w[40]
+    let y=w[41]
+    steer(mut w,40,boat,21.0,0.34,dt)
+    let turn=w[42].cos()
+    let face=flip(turn)*(if turn.abs()<0.42 { 0.42 } else { turn.abs() })
+    // The bow pushes the water aside. The hull then rides the sheet it has just disturbed.
+    push(mut w,p,x+face*62.0,y+8.0,w[43]*dt*34.0)
+    let size=if p { 150.0 } else { 167.0 }
+    let bow=w[18000+cell(p,x+52.0,y+6.0)]
+    let stern=w[18000+cell(p,x-52.0,y+6.0)]
+    w[45]+=((bow+stern)*0.5-w[45])*3.0*dt
+    w[46]+=(limit((stern-bow)*0.02,-0.05,0.05)-w[46])*3.0*dt
+    let rise=limit(w[45]*0.9,-3.0,3.0)
+    l.put(1.0,x+3.0,y+size*0.11,face*size,-size*0.24,0.0,0.5,18.0)
+    l.put(1.0,x,y-size*0.31-rise,face*size,size*0.66,w[46],1.0,0.0)
+    l.put(31.0,x-0.05*face*size,y-size*0.034,face*size*1.06,size*0.091,0.0,0.85,15.0)
+}
+
+fn title(mut w:[f64],input:[f64],mut l:List,t:f64,dt:f64) {
+    let p=input[0]>0.0
+    let start=w[1]!=input[0]+1.0
+    if start {
+        for i in 1u64..42000 { w[i]=0.0 }
+        w[1]=input[0]+1.0
+        for i in 0u64..11200 { w[6000+i]=if input.len()>11200 { input[2+i] } else { 1.0 } }
+    }
+    let ox=if p { 0.0 } else { 124.0 }
+    let oy=if p { 0.0 } else { 54.0 }
+    water(mut l,mut w,p,t,dt,start)
+    for n in 0u64..(if start { 90u64 } else { 1u64 }) { waves(mut w,p,if start { 0.016 } else if dt>0.034 { 0.034 } else if dt>0.0 { dt } else { 0.00001 }) }
+    afloat(mut l,mut w,p,t,dt,start)
+    for i in 0..3 {
+        let k=i.to_f64()
+        let r=if i==1 { 122.0 } else { 58.0 }
+        let x=if p { 747.0+91.0*(k-1.0) } else { 1520.0+95.0*(k-1.0) }
+        let y=if p { if i==1 { 513.0 } else { 544.0 } } else if i==1 { 156.0 } else { 177.0 }
+        l.put(2.0,x+ox,y+oy,r,r,t*(0.43+k*0.05)+k*0.31,1.0,0.0)
+    }
+    l.put(3.0,ox+(if p { 257.0 } else { 598.0 }),oy+(if p { 1056.0 } else { 569.0 }),74.0,74.0,-t*0.59,1.0,0.0)
+    // Warm smoke rises, spreads and bends with the wind.
+    for i in 0..14 {
+        let f=cycle(t*0.16+i.to_f64()/14.0)
+        let s=5.0+f*24.0
+        l.put(0.0,ox+(if p { 171.0 } else { 532.0 })+62.0*f*f,oy+(if p { 950.0 } else { 434.0 })-64.0*f.sqrt(),s,s,0.0,0.5*(1.0-f),5.0)
+    }
+    walkers(mut l,mut w,p,dt,start)
+    if p { l.walk(160.0,1331.0,29.0,36.0,4.0); l.walk(226.0,1339.0,-28.0,35.0,4.0) }
+    else { l.walk(668.0,826.0,37.0,46.0,4.0); l.walk(782.0,886.0,-36.0,45.0,4.0); l.walk(1606.0,800.0,32.0,40.0,4.0) }
+    grazers(mut l,mut w,p,t,dt,start)
+    // Geese in a V, each on clear air beside the one in front.
+    for i in 0..7 {
+        let k=((i+1)/2).to_f64()
+        let arm=if i%2==0 { 1.0 } else { -1.0 }
+        let beat=t*1.5+k*0.21
+        let fly=2450.0*(cycle(0.5+t*0.021)-0.5)
+        l.put(11.0+(4.0*cycle(beat)).floor(),ox+(if p { 530.0 } else { 1040.0 })+fly-37.0*k,oy+(if p { 1190.0 } else { 616.0 })+19.0*k*arm-1.6*(beat*6.283).sin(),31.0,20.0,0.0,1.0,0.0)
+    }
+    for i in 0..36 {
+        let k=i.to_f64()
+        let f=cycle(k*0.341+t*0.10)
+        let x=if i%2==0 { 115.0 } else if p { 743.0 } else { 1592.0 }
+        l.put(0.0,x+121.0*(k*2.1).sin()+96.0*f*f,oy+(if p { 1540.0 } else { 720.0 })+f*215.0,7.0,3.6,k+t*2.0,(f*3.14159).sin(),10.0)
+    }
+    dragon(mut l,mut w,p,dt,start)
+}

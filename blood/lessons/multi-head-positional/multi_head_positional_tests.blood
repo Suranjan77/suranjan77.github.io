@@ -1,0 +1,12 @@
+namespace multi_head_positional
+
+test "a common turn carries both the pin and its projection" {
+    for q in [0.0f64,90.0,180.0,270.0] {
+        for k in [0.0f64,90.0,180.0,270.0] {
+            let pin = ray(q+k).by(2.0)
+            let reach = ray(q).dot(pin)
+            assert (reach-2.0*ray(k).x).abs()<1e-9
+            assert pin.sub(ray(q).by(reach)).dot(ray(q)).abs()<1e-9
+        }
+    }
+}

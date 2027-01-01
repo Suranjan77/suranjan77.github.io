@@ -1,0 +1,8 @@
+namespace particle_swarm
+
+test "the barrier cuts only the outward component" {
+    let hit = bound(stage.at(4.9,0.0,-2.4),3.0)
+    assert hit.x == 3.0
+    assert hit.z == -2.4
+    assert bound(stage.at(-5.0,0.0,6.0),3.0).x == -3.0
+}

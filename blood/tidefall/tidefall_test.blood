@@ -23,6 +23,21 @@ test "landing closes the gap between the body and the water" {
     assert high.y < low.y && low.y == 90.0 && high.x == low.x
 }
 
+test "each end of the winding footpath is on the road" {
+    assert bend(0, false).x == 291.0 && bend(11, false).y == 663.0
+    assert bend(0, true).x == 277.0 && bend(7, true).y == 854.0
+    for i in 0..11 {
+        assert bend(i.to_u32(), false).y < bend(i.to_u32()+1, false).y
+        if i < 7 { assert bend(i.to_u32(), true).y < bend(i.to_u32()+1, true).y }
+    }
+}
+
+test "a reaction dies away and the wind clock carries on" {
+    assert pulse(limit(0.0)) == 0.0 && pulse(limit(0.5)) == 1.0
+    assert pulse(limit(4.0)) == 0.0
+    assert cycle(120.25) == 0.25 && cycle(-0.125) == 0.875
+}
+
 test "the drawing lands exactly on the numerical answer" {
     assert pulse(0.0) == 0.0 && pulse(0.5) == 1.0 && pulse(1.0) == 0.0
     assert mix(6.0, 12.5, 1.0) == 12.5

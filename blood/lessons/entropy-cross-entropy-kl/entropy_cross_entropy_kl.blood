@@ -1,0 +1,209 @@
+namespace entropy_cross_entropy_kl
+
+fn bits(q: f64) -> f64 { if q<=0.0 { -1.0 } else { -q.ln()/2.0f64.ln() } }
+fn excess(p: f64, q: f64) -> f64 { p*(bits(q)-bits(p)) }
+
+fn snowfield(mut s: stage.Stage, view: (f64,f64,f64,f64), mid: f64, span: f64) {
+    let left = view.0-100.0
+    let wide = view.2+200.0
+    s.back = -800.0
+    s.front = std.f64.max(220.0,(view.1+view.3-460.0)/s.tilt+100.0)
+    let front = s.front
+    s.sheet(1,1,stage.dyed(.Paint,0xbcdce6)) { u,v => stage.at(left+wide*u,507.0,-710.0+(front+710.0)*v) }
+    for i in 0u64..3 {
+        let z = -720.0+i.to_f64()*190.0
+        let tint = [0x92b8d2u32,0x6893b7,0xe6f2f1][i]
+        s.sheet(100,8,stage.dyed(.Paint,tint)) { u,v =>
+            let x = left+wide*u
+            let a = i.to_f64()*5.4
+            let crest = 1.0+0.34*(x*0.013+a).sin()+0.13*(x*0.021+2.0*a).cos()
+            let high = (104.0-29.0*i.to_f64())*crest
+            stage.at(x,507.0-high*(1.0-v*v),z+v*149.0)
+        }
+    }
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(span*0.62+45.0)
+        let p = stage.at(x,507.0,-124.0)
+        let ice = stage.dyed(.Stone,0xcdd9d8)
+        let blue = stage.dyed(.Paint,0x275073)
+        s.drum(p.add(stage.at(0.0,-63.0,0.0)),41.0,126.0,ice,stage.STRAIGHT,3.0)
+        for y in [-128.0f64,-114.0,-12.0] { s.drum(p.add(stage.at(0.0,y,0.0)),46.0,8.0,blue,stage.STRAIGHT,2.0) }
+        s.ball(p.add(stage.at(0.0,-130.0,0.0)),40.0,blue)
+        s.rod(p.add(stage.at(0.0,-186.0,0.0)),p.add(stage.at(0.0,-160.0,0.0)),2.0,stage.plain(.Brass))
+        for j in 0..3 { s.disc(p.add(stage.at((j.to_f64()-1.0)*21.0,-87.0,39.0)),8.0,4.0,stage.dyed(.Paint,0xffc260)) }
+    }
+}
+
+fn icon(mut s: stage.Stage, p: stage.V, i: u64, k: f64) {
+    let paint = stage.dyed(.Paint,[0xffb825u32,0x58adf6,0xf8f5ec][i]).lit(0.25)
+    if i==0 {
+        s.disc(p,6.5*k,2.0,paint)
+        for j in 0..8 {
+            let dir = stage.spin(j.to_f64()*stage.TAU/8.0).of(stage.at(k,0.0,0.0))
+            s.rod(p.add(dir.by(9.0)),p.add(dir.by(12.0)),1.3*k,paint)
+        }
+    } else if i==1 {
+        s.cone(p.add(stage.at(0.0,-3.0*k,0.0)),7.0*k,16.0*k,paint,stage.STRAIGHT)
+        s.ball(p.add(stage.at(0.0,4.0*k,0.0)),7.0*k,paint)
+    } else {
+        for j in 0..6 {
+            let q = stage.spin(j.to_f64()*stage.TAU/6.0)
+            s.rod(p,p.add(q.of(stage.at(0.0,12.0*k,0.0))),1.4*k,paint)
+            for d in [-1.0f64,1.0] { s.rod(p.add(q.of(stage.at(0.0,6.0*k,0.0))),p.add(q.of(stage.at(4.0*d*k,10.0*k,0.0))),k,paint) }
+        }
+    }
+}
+
+fn ship(mut s: stage.Stage,mid: f64,span: f64,y: f64,win: f64,t: f64) {
+    let r = span*0.56
+    let brass = stage.plain(.Brass)
+    let dark = stage.dyed(.Paint,0x143e52)
+    let hull = stage.at(mid,y-108.0,-20.0)
+    let high = 65.0
+    for j in 0u64..12 {
+        let tint = [0xfce4a7u32,0xd94f30,0xf6bd46,0xd94f30][j%4]
+        s.sheet(48,5,stage.dyed(.Linen,tint)) { u,v =>
+            let a = (u-0.5)*stage.TAU/2.0
+            let b = (j.to_f64()+v)*stage.TAU/12.0
+            let size = high*a.cos()*(1.0+0.032*(v*stage.TAU/2.0).sin())
+            hull.add(stage.at(r*a.sin(),size*b.sin(),size*b.cos()))
+        }
+    }
+    for f in [-0.82f64,-0.52,0.52,0.82] {
+        let x = mid+f*r
+        let p = stage.at(x,hull.y,-20.0)
+        s.ring(p,high*(1.0-f*f).sqrt()+2.0,2.3,brass,stage.spin(stage.TAU/4.0))
+        s.rod(p,stage.at(x,y-22.0,-12.0),2.1,dark)
+    }
+    for side in [-1.0f64,1.0] {
+        let end = hull.add(stage.at(side*(r+10.0),0.0,0.0))
+        s.rod(end,hull.add(stage.at(side*r*0.92,0.0,0.0)),6.0,brass)
+        let q = stage.turn(stage.at(1.0,0.0,0.0),t+win*stage.TAU*3.0)
+        for d in [-1.0f64,1.0] {
+            s.pebble(end.add(q.of(stage.at(0.0,20.0*d,0.0))),stage.at(5.0,22.0,7.0),dark,q)
+        }
+        s.ball(end,7.5,brass.lit(win))
+    }
+    s.block(stage.at(mid,y-18.0,-4.0),stage.at(span+16.0,34.0,30.0),dark,stage.STRAIGHT,7.0)
+    s.rod(stage.at(mid-span/2.0,y-2.0,0.0),stage.at(mid+span/2.0,y-2.0,0.0),4.0,brass)
+}
+
+fn panel(mut s: stage.Stage, x: f64, top: f64, width: f64, h: f64, z: f64, tint: u32, wind: f64) {
+    if h<0.001 { return }
+    s.sheet(18,5,stage.dyed(.Linen,tint)) { u,v =>
+        let depth = z+(1.7+wind*3.0)*(u*stage.TAU*6.0+v*wind).sin()
+        stage.at(x+width*u,top+v*h-0.2*depth,depth)
+    }
+}
+
+@export("frame")
+pub fn frame(a: [f64],mut world: [f64],mut out: [f32],dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.2
+    let small = a[0]>0.0
+    let mid = if small {180.0} else {500.0}
+    let span = if small {282.0} else {736.0}
+    let left = mid-span/2.0
+    let n: u64 = if a[1]==0.0 {3} else {2}
+    let p = if n==3 {[0.5f64,0.25,0.25]} else if a[1]==1.0 {[0.5f64,0.5,0.0]} else {[0.75f64,0.25,0.0]}
+    let right = if n==2 {300.0} else {a[3]}
+    let first = std.f64.min(a[2],right)
+    let q = [first/300.0,(right-first)/300.0,(300.0-right)/300.0]
+    let extra = 0.0
+    let saved = 0.0
+    let infinite = false
+    for i in 0..n {
+        if q[i]==0.0 { infinite=true } else {
+            let net = excess(p[i],q[i])
+            extra += net
+            saved -= std.f64.min(net,0.0)
+        }
+    }
+    let fly = s.glide(mut world,1,a[4],0.65,dt)
+    let fold = s.glide(mut world,3,if infinite {0.0} else {a[5]},0.42,dt)
+    let open = s.glide(mut world,5,a[6],0.62,dt)
+    let drop = s.glide(mut world,7,if infinite {84.0} else {10.0*extra},0.34,dt)
+    let y = 195.0+drop*open-14.0*fly
+    let wind = std.f64.min(1.0,world[8].abs()*0.014+world[6].abs())
+    snowfield(mut s,stage.view(a),mid,span)
+    ship(mut s,mid,span,y,fly,0.47+0.48*(first/35.0+right/28.0).sin()+open*stage.TAU)
+    let bag = stage.at(mid,y+177.0-36.0*fly,-36.0)
+    let leather = stage.dyed(.Leather,0x9d3f22)
+    let dark = stage.dyed(.Iron,0x243645)
+    for side in [-1.0f64,1.0] {
+        let hinge = stage.at(mid+side*(span/2.0+6.0),y-12.0,-22.0)
+        let hook = bag.add(stage.at(side*42.0,-18.0,0.0))
+        s.rod(hinge,hook,1.7,dark)
+        s.hoop(hook,8.0,2.0,stage.plain(.Brass))
+    }
+    s.block(bag,stage.at(102.0,56.0,29.0),leather,stage.STRAIGHT,7.0)
+    s.block(bag.add(stage.at(0.0,-7.0,16.0)),stage.at(79.0,38.0,4.0),stage.plain(.Paper),stage.STRAIGHT,1.0)
+    for side in [-1.0f64,1.0] {
+        s.rod(bag.add(stage.at(side*38.0,-24.0,19.0)),bag.add(stage.at(0.0,-4.0,19.0)),0.8,leather)
+    }
+    s.disc(bag.add(stage.at(0.0,-4.0,20.0)),8.0,4.0,stage.dyed(.Paint,if fly>0.1 {0xffaf21} else {0xad331e}).lit(fly))
+    let x = left
+    let shade  = [0xffb72du32,0x3184b9,0xa377bc]
+    s.mark(stage.at(left,y,0.0),span)
+    s.mark(stage.at(mid,y,0.0),if infinite {-1.0} else {extra})
+    let k = if small {0.82} else {1.0}
+    for i in 0..n {
+        let width = p[i]*span
+        let h = bits(q[i])
+        let wind_up = if h<0.0 {8.5} else {h}
+        let ref = bits(p[i])
+        let up = s.glide(mut world,10+i*2,wind_up,0.23,dt)
+        let paid = 24.0*open*up
+        let fair = 24.0*open*ref
+        let centre = x+width/2.0
+        s.mark(stage.at(centre,y+paid,0.0),h)
+        s.mark(stage.at(x,y+fair,0.0),p[i])
+        let day = (p[i]*8.0).round().to_u64()
+        for d in 0..day {
+            icon(mut s,stage.at(x+(d.to_f64()+0.5)*span/8.0,y-21.0,13.0),i,k)
+        }
+        panel(mut s,x,y,width,std.f64.min(paid,fair),0.0,shade[i],wind)
+        if paid>fair {
+            panel(mut s,x,y+fair,width,paid-fair,0.0,0xc84b31,wind)
+            let cover = std.f64.min(saved,(paid-fair)*p[i]/24.0)
+            saved-=cover
+            panel(mut s,x,y+fair,width,24.0*fold*cover/p[i],12.0,0x3da78d,wind)
+        } else {
+            panel(mut s,x,y+paid,width,(fair-paid)*(1.0-fold),0.0,0x3da78d,wind)
+        }
+        if open>0.01 {
+            for j in 0..day {
+                let a0 = x+j.to_f64()*span/8.0
+                let a1 = a0+span/8.0
+                s.rod(stage.at(a0,y+fair-1.6,8.0),stage.at(a1-4.0,y+fair-1.6,8.0),1.3,stage.plain(.Paper))
+                if h<0.0 {
+                    s.arrow(stage.at((a0+a1)/2.0,y+paid-22.0,7.0),stage.at((a0+a1)/2.0,y+paid,7.0),2.0,stage.plain(.Paper))
+                }
+            }
+            if h>=0.0 { s.rod(stage.at(x,y+paid-1.6,8.0),stage.at(x+width,y+paid-1.6,8.0),2.0,stage.dyed(.Iron,0x183449)) }
+        }
+        x+=width
+    }
+    // The forecast belt divides a fixed length of the hull. Separate grips remain reachable even at coincident cuts.
+    let belt = y-106.0
+    s.block(stage.at(mid,belt-10.0,50.0),stage.at(span+12.0,33.0,9.0),stage.plain(.Brass),stage.STRAIGHT,4.0)
+    let pos = left
+    for i in 0..n {
+        let wide = q[i]*span
+        if wide>0.0 { s.block(stage.at(pos+wide/2.0,belt-11.0,56.0),stage.at(wide,25.0,4.0),stage.dyed(.Paint,shade[i]),stage.STRAIGHT,0.0) }
+        pos+=wide
+    }
+    for i in 0..2 {
+        let x1 = left+span*(if i==0 {first} else {right})/300.0
+        let z = 68.0
+        let y1 = belt-0.2*z+(if i==0 {-27.0} else {27.0})
+        if i+1<n {
+            s.rod(stage.at(x1,belt-0.2*z,z),stage.at(x1,y1,z),3.6,stage.dyed(.Iron,0x17374a))
+            s.disc(stage.at(x1,y1,z),15.0,7.0,stage.dyed(.Paint,0x9e2f1b))
+            s.hoop(stage.at(x1,y1,z+3.0),16.0,1.9,stage.plain(.Brass))
+        }
+        s.mark(stage.at(x1,y1,z),if i==0 {first} else {right})
+    }
+    s.mark(bag,fly)
+    s.finish(mut world,mut out)
+}

@@ -1,0 +1,175 @@
+/* Field notes: the pages outside the world. Torn black paper on painted ground, chalk, red thread.
+   Everything here belongs to Tidefall. The Notebook never sees it. */
+html[data-tidefall] {
+  --stock:#131314; --chalk:#fff6df; --dim:#cfc5ae; --thread:#ff482a; --lamp:#ffce73;
+  --type:ui-monospace,Consolas,"Courier New",monospace;
+  --torn:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27460%27 height=%2714%27%3E%3Cpath d=%27M0 7L10.3 3.1L14.2 1.9L21 4.2L29.7 3.1L36.6 5.4L44.4 7L48.5 9.3L56.9 8L59.4 9.3L65.6 10.3L74.9 12L81.5 8.4L89.7 11.4L96.9 11.9L107.1 12L112.1 10.3L117.1 12L121.7 8.7L126.4 7.8L133.4 11L143.3 12L147.8 7.9L154.4 8.2L158.1 7.4L160.6 10.4L165.7 8.9L176 9.8L179.5 9.5L184 8.4L189.9 7.1L196.6 5.7L200.7 6.7L206.9 9.7L214.6 12L221.2 12L229.4 11.4L235 12L239.3 12L244.4 12L249.9 10L259.8 11.8L269.2 8.2L274.9 4.7L277.6 2.3L281.5 6.5L284.8 7.5L292.2 7.1L302.5 4.2L312.5 7.4L322.7 10.2L327.1 11.7L331.4 7.3L333.4 4L337.5 5.1L343.9 7.1L348 8.5L352.1 11.1L362.2 9.6L368.6 6.3L378.8 2.5L389.1 4L399.2 1L409.9 1L418 2.1L422 1L429.1 1L438 1L446.5 3.2L448.8 3.5L459 1L460 7L460 14L0 14z%27/%3E%3C/svg%3E") 9px 0/460px 14px repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27520%27 height=%2714%27%3E%3Cpath d=%27M0 7L2.3 4.1L12.1 2L22.7 2L28.5 2L37 4.6L42.6 2.1L48.2 4.8L55.3 2.2L62.9 4L67.9 2.6L73.7 2L78.5 5L89.4 2L99.3 2L103.1 2L106.3 2L113.3 2.7L123.8 2L127.5 2.8L131 3.8L137.7 3L144.3 3.1L149.5 2L151.7 2L158.6 4.2L167.1 6.9L171.3 8.6L177.1 7.3L186.1 10.6L196.3 7.8L204.4 4.6L206.7 2L214.1 2L224.2 2L227.4 6.2L230.4 9.6L232.4 12.5L243 11.2L246.2 13L254.2 13L260.3 13L266.1 8.6L275.1 7.2L280.9 8L284.9 11.3L295.7 8.5L306 11.1L309.1 10.6L316.5 12.5L319.3 13L327.1 13L333.4 11.9L336.1 7.7L340.9 8.3L343 12L345.8 12.2L356.1 13L365 10.2L374.7 10.4L383.9 6.6L391 5.5L396.7 6.9L403.1 7L411.6 6.6L419.3 5.5L429.3 4L440.2 2L446.6 3.2L457.3 2L460.1 3.8L470 5.4L478.6 4.1L487.7 2L491.9 4.9L494.8 3L504 2L512.4 2L518.4 2.4L520 7L520 0L0 0z%27/%3E%3C/svg%3E") 9px 100%/520px 14px repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%279%27 height=%27410%27%3E%3Cpath d=%27M4.5 0L6.3 4.4L6.9 10.3L6.1 14L6.3 18.1L7 27.5L5.9 35.7L7 38.7L5.7 49L3.1 52.2L2.7 54.4L3.8 64.4L2.2 68.4L4.6 76.7L3 79.7L3.7 81.9L5.3 89.2L6.4 92.3L5.3 100.8L7 107.7L7 116.7L7 125.3L7 128.2L4.4 135.7L3 142.9L1.9 147L2.8 154.6L4.5 158.8L6.4 161.2L7 166.9L7 174.8L7 177.8L7 184.3L7 190.1L7 199.2L7 209.4L7 213.1L7 216.5L4.8 227L6.9 229.6L4.5 233.9L6.6 243.7L7 248.2L5.2 250.5L4.9 257.5L3 262.4L3.1 266.5L1 268.9L1 276.5L1.2 285.8L2.7 292.4L3.8 297.9L4.4 308.6L5.7 319.3L6.5 326.7L7 330.2L4.5 338.8L5.2 344.6L5.3 350.1L5.1 353.2L2.8 355.9L2.3 361L1 368.8L1 371.3L1 380.8L3.2 383.2L4.6 388.1L4.1 398.2L5.5 400.3L7 404.2L4.5 410L9 410L9 0z%27/%3E%3C/svg%3E") 0 13px/9px 410px repeat-y,
+    url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%279%27 height=%27450%27%3E%3Cpath d=%27M4.5 0L6.8 3.6L5.4 12.3L6.5 22.1L4.8 26.9L5 31.6L6.2 41.5L4.3 49.6L4.4 59.4L2.9 68.8L2 79.5L2 84.1L2 89L2 92.5L2 100.4L2 106.6L2 116L4.6 120.1L6.1 122.3L5.6 131.6L4.9 141.3L3.1 150.6L4.8 157.7L5 163.2L4.8 171.9L4.7 177.4L4.8 181.6L3.8 190.5L4.9 194.8L4.4 201.8L2.3 208.9L3.5 216.3L3.3 224L3.2 227.5L4.8 230.6L5.6 238.3L3.7 246.1L4.4 251.2L5 254.3L6.7 256.8L6.6 262.2L8 269.9L8 276L8 285.6L8 290.3L8 294.1L7.9 297.9L7.1 305.1L5.6 314.2L5.5 324L4.5 327.1L4 335.7L2.2 342.9L2 347.5L2 349.9L4.3 354.6L2.6 364.7L2 371.6L3.6 378.5L2.4 382.1L2 390.3L2 400.8L3.3 403.1L2.3 409.7L2.1 418L2 420.4L2 431.2L2 439.3L2 443.3L4.5 450L0 450L0 0z%27/%3E%3C/svg%3E") 100% 13px/9px 450px repeat-y,
+    linear-gradient(#000 0 0) 50% 50%/calc(100% - 17px) calc(100% - 27px) no-repeat;
+}
+
+/* ---- the strip along the top ---- */
+html[data-tidefall] .site-header { background:#151515; color:var(--chalk); border-bottom:1px dashed #c44831; box-shadow:none }
+html[data-tidefall] .bk-head .bk-head-site { color:var(--chalk) }
+html[data-tidefall] .bk-head :is(.bk-nav-link,.tf-home,.bk-nav-menu>summary) { font:500 .95rem/1.2 var(--type); border:0; text-underline-offset:9px }
+html[data-tidefall] .bk-head :is(.bk-nav-link,.tf-home,summary):hover { color:var(--lamp) }
+html[data-tidefall] .bk-head .bk-nav-link[aria-current] { text-decoration:underline 2px var(--thread) }
+html[data-tidefall] .bk-head-end :is(.tf-switch,.bk-btn.is-small) {
+  font:500 .95rem/1 var(--type); color:var(--chalk); background:none; border:1px solid #8b8371; border-radius:0; box-shadow:none; text-decoration:none;
+}
+html[data-tidefall] .bk-head-end :is(.tf-switch,.bk-btn.is-small):hover { border-color:var(--thread); color:var(--lamp); background:#26211d }
+html[data-tidefall] .bk-head-end .bk-btn kbd { color:inherit }
+
+/* ---- menus and search ---- */
+html[data-tidefall] :is(.topic-menu,.bk-search) {
+  color:var(--chalk); background:#131314; border:1px solid #756d5d; border-radius:0; outline:1px dashed #c44831; outline-offset:-7px; box-shadow:0 18px 40px #000a;
+  --color-ink:var(--chalk); --color-ink-muted:var(--dim); --quiet:var(--dim); --color-line:#fff6df33;
+}
+html[data-tidefall] .topic-menu strong { color:var(--chalk); font:500 1rem/1.3 var(--type) }
+html[data-tidefall] .topic-menu a { color:var(--dim) }
+html[data-tidefall] .topic-menu a:is(:hover,:focus-visible) { color:var(--lamp) }
+html[data-tidefall] .bk-search::backdrop { background:#060b0cbf }
+html[data-tidefall] .bk-search-field { border-bottom:2px solid var(--thread) }
+html[data-tidefall] .bk-search-field input { font:500 1.15rem/1 var(--type); color:var(--chalk) }
+html[data-tidefall] .bk-search-list [aria-selected=true] { background:#2b241f; box-shadow:inset 3px 0 var(--thread) }
+html[data-tidefall] .bk-search-list [aria-selected=true] .t { color:var(--lamp) }
+html[data-tidefall] .bk-search :is(.search-close,.bk-label) { color:var(--dim) }
+
+/* ---- the ground under the page ---- */
+html[data-tidefall] body::before { background:radial-gradient(ellipse at 50% 30%,#0a1a1b73,#071314c4),var(--ground,url(/tidefall/valley.webp)) center/cover }
+html[data-tidefall]:has(.topic-page[data-region=dsa]) { --ground:url(/tidefall/notes/dsa.webp) }
+html[data-tidefall]:has(.topic-page[data-region=hpc]) { --ground:url(/tidefall/notes/hpc.webp) }
+html[data-tidefall]:has(.topic-page[data-region=maths]) { --ground:url(/tidefall/notes/maths.webp) }
+html[data-tidefall]:has(.topic-page[data-region=ai]) { --ground:url(/tidefall/notes/ai.webp) }
+html[data-tidefall]:has(.topic-page[data-region=software]) { --ground:url(/tidefall/notes/software.webp) }
+
+/* ---- the sheet ---- */
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) {
+  --color-ink:var(--chalk); --color-ink-muted:var(--dim); --quiet:var(--dim); --rule:#fff6df66;
+  --color-line:#fff6df30; --color-line-strong:#fff6df61; --color-ground:#131314;
+  --pad:clamp(20px,4.2vw,64px);
+  position:relative; isolation:isolate; display:flow-root; color:var(--chalk);
+  width:min(1240px,95%); max-width:none; margin:clamp(18px,3vw,44px) auto; padding:clamp(14px,2.4vw,34px) var(--pad) clamp(34px,4vw,64px);
+}
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page))::before {
+  content:""; position:absolute; inset:0; z-index:-1; mask:var(--torn);
+  background:
+    repeating-linear-gradient(#ff482ad9 0 9px,transparent 9px 17px) clamp(13px,1.5vw,23px) 0/2px 100% no-repeat,
+    radial-gradient(ellipse 70% 420px at 72% 0,#2a2622,transparent),#131314;
+}
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) :is(h1,h2,h3) { font-family:var(--type); font-weight:500; font-style:normal; letter-spacing:-.01em; color:var(--chalk) }
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) :is(h1,h2,h3) em { font-style:normal; color:var(--lamp) }
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) h1 { font-size:clamp(1.9rem,3.5vw,3rem) }
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) a:not(.bk-btn) { color:var(--chalk); text-decoration-color:var(--thread) }
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) a:not(.bk-btn):hover { color:var(--lamp) }
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) :focus-visible { outline:2px solid var(--lamp); outline-offset:4px }
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) .bk-btn {
+  background:none; color:var(--chalk); border:1px solid var(--chalk); box-shadow:none; border-radius:0; outline:0; font:500 1rem/1.2 var(--type);
+}
+[data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) .bk-btn:hover { color:var(--lamp); border-color:var(--thread) }
+[data-tidefall] :is(.bk-wrap,.site-footer) .bk-fleuron { filter:invert(1) sepia(.3) }
+
+/* ---- finding a lesson ---- */
+[data-tidefall] #lessons label { font-family:var(--type); font-weight:500 }
+[data-tidefall] #lessons input[type=search] { background:#201e1c; color:var(--chalk); border:1px solid #8b8371; border-radius:0; font:500 1.05rem/1 var(--type) }
+[data-tidefall] #lessons input[type=search]::placeholder { color:#b5ab96 }
+[data-tidefall] #lessons fieldset span { font:500 1rem/1.2 var(--type); color:var(--dim) }
+[data-tidefall] #lessons fieldset label:hover span { color:var(--lamp); border-color:#8c3a29 }
+[data-tidefall] #lessons fieldset input:checked + span { color:var(--chalk); border-bottom-color:var(--thread) }
+[data-tidefall] #lessons [role=status] { color:var(--dim) }
+[data-tidefall] #lessons [role=status] button { color:var(--chalk); text-decoration-color:var(--thread) }
+
+/* ---- one country ---- */
+[data-tidefall] #lessons [data-region] > h2, [data-tidefall] .topic-page > header {
+  position:relative; isolation:isolate; display:flex; align-items:end; border:0;
+  margin:clamp(22px,3vw,40px) calc(var(--pad)*-1 - 7px) 0; padding:0 calc(var(--pad) + 7px) clamp(24px,3vw,40px);
+  min-height:clamp(150px,23vw,290px); text-shadow:0 2px 3px #000,0 0 18px #000; font-size:clamp(1.35rem,2.7vw,2.2rem); text-wrap:balance;
+}
+[data-tidefall] #lessons [data-region] > h2::before, [data-tidefall] .topic-page > header::before {
+  content:""; position:absolute; inset:0; z-index:-1; mask:var(--torn);
+  background:linear-gradient(90deg,#0b0d0fc9,#0b0d0f73 32%,transparent 58%),linear-gradient(0deg,#0b0d0f99,transparent 45%),var(--country) 50% 62%/cover;
+}
+[data-region=dsa] { --country:url(/tidefall/notes/dsa.webp) }
+[data-region=hpc] { --country:url(/tidefall/notes/hpc.webp) }
+[data-region=maths] { --country:url(/tidefall/notes/maths.webp) }
+[data-region=ai] { --country:url(/tidefall/notes/ai.webp) }
+[data-region=software] { --country:url(/tidefall/notes/software.webp) }
+[data-tidefall] .topic-page > header::before { background:linear-gradient(90deg,#0b0d0fe0,#0b0d0fb8 46%,transparent 72%),var(--country) 50% 62%/cover }
+[data-tidefall] .topic-page > header { gap:clamp(14px,2.4vw,34px); margin-top:8px }
+[data-tidefall] .topic-page > header > div { max-width:46ch }
+[data-tidefall] .topic-page > header .bk-emblem { width:clamp(84px,12vw,150px); flex:none; order:0 }
+[data-tidefall] #lessons [data-region] section { border-top:0 }
+[data-tidefall] #lessons [data-region] section + section ~ section { border-top:1px solid #fff6df2e }
+
+/* Things from this world stand for the topics. */
+[data-tidefall] .bk-emblem {
+  mix-blend-mode:normal!important; object-position:-999px 0; aspect-ratio:1;
+  background:url(/tidefall/notes/topics.webp) var(--col,0%) var(--row,0%)/400% 400% no-repeat;
+}
+[data-topic=data-structures] { --col:0%; --row:0% }
+[data-topic=search-algorithms] { --col:33.333%; --row:0% }
+[data-topic=parallel-computing] { --col:66.667%; --row:0% }
+[data-topic=probability] { --col:100%; --row:0% }
+[data-topic=linear-algebra] { --col:0%; --row:33.333% }
+[data-topic=calculus] { --col:33.333%; --row:33.333% }
+[data-topic=optimisation] { --col:66.667%; --row:33.333% }
+[data-topic=classical-ml] { --col:100%; --row:33.333% }
+[data-topic=deep-learning] { --col:0%; --row:66.667% }
+[data-topic=llms] { --col:33.333%; --row:66.667% }
+[data-topic=diffusion] { --col:66.667%; --row:66.667% }
+[data-topic=software-systems] { --col:100%; --row:66.667% }
+
+/* ---- rows of lessons ---- */
+[data-tidefall] #lessons [data-region] li, [data-tidefall] .topic-body li { border-color:#fff6df2e }
+[data-tidefall] #lessons [data-region] li a, [data-tidefall] .topic-body li a { position:relative; text-decoration:none }
+[data-tidefall] :is(#lessons [data-region] li a,.topic-body li a)::before {
+  content:""; position:absolute; inset:6px -12px; pointer-events:none; opacity:0;
+  background:
+    linear-gradient(var(--thread) 0 0) 0 0/14px 2px,linear-gradient(var(--thread) 0 0) 0 0/2px 14px,
+    linear-gradient(var(--thread) 0 0) 100% 0/14px 2px,linear-gradient(var(--thread) 0 0) 100% 0/2px 14px,
+    linear-gradient(var(--thread) 0 0) 0 100%/14px 2px,linear-gradient(var(--thread) 0 0) 0 100%/2px 14px,
+    linear-gradient(var(--thread) 0 0) 100% 100%/14px 2px,linear-gradient(var(--thread) 0 0) 100% 100%/2px 14px;
+  background-repeat:no-repeat;
+}
+[data-tidefall] :is(#lessons [data-region] li a,.topic-body li a):is(:hover,:focus-visible)::before { opacity:1 }
+[data-tidefall] #lessons [data-region] li a small, [data-tidefall] .topic-body li a > span { color:var(--dim); line-height:1.5 }
+[data-tidefall] #lessons [data-region] li a > span, [data-tidefall] .topic-body li strong { font-family:var(--type); font-weight:500; color:inherit }
+[data-tidefall] #lessons [data-region] li a > span > span:first-child { font-weight:500; font-size:1.05rem }
+[data-tidefall] #lessons [data-region] li a > span > span + span { color:#b5ab96; font-size:.85rem }
+[data-tidefall] .topic-body li strong { font-size:1.15rem }
+
+/* ---- the map of ideas, the routes, and plain reading ---- */
+[data-tidefall] .bk-chart text { font-family:var(--type) }
+[data-tidefall] .bk-entry .dots { background:none; border-bottom:1px dashed #fff6df40; height:0 }
+[data-tidefall] .bk-entry .t { font-size:1.04rem }
+[data-tidefall] .bk-page .first::first-letter { color:var(--lamp) }
+
+/* ---- the home page below the map: pictures keep their own paper ---- */
+[data-tidefall] .bk-hero > figure, [data-tidefall] #lessons li > section > div:has(> svg) {
+  --color-ink:#202d29; --color-ink-muted:#3d4941; --chalk:#205446; --lamp:#8a3a1d; --color-line:#74634d55; color:#202d29; background:#f3e7ca url(/paper.jpg); background-blend-mode:multiply; padding:18px 20px; mask:var(--torn);
+}
+[data-tidefall] #lessons li > section > div > h3 > span { color:var(--lamp); font-style:normal }
+[data-tidefall] .site-footer { max-width:none }
+
+@media(max-width:50rem) {
+  [data-tidefall] #main-content > .bk-wrap:not(:has(.bn-page)) { width:100%; margin-block:8px; --pad:26px; padding-right:18px }
+  [data-tidefall] #lessons [data-region] > h2, [data-tidefall] .topic-page > header { margin-right:-18px }
+  [data-tidefall] .topic-page > header::before { background:linear-gradient(0deg,#0b0d0ff2 35%,#0b0d0f8c 72%,transparent),var(--country) 78% 0/auto 100% }
+  [data-tidefall] .topic-page > header { align-items:start; padding-top:96px }
+  [data-tidefall] .topic-page > header { display:flex; padding-top:70px }
+  [data-tidefall] .topic-page > header .bk-emblem { float:none; margin:0; width:74px }
+}
+@media(max-width:37rem) {
+  html[data-tidefall] .bk-head :is(.bk-nav-link,.tf-home,.bk-nav-menu>summary) { font-size:.84rem }
+  html[data-tidefall] .bk-head-end :is(.tf-switch,.bk-btn.is-small) { font-size:.84rem; padding-inline:.5rem }
+}
+
+/* ---- the game has the whole window ---- */
+html[data-tidefall]:has(.tf-valley) { overflow:hidden; overscroll-behavior:none }
+html[data-tidefall]:has(.tf-valley) .site-header { position:absolute; visibility:hidden; pointer-events:none; border:0 }
+html[data-tidefall]:has(.tf-valley) .bk-search[open] { visibility:visible; pointer-events:auto }
+html[data-tidefall]:has(.tf-valley) :is(#main-content > .bk-wrap,.site-footer) { display:none!important }
+html[data-tidefall] .tf-valley { height:100vh; height:100dvh; border:0 }
+@media(pointer:coarse) { .tf-world :is(.tf-flight,.tf-sail,.tf-entry) kbd { display:none } }

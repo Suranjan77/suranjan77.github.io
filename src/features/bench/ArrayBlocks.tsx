@@ -1,5 +1,7 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import { Post } from "./tide-arrays-post";
 import { useState } from "react";
 import {
   advanceGrowth, assignmentLine, assignments, freshGrowth, freshPredictions, initialList, letters,
@@ -26,7 +28,6 @@ function Slots({ caption, capacity, values, mark, copied = false }: {
       data-copied={copied && index < values.length || undefined}>
       <span className="sr-only">Slot {index}{index >= values.length ? ", empty" : ". "}</span>
       <span aria-hidden="true" className={styles.index}>{index}</span>
-      <svg viewBox="0 0 60 60" preserveAspectRatio="none" data-tf-only="" aria-hidden="true"><g data-tf={701} data-values={[+(index < values.length), +(mark === index), +copied].join(" ")} /></svg>
       {values[index]}
     </li>)}
   </ol>;
@@ -67,6 +68,16 @@ export function BiggerBlock({ work: { growth }, change }: Props) {
       break;
   }
 
+  const step = () => {
+    setPreview(false);
+    change(old => ({growth:move.kind === "done" ? freshGrowth() : advanceGrowth(old.growth)}));
+  };
+  if (useTidefall()) return <Post mode={1} growth={growth} preview={preview} reset={() => { setPreview(false); change({growth:freshGrowth()}); }}
+    ask="Store a to e. When a row fills up, make a row twice as long. Each copy puts one bead on the cord."
+    pick={i => { if ((move.kind === "copy" && i === move.index) || (move.kind === "append" && i === size)) step(); }}
+    controls={<><button type="button" className="is-main" onClick={step}>{action}</button>
+      {move.kind === "copy" && <button type="button" onClick={() => setPreview(true)}>Try switching now</button>}</>}
+    says={comment} />;
   return <>
     <header className="bn-job">
       <h2>Moving to twice the space</h2>
@@ -88,10 +99,7 @@ export function BiggerBlock({ work: { growth }, change }: Props) {
           mark={move.kind === "copy" ? move.index : undefined} />
       </figure>}
       <div className="bn-controls">
-        <button type="button" className={`bk-btn is-small is-main ${styles.action}`} onClick={() => {
-          setPreview(false);
-          change((old) => ({ growth: move.kind === "done" ? freshGrowth() : advanceGrowth(old.growth) }));
-        }}>{action}</button>
+        <button type="button" className={`bk-btn is-small is-main ${styles.action}`} onClick={step}>{action}</button>
         {move.kind === "copy" && <button type="button" className="bk-link" onClick={() => setPreview(true)}>Try switching now</button>}
       </div>
       <Says>{comment}</Says>
@@ -128,6 +136,18 @@ function ReferenceResult({ way, guess }: { way: Assignment; guess: number | null
 
 export function TwoNames({ work: { predictions, revealed }, change }: Props) {
   const ready = assignments.every((way) => predictions[way] !== null);
+  const [way, setWay] = useState<Assignment>("alias");
+  const reset = () => { change({predictions:freshPredictions(),revealed:false}); setWay("alias"); };
+  const result = runAssignment(way);
+  if (useTidefall()) return <Post mode={2} copy={way === "copy"} edited={revealed} reset={reset}
+    ask={<>Start with <code>a = [4, 7]</code>. Follow the cords. What will <code>a[0]</code> read after <code>b[0] = 9</code>?</>}
+    controls={<>{assignments.map(method => <button type="button" key={method} aria-pressed={way === method} onClick={() => setWay(method)}>
+      {assignmentLine[method]}{predictions[method] !== null && " · "+predictions[method]}</button>)}
+      {!revealed && ([initialList[0], replacement] as const).map(value => <button type="button" key={value} aria-pressed={predictions[way] === value}
+        onClick={() => change(old => ({predictions:{...old.predictions,[way]:value}}))}>a[0] = {value}</button>)}
+      <button type="button" className="is-main" disabled={!ready} onClick={() => revealed ? reset() : change({revealed:true})}>{revealed ? "Predict again" : "Run both"}</button></>}
+    says={revealed ? <>You picked {predictions[way]}. Now a[0] reads {result.a[0]}. {result.shared ? "Both cords lead to the edited row." : "Only b leads to the edited row."} Select the other program to compare.</>
+      : ready ? "Run both to compare your picks with the two results." : <>Pick a value for {assignmentLine[way]}, then select the other program and make its prediction.</>} />;
 
   return <>
     <header className="bn-job">

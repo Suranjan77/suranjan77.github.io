@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { memo, useId } from "react";
 import { Figure, Handle, Lesson, More, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { neighbourFixture, scaledNeighbours } from "./model";
@@ -8,7 +11,7 @@ import styles from "./neighbours.module.css";
 type Coordinate = `p${number}${"x" | "y"}`;
 const keyFor = (i: number, axis: "x" | "y"): Coordinate => `p${i}${axis}`;
 const edits = Object.fromEntries(neighbourFixture.flatMap((point, i) => (["x", "y"] as const).map(axis => [keyFor(i, axis), [point[axis], -2.6, 2.6, .01] as const]))) as Record<Coordinate, readonly [number, number, number, number]>;
-const spec = { ...edits, x: [0, -2.6, 2.6, .01], y: [0, -2.6, 2.6, .01], k: [3, 1, 13, 1], scale: [1, .35, 2, .05], edit: [0, 0, 1, 1], distant: [0, 0, 1, 1], regions: [0, 0, 1, 1] } as const;
+export const spec = { ...edits, x: [0, -2.6, 2.6, .01], y: [0, -2.6, 2.6, .01], k: [3, 1, 13, 1], scale: [1, .35, 2, .05], edit: [0, 0, 1, 1], distant: [0, 0, 1, 1], regions: [0, 0, 1, 1] } as const;
 const presets = [{}, { x: .06 }, { k: 4 }, { distant: 1 }, { scale: .4 }];
 const nameOf = (index: number) => String.fromCharCode(65 + index);
 const kinds = ["plum", "date"] as const;
@@ -34,6 +37,7 @@ function Fruit({ kind, size }: { kind: number; size: number }) {
 }
 
 export default function Explorer() {
+  const tide = useTidefall();
   const clip = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment<keyof typeof spec | Coordinate>(spec, presets);
@@ -41,6 +45,7 @@ export default function Explorer() {
   if (state.distant) points.push({ x: 2.62, y: 2.62, c: 1 });
   const k = Math.min(state.k, points.length);
   const vote = scaledNeighbours(points, state.x, state.y, k, state.scale);
+  if (tide) return <Tidefall {...{ state, set, reset, points, k, vote }} />;
   const more = k < points.length ? scaledNeighbours(points, state.x, state.y, k + 1, state.scale) : null;
   const next = more && vote.ordered[k];
   const tied = next !== null && vote.distances[next] === vote.radius;
@@ -64,26 +69,20 @@ export default function Explorer() {
     </>}>
     <Figure size={narrow ? [360, 416] : [1000, 450]} label={`Map of plums and dates. The nearest ${k}: ${vote.neighbours.map(i => `${nameOf(i)}, a ${kinds[points[i].c]}`).join("; ")}.`}>
       <defs><clipPath id={clip}><rect x={left} y={top} width={side} height={side} /></clipPath></defs>
-      <g data-tf={223} data-values={[left, top, side, Number(Boolean(state.regions))].join(" ")} />
-      <rect data-paper="" x={left} y={top} width={side} height={side} fill={state.regions ? "#e2e9d8" : "#fff9eb"} stroke="#776656" strokeWidth="1.5" />
+      <rect x={left} y={top} width={side} height={side} fill={state.regions ? "#e2e9d8" : "#fff9eb"} stroke="#776656" strokeWidth="1.5" />
       <g clipPath={`url(#${clip})`}>
         {Boolean(state.regions) && <g transform={`translate(${px(0)} ${py(0)}) scale(${unit})`}><Areas coordinates={points.map(p => `${p.x},${p.y}`).join(" ")} k={k} scale={state.scale} /></g>}
-        <g data-tf={220} data-values={[here.x, here.y, unit * vote.radius / state.scale, unit * vote.radius,
-          ...points.flatMap((point, i) => [px(point.x), py(point.y), point.c, Number(vote.neighbours.includes(i))])].join(" ")} />
-        <g data-paper="">
-          <ellipse cx={here.x} cy={here.y} rx={unit * vote.radius / state.scale} ry={unit * vote.radius} fill="#f0b64b" fillOpacity=".16" stroke="#8a5a14" strokeWidth="2.5" strokeDasharray="8 6" />
-          {vote.neighbours.map(i => <line key={i} x1={here.x} y1={here.y} x2={px(points[i].x)} y2={py(points[i].y)} stroke={points[i].c ? "#a44a34" : "#25594e"} strokeWidth="3" />)}
-        </g>
+        <ellipse cx={here.x} cy={here.y} rx={unit * vote.radius / state.scale} ry={unit * vote.radius} fill="#f0b64b" fillOpacity=".16" stroke="#8a5a14" strokeWidth="2.5" strokeDasharray="8 6" />
+        {vote.neighbours.map(i => <line key={i} x1={here.x} y1={here.y} x2={px(points[i].x)} y2={py(points[i].y)} stroke={points[i].c ? "#a44a34" : "#25594e"} strokeWidth="3" />)}
       </g>
-      <text x={left + side - 12} y={top + side - 10} textAnchor="end" className="is-quiet ls-halo">heavier →</text>
-      <text transform={`translate(${left + (narrow ? 16 : 22)} ${top + 12}) rotate(-90)`} textAnchor="end" className="is-quiet ls-halo">sweeter →</text>
+      <text x={left + side - 12} y={top + side - 10} textAnchor="end" className="is-quiet">heavier →</text>
+      <text transform={`translate(${left + (narrow ? 16 : 22)} ${top + 12}) rotate(-90)`} textAnchor="end" className="is-quiet">sweeter →</text>
 
       {points.map((point, i) => {
         const counted = vote.neighbours.includes(i);
         const mark = <>
-          <g data-tf={221} data-values={[point.c, counted ? 13 : 11].join(" ")} />
-          <g data-paper=""><Fruit kind={point.c} size={counted ? 9 : 7} /></g>
-          <text x={px(point.x) > left + side - 30 ? -17 : 17} y="-9" textAnchor={px(point.x) > left + side - 30 ? "end" : undefined} className={counted ? "is-strong ls-halo" : "ls-halo"}>{nameOf(i)}</text>
+          <Fruit kind={point.c} size={counted ? 9 : 7} />
+          <text x="13" y="-8" className={counted ? "is-strong" : undefined}>{nameOf(i)}</text>
         </>;
         return state.edit && i < neighbourFixture.length
           ? <Handle key={i} x={px(point.x)} y={py(point.y)} label={`${nameOf(i)}, a ${kinds[point.c]}`} text={`${point.x.toFixed(2)} across, ${point.y.toFixed(2)} up`}
@@ -95,8 +94,7 @@ export default function Explorer() {
       <Handle x={here.x} y={here.y} label="The unknown fruit" text={`${state.x.toFixed(2)} across, ${state.y.toFixed(2)} up. The vote says ${kinds[vote.label]}.`} hit={narrow ? 24 : 28}
         onDrag={to => set({ x: limit((to.x - px(0)) / unit), y: limit((py(0) - to.y) / unit) })}
         onStep={(dx, dy) => set({ x: state.x + dx * .1, y: state.y + dy * .1 })}>
-        <g data-tf={222} data-values={[vote.label, narrow ? 12 : 15].join(" ")} />
-        <circle data-paper="" r={narrow ? 12 : 15} fill="#ffd774" stroke="#382e27" strokeWidth="2.6" /><text y={narrow ? 5 : 7} textAnchor="middle" className="is-strong">?</text>
+        <circle r={narrow ? 12 : 15} fill="#ffd774" stroke="#382e27" strokeWidth="2.6" /><text y={narrow ? 5 : 7} textAnchor="middle" className="is-strong">?</text>
         <text y={state.y > 2 ? narrow ? 28 : 36 : narrow ? -18 : -23} textAnchor="middle" className="is-strong" style={{ paintOrder: "stroke", stroke: "#fff9eb", strokeWidth: 5, fill: vote.label ? "#8a3522" : "#1e4a41" }}>{kinds[vote.label]}</text>
       </Handle>
 

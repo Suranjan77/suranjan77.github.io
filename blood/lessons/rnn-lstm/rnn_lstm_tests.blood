@@ -1,0 +1,10 @@
+namespace rnn_lstm
+
+test "a dark lamp can still supply the next lamp" {
+    let dark = levels(0.25,0.5,0.0)
+    let empty = levels(0.25,0.0,1.0)
+    assert dark.1==empty.1
+    assert dark.0==0.125
+    assert levels(dark.0,0.5,1.0).1>0.0
+    assert levels(empty.0,0.5,1.0).1==0.0
+}

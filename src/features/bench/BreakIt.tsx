@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTidefall } from "@/viz/kit/Tide";
+import { Pack, Sheet } from "./tide-counting-sheet";
 import { PythonStatus } from "./CodeDesk";
 import { deal, judge, pairsOf, type Deck, type Pair, type Reply, type Verdict } from "./model";
 import { Cards, PairGrid, Replay, Says } from "./parts";
@@ -46,6 +48,7 @@ export default function BreakIt({ work, change }: { work: Work; change: Change }
   }
   const beaten = run && run.verdict.kind !== "works";
   const error = run?.verdict.kind === "error";
+  const tide = useTidefall();
 
   return <>
     <header className="bn-job">
@@ -66,7 +69,10 @@ export default function BreakIt({ work, change }: { work: Work; change: Change }
       <div className="bn-result">
         {!run && <>
           <div className="bn-stage">
-            <Cards deck={deck} lit={picked} twins={twins} onPick={running ? undefined : pick} label={(i) => `Put a matching card at ${i}`} />
+            {tide ? <div className="tc-trace">
+              <Pack deck={deck} lit={picked} twins={twins} pick={running ? undefined : pick} label={i => `Put a matching card at ${i}`} />
+              <Sheet n={N} compared={[]} held={picked.length === 1 ? picked[0] : null} now={twins} title="Pairs checked" />
+            </div> : <Cards deck={deck} lit={picked} twins={twins} onPick={running ? undefined : pick} label={(i) => `Put a matching card at ${i}`} />}
             <Says>{twins ? `Only positions ${twins[0]} and ${twins[1]} match. Run the search to see if it checks that pair.` : picked.length ? `You chose position ${picked[0]}. Choose a second position to make the match.` : "Pick two positions for a match. You can also run the search with no match to test what it returns."}</Says>
           </div>
           <div className="bn-controls"><button type="button" className="bk-btn is-small is-main" disabled={busy || picked.length === 1} onClick={go}>Run it</button></div>
@@ -81,10 +87,10 @@ export default function BreakIt({ work, change }: { work: Work; change: Change }
           {missed && <section className="bn-comparison">
             <h3>Testing all 28 placements</h3>
             <p role="status">{missed.length === 0 ? "All 28 placements worked." : `${28 - missed.length} placements worked. ${rival?.skips ?? "Check the first missed pair against your loop bounds."} For example, the search failed at positions ${missed[0].join(" and ")}.`} {noMatchOK ? "The no-match row returned the expected result." : "The row with no matching cards failed too."}</p>
-            <figure className="bn-figure">
+            {tide ? <Sheet n={N} compared={everyRow.filter((p): p is Pair => !!p)} missed={missed} /> : <figure className="bn-figure">
               <PairGrid n={N} program={everyRow.filter((p): p is Pair => !!p)} missed={missed} label={`One square for each place the twins can lie. The program misses ${missed.length} of ${pairsOf(N)}.`} />
               <figcaption>Each square is one pair of positions. <i data-kind="program" /> found <i data-kind="missed" /> missed: {missed.length} of {pairsOf(N)} places for the twins</figcaption>
-            </figure>
+            </figure>}
           </section>}
           <div className="bn-controls">
             <button type="button" className="bk-btn is-small" disabled={busy} onClick={() => { clear(); setPicked([]); }}>Deal again</button>

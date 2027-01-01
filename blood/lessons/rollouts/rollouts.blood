@@ -1,0 +1,162 @@
+namespace rollouts
+
+pub fn exposed(first: f64, wait: f64, fault: f64) -> f64 { if wait<fault { 100.0 } else { first } }
+pub fn gate(t: f64) -> f64 {
+    let f = std.f64.clamp(t,0.0,1.0)
+    f*f*(3.0-2.0*f)
+}
+
+fn harbour(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, small: bool, t: f64) {
+    let left = see.0-200.0
+    let wide = see.2+400.0
+    let end = std.f64.max(350.0,(see.1+see.3-450.0)/0.28+120.0)
+    s.front=end
+    s.back= -920.0
+    let ground = if small { 538.0 } else { 473.0 }
+    s.sheet(65,16,stage.dyed(.Water,0x348091)) { u,v =>
+        stage.at(left+wide*u,ground+24.0+3.0*(u*50.0+v*64.0+t*2.0).sin(),-828.0+(end+828.0)*v)
+    }
+    for i in 0u64..27 {
+        let x = left+wide*i.to_f64()/26.0
+        let h = 42.0+stage.chance(1,i)*98.0
+        let c = stage.at(x,ground+14.0-h*0.5,-850.0)
+        s.block(c,stage.at(wide/24.0,h,74.0),stage.dyed(.Stone,0xb69070),stage.STRAIGHT,2.0)
+        s.wedge(c.add(stage.at(0.0,-h*0.5-12.0,0.0)),stage.at(wide/23.0,34.0,87.0),stage.dyed(.Clay,0x914630),stage.STRAIGHT)
+    }
+    for i in 0u64..136 {
+        let c = stage.at(left+wide*stage.chance(23,2*i),ground+20.5,-764.0+(end+764.0)*stage.chance(23,2*i+1))
+        s.pebble(c,stage.at(6.0+stage.chance(9,i)*15.0,0.9,2.4),stage.dyed(.Paint,0xa6d6ce),stage.STRAIGHT)
+    }
+    for j in 0u64..6 {
+        s.block(stage.at(mid,ground+19.0, -130.0+j.to_f64()*55.0),stage.at(wide,38.0,54.0),stage.plain(.Oak),stage.STRAIGHT,2.0)
+    }
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(mid+64.0)
+        let c = stage.at(x,ground-67.0,-259.0)
+        s.drum(c,29.0,202.0,stage.plain(.Walnut),stage.STRAIGHT,5.0)
+        for j in 0u64..4 { s.ring(c.add(stage.at(0.0,-59.0+j.to_f64()*8.0,0.0)),33.0,4.0,stage.plain(.Linen),stage.STRAIGHT) }
+    }
+}
+
+fn till(mut s: stage.Stage, c: stage.V, size: f64, high: f64, trial: bool, lift: f64) {
+    let q = stage.STRAIGHT
+    let iron = stage.dyed(.Iron,0x183f42)
+    let gold = stage.dyed(.Brass,0xe7ad51)
+    let cover = stage.dyed(.Paint,0x248070)
+    s.block(c,stage.at(size*0.9,high*0.82,18.0),iron,q,2.0)
+    let p = c.add(stage.at(0.0,0.0,10.0))
+    s.block(p,stage.at(size*0.74,high*0.7,4.0),stage.dyed(.Paint,if trial { 0xb63622 } else { 0xe36932 }),q,1.0)
+    // Each catch hinges a separate cover so even a trial of one can be read.
+    let hinge = p.add(stage.at(0.0,-high*0.35,4.0))
+    let angle = stage.turn(stage.at(1.0,0.0,0.0),lift*1.78)
+    let lid = hinge.add(angle.of(stage.at(0.0,high*0.35,0.0)))
+    s.block(lid,stage.at(size*0.8,high*0.7,3.0),if trial { gold } else { cover },angle,1.2)
+    s.block(lid.add(angle.of(stage.at(0.0,0.0,2.0))),stage.at(size*0.38,2.5,2.0),gold,angle,0.5)
+    if lift>0.35 {
+        let bill = p.add(stage.at(0.0,high*0.12,3.0))
+        s.block(bill,stage.at(size*0.3,high*0.42*lift,2.0),stage.plain(.Paper),q,0.4)
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt=0.28
+    let small = input[0]>0.0
+    let first = input[1]
+    let wait = input[2]
+    let fault = input[3]
+    let won = s.glide(mut world,1,input[4],0.58,dt)
+    let run = input[5]
+    let mid = if small { 180.0 } else { 500.0 }
+    let width = if small { 300.0 } else { 864.0 }
+    let step = width/60.0
+    let left = mid-width/2.0
+    let col = if small { 10u64 } else { 20u64 }
+    let high = if small { 26.0 } else { 39.0 }
+    let d = width/col.to_f64()
+    let base = 208.0
+    let foot = base+high*(100/col).to_f64()
+    let q = stage.STRAIGHT
+    let iron = stage.dyed(.Iron,0x273a3b)
+    let gold = stage.dyed(.Brass,0xeeb135)
+    let red = stage.dyed(.Paint,0xbf3927)
+    let wood = stage.plain(.Walnut)
+    let release = s.glide(mut world,3,wait,0.2,dt)
+    let alert = s.glide(mut world,5,fault,0.2,dt)
+    let chosen = s.glide(mut world,7,first,0.26,dt)
+    let hit = std.f64.min(fault,wait)
+    if run<0.0 { world[9]=0.0 } else if run==0.0 { world[9]=hit+15.0 } else if world[9]<hit+15.0 {
+        world[9]=std.f64.min(hit+15.0,world[9]+dt*26.0)
+        s.moving=true
+    }
+    let now = world[9]
+    let spark = if run==0.0 { std.f64.min(release,alert) } else { std.f64.min(hit,now) }
+    let burned = run>=0.0 && now>=hit
+    let shut = wait>=fault
+    let open = s.glide(mut world,11,if burned && !shut { 1.0 } else { 0.0 },0.47,dt)
+    harbour(mut s,stage.view(input),mid,small,open+won)
+    s.block(stage.at(mid,(foot+135.0)/2.0,-34.0),stage.at(width+42.0,foot-135.0,56.0),wood,q,4.0)
+    s.block(stage.at(mid,foot+33.0,-16.0),stage.at(width+57.0,69.0,84.0),iron,q,4.0)
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(width/2.0+14.0)
+        s.block(stage.at(x,(foot+109.0)/2.0,-14.0),stage.at(18.0,foot-83.0,44.0),iron,q,4.0)
+        s.disc(stage.at(x,117.0,10.0),10.0,7.0,gold)
+        let light = stage.at(x,190.0-won*24.0,31.0)
+        s.rod(stage.at(x,194.0,20.0),light,4.0,iron)
+        s.ball(light,10.0,stage.dyed(.Paint,if won>0.2 { 0xffbc31 } else { 0x30413c }).lit(won))
+        s.rod(stage.at(x,125.0,10.0),stage.at(x,foot-6.0,10.0),3.0,gold)
+    }
+    // One bar drives the catches on every till outside the trial.
+    let shaft = 190.0-18.0*open
+    s.block(stage.at(mid,shaft,15.0),stage.at(width+41.0,12.0,13.0),if shut && burned { stage.dyed(.Paint,0x248070) } else { gold },q,3.0)
+    for j in 0u64..=col {
+        let x = left+j.to_f64()*d
+        s.rod(stage.at(x,shaft,0.0),stage.at(x,foot,0.0),1.7,stage.plain(.Brass))
+    }
+    for i in 0u64..100 {
+        let x = left+((i%col).to_f64()+0.5)*d
+        let y = base+((i/col).to_f64()+0.5)*high
+        let c = stage.at(x,y,4.0)
+        let trial = i.to_f64()<first
+        let lift = std.f64.max(gate(chosen-i.to_f64()),open)
+        till(mut s,c,d,high,trial,lift)
+        s.mark(c,if trial { 2.0 } else if open>=0.5 { 1.0 } else { 0.0 })
+    }
+    let strip = stage.at(mid,133.0,10.0)
+    s.block(strip,stage.at(width+17.0,45.0,13.0),stage.plain(.Paper),q,2.0)
+    s.ticks(stage.at(left,111.0,18.0),stage.at(left+width,111.0,18.0),60,5,stage.at(0.0,13.0,0.0),iron)
+    let start = stage.at(left,101.0,16.0)
+    let end = start.add(stage.at(width,0.0,0.0))
+    s.rod(start,end,5.0,stage.dyed(.Linen,0xd08e35))
+    let flame = start.add(stage.at(spark*step,0.0,0.0))
+    if spark>0.0 { s.rod(start,flame,5.1,iron) }
+    let x = left+release*step
+    let f = left+alert*step
+    let grip = stage.at(x,27.0,16.0)
+    let trip = stage.at(f,76.0,24.0)
+    s.rod(grip,stage.at(x,shaft,13.0),3.2,iron)
+    s.rod(trip,stage.at(f,101.0,22.0),4.0,red)
+    s.disc(grip,20.0,12.0,iron)
+    s.disc(grip.add(stage.at(0.0,0.0,8.0)),16.0,7.0,gold)
+    s.disc(trip,15.0,9.0,red)
+    s.ball(flame.add(stage.at(0.0,0.0,11.0)),7.0,stage.dyed(.Paint,if burned && shut { 0x207561 } else { 0xffb830 }).lit(0.46+0.5*won))
+    if run>0.0 && !burned {
+        for i in 0u64..30 {
+            let a = stage.chance(10,i)*stage.TAU
+            let r = 5.0+(now*2.5+i.to_f64())%18.0
+            s.grain(flame.add(stage.at(r*a.cos(),r*a.sin(),18.0)),1.6,gold.lit(0.8))
+        }
+    }
+    let knob = stage.at(left+width*chosen/100.0,foot+42.0,41.0)
+    s.rod(stage.at(left,foot+42.0,39.0),stage.at(left+width,foot+42.0,39.0),4.0,gold)
+    s.disc(knob,18.0,10.0,stage.dyed(.Paint,0x286da3))
+    s.hoop(knob.add(stage.at(0.0,0.0,6.0)),17.0,2.5,gold)
+    s.mark(grip,release)
+    s.mark(trip,alert)
+    s.mark(knob,chosen)
+    s.mark(start,step)
+    s.mark(flame,spark)
+    s.mark(stage.at(mid,foot+16.0,29.0),if burned { exposed(first,wait,fault) } else { first })
+    s.finish(mut world,mut ink)
+}

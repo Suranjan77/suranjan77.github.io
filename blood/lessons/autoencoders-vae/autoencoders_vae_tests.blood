@@ -1,0 +1,9 @@
+namespace autoencoders_vae
+
+test "the two threads stretch independently and zero stays fixed" {
+    let m = stage.at(40.0,30.0,0.0)
+    let sigma = stage.at(0.5,2.0,0.0)
+    let z = place(m,sigma,stage.at(1.0,-1.0,0.0),10.0)
+    assert z.x==45.0 && z.y==50.0
+    assert place(m,sigma,stage.at(0.0,0.0,0.0),10.0).sub(m).long()==0.0
+}

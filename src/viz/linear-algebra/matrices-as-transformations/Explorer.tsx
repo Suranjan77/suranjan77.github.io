@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Arrow } from "@/viz/kit/Arrow";
 import { Choices, Figure, Handle, Lesson, More, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
 import { Thopa } from "@/viz/kit/Thopa";
@@ -7,7 +10,7 @@ import { apply, columnI, columnJ, det, fromColumns } from "@/viz/kit/math/mat2";
 import type { Vec2 } from "@/viz/kit/math/vec";
 import { orderExample } from "./experiment";
 
-const spec = {
+export const spec = {
   ax: [1, -1.5, 1.5, 0.05], ay: [0, -1.5, 1.5, 0.05], bx: [0, -1.5, 1.5, 0.05], by: [1, -1.5, 1.5, 0.05], order: [0, 0, 2, 1],
 } as const;
 const presets = [{}, { bx: 1 }, { by: -1 }, { by: 0, bx: 1 }, { order: 1 }, { order: 2 }];
@@ -21,6 +24,8 @@ const pair = (p: Vec2) => `(${say(p[0])}, ${say(p[1])})`;
 export default function Explorer() {
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
   const matrix = state.order ? orderExample(state.order) : fromColumns([state.ax, state.ay], [state.bx, state.by]);
   const a = columnI(matrix), b = columnJ(matrix), area = det(matrix);
   const flat = Math.abs(area) < .03, same = a[0] === 1 && a[1] === 0 && b[0] === 0 && b[1] === 1;
@@ -48,30 +53,14 @@ export default function Explorer() {
         <p>The square around the picture now has a signed area of {say(a[0])} × {say(b[1])} − {say(b[0])} × {say(a[1])} = {say(area)}. This is the determinant. A minus sign means the grid was turned over. Zero means it was flattened, and nothing can undo that.</p>
       </>}>
       <Figure size={[s.w, s.h]} label={`A grid with a picture of Thopa painted on it. The right arrow ends at ${pair(a)} and the up arrow at ${pair(b)}. Area ${say(area)} times the original.`}>
-        <g data-tf={133} data-values={[90, 0, 0, s.w, s.h].join(" ")} />
         <defs><clipPath id="matrix-frame"><rect width={s.w} height={s.h} /></clipPath></defs>
         <g clipPath="url(#matrix-frame)">
-        <g data-tf={136} data-values={[s.x, s.y, s.u, s.w, s.h].join(" ")} />
-        <path data-paper="" d={grid(at)} stroke="#cdbda5" strokeWidth="1" />
-        <g data-tf={126} data-values={[s.x, s.y, s.u, ...a, ...b, narrow ? 1.4 : 2].join(" ")} />
-        <path data-paper="" d={grid(to)} stroke="#4f7f86" strokeWidth={narrow ? 1.4 : 2} opacity=".62" />
+        <path d={grid(at)} stroke="#cdbda5" strokeWidth="1" />
+        <path d={grid(to)} stroke="#4f7f86" strokeWidth={narrow ? 1.4 : 2} opacity=".62" />
         </g>
         <polygon points={cell.map(p => at(p as Vec2).join()).join(" ")} fill="none" stroke="#8a7a68" strokeWidth="2" strokeDasharray="6 6" />
-        <g data-tf={120} data-values={[s.x, s.y, s.u, ...a, ...b, narrow ? 3 : 5].join(" ")} />
-        <polygon data-paper="" points={cell.map(p => to(p as Vec2).join()).join(" ")} fill="#f3d37e" fillOpacity=".7" stroke="#8a5a14" strokeWidth={flat ? 6 : 2} />
-        {!flat && <>
-          <g data-tf={138} data-values={[s.u].join(" ")}
-            transform={`matrix(${a[0]} ${-a[1]} ${-b[0]} ${b[1]} ${s.x} ${s.y})`} />
-          <g data-tf={128} data-values={[s.u].join(" ")} style={{ filter: "hue-rotate(-28deg)" }}
-            transform={`matrix(${a[0]} ${-a[1]} ${-b[0]} ${b[1]} ${feet[0]} ${feet[1]})`} />
-          <g data-paper="">
-            <Thopa x={feet[0]} y={feet[1]} size={s.u * .8} gait="none" matrix={[a[0], -a[1], -b[0], b[1]]} load="R" mood={area < 0 ? "puzzled" : "idle"} />
-          </g>
-          <g data-tf-only="" transform={`matrix(${a[0]} ${-a[1]} ${-b[0]} ${b[1]} ${feet[0]} ${feet[1]})`}>
-            <g data-tf={129} data-values={[s.u].join(" ")} />
-            <text x={s.u * .30} y={-s.u * .32} textAnchor="middle" className="is-strong" style={{ fontSize: s.u * .24 }}>R</text>
-          </g>
-        </>}
+        <polygon points={cell.map(p => to(p as Vec2).join()).join(" ")} fill="#f3d37e" fillOpacity=".7" stroke="#8a5a14" strokeWidth={flat ? 6 : 2} />
+        {!flat && <Thopa x={feet[0]} y={feet[1]} size={s.u * .8} gait="none" matrix={[a[0], -a[1], -b[0], b[1]]} load="R" mood={area < 0 ? "puzzled" : "idle"} />}
         <Arrow from={at([0, 0])} to={at(a)} color="#a3432f" width={narrow ? 5 : 8} />
         <Arrow from={at([0, 0])} to={at(b)} color="#25594e" width={narrow ? 5 : 8} />
         <circle cx={s.x} cy={s.y} r={narrow ? 4 : 6} fill="#382e27" />

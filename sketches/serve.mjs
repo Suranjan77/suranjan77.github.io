@@ -9,6 +9,9 @@ const port = Number(process.env.PORT ?? 3100);
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
   ".css": "text/css; charset=utf-8",
   ".md": "text/plain; charset=utf-8",
 };

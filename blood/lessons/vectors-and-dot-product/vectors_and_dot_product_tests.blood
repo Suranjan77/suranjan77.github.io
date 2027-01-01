@@ -1,0 +1,16 @@
+namespace vectors_and_dot_product
+
+test "the projection disappears at a right angle and changes side" {
+    assert direction(90.0).x == 0.0
+    assert direction(0.0).x == 1.0
+    assert direction(180.0).x == -1.0
+    assert (1.8 * direction(30.0).x * 2.0 - 3.1176914536).abs() < 1e-8
+}
+
+test "turning preserves length and the shadow is perpendicular to the drop" (seed: u64, mut t: std.Tape) {
+    let a = direction(t.pick(181).to_f64()).by(1.8)
+    let b = direction(t.pick(181).to_f64())
+    let foot = b.by(a.dot(b))
+    assert (a.long() - 1.8).abs() < 1e-10
+    assert a.sub(foot).dot(b).abs() < 1e-10
+}

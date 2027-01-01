@@ -1,0 +1,22 @@
+namespace derivatives
+
+test "the left arm turns through its pin to the same unit run as the right" {
+    for x in [-2.0f64, -0.3, 0.0, 0.5, 2.0] {
+        for h in [0.5f64, 0.05, 0.005] {
+            for sign in [-1.0f64, 1.0] {
+                let m = reading(x, h * sign, false)
+                assert (m - 2.0 * x - sign * h).abs() < 1e-10
+                assert (sign * m - rise(x, h, sign, false)).abs() < 1e-10
+            }
+        }
+    }
+}
+
+test "a corner has two readings even under extreme magnification" {
+    for h in [0.5f64, 0.005, 5e-19] {
+        assert reading(0.0, -h, true) == -1.0
+        assert reading(0.0, h, true) == 1.0
+    }
+    assert reading(0.5, 5e-19, false) == 99.0
+    assert rise(0.5, 5e-19, -1.0, false) == -1.0
+}

@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { Arrow } from "@/viz/kit/Arrow";
 import { Choices, Figure, Handle, Lesson, More, Says, useNarrow } from "@/viz/kit/Lesson";
 import { useView } from "@/viz/kit/useView";
@@ -13,6 +16,8 @@ const step = (n: number, by: number) => Math.round(n / by) * by;
 export default function Explorer() {
   const narrow = useNarrow();
   const [state, set] = useView(read);
+  const tide = useTidefall();
+  if (tide) return <Tidefall state={state} set={set} />;
   const search = state.mode === "search";
   const { shadow, dot, cosine } = projection(state);
   const query = queryAtAngle(state.angle), reach = rankByDot(query), nearest = rankBySimilarity(query)[0];
@@ -44,34 +49,25 @@ export default function Explorer() {
         <p>{state.length ? `Divide the dot product by both lengths and only the angle is left. This is the cosine similarity, here ${say(cosine)}. It runs from −1 to 1.` : "An arrow of length 0 points nowhere, so its cosine similarity is not defined."}</p>
       </>}>
       <Figure size={[s.w, s.h]} label={search ? `Ten words and a query at ${state.angle} degrees. ${best.word} has the highest dot product and ${nearest.word} is closest in direction.` : `Red arrow of length ${say(state.length)} at ${state.angle} degrees above a green arrow of length ${say(state.base)}. Its shadow is ${say(shadow)}.`}>
-        <g data-tf={133} data-values={[search ? 88 : 89, 0, 0, s.w, s.h].join(" ")} />
         {search ? <>
           <path d={`M${at([-query[0] * 1.1, -query[1] * 1.1])}L${at([query[0] * 1.2, query[1] * 1.2])}`} stroke="#c9a79a" strokeWidth="2" strokeDasharray="6 7" />
           <path d={`M${at(best.vector)}L${beside(landing)}`} stroke="#8a7a68" strokeWidth="2.5" strokeDasharray="5 6" />
-          <g data-tf={113} data-values={[...beside(at([0, 0])), ...beside(landing), narrow ? 7 : 11].join(" ")} />
-          <path data-paper="" d={`M${beside(at([0, 0]))}L${beside(landing)}`} stroke="#382e27" strokeOpacity=".82" strokeWidth={narrow ? 7 : 11} />
+          <path d={`M${beside(at([0, 0]))}L${beside(landing)}`} stroke="#382e27" strokeOpacity=".82" strokeWidth={narrow ? 7 : 11} />
           {words.map(({ word, vector }) => { const top = word === best.word, close = word === nearest.word, [x, y] = at(vector), out = (top ? vector[0] < 0 : query[0] * vector[1] - query[1] * vector[0] > 0) ? -1 : 1, crowded = Math.hypot(x - at(best.vector)[0], y - at(best.vector)[1]) < s.u * .5 && x < at(best.vector)[0], below = vector[1] < -.5 ? Math.hypot(...vector) > 1.16 : crowded || Math.hypot(...vector) < 1.16; return <g key={word}>
             {(top || close) && <path d={`M${at([0, 0])}L${x} ${y}`} stroke={top ? "#382e27" : "#25594e"} strokeWidth={narrow ? 2.5 : 4} />}
-            <g data-tf={130} data-values={[x, y, narrow ? 11 : 17, top ? 1 : 0, close ? 1 : 0].join(" ")} />
-            <circle data-paper="" cx={x} cy={y} r={narrow ? 5 : 8} fill={top ? "#382e27" : close ? "#25594e" : "#fffaf0"} stroke="#382e27" strokeWidth="2" />
+            <circle cx={x} cy={y} r={narrow ? 5 : 8} fill={top ? "#382e27" : close ? "#25594e" : "#fffaf0"} stroke="#382e27" strokeWidth="2" />
             <text x={top || close ? x + out * (narrow ? 11 : 17) : x} y={top || close ? y + (narrow ? 1 : 5) : y + (below ? narrow ? 18 : 27 : narrow ? -10 : -15)} textAnchor={top || close ? out < 0 ? "end" : "start" : "middle"} className={(top || close ? "is-strong" : "is-quiet") + " ls-halo"}>{word}</text>
           </g>; })}
-          <g data-tf={114} data-values={[s.x, s.y, ...tip, narrow ? 5 : 8, 0].join(" ")} />
-          <g data-paper=""><Arrow from={at([0, 0])} to={tip} color="#b6472f" width={narrow ? 5 : 8} /></g>
+          <Arrow from={at([0, 0])} to={tip} color="#b6472f" width={narrow ? 5 : 8} />
         </> : <>
-          <g data-tf={115} data-values={[narrow ? 13 : 21, tip[0], tip[1], s.y, s.u].join(" ")} />
-          <g data-paper=""><circle cx={narrow ? 28 : 52} cy={narrow ? 26 : 44} r={narrow ? 13 : 22} fill="#f0b64b" stroke="#8a5a14" strokeWidth="2" />
-          {[-.75, -.25, .25, .75].map(n => <path key={n} d={`M${tip[0] + n * s.u * .5} ${Math.max(6, tip[1] - s.u * .75)}v${narrow ? 16 : 28}`} stroke="#d9a441" strokeWidth="3" strokeLinecap="round" />)}</g>
-          <g data-tf={131} data-values={[narrow ? 4 : 40, narrow ? 356 : 712, s.y, narrow ? 10 : 16, s.x, s.u].join(" ")} />
-          <path data-paper="" d={`M${narrow ? 4 : 40} ${s.y}H${narrow ? 356 : 712}`} stroke="#cdbda5" strokeWidth="2" />
-          <g data-tf={114} data-values={[s.x, s.y, ...end, narrow ? 5 : 8, 1].join(" ")} />
-          <g data-paper=""><Arrow from={at([0, 0])} to={end} color="#25594e" width={narrow ? 5 : 8} /></g>
-          <g data-tf={113} data-values={[s.x, s.y + under, foot[0], s.y + under, narrow ? 8 : 13].join(" ")} />
-          <path data-paper="" d={`M${s.x} ${s.y + under}H${foot[0]}`} stroke="#382e27" strokeOpacity=".82" strokeWidth={narrow ? 8 : 13} />
+          <circle cx={narrow ? 28 : 52} cy={narrow ? 26 : 44} r={narrow ? 13 : 22} fill="#f0b64b" stroke="#8a5a14" strokeWidth="2" />
+          {[-.75, -.25, .25, .75].map(n => <path key={n} d={`M${tip[0] + n * s.u * .5} ${Math.max(6, tip[1] - s.u * .75)}v${narrow ? 16 : 28}`} stroke="#d9a441" strokeWidth="3" strokeLinecap="round" />)}
+          <path d={`M${narrow ? 4 : 40} ${s.y}H${narrow ? 356 : 712}`} stroke="#cdbda5" strokeWidth="2" />
+          <Arrow from={at([0, 0])} to={end} color="#25594e" width={narrow ? 5 : 8} />
+          <path d={`M${s.x} ${s.y + under}H${foot[0]}`} stroke="#382e27" strokeOpacity=".82" strokeWidth={narrow ? 8 : 13} />
           <path d={`M${tip[0]} ${tip[1]}V${s.y}`} stroke="#8a7a68" strokeWidth="2.5" strokeDasharray="5 6" />
-          <g data-tf={114} data-values={[s.x, s.y, ...tip, narrow ? 6 : 9, 0].join(" ")} />
-          <g data-paper=""><Arrow from={at([0, 0])} to={tip} color="#b6472f" width={narrow ? 6 : 9} /></g>
-          <text x={(s.x + foot[0]) / 2} y={s.y + (narrow ? 32 : 46)} textAnchor="middle" className="is-strong ls-halo">{right ? "no shadow" : `shadow ${say(shadow)}`}</text>
+          <Arrow from={at([0, 0])} to={tip} color="#b6472f" width={narrow ? 6 : 9} />
+          <text x={(s.x + foot[0]) / 2} y={s.y + (narrow ? 32 : 46)} textAnchor="middle" className="is-strong">{right ? "no shadow" : `shadow ${say(shadow)}`}</text>
           <Handle x={end[0]} y={end[1]} axis="x" label="Length of the green arrow" text={say(state.base)} now={state.base} min={.5} max={2.5}
             onDrag={to => set({ base: Math.max(.5, Math.min(2.5, step((to.x - s.x) / s.u, .05))) })} onStep={dx => set({ base: Math.max(.5, Math.min(2.5, step(state.base + dx * .05, .05))) })}>
             <circle r={narrow ? 7 : 10} fill="#fffaf0" stroke="#25594e" strokeWidth="4" /><text x={narrow ? 0 : 4} y={narrow ? -13 : -18} textAnchor="middle" className="is-strong" style={{ fill: "#25594e" }}>{say(state.base)}</text>

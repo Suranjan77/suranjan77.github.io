@@ -1,0 +1,213 @@
+namespace regression
+
+pub fn probability(z: f64) -> f64 {
+    if z < 0.0 { z.exp() / (1.0 + z.exp()) } else { 1.0 / (1.0 + (-z).exp()) }
+}
+
+// Sum of vertical spring forces and their moment about x = 0 both vanish.
+pub fn release(rows: [f64]) -> (f64, f64) {
+    let n = (rows.len()/2).to_f64()
+    let sx = 0.0f64
+    let sy = 0.0f64
+    let xx = 0.0f64
+    let xy = 0.0f64
+    for i in 0..rows.len()/2 {
+        let x = rows[2*i]
+        let y = rows[2*i+1]
+        sx += x
+        sy += y
+        xx += x*x
+        xy += x*y
+    }
+    let m = (n*xy-sx*sy)/(n*xx-sx*sx)
+    (m,(sy-sx*m)/n)
+}
+
+fn letter(mut s: stage.Stage, c: stage.V, r: f64, spam: bool, active: bool, spin: f64, faded: f64) {
+    let q = stage.spin(spin)
+    let paper = stage.dyed(.Paper, if spam { 0xe25e3a } else { 0xfff9df }).faded(faded)
+    let flap = stage.dyed(.Paper, if spam { 0xff9274 } else { 0xffe6ab }).faded(faded)
+    let wax = stage.dyed(.Paint, if spam { 0x912219 } else { 0x146553 }).faded(faded)
+    if active { s.block(c.add(stage.at(0.0,0.0,-4.0)),stage.at(2.0*r+7.0,1.34*r+7.0,5.0),stage.dyed(.Brass,0xffbf24).lit(0.4).faded(faded),q,2.0) }
+    s.block(c,stage.at(r*2.0,r*1.34,4.0),paper,q,1.7)
+    s.cut(c.add(stage.at(0.0,0.0,3.0)),[(-r,-0.64*r),(r,-0.64*r),(0.0,r*0.18)],1.8,flap,q)
+    let seal = c.add(q.of(stage.at(0.0,-1.1,5.0)))
+    s.disc(seal,r*0.33,3.0,wax)
+    let white = stage.dyed(.Paint,0xffffef).faded(faded)
+    if spam {
+        s.block(seal.add(q.of(stage.at(0.0,-r*0.06,2.0))),stage.at(2.1,0.26*r,1.0),white,q,0.3)
+        s.grain(seal.add(q.of(stage.at(0.0,r*0.16,2.0))),1.25,white)
+    } else {
+        let tip = seal.add(q.of(stage.at(-0.05*r,0.13*r,2.0)))
+        for p in [(-0.18f64,0.0f64),(0.17,-0.13)] {
+            s.rod(tip,seal.add(q.of(stage.at(p.0*r,p.1*r,2.0))),1.0,white)
+        }
+    }
+}
+
+fn slot(mut s: stage.Stage, x: f64, y: f64, r: f64, stop: bool, on: f64, light: f64) {
+    let c = stage.at(x,y,2.0)
+    let shade = stage.dyed(.Paint, if stop { 0xb8432f } else { 0x146854 }).lit(light*on)
+    s.block(c,stage.at(2.0*r,22.0,16.0),shade,stage.STRAIGHT,3.0)
+    s.block(c.add(stage.at(0.0,-2.0,9.0)),stage.at(1.7*r,7.0,2.0),stage.dyed(.Iron,0x211d1c),stage.STRAIGHT,1.0)
+    let sign = if stop { 1.0 } else { -1.0 }
+    let q = stage.turn(stage.at(1.0,0.0,0.0),sign*1.45*on)
+    let size = r*1.7
+    s.block(c.add(stage.at(0.0,-sign*6.0+sign*5.0*(1.45*on).cos(),11.0+5.0*(1.45*on).sin())),stage.at(size,10.0,2.0),stage.plain(.Brass),q,1.0)
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.22
+    let phone = input[0] > 0.0
+    let logistic = input[1] > 0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    let left = if phone { 50.0 } else { 116.0 }
+    let right = 2.0*mid - (if phone { 2.0 } else { 48.0 })
+    let n = (input.len()-16)/2
+    let dx = (right-left)/n.to_f64()
+    let r = if phone { 16.0 } else { 34.0 }
+    let see = stage.view(input)
+    let base = 462.0
+    s.meadow(see,base,-700.0,mid,mid+75.0,12)
+    let inked = stage.dyed(.Paint,0x113c41)
+    let vermilion = stage.dyed(.Paint,0xa72f23)
+    let gold = stage.dyed(.Brass,0xe8a72c)
+    let brass = stage.plain(.Brass)
+    let stone = stage.plain(.Marble)
+    let win = s.glide(mut world,1,input[9],0.47,dt)
+    let blind = input[8] < 0.0
+    let send = s.glide(mut world,3,std.f64.max(0.0,input[8]),0.65,dt)
+    // Open post house, with a tiled eave and two continuous banks of shutters.
+    s.block(stage.at(mid,base-10.0,-11.0),stage.at(mid*2.0+174.0,24.0,194.0),stone,stage.STRAIGHT,4.0)
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(mid+28.0)
+        s.drum(stage.at(x,208.0,-36.0),21.0,474.0,vermilion,stage.STRAIGHT,3.0)
+        for y in [1.0f64,54.0,397.0,438.0] {
+            s.drum(stage.at(x,y,-36.0),27.0,13.0,brass,stage.STRAIGHT,2.0)
+        }
+        for j in 0..3 {
+            let u = j.to_f64()
+            let c = stage.at(x+side*(65.0+u*41.0),415.0,-11.0)
+            let tall = 71.0+45.0*(u+1.0).sin()
+            let q = stage.spin(side*(u-0.8)*0.31)
+            let tint = stage.dyed(.Paint,if j == 1 { 0x54879e } else { 0x82669a }).lit(win*0.6)
+            s.block(c.add(q.of(stage.at(0.0,-tall/2.0,0.0))),stage.at(29.0,tall,29.0),tint,q,3.0)
+            s.cone(c.add(q.of(stage.at(0.0,-tall-19.0,0.0))),21.0,43.0,tint,q)
+        }
+    }
+    for i in 0..38 {
+        let x = mid + (i.to_f64()-18.5)*(mid+100.0)/19.0
+        s.rod(stage.at(x,-103.0,-138.0),stage.at(x,-14.0,-7.0), (mid+110.0)/36.0,inked)
+    }
+    for y in [8.0f64,434.0] {
+        s.block(stage.at(mid,y,-18.0),stage.at(mid*2.0+131.0,22.0,59.0),inked,stage.STRAIGHT,4.0)
+        s.rod(stage.at(-62.0,y,12.0),stage.at(mid*2.0+62.0,y,12.0),2.4,gold)
+    }
+    let top = 100.0f64
+    let bottom = 356.0f64
+    let gate = input[4]
+    let knob = stage.at(if phone { 29.0 } else { left/2.0 },bottom-(bottom-top)*gate,0.0)
+    if logistic {
+        s.block(stage.at(knob.x,228.0,-12.0),stage.at(13.0,288.0,13.0),inked,stage.STRAIGHT,3.0)
+        s.ticks(stage.at(knob.x,top,-4.0),stage.at(knob.x,bottom,-4.0),20,5,stage.at(16.0,0.0,0.0),brass)
+        s.block(stage.at(mid,knob.y,-1.0),stage.at(mid*2.0-12.0,9.0,7.0),inked,stage.STRAIGHT,2.0)
+        s.rod(stage.at(9.0,knob.y,3.0),stage.at(mid*2.0-9.0,knob.y,3.0),2.7,gold)
+        if win > 0.0 {
+            for j in 0..12 {
+                let angle = (j.to_f64()+win)*stage.TAU/12.0
+                let q = stage.spin(angle)
+                s.pebble(knob.add(q.of(stage.at(0.0,17.0+win*6.0,6.0))),stage.at(4.0,5.5,2.5),gold.lit(win*0.7),q)
+            }
+        }
+        s.disc(knob,23.0,16.0,if win > 0.0 { gold.lit(win*0.45) } else { vermilion })
+        s.hoop(knob.add(stage.at(0.0,0.0,8.0)),22.0,2.5,gold)
+    }
+    let fit = release(input[12..input.len()-4])
+    let released = !logistic && input[10] == 1.0 && (fit.0-input[2]).abs() < 1e-9 && (fit.1-input[3]).abs() < 1e-9
+    let m = s.glide(mut world,5,if released { fit.0 } else { input[2] },0.39,dt)
+    let b = s.glide(mut world,7,if released { fit.1 } else { input[3] },0.39,dt)
+    let unit = 50.0f64
+    let centre = 248.0f64
+    let spacing = (right-left)/6.0
+    let origin = left+spacing*2.5
+    s.mark(knob,gate)
+    s.mark(stage.at(origin,centre,0.0),unit)
+    let low = -2.5f64
+    let high = 3.5f64
+    if !logistic {
+        for y in [0.0f64,1.0] {
+            s.rod(stage.at(-27.0,centre-y*unit,-9.0),stage.at(mid*2.0+27.0,centre-y*unit,-9.0),4.0,brass)
+        }
+        for z in [low,high] {
+            s.block(stage.at(mid,centre-z*unit,-12.0),stage.at(mid*2.0+65.0,7.0,18.0),vermilion,stage.STRAIGHT,1.5)
+        }
+        let start = stage.at(origin-2.0*spacing,centre-(b-2.0*m)*unit,0.0)
+        let end = stage.at(origin+3.0*spacing,centre-(b+3.0*m)*unit,0.0)
+        // Clip the straight rail at the travel stops. The full scores still drive the fit.
+        let lo = 0.0f64
+        let hi = 1.0f64
+        if m.abs() > 1e-10 {
+            let u = (low-b+2.0*m)/(5.0*m)
+            let v = (high-b+2.0*m)/(5.0*m)
+            lo = std.f64.max(0.0,std.f64.min(u,v))
+            hi = std.f64.min(1.0,std.f64.max(u,v))
+        } else if b < low || b > high { hi = 0.0 }
+        if hi > lo {
+            s.rod(start.toward(end,lo),start.toward(end,hi),6.5,inked)
+        }
+    }
+    for i in 0..n {
+        let clue = input[12+2*i]
+        let spam = input[13+2*i]
+        let z = m*clue+b
+        let p = probability(z)
+        let score = if logistic { p } else { z }
+        let x = left+dx*(0.5+i.to_f64())
+        if !logistic {
+            let rank = 0.0f64
+            for j in 0..n {
+                let other = input[12+2*j]
+                if other < clue || (other == clue && j < i) { rank += 1.0 }
+            }
+            x = left+dx*(0.5+rank)
+        }
+        let y = if logistic { bottom-score*(bottom-top) } else { centre-std.f64.clamp(z,low,high)*unit }
+        let was = input[5]*clue+input[6]
+        let past = if logistic { bottom-probability(was)*(bottom-top) } else { centre-std.f64.clamp(was,low,high)*unit }
+        let block = p >= gate
+        let stop = s.glide(mut world,10+i*2,if block { 1.0 } else { 0.0 },0.19,dt)
+        if logistic {
+            s.rod(stage.at(x,35.0,-13.0),stage.at(x,416.0,-13.0),2.1,brass)
+            slot(mut s,x,36.0,r*1.12,true,if blind { 0.0 } else { stop },win)
+            slot(mut s,x,405.0,r*1.12,false,if blind { 0.0 } else { 1.0-stop },win)
+            if input[7] > 0.0 && (past-y).abs() > 1.0 { letter(mut s,stage.at(x,past-3.3,15.0),r,spam>0.0,false,0.0,0.32) }
+            s.disc(stage.at(x,y,11.0),5.0,5.0,gold)
+            let t = std.f64.clamp((send-i.to_f64()*0.035)/(1.0-i.to_f64()*0.035),0.0,1.0)
+            let dest = if block { 36.0 } else { 405.0 }
+            let cy = y+(dest-y)*t
+            let arc = (t*stage.TAU/2.0).sin()
+            letter(mut s,stage.at(x,cy-5.5,25.0),r,spam>0.0,i.to_f64() == input[11],arc*0.32,1.0)
+        } else {
+            let hook = stage.at(origin+clue*spacing,y,3.0)
+            let peg = stage.at(x,centre-spam*unit,11.0)
+            let end = stage.at(x,y,11.0)
+            s.rod(stage.at(x,75.0,-18.0),stage.at(x,373.0,-18.0),1.5,inked)
+            let clipped = z < low || z > high
+            if !clipped { s.rod(hook,end,2.2,gold) }
+            let hue = if spam > 0.0 { vermilion } else { inked }
+            s.disc(peg,if phone { 7.0 } else { 10.0 },8.0,hue)
+            letter(mut s, stage.at(x,405.0,3.0),r*0.78,spam>0.0,i.to_f64()==input[11],0.0,1.0)
+            if (y-peg.y).abs()>1.0 { s.coil(peg,end,if phone { 5.0 } else { 8.0 },1.6,5.0,stage.dyed(.Paint,0xb8432f)) }
+            if clipped {
+                let dir = if z < low { 1.0 } else { -1.0 }
+                s.arrow(end.add(stage.at(0.0,-dir*12.0,0.0)),end.add(stage.at(0.0,dir*13.0,0.0)),3.0,vermilion)
+            } else { s.ball(end,5.0,gold) }
+            if input[7] > 0.0 { s.ball(stage.at(x,past,3.0),5.0,inked.faded(0.35)) }
+        }
+        s.mark(stage.at(x,y,0.0),score)
+        s.mark(stage.at(x,if block { 36.0 } else { 405.0 },0.0),if block { 1.0 } else { 0.0 })
+    }
+    s.finish(mut world,mut ink)
+}

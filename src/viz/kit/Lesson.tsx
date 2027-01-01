@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { Ask } from "./Tips";
+import { Ask, type Tip } from "./Tips";
+import type { Game } from "./scene/Game";
 import { useHydrated } from "./urlStore";
 import "./lesson.css";
 
@@ -11,15 +12,19 @@ export { Choices, Range, useExperiment } from "./experiment";
  * The parts every lesson shares: a ready mark for tests and embeds, one line that says what to do, Reset and
  * the working. It has no opinion about where the picture or the controls go. Each lesson composes its own.
  */
-export function Lesson({ ask, reset, className, children, working }: {
+export function Lesson({ ask, reset, className, children, working, tips, game }: {
   /** What to do first, in one sentence. */
   ask: ReactNode; reset: () => void; className?: string; children: ReactNode; working: ReactNode;
+  /** Words for the tips when this picture differs from the one they were written for. Same order and same number of tips. */
+  tips?: readonly Tip[];
+  /** The rounds to play in the picture. The lesson then fills the screen. */
+  game?: Game;
 }) {
   const hydrated = useHydrated();
+  const line = <Ask reset={game?.again ?? reset} steps={tips} before={game?.lanterns} after={game?.buttons} playing={game?.at != null} onShow={game?.leave}>{game?.words ?? ask}</Ask>;
   return (
     <div className={"ls" + (className ? " " + className : "")} data-scene-ready={hydrated ? "true" : undefined}>
-      <Ask reset={reset}>{ask}</Ask>
-      {children}
+      {game ? <div className="ls-stage">{line}{children}</div> : <>{line}{children}</>}
       <details className="nb-working">
         <summary>See the working</summary>
         <div className="nb-stack">{working}</div>

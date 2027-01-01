@@ -1,0 +1,210 @@
+namespace vectors_and_dot_product
+
+fn direction(angle: f64) -> stage.V {
+    let a = angle * stage.TAU / 360.0
+    stage.at(if angle == 90.0 { 0.0 } else { a.cos() }, if angle == 180.0 { 0.0 } else { -a.sin() }, 0.0)
+}
+
+fn staff(mut s: stage.Stage, o: stage.V, unit: f64, angle: f64, length: f64) {
+    let end = o.add(direction(angle).by(length * unit))
+    let brass = stage.plain(.Brass)
+    let red = stage.dyed(.Paint, 0xb8432f)
+    let r = unit * 0.09
+    s.arrow(o, end, r, red)
+    s.disc(o, r * 1.45, 15.0, brass)
+    s.ball(end, r * 1.6, red)
+    s.hoop(end.add(stage.at(0.0, 0.0, r)), r * 1.58, 1.8, brass)
+    s.mark(o, unit)
+    s.mark(end, angle)
+}
+
+fn dial(mut s: stage.Stage, o: stage.V, u: f64) {
+    let path: Vec<stage.V> = []
+    for k in 0..=90 {
+        let d = direction(k.to_f64() * 2.0)
+        let p = o.add(d.by(2.73 * u)).add(stage.at(0.0, 0.0, -14.0))
+        path.push(p)
+        if k % 5 == 0 {
+            s.rod(p, p.sub(d.by(if k % 15 == 0 { 14.0 } else { 7.0 })), 1.4, stage.plain(.Iron))
+        }
+    }
+    let gold = stage.plain(.Brass)
+    s.cord(path, 5.0, gold)
+    for side in [-1.0f64, 1.0] {
+        let at = o.add(stage.at(2.73 * u * side, 5.0, -14.0))
+        s.drum(at, 10.0, 24.0, gold, stage.STRAIGHT, 2.0)
+        s.drum(at, 13.0, 7.0, stage.plain(.Iron), stage.STRAIGHT, 1.0)
+    }
+}
+
+fn peaks(mut s: stage.Stage, see: (f64, f64, f64, f64), mid: f64, floor: f64, clear: f64) {
+    let left = see.0 - 60.0
+    let wide = see.2 + 120.0
+    let far = -430.0
+    let near = std.f64.max(420.0, (see.1 + see.3 - floor + 80.0) / s.tilt)
+    s.back = far - 240.0
+    s.front = near
+    let snow = stage.dyed(.Paint, 0xc3deeb)
+    for j in 0u64..2 {
+        let deep = far - 195.0 + j.to_f64() * 96.0
+        let tint = if j == 0 { 0x7899b6u32 } else { 0x446982u32 }
+        for k in 0u64..18 {
+            let x = left + wide * k.to_f64() / 17.0
+            let h = (110.0 + 155.0 * stage.chance(16 + j, k)) * (1.0 - 0.36 * j.to_f64())
+            let tip = stage.at(x, floor - h, deep)
+            for i in 0u64..10 {
+                let a = stage.TAU * i.to_f64() / 10.0
+                let b = a + stage.TAU / 10.0
+                let p = stage.at(x + a.cos() * h, floor + 12.0, deep + a.sin() * 118.0)
+                let q = stage.at(x + b.cos() * h, floor + 12.0, deep + b.sin() * 118.0)
+                let l = tip.toward(p, 0.23 + 0.18 * stage.chance(k, i))
+                let r = tip.toward(q, 0.23 + 0.18 * stage.chance(k, (i + 1) % 10))
+                let rock = stage.dyed(.Paint, tint)
+                s.facet(tip, l, r, snow)
+                s.facet(l, p, q, rock)
+                s.facet(l, q, r, rock)
+            }
+        }
+    }
+    s.sheet(66, 26, snow) { u, v =>
+        let x = left + wide * u
+        let z = far + (near - far) * v
+        stage.at(x, floor + 7.0 * (x * 0.018 + v * 18.0).sin() - 18.0 * (x * 0.012).sin().abs(), z)
+    }
+    for k in 0u64..52 {
+        let x = left + wide * stage.chance(10, k)
+        if (x - mid).abs() < clear { continue }
+        let z = far + 660.0 * stage.chance(20, k)
+        let h = 75.0 + stage.chance(30, k) * 122.0
+        s.rod(stage.at(x, floor + 7.0, z), stage.at(x, floor - h * 0.6, z), 6.0, stage.plain(.Walnut))
+        for j in 0u64..3 {
+            let p = stage.at(x, floor - h * (0.44 + j.to_f64() * 0.2), z)
+            let r = h * (0.24 - j.to_f64() * 0.044)
+            s.cone(p, r, h * 0.48, stage.dyed(.Paint, 0x195354), stage.STRAIGHT)
+            s.cone(p.sub(stage.at(0.0, h * 0.08, 0.0)), r * 0.93, h * 0.38, snow, stage.STRAIGHT)
+        }
+    }
+}
+
+fn suntrap(mut s: stage.Stage, o: stage.V, u: f64, angle: f64, length: f64, base: f64, open: f64, target: f64, lit: f64) {
+    let span = direction(angle).x * length
+    let stone = stage.dyed(.Stone, 0x455973)
+    let brass = stage.plain(.Brass)
+    let green = stage.dyed(.Paint, 0x147458)
+    let ink = stage.dyed(.Paint, 0x263140)
+    let slab = o.add(stage.at(0.0, 24.0, 1.25 * u))
+    s.block(slab.add(stage.at(0.0, 62.0, 0.0)), stage.at(5.65 * u, 118.0, 2.89 * u), stone, stage.STRAIGHT, 9.0)
+    s.block(slab.add(stage.at(0.0, 9.0, 0.0)), stage.at(5.85 * u, 10.0, 3.0 * u), brass, stage.STRAIGHT, 3.0)
+    s.block(slab, stage.at(5.89 * u, 14.0, 3.0 * u), stage.plain(.Marble), stage.STRAIGHT, 3.0)
+    dial(mut s, o, u)
+    staff(mut s, o, u, angle, length)
+    let zero = o.add(stage.at(0.0, 16.0, 0.0))
+    let foot = zero.add(stage.at(span * u, 0.0, 0.0))
+    let b = o.add(stage.at(0.0, 51.0, 2.77 * u))
+    let end = b.add(stage.at(base * u, 0.0, 0.0))
+    for i in 0..11 {
+        let p = zero.add(stage.at((i.to_f64() - 5.0) * u * 0.5, 0.0, 0.0))
+        s.rod(p, p.add(stage.at(0.0, 0.0, 2.5 * u)), if i == 5 { 1.9 } else { 0.55 }, brass)
+    }
+    for i in 0..6 {
+        let p = zero.add(stage.at(0.0, 0.0, i.to_f64() * u * 0.5))
+        s.rod(p.sub(stage.at(2.5 * u, 0.0, 0.0)), p.add(stage.at(2.5 * u, 0.0, 0.0)), 0.6, brass)
+    }
+    let depth = u * base * open
+    // The green edge is a second copy of the rod, turned into the depth of the slab.
+    let guide = zero.add(stage.at(0.0, -4.0, 0.0))
+    if depth > 0.0 {
+        s.rod(guide, guide.add(stage.at(0.0, 0.0, depth)), u * 0.042, green)
+        s.ball(guide.add(stage.at(0.0, 0.0, depth)), u * 0.06, brass)
+    }
+    let old = direction(30.0).x * 1.8 * u
+    let ghost = ink.faded(0.34)
+    let back = zero.add(stage.at(0.0, -3.0, 2.0 * u))
+    s.rod(back, back.add(stage.at(old, 0.0, 0.0)), 1.4, ghost)
+    s.rod(back.add(stage.at(old, 0.0, 0.0)), zero.add(stage.at(old, -3.0, 0.0)), 1.4, ghost)
+    if span.abs() > 0.00001 {
+        let cloth = stage.dyed(.Linen, if span < 0.0 { 0xb8432f } else { 0x206c66 })
+        s.block(zero.toward(foot, 0.5).add(stage.at(0.0, -2.0, 0.0)), stage.at(span.abs() * u, 5.0, 12.0), ink, stage.STRAIGHT, 0.5)
+        if depth > 0.0 {
+            s.sheet(16, 18, cloth) { a, v =>
+                zero.add(stage.at(a * span * u, -2.0, v * depth))
+            }
+            for j in 1..3 {
+                let n = j.to_f64() * u
+                if n < depth { s.rod(zero.add(stage.at(0.0, -4.0, n)), foot.add(stage.at(0.0, -4.0, n)), 0.95, brass) }
+                if n < span.abs() * u {
+                    let p = zero.add(stage.at(if span < 0.0 { -n } else { n }, -4.0, 0.0))
+                    s.rod(p, p.add(stage.at(0.0, 0.0, depth)), 0.95, brass)
+                }
+            }
+            s.rod(zero.add(stage.at(0.0, -4.0, depth)), foot.add(stage.at(0.0, -4.0, depth)), 4.0, brass)
+        }
+    }
+    s.arrow(b, end, u * 0.075, green)
+    s.disc(end, u * 0.15, 16.0, green)
+    s.disc(end.add(stage.at(0.0, 0.0, 10.0)), u * 0.08, 6.0, brass)
+    s.mark(foot, span)
+    s.mark(end, base)
+    s.mark(zero, open)
+    s.mark(foot.add(stage.at(0.0, 0.0, depth)), span * base * open)
+    if target != 0.0 {
+        let p = zero.add(stage.at(target * u, -6.0, 0.44 * u))
+        s.ring(p, 19.0, 4.0, brass, stage.STRAIGHT)
+        let jewel = stage.dyed(.Paint, 0xffac1a).lit(1.8 * lit)
+        s.ball(p.add(stage.at(0.0, -8.0 - 18.0 * lit, 0.0)), 10.0 + 4.0 * lit, jewel)
+        for j in 0..24 {
+            let a = j.to_f64() * stage.TAU / 24.0
+            let r = lit * (24.0 + 24.0 * stage.chance(4, j))
+            s.grain(p.add(stage.at(a.cos() * r, -26.0 * lit + a.sin() * r, 6.0)), 2.6 * lit + 0.01, jewel)
+        }
+    }
+}
+
+fn stars(mut s: stage.Stage, o: stage.V, u: f64, angle: f64, input: [f64]) {
+    let d = direction(angle)
+    s.block(o.add(stage.at(0.0, 2.55 * u, -62.0)), stage.at(0.7 * u, 2.5 * u, 34.0), stage.plain(.Iron), stage.STRAIGHT, 3.0)
+    s.disc(o.sub(stage.at(0.0, 0.0, 33.0)), u * 2.03, 20.0, stage.dyed(.Paint, 0x193453))
+    s.hoop(o.sub(stage.at(0.0, 0.0, 24.0)), 2.05 * u, 6.0, stage.plain(.Brass))
+    s.hoop(o.sub(stage.at(0.0, 0.0, 18.0)), u, 1.2, stage.plain(.Brass))
+    staff(mut s, o, u, angle, 1.5)
+    for k in 0..10 {
+        let w = stage.at(input[10 + 2 * k], -input[11 + 2 * k], 0.0)
+        let point = o.add(w.by(u))
+        let shadow = w.dot(d)
+        let cosine = shadow / w.long()
+        let top = k.to_f64() == input[8]
+        let close = k.to_f64() == input[9]
+        if top || close {
+            s.rod(o, point, 2.4, stage.plain(.Brass))
+            if top { s.rod(o.add(stage.at(0.0, 0.0, -10.0)), o.add(d.by(shadow * u)).add(stage.at(0.0, 0.0, -10.0)), 9.0, stage.dyed(.Paint, 0xfab511)) }
+            if close { s.hoop(point.add(stage.at(0.0, -s.tilt * 22.0, 22.0)), 14.0, 3.0, stage.dyed(.Paint, 0x51dbbc)) }
+        }
+        s.ball(point.add(stage.at(0.0, -s.tilt * 22.0, 22.0)), if top { 9.0 } else { 5.0 }, stage.dyed(.Paint, if top { 0xffb41a } else { 0xffeab9 }).lit(0.6))
+        s.mark(point, shadow)
+        s.mark(o.add(d.by(shadow * u)), cosine)
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let phone = input[0] > 0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    let quick = if input[4] > 0.0 { 0.055 } else { 0.43 }
+    let angle = if input.len() > 12 { input[1] } else { s.glide(mut world, 1, input[1], quick, dt) }
+    s.sun = stage.at(0.0, -1.0, 0.0001)
+    s.tilt = if phone { 0.64 } else { 0.32 }
+    let u = if phone { 57.0 } else { 107.0 }
+    let y = if phone { 214.0 } else { 321.0 }
+    peaks(mut s, stage.view(input), mid, if input.len() > 12 { 566.0 } else { y + 117.0 }, u * 3.0)
+    if input.len() > 12 {
+        stars(mut s, stage.at(mid, if phone { 228.0 } else { 255.0 }, 0.0), if phone { 84.0 } else { 113.0 }, angle, input)
+    } else {
+        let length = s.glide(mut world, 3, input[2], quick, dt)
+        let base = s.glide(mut world, 5, input[3], quick, dt)
+        let lit = s.glide(mut world, 7, input[5], 0.65, dt)
+        let open = s.glide(mut world, 9, input[6], 0.48, dt)
+        suntrap(mut s, stage.at(mid, y, 0.0), u, angle, length, base, open, input[7], lit)
+    }
+    s.finish(mut world, mut ink)
+}

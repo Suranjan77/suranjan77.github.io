@@ -1,0 +1,5 @@
+Package {
+    name: "support_vector_machines"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

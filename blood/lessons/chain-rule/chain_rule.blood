@@ -1,0 +1,201 @@
+// Two planks turn on pivots. One bar lifts both of them at mark 1. On each plank rides a clip: at mark 2x on the red one
+// and at mark 3 on the green one. A clip carries a pulley, and one cord runs over both pulleys to a gold weight.
+// So the weight rises by twice the sum of the two clips, whatever they do. Its ruler is drawn twice as large to match.
+namespace chain_rule
+
+const RED: u32 = 0xb8432f
+const GREEN: u32 = 0x2f7a62
+const GOLD: u32 = 0xe8a72c
+const WALL: f64 = -46.0
+const CORD: f64 = 30.0
+
+/// What the page sends: narrow, push, mark of the red clip, which plank is unhooked (0, 1 or 2), whether a hand holds it, and in a round of the game
+/// where the lantern hangs on the ruler and whether it is lit.
+@derive(Copy)
+pub struct Input { pub narrow: bool, pub push: f64, pub mark: f64, pub unhooked: f64, pub held: bool, pub game: bool, pub target: f64, pub lit: bool, pub see: (f64, f64, f64, f64) }
+
+/// Where everything stands.
+@derive(Copy)
+pub struct Plan {
+    pub unit: f64      // from one mark to the next
+    pub lift: f64      // how far the bar rises for a push of 1
+    pub red: stage.V   // the pivots
+    pub green: stage.V
+    pub floor: (f64, f64)  // the cord's rail under each plank
+    pub round: f64     // radius of the pulleys
+    pub rule: stage.V  // the weight at a total of 0
+    pub top: f64       // the last pulley, above the weight
+    pub grip: f64      // the knob on the bar
+}
+pub fn plan(narrow: bool) -> Plan {
+    if narrow {
+        Plan { unit: 31.0, lift: 32.0, red: stage.at(240.0, 146.0, 0.0), green: stage.at(86.0, 452.0, 0.0), floor: (256.0, 568.0), round: 11.0, rule: stage.at(318.0, 450.0, CORD), top: 304.0, grip: 34.0 }
+    } else {
+        Plan { unit: 48.0, lift: 62.0, red: stage.at(350.0, 262.0, 0.0), green: stage.at(520.0, 262.0, 0.0), floor: (482.0, 482.0), round: 15.0, rule: stage.at(890.0, 268.0, CORD), top: 14.0, grip: 52.0 }
+    }
+}
+
+/// A plank turns stiffly. Its slot lets a pin on an upright guide slide, so at a mark m the pin rises m times as far as at mark 1.
+pub fn rise(p: Plan, push: f64, mark: f64) -> f64 { push * p.lift * mark }
+pub fn angle(p: Plan, push: f64) -> f64 { (push * p.lift).atan2(p.unit) }
+
+/// The cord, from its fixed end to the gold weight. `a` and `b` are how far the two pulleys stand above level.
+pub fn way(p: Plan, narrow: bool, red_x: f64, a: f64, b: f64, drop: f64) -> Vec<stage.V> {
+    let r = p.round
+    let green_x = p.green.x + 3.0 * p.unit
+    let up = p.red.y - a - r
+    let up2 = p.green.y - b - r
+    let points: Vec<stage.V> = []
+    if narrow {
+        for q in [(350.0f64, p.floor.0), (red_x + r, p.floor.0), (red_x + r, up), (red_x - r, up), (red_x - r, p.floor.0), (14.0, p.floor.0), (14.0, p.floor.1)
+            (green_x - r, p.floor.1), (green_x - r, up2), (green_x + r, up2), (green_x + r, p.floor.1), (p.rule.x - 2.0 * r, p.floor.1), (p.rule.x - 2.0 * r, p.top), (p.rule.x, p.top), (p.rule.x, drop)] { points.push(stage.at(q.0, q.1, CORD)) }
+    } else {
+        for q in [(14.0f64, p.floor.0), (red_x - r, p.floor.0), (red_x - r, up), (red_x + r, up), (red_x + r, p.floor.0)
+            (green_x - r, p.floor.1), (green_x - r, up2), (green_x + r, up2), (green_x + r, p.floor.1), (p.rule.x - 2.0 * r, p.floor.1), (p.rule.x - 2.0 * r, p.top), (p.rule.x, p.top), (p.rule.x, drop)] { points.push(stage.at(q.0, q.1, CORD)) }
+    }
+    stage.bend(points, r)
+}
+
+fn plank(mut s: stage.Stage, p: Plan, pivot: stage.V, push: f64, from: f64, to: f64, tint: u32, on: f64) {
+    let q = stage.spin(-angle(p, push))
+    let mid = (from + to) / 2.0 * p.unit
+    let long = (to - from) * p.unit
+    let wood = stage.dyed(.Oak, tint)
+    // two rails with a slot between them, for the pins
+    for y in [-7.5f64, 7.5] { s.block(pivot.add(q.of(stage.at(mid, y, 0.0))), stage.at(long, 7.0, 15.0), wood, q, 2.2) }
+    for end in [from, to] { s.block(pivot.add(q.of(stage.at(end * p.unit, 0.0, 0.0))), stage.at(9.0, 22.0, 15.0), wood, q, 2.2) }
+    s.block(pivot.add(q.of(stage.at(mid, 0.0, -5.0))), stage.at(long, 10.0, 2.0), stage.dyed(.Oak, 0x3a2416), q, 0.5)
+    let m = from.ceil()
+    while m <= to {
+        if m.abs() > 0.5 { s.block(pivot.add(q.of(stage.at(m * p.unit, -8.0, 7.6))), stage.at(1.8, 5.5, 1.0), stage.dyed(.Paint, 0xfff3d6), q, 0.3) }
+        m += 1.0
+    }
+    let _ = on
+}
+/// The stand a plank turns on.
+fn stand(mut s: stage.Stage, p: Plan, pivot: stage.V, floor: f64) {
+    s.cut(stage.at(pivot.x, 0.0, -17.0), [(-11.0, pivot.y - 6.0), (11.0, pivot.y - 6.0), (26.0, floor + 14.0), (-26.0, floor + 14.0)], 12.0, stage.plain(.Walnut), stage.STRAIGHT)
+    s.drum(pivot.add(stage.at(0.0, 0.0, -2.0)), p.unit * 0.17, 30.0, stage.plain(.Brass), stage.turn(stage.at(1.0, 0.0, 0.0), stage.TAU / 4.0), 2.0)
+}
+/// A clip with its pulley. `y` is where the plank holds the clip, and `held` is where its pulley is.
+fn clip(mut s: stage.Stage, p: Plan, x: f64, y: f64, held: f64, floor: f64, roll: f64, tint: u32) {
+    let paint = stage.dyed(.Paint, tint)
+    s.block(stage.at(x, y, 11.0), stage.at(p.unit * 0.5, 31.0, 7.0), paint, stage.STRAIGHT, 3.0)
+    s.disc(stage.at(x, y, 4.0), 4.4, 26.0, stage.plain(.Steel))
+    // the trolley brings the cord to it
+    let hub = stage.at(x, held, CORD)
+    if (held - y).abs() < 0.5 { s.disc(stage.at(x, held, 20.0), 5.0, 20.0, stage.plain(.Steel)) } else { s.block(stage.at(x, (held + floor) / 2.0, 20.0), stage.at(4.0, floor - held, 4.0), stage.plain(.Steel), stage.STRAIGHT, 1.0) }
+    s.pulley(hub, p.round, roll, stage.plain(.Brass))
+    s.block(stage.at(x, floor + 5.0, 14.0), stage.at(p.round * 4.6, 13.0, 9.0), stage.dyed(.Paint, tint), stage.STRAIGHT, 3.0)
+    for side in [-1.0f64, 1.0] { s.pulley(stage.at(x + side * 2.0 * p.round, floor - p.round, CORD), p.round * 0.96, -roll, stage.plain(.Brass)) }
+}
+
+pub fn draw(i: Input, mut world: [f64], dt: f64) -> stage.Stage {
+    let s = stage.new()
+    s.back = WALL - 4.0
+    s.front = 70.0
+    s.tilt = 0.22
+    let p = plan(i.narrow)
+    let quick = if i.held { 0.06 } else { 0.55 }
+    let push = s.glide(mut world, 1, i.push, quick, dt)
+    let mark = s.glide(mut world, 3, i.mark, quick, dt)
+    let hook = (s.glide(mut world, 5, if i.unhooked == 1.0 { 0.0 } else { 1.0 }, 0.5, dt), s.glide(mut world, 7, if i.unhooked == 2.0 { 0.0 } else { 1.0 }, 0.5, dt))
+
+    let a = rise(p, push, mark)
+    let b = rise(p, push, 3.0)
+    let red_x = p.red.x + mark * p.unit
+    let green_x = p.green.x + 3.0 * p.unit
+    let sum = a * hook.0 + b * hook.1
+    let weight = p.rule.y - 2.0 * sum
+    let cord = way(p, i.narrow, red_x, a * hook.0, b * hook.1, weight - 24.0)
+
+    s.meadow(i.see, (if i.narrow { p.floor.1 } else { p.floor.0 }) + 34.0, -150.0, 480.0, 330.0, 7)
+    let base = stage.plain(.Walnut)
+    if i.narrow {
+        for y in [p.floor.0, p.floor.1] { s.block(stage.at(180.0, y + 20.0, -6.0), stage.at(352.0, 15.0, 74.0), base, stage.STRAIGHT, 3.0) }
+    } else { s.block(stage.at(480.0, p.floor.0 + 22.0, -2.0), stage.at(948.0, 20.0, 84.0), base, stage.STRAIGHT, 4.0) }
+
+    stand(mut s, p, p.red, p.floor.0)
+    stand(mut s, p, p.green, p.floor.1)
+    plank(mut s, p, p.red, push, -6.35, 2.3, RED, hook.0)
+    plank(mut s, p, p.green, push, -0.7, 3.4, GREEN, hook.1)
+    clip(mut s, p, red_x, p.red.y - a, p.red.y - a * hook.0, p.floor.0, push * p.lift * mark / p.round, RED)
+    clip(mut s, p, green_x, p.green.y - b, p.green.y - b * hook.1, p.floor.1, push * p.lift * 3.0 / p.round, GREEN)
+
+    // the bar that lifts both planks at mark 1
+    let iron = stage.dyed(.Iron, 0x38414a)
+    let step = push * p.lift
+    let r1 = stage.at(p.red.x + p.unit, p.red.y - step, -11.0)
+    let g1 = stage.at(p.green.x + p.unit, p.green.y - step, -11.0)
+    let grip = stage.at(if i.narrow { r1.x } else { (r1.x + g1.x) / 2.0 }, p.grip - step + 20.0, -11.0)
+    if i.narrow {
+        let far = stage.at(348.0, 0.0, -11.0)
+        s.rod(stage.at(r1.x, grip.y, -11.0), r1, 4.0, iron)
+        s.rod(grip, stage.at(far.x, grip.y, -11.0), 4.0, iron)
+        s.rod(stage.at(far.x, grip.y, -11.0), stage.at(far.x, p.floor.0 + 44.0 - step, -11.0), 4.0, iron)
+        s.rod(stage.at(far.x, p.floor.0 + 44.0 - step, -11.0), stage.at(g1.x, p.floor.0 + 44.0 - step, -11.0), 4.0, iron)
+        s.rod(stage.at(g1.x, p.floor.0 + 44.0 - step, -11.0), g1, 4.0, iron)
+    } else {
+        s.rod(stage.at(r1.x, grip.y, -11.0), r1, 5.0, iron)
+        s.rod(stage.at(g1.x, grip.y, -11.0), g1, 5.0, iron)
+        s.rod(stage.at(r1.x, grip.y, -11.0), stage.at(g1.x, grip.y, -11.0), 5.0, iron)
+    }
+    for at in [r1, g1] { s.disc(at.add(stage.at(0.0, 0.0, 12.0)), 5.2, 26.0, stage.plain(.Steel)) }
+
+    // the cord, its pulleys, and the gold weight on its ruler
+    let r = p.round
+    s.cord(cord, if i.narrow { 1.8 } else { 2.3 }, stage.dyed(.Linen, 0x9a6231))
+    let run = 2.0 * sum / r
+    s.pulley(stage.at(p.rule.x - 3.0 * r, p.floor.1 - r, CORD), r * 0.96, -run, stage.plain(.Brass))
+    s.pulley(stage.at(p.rule.x - r, p.top + r, CORD), r * 0.96, run, stage.plain(.Brass))
+    s.block(stage.at(p.rule.x - r, p.top + r, -8.0), stage.at(12.0, 12.0, 66.0), base, stage.STRAIGHT, 2.0)
+    if i.narrow {
+        s.pulley(stage.at(14.0 + r, p.floor.0 + r, CORD), r * 0.96, run, stage.plain(.Brass))
+        s.pulley(stage.at(14.0 + r, p.floor.1 - r, CORD), r * 0.96, run, stage.plain(.Brass))
+    }
+    let one = 2.0 * p.lift
+    let hi = p.rule.y - 1.57 * one
+    let lo = p.rule.y + 1.57 * one
+    let board = if i.narrow { 40.0 } else { 78.0 }
+    s.block(stage.at(p.rule.x + (if i.narrow { 8.0 } else { 14.0 }), (hi + lo) / 2.0, CORD - 17.0), stage.at(board, lo - hi, 10.0), stage.plain(.Paper), stage.STRAIGHT, 3.0)
+    let t: f64 = -15.0
+    while t <= 15.0 {
+        let whole = (t / 5.0 - (t / 5.0).round()).abs() < 0.01
+        s.block(stage.at(p.rule.x + board * 0.5 - (if whole { 9.0 } else { 5.0 }) + (if i.narrow { 6.0 } else { 12.0 }), p.rule.y - t / 10.0 * one, CORD - 11.6), stage.at(if whole { 16.0 } else { 8.0 }, if t == 0.0 { 2.6 } else { 1.4 }, 1.4), stage.dyed(.Paint, 0x3a2f25), stage.STRAIGHT, 0.2)
+        t += 1.0
+    }
+    let gold = stage.dyed(.Brass, GOLD)
+    s.lathe(stage.at(p.rule.x, weight, CORD), [(0.0, -25.0), (3.0, -25.0), (3.0, -17.0), (r * 0.95, -13.0), (r * 1.08, -9.0), (r * 1.08, 12.0), (r * 0.9, 15.0), (0.0, 15.0)], gold, stage.STRAIGHT)
+    s.block(stage.at(p.rule.x + r * 1.1 + (if i.narrow { 5.0 } else { 9.0 }), weight, CORD - 6.0), stage.at(if i.narrow { 14.0 } else { 26.0 }, 3.0, 11.0), gold, stage.STRAIGHT, 0.6)
+
+    // the lantern the weight has to reach, on an arm from the ruler
+    if i.game {
+        let glow = s.glide(mut world, 9, if i.lit { 1.0 } else { 0.0 }, 0.5, dt)
+        let y = p.rule.y - i.target * one
+        let x = p.rule.x + (if i.narrow { 26.0 } else { 78.0 })
+        let big = if i.narrow { 0.62 } else { 1.0 }
+        let brass = stage.plain(.Brass)
+        s.block(stage.at(x - 14.0 * big, y - 26.0 * big, CORD - 6.0), stage.at(36.0 * big, 4.0 * big, 5.0), stage.plain(.Iron), stage.STRAIGHT, 1.0)
+        s.lathe(stage.at(x, y, CORD - 6.0), [(0.0, -25.0 * big), (4.0 * big, -23.0 * big), (13.0 * big, -14.0 * big), (13.0 * big, -11.0 * big), (0.0, -11.0 * big)], brass, stage.STRAIGHT)
+        s.lathe(stage.at(x, y, CORD - 6.0), [(0.0, 13.0 * big), (12.0 * big, 13.0 * big), (12.0 * big, 17.0 * big), (0.0, 17.0 * big)], brass, stage.STRAIGHT)
+        for side in [-1.0f64, 1.0] { s.rod(stage.at(x + side * 10.0 * big, y - 12.0 * big, CORD - 6.0), stage.at(x + side * 10.0 * big, y + 14.0 * big, CORD - 6.0), 1.3 * big, brass) }
+        s.ball(stage.at(x, y, CORD - 6.0), 8.0 * big, stage.dyed(.Paint, if i.lit { 0xffc53d } else { 0x7d8a86 }).lit(glow))
+    }
+
+    // what the page needs: the knob, the two clips, the weight, the pivots, zero on the ruler, and one step of the ruler
+    s.mark(stage.at(grip.x, p.grip - step, 0.0), push)
+    s.mark(stage.at(red_x, p.red.y - a, 0.0), push * mark)
+    s.mark(stage.at(green_x, p.green.y - b, 0.0), push * 3.0)
+    s.mark(stage.at(p.rule.x, weight, CORD), sum / p.lift)
+    s.mark(p.red, p.unit)
+    s.mark(p.green, p.unit)
+    s.mark(stage.at(p.rule.x, p.rule.y, CORD - 11.0), one)
+    s.mark(stage.at(0.0, p.floor.0, 0.0), p.floor.1)
+    s
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let i = Input { narrow: input[0] != 0.0, push: input[1], mark: input[2], unhooked: input[3], held: input[4] != 0.0, game: input[5] != 0.0, target: input[6], lit: input[7] != 0.0, see: stage.view(input) }
+    draw(i, mut world, dt).finish(mut world, mut ink)
+}

@@ -2,9 +2,12 @@
 
 import { Choices, Figure, Lesson, More, Press, Range, Says, useNarrow } from "@/viz/kit/Lesson";
 import { useView } from "@/viz/kit/useView";
+import { useTidefall } from "@/viz/kit/Tide";
 import { attention, decode, keys, queries, values, words, type Pair } from "./experiment";
+import { lazy, Suspense } from "react";
 import "./attention.css";
 
+const Tidefall = lazy(() => import("./Tidefall"));
 const colors = ["#a34326", "#206458", "#685484", "#7d5b06"];
 const fmt = (n: number) => (Math.abs(n) < 1e-12 ? "0" : Math.abs(n) < .001 ? n.toPrecision(2) : Number(n.toFixed(3)).toString()).replace("-", "−");
 const pair = (v: Pair) => "(" + v.map(fmt).join(", ") + ")";
@@ -27,19 +30,27 @@ export default function Explorer() {
   const [view, set] = useView(parse);
   const { token, query, causal, pin } = view;
   const k = decode(view.k, keys), v = decode(view.v, values);
-  const { weights, logits, path, output } = attention(query, causal, k, v);
+  const result = attention(query, causal, k, v);
+  const { weights, logits, path, output } = result;
   const saved = pin.split(",").map(Number);
   const pinned = !!pin && saved.every((n, i) => Number.isFinite(n) && Math.abs(n) <= (i < 2 ? 4 : 1));
   const start = () => parse(new URLSearchParams());
+  const threeToOne = () => set({ ...start(), pin, k: [1 + Math.SQRT2 * Math.log(3), 0, ...keys.slice(1).flat()].join(",") });
   function update(which: "k" | "v", axis: 0 | 1, value: number) {
     const rows = (which === "k" ? k : v).map(row => [...row] as Pair);
     rows[token][axis] = value;
     set({ [which]: rows.flat().join(",") });
   }
 
+  const tide = useTidefall();
+  const shares = saved.slice(2);
+  if (tide) return <Suspense fallback={null}><Tidefall {...{ query, token, causal, k, v, result, set, update, threeToOne }}
+    saved={pinned && shares.every(w => w >= 0) && Math.abs(shares.reduce((a,b) => a+b, 0) - 1) < 1e-9 ? saved : null}
+    reset={() => set(start())} /></Suspense>;
+
   // A shelf of jugs, one for each word, over the cup of the chosen word.
-  const jug = narrow ? { first: 48, step: 88, w: 78, h: 82, shelf: 106 } : { first: 160, step: 226, w: 148, h: 112, shelf: 146 };
-  const cup = narrow ? { w: 92, h: 110, base: 320 } : { w: 150, h: 148, base: 432 };
+  const jug = narrow ? { first: 48, step: 88, w: 78, h: 82, shelf: 92 } : { first: 160, step: 226, w: 148, h: 112, shelf: 126 };
+  const cup = narrow ? { w: 92, h: 110, base: 306 } : { w: 150, h: 148, base: 412 };
   const jx = (j: number) => jug.first + j * jug.step;
   const cx = narrow ? Math.max(56, Math.min(304, jx(query))) : jx(query);
   const mouth = cup.base - cup.h - (narrow ? 8 : 10);
@@ -47,12 +58,6 @@ export default function Explorer() {
   const shut = words.filter((_, j) => weights[j] === 0);
   const others = words.map((_, j) => j).filter(j => j !== query && weights[j] > 0).sort((a, b) => weights[b] - weights[a]);
   const pourWidth = (w: number) => Math.max(1.5, w * (narrow ? 34 : 60));
-  const y0 = jug.shelf + (narrow ? 20 : 26), y1 = mouth + 26;
-  const widths = weights.map(w => w ? pourWidth(w) : 0), full = widths.reduce((sum, n) => sum + n, 0);
-  const streams = widths.map((wide, j) => ({ wide, from: jx(j), to: cx - full / 2 + widths.slice(0, j).reduce((sum, n) => sum + n, 0) + wide / 2 }));
-  // Where each share starts in the cup, from the bottom up.
-  const lows = weights.map((_, j) => weights.slice(0, j).reduce((sum, n) => sum + n, 0)), inner = cup.h - 16;
-  const half = (share: number) => cup.w / 2 - 12 + share * 9;
   const plot = (n: number) => 150 + 32 * n;
 
   return <Lesson reset={() => set(start())}
@@ -66,30 +71,35 @@ export default function Explorer() {
         <tbody>{words.map((word, i) => <tr key={word}><th>{word}</th>{attention(i, causal, k, v).weights.map((a, j) => <td key={j}>{fmt(a)}</td>)}</tr>)}</tbody></table></div>
       <p>The numbers were set by hand to show one way of mixing. A trained model learns them.</p>
     </>}>
-    <Figure size={narrow ? [360, 332] : [1000, 446]} label={`The cup for ${words[query]}: ${words.map((w, j) => weights[j] ? `${percent(weights[j])} ${w}` : `no ${w}`).join(", ")}.`}>
-      <g data-tf={820} data-values={[query, y0, y1, ...streams.flatMap(p => [p.from, p.to, p.wide])].join(" ")} />
-      <g data-paper="">{streams.map(({ from, to, wide }, j) => wide > 0 && <path key={j} d={`M${from} ${y0}C${from} ${(y0 + y1) / 2} ${to} ${(y0 + y1) / 2 - 10} ${to} ${y1}`} fill="none" stroke={colors[j]} strokeWidth={wide} strokeOpacity=".88" />)}</g>
-      <g data-tf={823} data-values={[narrow ? 4 : 30, narrow ? 356 : 970, jug.shelf, narrow ? 5 : 8].join(" ")} />
-      <path data-paper="" d={`M${narrow ? 4 : 30} ${jug.shelf}H${narrow ? 356 : 970}`} stroke="#5c4b3c" strokeWidth={narrow ? 5 : 8} />
+    <Figure size={narrow ? [360, 318] : [1000, 426]} label={`The cup for ${words[query]}: ${words.map((w, j) => weights[j] ? `${percent(weights[j])} ${w}` : `no ${w}`).join(", ")}.`}>
+      {weights.map((w, j) => {
+        if (!w) return null;
+        const wide = pourWidth(w), before = weights.slice(0, j).reduce((sum, n) => sum + pourWidth(n), 0), total = weights.reduce((sum, n) => sum + (n ? pourWidth(n) : 0), 0);
+        const from = jx(j), to = cx - total / 2 + before + wide / 2, y0 = jug.shelf + (narrow ? 20 : 26), y1 = mouth + 26;
+        return <path key={j} d={`M${from} ${y0}C${from} ${(y0 + y1) / 2} ${to} ${(y0 + y1) / 2 - 10} ${to} ${y1}`} fill="none" stroke={colors[j]} strokeWidth={wide} strokeOpacity=".88" />;
+      })}
+      <path d={`M${narrow ? 4 : 30} ${jug.shelf}H${narrow ? 356 : 970}`} stroke="#5c4b3c" strokeWidth={narrow ? 5 : 8} />
       {words.map((word, j) => { const open = weights[j] > 0, x = jx(j), top = jug.shelf - jug.h, lip = jug.w / 2; return <Press key={word} x={x} y={0} pressed={j === query}
         label={`Mix the cup for ${word}. ${open ? `${percent(weights[j])} comes from this jug now` : "This jug is shut"}`} onPress={() => set({ query: j, token: j })}>
-        <g data-tf={821} data-values={[jug.w, jug.h, jug.shelf, open ? 1 : 0, j === query ? 1 : 0, narrow ? 1 : 0, j].join(" ")} />
-        <g data-paper=""><path d={`M${-lip} ${top + 12}h${jug.w}l${narrow ? -6 : -12} ${jug.h - 14}h${-(jug.w - (narrow ? 12 : 24))}Z`} fill={open ? colors[j] : "#d9cbb4"} stroke={j === query ? "#231b16" : "#5c4b3c"} strokeWidth={j === query ? 5 : 2} strokeDasharray={open ? undefined : "6 5"} />
-          <path d={`M${-lip - 3} ${top + 8}h${jug.w + 6}`} stroke="#5c4b3c" strokeWidth={open ? 4 : narrow ? 8 : 11} strokeLinecap={narrow ? "butt" : "round"} />
-          <path d={`M-7 ${jug.shelf + 3}h14v${narrow ? 14 : 20}h-14Z`} fill="#5c4b3c" />
-          <path d={open ? `M0 ${jug.shelf + 6}v-13` : `M-15 ${jug.shelf + 11}h30`} stroke="#d99a2b" strokeWidth="6" strokeLinecap="round" /></g>
+        <path d={`M${-lip} ${top + 12}h${jug.w}l${narrow ? -6 : -12} ${jug.h - 14}h${-(jug.w - (narrow ? 12 : 24))}Z`} fill={open ? colors[j] : "#d9cbb4"} stroke={j === query ? "#231b16" : "#5c4b3c"} strokeWidth={j === query ? 5 : 2} strokeDasharray={open ? undefined : "6 5"} />
+        <path d={`M${-lip - 3} ${top + 8}h${jug.w + 6}`} stroke="#5c4b3c" strokeWidth={open ? 4 : narrow ? 8 : 11} strokeLinecap={narrow ? "butt" : "round"} />
         <text textAnchor="middle" y={top + jug.h * .5} className="is-strong" style={{ fill: open ? "#fffaf0" : "#4c3f34", fontSize: narrow ? 17 : 26 }}>{word}</text>
         <text textAnchor="middle" y={top + jug.h * .8} style={{ fill: open ? "#fffaf0" : "#4c3f34", fontSize: narrow ? 15 : 21 }}>{open ? percent(weights[j]) : "shut"}</text>
+        <path d={`M-7 ${jug.shelf + 3}h14v${narrow ? 14 : 20}h-14Z`} fill="#5c4b3c" />
+        <path d={open ? `M0 ${jug.shelf + 6}v-13` : `M-15 ${jug.shelf + 11}h30`} stroke="#d99a2b" strokeWidth="6" strokeLinecap="round" />
       </Press>; })}
 
-      <g data-tf={823} data-values={[narrow ? 4 : 30, narrow ? 356 : 970, cup.base, narrow ? 4 : 6].join(" ")} />
-      <path data-paper="" d={`M${narrow ? 4 : 30} ${cup.base}H${narrow ? 356 : 970}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
+      <path d={`M${narrow ? 4 : 30} ${cup.base}H${narrow ? 356 : 970}`} stroke="#5c4b3c" strokeWidth={narrow ? 4 : 6} />
       <g transform={`translate(${cx} ${cup.base - 4})`}>
-        <g data-tf={822} data-values={[cx, query, cup.w, cup.h, narrow ? 1 : 0, ...weights].join(" ")} />
-        <g data-paper=""><path d={`M${-cup.w / 2} ${-cup.h}h${cup.w}l-10 ${cup.h}h${-cup.w + 20}Z`} fill="#fffaf0" stroke="none" />
-          {weights.map((w, j) => w > 0 && <path key={j} d={`M${-half(lows[j])} ${-lows[j] * inner - 2}h${2 * half(lows[j])}L${half(lows[j] + w)} ${-(lows[j] + w) * inner - 2}h${-2 * half(lows[j] + w)}Z`} fill={colors[j]} />)}
-          <path d={`M${-cup.w / 2} ${-cup.h}l10 ${cup.h}h${cup.w - 20}l10 ${-cup.h}`} fill="none" stroke="#382e27" strokeWidth={narrow ? 3 : 5} strokeLinejoin="round" /></g>
-        <g data-ride="">{weights.map((w, j) => w * inner > (narrow ? 17 : 24) && <text key={j} textAnchor="middle" y={-(lows[j] + w / 2) * inner + 4} className="is-strong" style={{ fill: "#fffaf0" }}>{words[j]}</text>)}</g>
+        <path d={`M${-cup.w / 2} ${-cup.h}h${cup.w}l-10 ${cup.h}h${-cup.w + 20}Z`} fill="#fffaf0" stroke="none" />
+        {weights.map((w, j) => {
+          if (!w) return null;
+          const low = weights.slice(0, j).reduce((sum, n) => sum + n, 0), inner = cup.h - 16;
+          const half = (share: number) => cup.w / 2 - 12 + share * 9;
+          return <g key={j}><path d={`M${-half(low)} ${-low * inner - 2}h${2 * half(low)}L${half(low + w)} ${-(low + w) * inner - 2}h${-2 * half(low + w)}Z`} fill={colors[j]} />
+            {w * inner > (narrow ? 17 : 24) && <text textAnchor="middle" y={-(low + w / 2) * inner + 4} className="is-strong" style={{ fill: "#fffaf0" }}>{words[j]}</text>}</g>;
+        })}
+        <path d={`M${-cup.w / 2} ${-cup.h}l10 ${cup.h}h${cup.w - 20}l10 ${-cup.h}`} fill="none" stroke="#382e27" strokeWidth={narrow ? 3 : 5} strokeLinejoin="round" />
       </g>
       <text x={cx + side * (cup.w / 2 + (narrow ? 8 : 20))} y={cup.base - cup.h * .5} textAnchor={side > 0 ? "start" : "end"}>the cup for
         <tspan x={cx + side * (cup.w / 2 + (narrow ? 8 : 20))} dy={narrow ? 21 : 32} className="is-strong" style={{ fontSize: narrow ? 19 : 28 }}>{words[query]}</tspan></text>
@@ -123,7 +133,7 @@ export default function Explorer() {
           </div>
           <p>“Answers” decides the share. “Pours” decides what goes in.</p>
           <div className="nb-row">
-            <button type="button" onClick={() => set({ ...start(), pin, k: [1 + Math.SQRT2 * Math.log(3), 0, ...keys.slice(1).flat()].join(",") })}>Give Rain three shares to one</button>
+            <button type="button" onClick={threeToOne}>Give Rain three shares to one</button>
             <button type="button" onClick={() => set({ pin: pinned ? "" : [...output, ...weights].join(",") })}>{pinned ? "Remove the dashed copy" : "Keep a copy of this mix"}</button>
           </div>
         </div>

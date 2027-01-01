@@ -1,21 +1,13 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Choices, Figure, Handle, Lesson, More, Press, Range, Says, useExperiment, useNarrow } from "@/viz/kit/Lesson";
-import { binaryCases, binaryReadout, fitBinaryRows, fitLine, logit, predict, sigmoid, type Line } from "./model";
+import { fitBinaryRows, fitLine, logit, predict, sigmoid, type Line } from "./model";
 import styles from "./gate.module.css";
+import { useTidefall } from "@/viz/kit/Tide";
+import { spec, presets, mail } from "./tide";
+import Tidefall from "./Tidefall";
 
-const coefficientStep = 1e-9;
-const spec = {
-  data: [0, 0, 3, 1], mode: [1, 0, 1, 1], slope: [1, -4, 4, coefficientStep],
-  intercept: [0, -5, 5, coefficientStep], row: [3, 0, 6, 1], gate: [.6, .01, .99, .01],
-  pinned: [0, 0, 1, 1], pinnedSlope: [1, -4, 4, coefficientStep],
-  pinnedIntercept: [0, -5, 5, coefficientStep], fit: [0, 0, 3, 1], iterations: [0, 0, 300, 1],
-} as const;
-const presets = [
-  { mode: 0, gate: .5 }, { pinned: 1, gate: .5 }, { intercept: -4, pinned: 1, gate: .5 },
-  { data: 1, row: 6, intercept: -2, gate: .5 }, { data: 2, row: 4, gate: .99 },
-];
 const n = (v: number, digits = 2) => v.toFixed(digits).replace("-", "−");
 const percent = (p: number) => p > .995 && p < 1 ? "over 99%" : p > 0 && p < .005 ? "under 1%" : `${Math.round(p * 100)}%`;
 const messages = (count: number, kind: string) => `${count === 0 ? "no" : count} ${kind}${count === 1 ? "" : "s"}`;
@@ -36,16 +28,10 @@ export default function Explorer() {
   const clip = useId();
   const narrow = useNarrow();
   const { state, set, reset } = useExperiment(spec, presets);
-  const pinned = state.pinned ? { slope: state.pinnedSlope, intercept: state.pinnedIntercept } : null;
-  const rows = binaryCases[state.data];
-  const chosen = Math.min(state.row, rows.length - 1);
-  const results = rows.map(row => binaryReadout(state, row, state.gate));
-  const chance = state.mode === 1;
-  const now = results[chosen], before = pinned && binaryReadout(pinned, rows[chosen], state.gate);
-  const slipped = rows.filter(([, y], i) => y === 1 && !results[i].decision).length;
-  const blocked = rows.filter(([, y], i) => y === 0 && results[i].decision).length;
-  const odd = results.filter(result => result.z < 0 || result.z > 1).length;
-  const total = results.reduce((sum, result) => sum + (chance ? result.log : result.squared), 0);
+  const tide = useTidefall();
+  const [shown, show] = useState<typeof state | null>(null);
+  if (tide) return <Tidefall sent={shown === state} post={on => show(on ? state : null)} state={state} set={set} reset={reset} />;
+  const { pinned, rows, chosen, results, chance, now, before, slipped, blocked, odd, total } = mail(state);
 
   const wide = narrow ? 360 : 1000, high = narrow ? 340 : 418;
   const left = narrow ? 62 : 176, right = narrow ? 354 : 990, top = narrow ? 38 : 52, foot = narrow ? 300 : 366;
@@ -54,7 +40,6 @@ export default function Explorer() {
   const py = (value: number) => foot - (value - low) / (tall - low) * (foot - top);
   const height = (line: Line, x: number) => chance ? sigmoid(predict(line, x)) : predict(line, x);
   const curve = (line: Line) => Array.from({ length: 120 }, (_, i) => -2.45 + i * .05).map(x => `${px(x).toFixed(1)},${py(height(line, x)).toFixed(1)}`).join(" ");
-  const curveHandleY = Math.max(top - 14, Math.min(foot + 14, py(height(state, grab))));
   const gateY = py(state.gate);
   const post = narrow ? 27 : 84;
   // Two messages with the same clue sit side by side.
@@ -80,20 +65,14 @@ export default function Explorer() {
     </>}>
     <Figure size={[wide, high]} label={chance ? `Chance of spam for ${rows.length} messages. Gate at ${percent(state.gate)}. ${slipped} spam in the inbox, ${blocked} real blocked.` : `A straight line through ${rows.length} messages. ${odd} of its answers are below 0% or above 100%.`}>
       <defs><clipPath id={clip}><rect x={left} y={top - 22} width={right - left} height={foot - top + 44} /></clipPath></defs>
-      <g data-tf={203} data-values={[left, top - 22, right - left, foot - top + 44, gateY, Number(chance), py(1), py(0)].join(" ")} />
-      <g data-paper="">
-        {chance ? <>
-          <rect x={left} y={top - 22} width={right - left} height={gateY - top + 22} fill="#f3d3c0" />
-          <rect x={left} y={gateY} width={right - left} height={foot + 22 - gateY} fill="#dbe8dc" />
-        </> : <>
-          <rect x={left} y={top - 22} width={right - left} height={foot - top + 44} fill="#f3e3cc" />
-          <rect x={left} y={py(1)} width={right - left} height={py(0) - py(1)} fill="#fffaf0" />
-        </>}
-      </g>
       {chance ? <>
+        <rect x={left} y={top - 22} width={right - left} height={gateY - top + 22} fill="#f3d3c0" />
+        <rect x={left} y={gateY} width={right - left} height={foot + 22 - gateY} fill="#dbe8dc" />
         <text x={left + 10} y={top + (narrow ? -4 : 26)} className="is-strong" style={{ fill: "#7d2f1b" }}>blocked as spam{blocked > 0 && `, with ${blocked} real`}</text>
         <text x={right - 10} y={foot + (narrow ? 14 : -10)} textAnchor="end" className="is-strong" style={{ fill: "#1e453d" }}>inbox{slipped > 0 && `, with ${slipped} spam`}</text>
       </> : <>
+        <rect x={left} y={top - 22} width={right - left} height={foot - top + 44} fill="#f3e3cc" />
+        <rect x={left} y={py(1)} width={right - left} height={py(0) - py(1)} fill="#fffaf0" />
         <text x={left + 10} y={py(1) - (narrow ? 12 : 16)} className="is-strong" style={{ fill: "#913e28" }}>above 100%</text>
         <text x={right - 10} y={py(0) + (narrow ? 22 : 32)} textAnchor="end" className="is-strong" style={{ fill: "#913e28" }}>below 0%</text>
       </>}
@@ -102,34 +81,27 @@ export default function Explorer() {
       <text x={(left + right) / 2} y={high - 6} textAnchor="middle" className="is-quiet">more suspicious words →</text>
       <g clipPath={`url(#${clip})`}>
         {pinned && <polyline points={curve(pinned)} fill="none" stroke="#6b5a49" strokeWidth="2.5" strokeDasharray="8 6" />}
-        <g data-tf={201} data-values={[narrow ? 3 : 4, ...curve(state).split(/[ ,]/).map(Number)].join(" ")} />
-        <polyline data-paper="" points={curve(state)} fill="none" stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
+        <polyline points={curve(state)} fill="none" stroke="#382e27" strokeWidth={narrow ? 3 : 4} />
       </g>
       {rows.map(([x, y], i) => {
         const cx = px(x) + shift(i), at = chance ? results[i].p : y, cy = py(at);
         const line = Math.max(top - 14, Math.min(foot + 14, py(results[i].z)));
-        const labelY = (chance ? results[i].decision === 1 || at < .06 : y === 1) ? narrow ? !chance && i % 2 ? -33 : -19 : -27 : narrow ? !chance && i % 2 ? 43 : 29 : 40;
-        const nextToHandle = narrow && Math.abs(cx - px(grab)) < 31 && Math.abs(cy + labelY - curveHandleY) < 15;
         return <g key={i}>
           {!chance && <path d={`M${cx} ${cy}V${line}`} stroke="#913e28" strokeWidth={i === chosen ? 5 : 2.5} />}
           <Press x={cx} y={cy} pressed={i === chosen} label={`Message ${i + 1}, ${y ? "spam" : "real"}, chance ${percent(results[i].p)}`} onPress={() => set({ row: i })}>
             <circle r={narrow ? 21 : 26} fill={i === chosen ? "#f0b64b" : "transparent"} fillOpacity=".45" />
-            <g data-tf={202} data-values={[narrow ? 25 : 38, y, chance ? results[i].decision : 2, Number(chance && results[i].decision !== y)].join(" ")} />
-            <g data-paper=""><Envelope spam={y === 1} size={narrow ? 25 : 38} wrong={chance && results[i].decision !== y} /></g>
-            <text x={nextToHandle ? cx < px(grab) ? -13 : 13 : undefined} y={labelY} textAnchor="middle" className="is-strong" style={{ paintOrder: "stroke", stroke: chance && results[i].decision ? "#f3d3c0" : chance ? "#dbe8dc" : "#fffaf0", strokeWidth: 5 }}>{chance ? percent(results[i].p).replace("over ", ">").replace("under ", "<") : `${Math.round(results[i].z * 100)}%`.replace("-", "−")}</text>
+            <Envelope spam={y === 1} size={narrow ? 25 : 38} wrong={chance && results[i].decision !== y} />
+            <text y={(chance ? results[i].decision === 1 || at < .06 : y === 1) ? narrow ? !chance && i % 2 ? -33 : -19 : -27 : narrow ? !chance && i % 2 ? 43 : 29 : 40} textAnchor="middle" className="is-strong" style={{ paintOrder: "stroke", stroke: chance && results[i].decision ? "#f3d3c0" : chance ? "#dbe8dc" : "#fffaf0", strokeWidth: 5 }}>{chance ? percent(results[i].p).replace("over ", ">").replace("under ", "<") : `${Math.round(results[i].z * 100)}%`.replace("-", "−")}</text>
           </Press>
         </g>;
       })}
-      <Handle x={px(grab)} y={curveHandleY} axis="y" label="Curve" text={`steepness ${n(state.slope)}`} now={state.slope} min={-4} max={4}
+      <Handle x={px(grab)} y={Math.max(top - 14, Math.min(foot + 14, py(height(state, grab))))} axis="y" label="Curve" text={`steepness ${n(state.slope)}`} now={state.slope} min={-4} max={4}
         onDrag={to => bend(low + (foot - to.y) / (foot - top) * (tall - low))} onStep={(_, dy) => set({ slope: state.slope + dy * .1, fit: 0 })}>
         <circle r={narrow ? 9 : 12} fill="#fffaf0" stroke="#382e27" strokeWidth="3" /><path d="M-4-2l4-5 4 5M-4 2l4 5 4-5" fill="none" stroke="#382e27" strokeWidth="2" />
       </Handle>
       {chance ? <>
-        <g data-tf={200} data-values={[narrow ? 4 : 30, right, gateY, narrow ? 5 : 7].join(" ")} />
-        <g data-paper="">
-          <path d={`M${narrow ? 4 : 30} ${gateY}H${right}`} stroke="#382e27" strokeWidth={narrow ? 5 : 7} />
-          <path d={`M${narrow ? 4 : 30} ${gateY}H${right}`} stroke="#f0b64b" strokeWidth={narrow ? 2 : 3} strokeDasharray="14 10" />
-        </g>
+        <path d={`M${narrow ? 4 : 30} ${gateY}H${right}`} stroke="#382e27" strokeWidth={narrow ? 5 : 7} />
+        <path d={`M${narrow ? 4 : 30} ${gateY}H${right}`} stroke="#f0b64b" strokeWidth={narrow ? 2 : 3} strokeDasharray="14 10" />
         <Handle x={post} y={gateY} axis="y" label="Gate" text={`${percent(state.gate)}. ${messages(slipped, "spam message")} let through, ${messages(blocked, "real message")} blocked.`} now={state.gate} min={.01} max={.99} hit={narrow ? 26 : 34}
           onDrag={to => set({ gate: (foot - to.y) / (foot - top) })} onStep={(_, dy) => set({ gate: state.gate + dy * .01 })}>
           <text y={narrow ? -17 : -22} textAnchor="middle" className="is-strong">{narrow ? "" : "gate "}{percent(state.gate)}</text>

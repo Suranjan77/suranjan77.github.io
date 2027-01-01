@@ -1,0 +1,6 @@
+# The painters' large originals stay on the computer they were made on. The small maps the game is built from are kept.
+*.png
+!whole/*/foot.png
+!whole/*/shade.png
+!whole/*/walk.png
+!whole/*/water.png

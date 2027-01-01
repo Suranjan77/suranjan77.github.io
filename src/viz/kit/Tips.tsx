@@ -24,15 +24,19 @@ let sentAway = false;
  * himself, in the place of that line, so that nothing is covered and nothing moves. The picture changes only
  * after "Show me".
  */
-export function Ask({ children, reset }: { children: ReactNode; reset: () => void }) {
-  const steps = useContext(Steps);
+export function Ask({ children, reset, steps: own, before, after, playing = false, onShow }: {
+  children: ReactNode; reset: () => void; steps?: readonly Tip[];
+  /** The rounds of a game: its lanterns, its buttons, whether one is being played, and what to do before a tip changes the picture. */
+  before?: ReactNode; after?: ReactNode; playing?: boolean; onShow?: () => void;
+}) {
+  const given = useContext(Steps), steps = own ?? given;
   const [stage, setStage] = useState<"closed" | "offer" | "look" | "see">("closed");
   const [index, setIndex] = useState(Math.min(1, steps.length - 1));
   const [came, setCame] = useState(false);
   const line = useRef<HTMLDivElement>(null), him = useRef<HTMLButtonElement>(null);
   const open = stage !== "closed", tip = steps[index], many = steps.length;
-  const opened = useRef(open);
-  useEffect(() => { opened.current = open; }, [open]);
+  const opened = useRef(open || playing);
+  useEffect(() => { opened.current = open || playing; }, [open, playing]);
   // "Keep Thopa still", from the About page, holds here as well.
   useEffect(() => {
     if (typeof matchMedia === "undefined") return;
@@ -65,6 +69,7 @@ export function Ask({ children, reset }: { children: ReactNode; reset: () => voi
   }, [many]);
 
   function show() {
+    onShow?.();
     const url = new URL(location.href);
     url.search = `?step=${index + 1}`;
     history.pushState(history.state, "", url);
@@ -81,14 +86,16 @@ export function Ask({ children, reset }: { children: ReactNode; reset: () => voi
   const face = <svg viewBox="0 0 120 124" aria-hidden="true"><Inkling mood={stage === "offer" && came ? "wave" : stage === "see" ? "proud" : "idle"} accessory="Plain" /></svg>;
   return (
     <div ref={line} className="ls-ask" data-tip={open || undefined} onKeyDown={(event) => { if (open && event.key === "Escape") close(); }}>
+      {before}
       {open && <span className="ls-tip-face">{face}</span>}
       <div className="ls-ask-text" role={open ? "status" : undefined}>
-        {stage === "closed" && <p>{children}</p>}
+        {stage === "closed" && <p role={playing ? "status" : undefined}>{children}</p>}
         {stage === "offer" && <p>Something to try: <strong>{tip.title}</strong></p>}
         {stage === "look" && <p>{tip.prompt}</p>}
         {stage === "see" && <p>{tip.observe}</p>}
       </div>
       <div className="ls-ask-does">
+        {!open && after}
         {!open && many > 0 && <button ref={him} type="button" className="ls-tip site-chrome" onClick={() => setStage("offer")} aria-label="Ask Thopa for a tip">{face}<span>Tip</span></button>}
         {stage === "offer" && <button type="button" className="is-main" onClick={show}>Show me</button>}
         {stage === "look" && <button type="button" onClick={() => setStage("see")}>What should I see?</button>}

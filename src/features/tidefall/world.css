@@ -1,0 +1,196 @@
+.tf-world {
+  position:absolute; inset:0; z-index:4; pointer-events:none;
+  color:#fff5d9; font:560 1rem/1.24 var(--face-book);
+  --rim:1px solid #f4c575; --wood:#123d3ce8; --depth:0 2px 0 #502f1c,0 5px 16px #182e3252;
+}
+.tf-world:is([data-panel=walk],[data-panel=pause],[data-panel=places]) ~ * { display:none }
+.tf-valley:has(.tf-world[data-panel]:not([data-panel=loading],[data-panel=title],[data-panel=map]))::after { display:none }
+.tf-world[data-panel=map] ~ .tf-caption, .tf-world[data-panel=map] ~ .tf-down { display:none }
+.tf-world[data-panel=map] ~ .tf-scene a { margin-top:-21px }
+.tf-scene .tf-travel {
+  position:absolute; translate:-50% 1px; z-index:3; display:flex; align-items:center; justify-content:center; gap:4px;
+  padding:0 12px; font:600 .93rem/1 var(--face-book); min-height:44px; color:#352515; background:#ffe4a1;
+  box-shadow:0 3px #996431,0 5px 8px #18393352; border-radius:0 0 12px 12px; cursor:pointer; white-space:nowrap;
+}
+.tf-travel svg:nth-of-type(2) { color:#a33812; margin-left:5px }
+.tf-scene .tf-travel:hover { background:#fff7d9 }
+.tf-ground { position:absolute; inset:0; outline:none }
+.tf-steer { position:absolute; inset:0 26px 56px; touch-action:none }
+.tf-world[data-panel=walk] .tf-ground { pointer-events:auto; cursor:crosshair }
+[data-tidefall] .tf-valley .tf-ground:focus-visible { outline:none }
+.tf-ground canvas { display:block; width:100%; height:100% }
+.tf-world:is([data-panel=loading],[data-panel=title],[data-panel=map]) .tf-ground { visibility:hidden }
+.tf-world .tf-begin {
+  position:absolute; left:50%; bottom:clamp(18px,3.8vh,44px); translate:-50%; min-height:52px; padding:0 24px;
+  border:2px solid #8d5624; border-radius:10px; background:#ffe5a5; color:#242d27; font:650 1.12rem/1 var(--face-book); box-shadow:var(--depth);
+}
+.tf-world:has(.tf-begin) ~ .tf-down { left:auto; right:calc(4% + 58px); translate:none }
+.tf-world .tf-begin:hover { background:#fff7d9 }
+.tf-world[data-panel=pause] .tf-ground { filter:brightness(.54) saturate(.65) }
+.tf-hud {
+  position:absolute; top:clamp(12px,2vw,26px); inset-inline:clamp(12px,2vw,32px);
+  display:flex; align-items:flex-start; justify-content:space-between;
+}
+.tf-hud > *, .tf-world .tf-resume, .tf-intro {
+  display:flex; align-items:center; gap:7px; border:var(--rim); background:var(--wood); box-shadow:var(--depth); border-radius:13px;
+}
+.tf-world :is(a,button,dialog) { pointer-events:auto }
+.tf-world button,.tf-directory a { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px }
+.tf-tally { padding:0 16px 0 12px; min-height:46px }
+.tf-tally svg:first-child { stroke:#ffdf91; fill:#df711c }
+.tf-tally b { font-size:1.13rem; font-variant-numeric:tabular-nums }
+.tf-actions { gap:0 }
+.tf-world:has(.tf-entry:not([hidden])) .tf-location { display:none }
+.tf-actions button { padding:0 14px; border-radius:12px }
+.tf-actions button + button { border-left:1px solid #f4c57555; border-top-left-radius:0; border-bottom-left-radius:0 }
+.tf-actions button:hover,.tf-world .tf-resume:hover { background:#fce0a0; color:#103939 }
+.tf-location {
+  position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap;
+  color:#ffe4a4; padding:10px 24px; font:600 1.25rem/1.2 var(--face-roman);
+  border-radius:26px 8px; letter-spacing:-.02em;
+}
+.tf-intro {
+  position:absolute; left:50%; bottom:4%; translate:-50%; text-align:center;
+  flex-wrap:wrap; justify-content:center; padding:14px 21px; gap:4px 8px; width:min(510px,94%);
+}
+.tf-world[data-entering] .tf-entry,.tf-world[data-moved] .tf-intro { display:none }
+.tf-intro strong { color:#ffdc8b; font:600 1.21rem/1.2 var(--face-roman) }
+.tf-intro p { width:100%; margin-top:6px; font-size:.95rem }
+.tf-world kbd { background:#fff2cb; border-radius:4px; color:#293933; font:650 .84rem/1.1 var(--face-book); padding:3px 6px; margin:0 4px }
+.tf-keyhint kbd:not(:first-child) { margin-left:12px }
+.tf-taphint { display:none }
+.tf-world .tf-entry,.tf-world .tf-resume {
+  position:absolute; translate:-50% -50%; min-height:48px; padding:10px 18px; min-width:100px;
+  text-align:center; border:2px solid #8d5624; border-radius:10px; background:#ffe5a5; color:#242d27;
+  text-decoration:none; box-shadow:var(--depth); max-width:min(312px,88vw); width:max-content;
+}
+.tf-entry strong { font:650 1.08rem/1.15 var(--face-roman) }
+.tf-entry span { display:block; margin-top:4px; color:#6a3e1d; font-size:.93rem }
+.tf-entry::after { content:""; position:absolute; width:13px; height:13px; bottom:-8px; left:50%; background:inherit; transform:rotate(45deg); border:solid #8d5624; border-width:0 2px 2px 0 }
+.tf-entry:hover { background:#fff5d5 }
+.tf-sail {
+  position:absolute; left:50%; bottom:6%; translate:-50%; padding:11px 17px; width:max-content;
+  background:var(--wood); border:var(--rim); border-radius:12px; box-shadow:var(--depth);
+}
+.tf-sail { will-change:opacity }
+.tf-sail[data-on=false] { opacity:0; pointer-events:none }
+.tf-world button.tf-sail { background:#ffe5a5; color:#242d27; font-weight:650 }
+.tf-world button.tf-sail:hover { background:#fff5d5 }
+.tf-world .tf-resume { top:50%; left:50% }
+.tf-world .tf-directory {
+  position:fixed; margin:auto; background:#fff3d7; color:#173f3b; width:min(670px,96vw); max-height:88svh;
+  padding:0 24px 24px; border:2px solid #dfb563; border-radius:14px; overscroll-behavior:contain;
+}
+.tf-directory::backdrop { background:#0b2837a8 }
+.tf-directory-head { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; background:#fff3d7; z-index:2; padding:10px 0; border-bottom:1px solid #ad864c }
+.tf-directory h2,.tf-directory h3 { font:620 1.7rem/1.2 var(--face-roman) }
+.tf-directory h3 { margin:25px 0 10px; font-size:1.4rem }
+.tf-directory small { display:block; font-size:.98rem; color:#805725 }
+.tf-directory h4 { padding:8px 0; margin-top:9px }
+.tf-place { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; border-top:1px solid #53493130 }
+.tf-place a { justify-content:start; text-underline-offset:3px; text-decoration:underline; padding:6px 0 }
+.tf-place svg { flex-shrink:0 }
+.tf-place button { border-radius:7px; padding:0 8px; color:#154a43; font-size:.89rem }
+.tf-place button:hover { background:#f6dc9f }
+.tf-place span { font-size:.88rem; color:#6e6555 }
+.tf-place span[data-lit=true] { color:#a43b0e; font-weight:700 }
+@media (pointer:coarse), (max-width:720px) {
+  .tf-keyhint,.tf-entry kbd { display:none }
+  .tf-taphint { display:inline }
+}
+@media(max-width:850px) {
+  .tf-actions button { padding:0 10px }
+  .tf-actions span,.tf-tally span { display:none }
+  .tf-location { padding:9px 13px; font-size:1rem }
+}
+@media(max-width:580px) {
+  .tf-hud { top:10px; inset-inline:10px }
+  .tf-location { top:51px; font-size:.96rem; padding:7px 14px }
+  .tf-world[data-panel=map] .tf-location { display:none }
+  .tf-tally { padding-inline:6px; gap:3px }
+  .tf-tally b { font-size:.93rem }
+  .tf-intro { width:calc(100% - 24px); padding:12px; bottom:14px; font-size:.94rem }
+  .tf-intro strong { width:100%; font-size:1.07rem }
+  .tf-intro p { font-size:.9rem; line-height:1.4 }
+  .tf-scene .tf-travel { font-size:.79rem; padding:0 6px; gap:2px }
+  .tf-scene .tf-travel svg:first-child { display:none }
+  .tf-world .tf-directory { padding:0 12px 20px }
+  .tf-place { gap:6px; font-size:.91rem }
+  .tf-place button { padding:0 5px }
+  .tf-place button svg { display:none }
+}
+.tf-world .tf-begin { white-space:nowrap }
+@media(orientation:portrait), (max-width:650px) {
+  .tf-world:has(.tf-begin) ~ .tf-down { display:none }
+  .tf-world .tf-begin { bottom:12px }
+  .tf-world:has(.tf-begin) ~ .tf-caption { bottom:76px }
+}
+.tf-world[data-shore] {font:500 15px/1.3 var(--type);--wood:var(--stock);--rim:0;--depth:none}
+.tf-world[data-shore] :is(.tf-hud>*,.tf-entry,.tf-intro,.tf-resume,.tf-sail) {
+  background:var(--stock);font:inherit;color:var(--chalk);border-radius:0;box-shadow:none;border:0;
+  border-left:2px dashed var(--thread);clip-path:var(--tear);
+}
+.tf-world[data-shore] .tf-entry {padding:10px 18px;display:flex;gap:10px;align-items:center}
+.tf-world[data-shore] .tf-entry[hidden],.tf-world[data-shore][data-entering] .tf-entry {display:none}
+.tf-world[data-shore] .tf-entry strong,.tf-world[data-shore] .tf-entry span {font:inherit;color:inherit;margin:0}
+.tf-world[data-shore] .tf-entry span {display:flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid #fff6dfa6;color:var(--chalk)}
+.tf-world[data-shore] .tf-entry::after {display:none}
+.tf-world[data-shore] .tf-entry::before {content:"›";font-size:24px;color:var(--thread)}
+.tf-world[data-shore] kbd {background:transparent;border:1px solid;color:var(--chalk);font:inherit}
+.tf-world[data-shore] :is(.tf-entry,.tf-sail,button):is(:focus-visible,:hover) {background:#672410;color:white}
+.tf-world[data-shore] .tf-intro {width:auto;white-space:nowrap;padding:10px 17px}
+.tf-world[data-shore] .tf-intro p {margin:0}
+.tf-world[data-shore] .tf-actions button {border-radius:0}
+.tf-world[data-shore] .tf-location {font:inherit}
+@media(max-width:580px){.tf-world[data-shore] .tf-intro {white-space:normal;width:92%}}
+.tf-world[data-panel=map] ~ * {display:none}
+.tf-world[data-panel=map] .tf-hud {z-index:2}
+.tf-world button.tf-flight {
+  position:absolute;right:2%;bottom:4%;padding:9px 14px;background:#142c2eee;color:#fff5d9;
+}
+.tf-chart {
+  position:absolute;inset:0;background:#102c30;color:#fff5d9;pointer-events:auto;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 12px 10px;gap:10px;overflow:auto
+}
+.tf-chart canvas {width:min(100%,calc((100svh - 260px)*1.6));max-height:calc(100% - 110px);aspect-ratio:8/5;object-fit:contain;cursor:pointer;outline:1px solid #e1b476}
+.tf-chart div {display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.tf-chart button {padding:5px 12px;background:#fff0cd18}
+.tf-chart i {width:11px;height:11px;border-radius:50%}
+.tf-chart p {text-align:center;min-height:44px;margin:0}
+.tf-chart .tf-chart-go {background:#ffdf9a;color:#2a2319}
+@media(max-width:850px){
+ .tf-world button.tf-flight {bottom:auto;top:73px;right:12px;min-height:44px}
+ .tf-chart canvas {width:100%;max-height:none}
+ .tf-chart {justify-content:flex-start}
+}
+@media(max-height:520px){
+ .tf-chart {flex-flow:row wrap;justify-content:center;padding-top:65px}
+ .tf-chart canvas {width:54%;max-height:none}
+ .tf-chart div {width:41%}
+ .tf-world .tf-intro {display:none}
+}
+/* An outline round the whole world is a transparent sheet as large as the screen, and redrawing it stops the
+   picture for a third of a second. Two thin lines show the same focus. */
+.tf-ground:focus-visible::before,.tf-ground:focus-visible::after {
+  content:""; position:absolute; inset-inline:0; height:3px; background:#f4d27c; z-index:1; pointer-events:none;
+}
+.tf-ground:focus-visible::before { top:0 }
+.tf-ground:focus-visible::after { bottom:0 }
+
+/* The way out keeps one place, on the title and in the land. */
+.tf-world button.tf-leave {
+  position:absolute; top:clamp(12px,2vw,26px); left:clamp(12px,2vw,32px); z-index:3; padding:0 16px; min-height:46px;
+  background:var(--stock); color:var(--chalk); font:500 15px/1 var(--type); clip-path:var(--tear);
+}
+.tf-world .tf-hud { padding-left:124px }
+.tf-world button.tf-flight {
+  background:var(--stock); color:var(--chalk); font:500 clamp(15px,1.1vw,18px)/1 var(--type); padding:14px 20px; clip-path:var(--tear); border-left:2px dashed var(--thread);
+}
+.tf-world button.tf-ferry { bottom:calc(4% + 58px) }
+@media(max-width:850px) { .tf-world button.tf-ferry { bottom:auto; top:127px } }
+@media(max-width:650px) {
+  .tf-world button.tf-leave { top:10px; left:10px; padding:0 12px }
+  .tf-world button.tf-leave span { display:none }
+  .tf-world .tf-hud { padding-left:54px }
+}

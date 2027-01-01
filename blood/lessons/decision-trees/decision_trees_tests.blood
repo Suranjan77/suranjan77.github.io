@@ -1,0 +1,14 @@
+namespace decision_trees
+
+test "peeling off one kite leaves the larger group more mixed" {
+    let a = mix(0.0, 1.0)
+    let b = mix(1.0, 3.0)
+    assert b > mix(1.0, 4.0)
+    for t in [0.0f64, 0.3, 0.8, 1.0] {
+        let h = levels(a, b, 0.25, t)
+        assert (mix(1.0, 4.0) - (h.0 + 3.0 * h.1) / 4.0 - 1.0 / 24.0).abs() < 1e-10
+    }
+}
+test "the crosswise split has no flow" {
+    assert levels(0.5, 0.5, 0.5, 1.0) == (0.5, 0.5)
+}

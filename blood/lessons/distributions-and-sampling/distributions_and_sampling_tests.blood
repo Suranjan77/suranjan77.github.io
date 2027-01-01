@@ -1,0 +1,18 @@
+namespace distributions_and_sampling
+
+test "the feed measures chance and the outlet measures centimetres" {
+    for unit in [5.0f64, 15.0] {
+        for t in [0.0f64, 0.4, 1.0] {
+            let a = chute(30.0, unit, 0.2, 155.0, t)
+            let b = chute(30.0, unit, 0.8, 175.0, t)
+            assert b.x > a.x
+            if t == 0.0 { assert (b.x - a.x - 36.0 * unit).abs() < 1e-8 }
+            if t == 1.0 { assert (b.x - a.x - 20.0 * unit).abs() < 1e-8 }
+        }
+    }
+}
+test "no grain crosses a whole centimetre gate when it settles" {
+    for h in [132.1f64, 163.99, 164.0, 179.99, 180.0, 220.0] {
+        assert within(h, 164.0, 180.0) == within(bin(h), 164.0, 180.0)
+    }
+}

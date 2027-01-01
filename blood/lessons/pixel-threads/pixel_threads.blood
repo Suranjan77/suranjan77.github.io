@@ -1,0 +1,138 @@
+namespace pixel_threads
+
+pub fn bright(mask: u64, i: u64) -> bool { (mask >> i)&1 == 1 }
+pub fn active(mask: u64, group: u64, light: bool) -> u64 {
+    let n = 0u64
+    for j in 0u64..4 { if bright(mask,4*group+j)!=light { n+=1 } }
+    n
+}
+pub fn waste(n: u64) -> f64 { if n==0 || n==4 { 0.0 } else { 4.0 } }
+
+fn shed(mut s: stage.Stage, mid: f64, floor: f64, d: f64, small: bool, won: f64, turn: f64) {
+    let q = stage.STRAIGHT
+    let iron = stage.dyed(.Iron,0x233c40)
+    let timber = stage.dyed(.Oak,0xb97438)
+    let wide = d*4.0+48.0
+    let shaft = floor-d*3.31
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(2.0*d+11.0)
+        s.block(stage.at(x,(shaft+floor)*0.5,-48.0),stage.at(17.0,floor-shaft+48.0,34.0),timber,q,3.0)
+        s.drum(stage.at(x,floor-d*1.65,-5.0),6.5,d*3.3,stage.plain(.Steel),q,1.5)
+        s.block(stage.at(x,floor+12.0,0.0),stage.at(33.0,51.0,89.0),iron,q,4.0)
+        s.disc(stage.at(x,floor+10.0,49.0),8.0,6.0,stage.plain(.Brass))
+        s.rod(stage.at(x,shaft,-24.0),stage.at(mid,shaft-d*0.53,-24.0),6.0,timber)
+    }
+    s.block(stage.at(mid,shaft,-36.0),stage.at(wide,18.0,54.0),iron,q,4.0)
+    s.block(stage.at(mid,floor+14.0,0.0),stage.at(wide,28.0,98.0),timber,q,4.0)
+    s.block(stage.at(mid,floor-2.0,0.0),stage.at(wide-18.0,6.0,92.0),iron,q,1.0)
+    for j in 0u64..11 {
+        let x = mid+(j.to_f64()-5.0)*d*0.36
+        s.disc(stage.at(x,floor+14.0,48.0),d*0.127,8.0,iron)
+        s.disc(stage.at(x,floor+14.0,53.0),d*0.063,6.0,stage.plain(.Brass))
+    }
+    let hub = stage.at(mid,shaft,0.0)
+    s.gear(hub,d*0.53,16,17.0,turn,stage.dyed(.Paint,0xc34428))
+    s.disc(hub.add(stage.at(0.0,0.0,13.0)),d*0.18,10.0,stage.dyed(.Brass,0xffbb26).lit(won))
+    if !small {
+        s.gear(hub.add(stage.at(d*0.86,0.0,0.0)),d*0.33,10,15.0,-turn*1.6,stage.plain(.Brass))
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = input[0]>0.0
+    let mask = input[1].to_u64()
+    let held = input[2].to_u64()
+    let light = input[3]>0.0
+    let won = s.glide(mut world,1,input[4],0.6,dt)
+    let run = input[5]>0.0
+    let d = if small { 54.0 } else { 98.0 }
+    let q = stage.STRAIGHT
+    let iron = stage.dyed(.Iron,0x244952)
+    let gold = stage.plain(.Brass)
+    s.tilt=0.23
+    s.meadow(stage.view(input),if small { 584.0 } else { 458.0 },-490.0,if small { 180.0 } else { 500.0 },if small { 170.0 } else { 510.0 },43)
+    if !run { world[4]=0.0 } else if world[4]<1.0 { world[4]=std.f64.min(1.0,world[4]+dt/1.6); s.moving=true }
+    let pass = if run { world[4]>0.5 } else { light }
+    let switch = s.glide(mut world,5,if pass { 1.0 } else { 0.0 },0.42,dt)
+    let turn = switch*stage.TAU/2.0+won*stage.TAU
+    if world[0]==0.0 { world[7]=input[1] }
+    if world[7]!=input[1] {
+        world[8]=world[7]
+        world[7]=input[1]
+        world[9]=1.0
+    }
+    world[9]=std.f64.max(0.0,world[9]-dt*2.35)
+    if world[9]>0.0 { s.moving=true }
+    let old = world[8].to_u64()
+    let changed = old^mask
+    let shared = if small { 180.0 } else { 500.0 }
+    s.block(stage.at(shared,if small { 568.0 } else { 443.0 },-9.0),stage.at(if small { 298.0 } else { 992.0 },34.0,119.0),stage.plain(.Stone),q,5.0)
+    if small {
+        for x in [50.0f64,310.0] { s.block(stage.at(x,408.0,-65.0),stage.at(19.0,310.0,33.0),stage.plain(.Walnut),q,3.0) }
+    } else {
+        s.rod(stage.at(63.0,69.0,-32.0),stage.at(937.0,69.0,-32.0),8.0,stage.plain(.Iron))
+        s.block(stage.at(500.0,401.0,0.0),stage.at(136.0,20.0,67.0),iron,q,3.0)
+    }
+    for g in 0u64..2 {
+        let mid = if small { 180.0 } else { 253.0+494.0*g.to_f64() }
+        let floor = if small { 239.0+278.0*g.to_f64() } else { 393.0 }
+        let n = active(mask,g,pass)
+        let closed = n>0 && held==0 && input[5]>=0.0
+        let drop = s.glide(mut world,12+g*2,if closed { 1.0 } else { 0.0 },0.34,dt)
+        let height = floor-5.0-d*(2.53-0.77*drop+0.43*(switch*stage.TAU/2.0).sin())
+        let hue = if pass { 0xf5b438u32 } else { 0x22786e }
+        let head = stage.dyed(.Paint,hue)
+        shed(mut s,mid,floor,d,small,won,turn)
+        for side in [-1.0f64,1.0] {
+            let pin = stage.at(mid+side*d*0.96,height,-10.0)
+            s.rod(pin,stage.at(pin.x,floor-3.31*d,-10.0),d*0.064,stage.plain(.Steel))
+            s.disc(pin.add(stage.at(0.0,0.0,33.0)),d*0.083,6.0,gold)
+        }
+        s.block(stage.at(mid,height,0.0),stage.at(4.0*d+38.0,d*0.5,44.0),head,q,5.0)
+        for j in 0u64..4 {
+            let i = g*4+j
+            let on = bright(mask,i)
+            let x = mid+(j.to_f64()-1.5)*d
+            let reaches = on!=pass
+            let pin = s.glide(mut world,20+i*2,if reaches { 1.0 } else { 0.0 },0.29,dt)
+            let bottom = height+d*(0.44+0.44*pin)
+            s.drum(stage.at(x,(bottom+height)*0.5,0.0),d*0.104,bottom-height,stage.plain(.Steel),q,2.0)
+            let dye = if pass { stage.dyed(.Paint,0xffde72) } else { iron }
+            s.block(stage.at(x,bottom-d*0.08,0.0),stage.at(d*0.64,d*0.16,d*0.54),dye,q,3.0)
+            let picked = held==i+1
+            let lift = s.glide(mut world,40+i*2,if picked { 1.0 } else { 0.0 },0.31,dt)
+            let c = stage.at(x,floor-d*(0.44+0.37*lift)-5.0,14.0+lift*50.0)
+            if world[9]>0.0 && bright(changed,i) {
+                for k in 0u64..8 {
+                    if k!=i && bright(changed,k) && bright(mask,k)!=on {
+                        let ox = if small { 180.0 } else { 253.0+494.0*(k/4).to_f64() }
+                        let oy = if small { 239.0+278.0*(k/4).to_f64() } else { 393.0 }
+                        let f = world[9]
+                        c=c.toward(stage.at(ox+((k%4).to_f64()-1.5)*d,oy-d*0.44-5.0,14.0),f*f*(3.0-2.0*f))
+                        c=c.add(stage.at(0.0,if on { -65.0 } else { 26.0 },95.0).by((stage.TAU*f/2.0).sin()))
+                        break
+                    }
+                }
+            }
+            let face = c.add(stage.at(0.0,0.0,d*0.32))
+            s.block(c,stage.at(d*0.89,d*0.88,d*0.64),stage.dyed(.Paint,if on { 0xffce4e } else { 0x283756 }),q,7.0)
+            if on {
+                s.disc(face,d*0.173,5.0,stage.dyed(.Paint,0xfff5c6))
+                for k in 0u64..8 {
+                    let a = stage.spin(k.to_f64()*stage.TAU/8.0)
+                    s.block(face.add(a.of(stage.at(0.0,d*0.291,0.0))),stage.at(3.0,d*0.102,4.0),stage.plain(.Paper),a,1.0)
+                }
+            } else {
+                s.hoop(face,d*0.244,d*0.045,stage.dyed(.Paint,0x9fbae3))
+            }
+            if picked { s.hoop(face,d*0.49,3.0,stage.dyed(.Paint,0xe44c2a)) }
+            s.mark(face,if n==0 { -1.0 } else if reaches { 1.0 } else { 0.0 })
+        }
+        s.mark(stage.at(mid,height,25.0),n.to_f64())
+        s.mark(stage.at(mid,floor+42.0,14.0),waste(n))
+        s.mark(stage.at(mid,height,0.0),if pass { 1.0 } else { 0.0 })
+    }
+    s.finish(mut world,mut ink)
+}

@@ -1,0 +1,253 @@
+namespace backpropagation
+
+@derive(Copy)
+struct Load { a: f64, b: f64, h: f64, energy: f64, torque: f64 }
+
+fn wind(w: f64, a: f64, b: f64) -> Load {
+    let h = std.f64.max(0.0, w)
+    let left = a * h
+    let right = b * h
+    Load { a: left, b: right, h, energy: (left * left + right * right) / 2.0, torque: a * left + b * right }
+}
+
+fn bell(mut s: stage.Stage, top: stage.V, swing: f64, r: f64) {
+    let q = stage.spin(-swing * 0.61)
+    let gold = stage.dyed(.Brass, 0xe8a72c).lit(swing * 0.7)
+    s.lathe(top, [(0.0, 0.0), (r * 0.49, r * 0.06), (r * 0.62, r * 0.23), (r * 0.72, r * 0.87), (r, r * 1.1), (r, r * 1.23), (0.0, r * 1.23)], gold, q)
+    for k in [0.26f64, 0.77, 1.17] {
+        s.ring(top.add(q.of(stage.at(0.0, r * k, 0.0))), r * (if k > 1.0 { 1.0 } else { 0.60 + k * 0.14 }), r * 0.044, stage.dyed(.Brass, 0x8d4721), q)
+    }
+    s.ball(top.add(q.of(stage.at(0.0, r * 1.32, 0.0))), r * 0.22, stage.dyed(.Paint, 0xb8432f))
+}
+
+// One radian of shaft rotation winds one radius of cord. A positive turn winds both drums.
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.20
+    let small = a[0] != 0.0
+    let cx = if small { 180.0 } else { 500.0 }
+    let r = if small { 52.0 } else { 133.0 }
+    let cy = if small { 97.0 } else { 176.0 }
+    let floor = if small { 399.0 } else { 444.0 }
+    let radius = if small { 17.0 } else { 40.0 }
+    let unit = if small { 41.0 } else { 47.0 }
+    let rest = floor - 56.0
+    // Recalibrate before winding on a different scale.
+    if world[13] != a[7] || world[14] != a[5] { world[0] = 0.0 }
+    world[13] = a[7]
+    world[14] = a[5]
+    let w = s.glide(mut world, 1, a[1], 0.5, dt)
+    let pick = a[3].to_u64()
+    let turn = a[2] * a[4]
+    let dx = s.glide(mut world, 3, if pick == 0 { turn } else { 0.0 }, 0.52, dt)
+    let left = 1.0 + s.glide(mut world, 7, if pick == 1 { turn } else { 0.0 }, 0.52, dt)
+    let right = 2.0 + s.glide(mut world, 9, if pick == 2 { turn } else { 0.0 }, 0.52, dt)
+    let now = wind(w + dx, left, right)
+    let initial = wind(w, 1.0, 2.0)
+    let angle = now.h * unit / radius
+    let wood = stage.dyed(.Walnut, 0x643526)
+    let iron = stage.dyed(.Iron, 0x344656)
+    let gold = stage.dyed(.Brass, 0xe8a72c)
+    let bed = stage.dyed(.Marble, 0xffefda)
+    let lit = s.glide(mut world, 5, a[6], 0.35, dt)
+    pool(mut s, stage.view(a), floor + 22.0, cx)
+    // Twin crystal finials on the belfry.
+    for side in [-1.0f64, 1.0] {
+        let post = stage.at(cx + side * (if small { 153.0 } else { 402.0 }), floor, -33.0)
+        s.drum(post.add(stage.at(0.0, -20.0, 0.0)), 16.0, 40.0, wood, stage.STRAIGHT, 2.0)
+        s.drum(post.add(stage.at(0.0, -40.0, 0.0)), 21.0, 8.0, gold, stage.STRAIGHT, 2.0)
+        for k in 0..5 {
+            let petal = stage.spin(k.to_f64() * 0.42 - 0.84)
+            let glass = stage.dyed(.Glass, 0x8d54aa).lit(lit * 0.9)
+            s.pebble(post.add(stage.at(0.0, -43.0, 0.0)).add(petal.of(stage.at(0.0, -17.0 - lit * 8.0, 0.0))), stage.at(6.0, 20.0 + lit * 8.0, 7.0), glass, petal)
+        }
+    }
+    s.block(stage.at(cx, floor + 10.0, 0.0), stage.at(r * 6.5, 24.0, 160.0), bed, stage.STRAIGHT, 4.0)
+    s.block(stage.at(cx, cy, -42.0), stage.at(r * 5.6, 28.0, 30.0), wood, stage.STRAIGHT, 3.0)
+    for side in [-1.0f64, 1.0] {
+        let x = cx + side * 2.0 * r
+        s.drum(stage.at(x, (cy + floor) * 0.5, -46.0), 17.0, floor - cy, wood, stage.STRAIGHT, 2.0)
+        for y in [floor - 12.0, cy + 23.0] { s.drum(stage.at(x, y, -46.0), 22.0, 18.0, gold, stage.STRAIGHT, 2.0) }
+    }
+    let shaft = stage.at(cx, cy, 0.0)
+    for k in 0..3 {
+        let sign = if k == 1 { -1.0 } else if k == 2 { 1.0 } else { 0.0 }
+        let hub = shaft.add(stage.at(sign * 2.0 * r, 0.0, 0.0))
+        let paint = stage.dyed(.Paint, if k == 1 { 0xb8432f } else if k == 2 { 0x2f7a62 } else { 0x3d6ea5 })
+        s.disc(hub.add(stage.at(0.0, 0.0, -17.0)), r * 0.21, 48.0, iron)
+        s.gear(hub, r, 32, 17.0, if k == 0 { angle } else { stage.TAU / 64.0 - angle }, paint)
+        if k == pick { s.hoop(hub.add(stage.at(0.0, 0.0, 13.0)), r * 0.93, 3.0, gold.lit(0.35)) }
+        if k == 0 {
+            let off = if now.h == 0.0 { 1.0 } else { 0.0 }
+            let face = hub.add(stage.at(0.0, 0.0, 26.0 + 23.0 * off))
+            s.disc(face, r * 0.44, 21.0, if off > 0.0 { iron } else { gold })
+            let q = stage.spin((w + dx) * unit / radius)
+            let knob = face.add(q.of(stage.at(0.0, -r * 0.62, 15.0)))
+            s.rod(face.add(stage.at(0.0, 0.0, 14.0)), knob, 5.0, iron)
+            s.disc(knob, 10.0, 21.0, gold)
+            // A split torque collar. One tooth spans one unit of returning torque.
+            for j in 0..11 {
+                let mark = stage.spin(-2.35 + 0.47 * j.to_f64())
+                s.block(hub.add(mark.of(stage.at(0.0, -0.86 * r, 20.0))), stage.at(1.7, 0.12 * r, 2.0), bed, mark, 0.3)
+            }
+            let part = left * now.a
+            for i in 0..2 {
+                let from = if i == 0 { 0.0 } else { part }
+                let to = if i == 0 { part } else { now.torque }
+                if to > from + 0.0001 {
+                    let band = stage.dyed(.Paint, if i == 0 { 0xf35d36 } else { 0x47d4a2 })
+                    let track: Vec<stage.V> = []
+                    for j in 0..=32 {
+                        let amount = from + (to - from) * j.to_f64() / 32.0
+                        track.push(hub.add(stage.spin(-2.35 + amount * 0.47).of(stage.at(0.0, -0.78 * r, 20.0))))
+                    }
+                    s.cord(track, 0.055 * r, band.lit(0.23))
+                    s.ball(track[32], 0.063 * r, bed)
+                }
+            }
+            if a[7] == 3.0 && a[4] == 0.0 {
+                let angle_set = s.glide(mut world, 11, a[2] * 20.0, 0.23, dt)
+                let pivot = face.add(stage.at(0.0, 0.0, 28.0))
+                s.disc(pivot, r * 0.37, 5.0, iron)
+                s.arrow(pivot.add(stage.at(0.0, 0.0, 6.0)), pivot.add(stage.spin(angle_set).of(stage.at(0.0, -r * 0.35, 6.0))), 2.5, gold)
+            }
+            s.mark(hub, now.h)
+        } else {
+            let ratio = if k == 1 { left } else { right }
+            let drum = hub.add(stage.at(0.0, 0.0, 25.0))
+            let reach = ratio * radius
+            s.disc(drum, reach, 24.0, gold)
+            s.hoop(drum.add(stage.at(0.0, 0.0, 12.0)), reach, 2.0, iron)
+            s.disc(drum.add(stage.at(0.0, 0.0, 14.0)), 8.0, 6.0, iron)
+            s.ball(drum.add(stage.spin(-angle).of(stage.at(0.0, -reach * 0.69, 13.0))), 3.8, paint)
+            let extension = ratio * angle * radius
+            let tip = stage.at(drum.x + reach, rest - extension, drum.z)
+            let base = stage.at(tip.x, floor, tip.z)
+            s.rod(stage.at(tip.x, cy, tip.z), tip, 2.3, stage.dyed(.Linen, 0xffdd90))
+            s.coil(tip, base, if small { 10.0 } else { 18.0 }, 2.7, 8.0, stage.plain(.Steel))
+            s.drum(base, 17.0, 9.0, iron, stage.STRAIGHT, 1.0)
+            let was = if k == 1 { initial.a } else { initial.b }
+            s.drum(stage.at(tip.x, rest - was * unit, tip.z), 17.0, 10.0, paint.faded(0.22), stage.STRAIGHT, 2.0)
+            s.drum(tip, 17.0, 12.0, paint, stage.STRAIGHT, 2.0)
+            s.mark(hub, ratio)
+            s.mark(tip, extension / unit)
+            // The reaction at the shaft is force times drum radius.
+            s.mark(base, ratio * extension / unit)
+        }
+    }
+    // A shorter range on the same post makes the two small releases visible.
+    let mode = a[7]
+    let high = if small { 231.0 } else { 302.0 }
+    let low = floor - (if small { 20.0 } else { 36.0 })
+    let maximum = if mode == 1.0 { a[5] * 4.0 } else if mode > 1.0 { initial.energy } else { 11.1 }
+    let range = if mode == 3.0 { 0.6 } else if mode == 2.0 { initial.energy * 0.1 } else { maximum }
+    let step = (low - high) / std.f64.max(range, 0.001)
+    let y = high + (maximum - now.energy) * step
+    let stop = if mode == 0.0 { low } else { high + (maximum - a[5]) * step }
+    let width = if small { 25.0 } else { 47.0 }
+    let rail_x = cx + (if small { -29.0 } else { 48.0 })
+    let rail = stage.at(rail_x, high, 12.0)
+    let post = stage.at(rail_x, (high + floor) * 0.5 - 8.0, -3.0)
+    s.block(post, stage.at(24.0, floor - high + 16.0, 20.0), wood, stage.STRAIGHT, 2.0)
+    let intervals = if mode == 3.0 { 6 } else if mode == 2.0 { 5 } else if mode == 1.0 { 4 } else { 11 }
+    s.ticks(rail.add(stage.at(-14.0, 0.0, -3.0)), stage.at(rail_x - 14.0, low, 9.0), intervals, 1, stage.at(23.0, 0.0, 0.0), bed)
+    let lip = stage.at(rail_x + width * 2.2, stop, 12.0)
+    let top = lip.add(stage.at(0.0, -width * 1.15, 0.0))
+    let hook = top.add(stage.at(0.0, -width * 0.23, -20.0))
+    s.rod(stage.at(rail_x, hook.y, -8.0), hook, 4.5, iron)
+    s.rod(stage.at(rail_x, high, -8.0), stage.at(rail_x, hook.y, -8.0), 5.0, iron)
+    s.rod(hook, top, 3.5, gold)
+    s.hoop(top, width * 0.18, 2.5, gold)
+    s.block(stage.at(rail_x - 10.0, stop, 17.0), stage.at(34.0, 7.0, 7.0), stage.dyed(.Paint, 0xe54222), stage.STRAIGHT, 1.0)
+    bell(mut s, top, (lit * 7.1).sin() * (1.0 - lit) + lit * 0.32, width)
+    let hammer = stage.at(rail_x, y, 12.0)
+    let head = hammer.add(stage.at(width * 0.90, 0.0, 16.0))
+    s.rod(hammer.add(stage.at(0.0, 0.0, 14.0)), head, 4.5, wood)
+    s.disc(hammer.add(stage.at(0.0, 0.0, 12.0)), 7.0, 13.0, iron)
+    s.drum(head, width * 0.32, width * 0.7, iron, stage.spin(stage.TAU / 4.0), 2.0)
+    s.drum(head, width * 0.34, width * 0.28, gold, stage.spin(stage.TAU / 4.0), 1.0)
+    s.mark(hammer, now.energy)
+    s.mark(lip, now.torque)
+    s.mark(stage.at(cx, floor, 0.0), step)
+    s.mark(shaft, w + dx)
+    s.finish(mut world, mut ink)
+}
+
+
+fn cherry(mut s: stage.Stage, root: stage.V, side: f64, h: f64) {
+    let bark = stage.dyed(.Walnut, 0x674451)
+    let fork = root.add(stage.at(-side * h * 0.15, -h * 0.45, 0.0))
+    s.rod(root, fork, h * 0.054, bark)
+    for j in 0..5 {
+        let k = j.to_f64() - 2.0
+        let tip = root.add(stage.at(side * h * (k * 0.26 - 0.08), -h * (1.1 - k.abs() * 0.17), k * h * 0.17))
+        let elbow = fork.add(tip.sub(fork).by(0.57)).add(stage.at(-side * h * 0.11, 0.0, 0.0))
+        s.rod(fork, elbow, h * 0.031, bark)
+        s.rod(elbow, tip, h * 0.022, bark)
+        for i in 0..12 {
+            let a = i.to_f64() * 2.4
+            let c = tip.add(stage.at(h * a.cos() * 0.19, h * (a * 2.1).sin() * 0.095, h * a.sin() * 0.16))
+            let pink = stage.dyed(.Paint, [0xeb91abu32, 0xffc0ce, 0xf4aabe, 0xffdbd9][(i + j) % 4])
+            s.pebble(c, stage.at(h * 0.176, h * 0.105, h * 0.14), pink, stage.spin(a * 0.018))
+            s.grain(c.add(stage.at(0.0, h * stage.chance(j, i) * 0.41, 13.0)), h * 0.012, pink)
+        }
+    }
+}
+
+fn pool(mut s: stage.Stage, view: (f64, f64, f64, f64), y: f64, cx: f64) {
+    let left = view.0 - 100.0
+    let width = view.2 + 200.0
+    let far = -196.0 / s.tilt
+    let near = std.f64.max(300.0, (view.1 + view.3 - y + 24.0) / s.tilt)
+    s.front = near
+    s.back = far - 300.0
+    for i in 0..2 {
+        let z = far - 170.0 + i.to_f64() * 100.0
+        s.sheet(80, 5, stage.dyed(.Paint, if i == 0 { 0xbdd3e3 } else { 0x92c5c2 })) { u, v =>
+            let x = left + width * u
+            let t = (x - cx) * 0.008 + i.to_f64() * 4.0
+            let h = 86.0 + 41.0 * t.sin() + 20.0 * (t * 2.4).cos()
+            stage.at(x, y + 15.0 - h * (1.0 - v * v), z + 90.0 * v)
+        }
+    }
+    s.sheet(1, 1, stage.dyed(.Paint, 0x48999b)) { u, v => stage.at(left + width * u, y + 5.0, far + (near - far) * v) }
+    s.sheet(24, 8, stage.dyed(.Water, 0x56c8c3)) { u, v => stage.at(left + width * u, y, far + (near - far) * v) }
+    let marble = stage.dyed(.Marble, 0xfaf2e6)
+    for side in [-1.0f64, 1.0] {
+        let x = cx + side * (if cx < 300.0 { 251.0 } else { 552.0 })
+        let z = far * 0.53
+        for j in 0..4 {
+            let k = j.to_f64()
+            s.block(stage.at(x, y - 4.0 - k * 11.0, z), stage.at(246.0 - k * 30.0, 14.0, 218.0 - k * 30.0), marble, stage.STRAIGHT, 2.0)
+        }
+        let beam = stage.dyed(.Paint, 0x984836)
+        let tile = stage.dyed(.Paint, 0x357671)
+        let trim = stage.dyed(.Brass, 0xdfa752)
+        let crest = stage.at(x, y - 184.0, z)
+        for edge in [-1.0f64, 1.0] {
+            let pillar = crest.add(stage.at(edge * 54.0, 72.0, 0.0))
+            s.drum(pillar, 9.0, 144.0, beam, stage.STRAIGHT, 1.0)
+            for k in [-57.0f64, 60.0] { s.drum(pillar.add(stage.at(0.0, k, 0.0)), 12.0, 8.0, trim, stage.STRAIGHT, 1.0) }
+        }
+        s.block(crest, stage.at(162.0, 13.0, 116.0), beam, stage.STRAIGHT, 2.0)
+        for i in 0..2 {
+            let q = i.to_f64()
+            let roof = crest.add(stage.at(0.0, -q * 44.0, 0.0))
+            let r = 116.0 - q * 29.0
+            s.sheet(24, 12, tile) { u, v =>
+                let k = u * 2.0 - 1.0
+                let j = 2.0 * v - 1.0
+                let a = std.f64.max(k.abs(), j.abs())
+                roof.add(stage.at(k * r, -9.0 - 62.0 * (1.0 - a) * (1.0 - a) - 23.0 * k * k * j * j, j * r * 0.67))
+            }
+            for j in 0..18 {
+                let k = j.to_f64() / 9.0 - 1.0
+                let b = k + 1.0 / 9.0
+                s.rod(roof.add(stage.at(k * r, -9.0 - 23.0 * k * k, r * 0.67)), roof.add(stage.at(b * r, -9.0 - 23.0 * b * b, r * 0.67)), 3.0, trim)
+            }
+        }
+        s.cone(crest.add(stage.at(0.0, -115.0, 0.0)), 10.0, 46.0, trim, stage.STRAIGHT)
+        cherry(mut s, stage.at(x + side * (if cx < 300.0 { -42.0 } else { 94.0 }), y, z + 86.0), side, 123.0)
+    }
+}

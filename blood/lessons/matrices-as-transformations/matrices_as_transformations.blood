@@ -1,0 +1,176 @@
+namespace matrices_as_transformations
+
+@derive(Copy)
+struct Loom { o: stage.V, a: stage.V, b: stage.V, wave: f64 }
+
+// The silk can billow towards the viewer without shifting a stitch in the measuring plane.
+fn stitch(l: Loom, x: f64, y: f64, layer: f64) -> stage.V {
+    let z = layer + l.wave * (x * 3.0 + y).sin() * (y * 3.141592653589793).sin()
+    l.o.add(l.a.by(x)).add(l.b.by(y)).add(stage.at(0.0, -0.22 * z, z))
+}
+
+fn patch(mut s: stage.Stage, l: Loom, points: [(f64, f64)], ink: stage.Look, depth: f64) {
+    let o = stitch(l, points[0].0, points[0].1, depth)
+    for i in 1..points.len() - 1 {
+        let p = points[i]
+        let q = points[i + 1]
+        s.facet(o, stitch(l, p.0, p.1, depth), stitch(l, q.0, q.1, depth), ink)
+    }
+}
+
+fn banner(mut s: stage.Stage, l: Loom, flat: bool) {
+    let edge = stage.dyed(.Linen, 0xffba38)
+    let silk = stage.dyed(.Linen, 0x12588a)
+    let white = stage.dyed(.Linen, 0xffebc3)
+    let red = stage.dyed(.Linen, 0xce4427)
+    if !flat {
+        s.sheet(36, 16, silk) { u, v => stitch(l, 4.0 * u - 2.0, 1.0 - 2.0 * v, 0.0) }
+        // The pattern belongs to the warp and weft, including the letter on the reverse.
+        for i in 0..8 {
+            let x = i.to_f64() * 0.5 - 2.0
+            let y = -0.73 + stage.chance(62, i) * 0.44
+            patch(mut s, l, [(x, -0.94), (x + 0.24, y), (x + 0.5, -0.94)], stage.dyed(.Linen, 0x228e96), 3.0)
+            patch(mut s, l, [(x + 0.15, y - 0.14), (x + 0.24, y), (x + 0.33, y - 0.14)], white, 4.0)
+        }
+        // A folded white crane, its near wing gold.
+        patch(mut s, l, [(-1.85, 0.08), (-0.60, -0.07), (-0.99, -0.36)], white, 6.0)
+        patch(mut s, l, [(-1.57, 0.78), (-0.80, 0.12), (-0.99, -0.36)], stage.dyed(.Linen, 0xf08c39), 7.0)
+        patch(mut s, l, [(-1.4, 0.13), (-0.37, 0.89), (-0.99, -0.36)], edge, 8.0)
+        patch(mut s, l, [(-0.99, -0.36), (-0.44, 0.33), (-0.60, -0.07)], white, 9.0)
+        patch(mut s, l, [(-0.44, 0.33), (-0.19, 0.18), (-0.49, 0.21)], red, 10.0)
+        // R, woven as bands so reflection and loss of area also affect the ink.
+        for p in [(0.29f64, 0.22f64, 0.39f64, 0.8f64), (0.39, 0.70, 0.70, 0.80), (0.39, 0.46, 0.70, 0.56), (0.62, 0.50, 0.74, 0.75)] {
+            patch(mut s, l, [(p.0, p.1), (p.2, p.1), (p.2, p.3), (p.0, p.3)], white, 7.0)
+        }
+        patch(mut s, l, [(0.42, 0.46), (0.56, 0.46), (0.76, 0.22), (0.62, 0.22)], white, 7.0)
+        for i in 0..32 {
+            let x = 0.86 + stage.chance(54, i) * 1.05
+            let y = 0.12 + stage.chance(38, i) * 0.74
+            let r = 0.012 + stage.chance(22, i) * 0.03
+            patch(mut s, l, [(x - r, y), (x, y + r * 1.6), (x + r, y), (x, y - r * 1.6)], edge, 6.0)
+        }
+        for side in [-1.0f64, 1.0] {
+            for i in 0..24 {
+                let x = i.to_f64() / 6.0 - 2.0
+                patch(mut s, l, [(x, side), (x + 0.083, side * 0.91), (x + 0.166, side)], edge, 4.0)
+            }
+        }
+    }
+    for x in [-2.0f64, -1.0, 0.0, 1.0, 2.0] {
+        s.rod(stitch(l, x, -1.0, 4.0), stitch(l, x, 1.0, 4.0), if x.abs() == 2.0 { 2.4 } else { 0.9 }, edge)
+    }
+    for y in [-1.0f64, 0.0, 1.0] {
+        s.rod(stitch(l, -2.0, y, 4.0), stitch(l, 2.0, y, 4.0), if y == 0.0 { 1.0 } else { 2.4 }, edge)
+    }
+}
+
+fn chamber(mut s: stage.Stage, view: (f64, f64, f64, f64), o: stage.V, r: f64) {
+    let brass = stage.plain(.Brass)
+    let stone = stage.dyed(.Stone, 0x273c56)
+    let back = stage.dyed(.Paint, 0x112843)
+    let width = view.2 + 160.0
+    let h = view.3 + 160.0
+    let c = stage.at(view.0 + view.2 / 2.0, view.1 + view.3 / 2.0, -125.0)
+    s.block(c, stage.at(width, h, 22.0), back, stage.STRAIGHT, 0.0)
+    for k in 0u64..220 {
+        let p = c.add(stage.at((stage.chance(85, k) - 0.5) * width, (stage.chance(48, k) - 0.5) * h, 16.0))
+        s.grain(p, 0.55 + stage.chance(4, k) * 1.6, stage.dyed(.Paint, 0xffde97).lit(0.7))
+    }
+    let hub = o.add(stage.at(0.0, 12.1, -55.0))
+    s.disc(hub, r + 8.0, 16.0, stone)
+    s.disc(hub.add(stage.at(0.0, -2.0, 10.0)), r - 8.0, 6.0, stage.dyed(.Paint, 0x30465a))
+    for radius in [r, r - 17.0] {
+        s.hoop(hub.add(stage.at(0.0, -3.0, 15.0)), radius, 3.5, brass)
+    }
+    for k in 0u64..72 {
+        let a = k.to_f64() / 72.0 * stage.TAU
+        let p = hub.add(stage.at((r - 9.0) * a.cos(), (r - 9.0) * a.sin() - 3.5, 16.0))
+        s.block(p, stage.at(10.0, if k % 6 == 0 { 5.0 } else { 1.6 }, 4.0), brass, stage.spin(a), 0.4)
+    }
+    for side in [-1.0f64, 1.0] {
+        let x = o.x + (r + 92.0) * side
+        s.rod(stage.at(x, hub.y, hub.z), hub, 14.0, brass)
+        s.drum(stage.at(x, c.y, -56.0), 36.0, h, stone, stage.STRAIGHT, 4.0)
+        for j in [-1.0f64, 1.0] {
+            let p = stage.at(x, o.y + j * 170.0, -56.0)
+            s.drum(p, 48.0, 45.0, brass, stage.STRAIGHT, 3.0)
+            s.drum(p, 49.0, 29.0, stone, stage.STRAIGHT, 2.0)
+        }
+        s.disc(stage.at(x, hub.y, -11.0), 24.0, 23.0, brass)
+    }
+}
+
+fn star(mut s: stage.Stage, p: stage.V, r: f64, lit: f64) {
+    let edge: Vec<(f64, f64)> = []
+    for i in 0..10 {
+        let a = i.to_f64() * stage.TAU / 10.0
+        let size = if i % 2 == 0 { r } else { r * 0.49 }
+        edge.push((size * a.sin(), -size * a.cos()))
+    }
+    s.cut_round(p, edge, 5.0, stage.dyed(.Paint, 0xffb019).lit(0.45 + lit))
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.22
+    let phone = input[0] > 0.0
+    let o = stage.at(if phone { 180.0 } else { 500.0 }, if phone { 213.0 } else { 250.0 }, 0.0)
+    let quick = if input[5] > 0.0 { 0.055 } else { 0.42 }
+    let ax = s.glide(mut world, 1, input[1], quick, dt)
+    let ay = s.glide(mut world, 3, input[2], quick, dt)
+    let bx = s.glide(mut world, 5, input[3], quick, dt)
+    let by = s.glide(mut world, 7, input[4], quick, dt)
+    let open = s.glide(mut world, 9, input[6], 0.65, dt)
+    let win = s.glide(mut world, 11, input[7], 0.72, dt)
+    let rx = std.f64.max(2.0, 2.0 * ax.abs() + bx.abs())
+    let ry = std.f64.max(2.0, 2.0 * ay.abs() + by.abs())
+    let u = std.f64.min((o.x - 30.0) / rx, (o.y - 53.0) / ry)
+    let a = stage.at(ax * u, -ay * u, 0.0)
+    let b = stage.at(bx * u, -by * u, 0.0)
+    let det = ax * by - ay * bx
+    let l = Loom { o, a: a.by(open), b: b.by(open), wave: if s.moving { 1.0 } else { 0.0 } }
+    let gold = stage.dyed(.Paint, 0xffd768)
+    let red = stage.dyed(.Paint, 0xcc4027)
+    let green = stage.dyed(.Paint, 0x169778)
+    chamber(mut s, stage.view(input), o, if phone { 166.0 } else { 235.0 })
+    let old = Loom { o, a: stage.at(u, 0.0, 0.0), b: stage.at(0.0, -u, 0.0), wave: 0.0 }
+    for y in [-1.0f64, 1.0] {
+        s.rod(stitch(old, -2.0, y, -22.0), stitch(old, 2.0, y, -22.0), 2.0, gold.faded(0.43))
+        s.rod(stitch(old, y * 2.0, -1.0, -22.0), stitch(old, y * 2.0, 1.0, -22.0), 2.0, gold.faded(0.43))
+    }
+    let end = stitch(l, 2.0, 1.0, 16.0)
+    if open > 0.001 {
+        banner(mut s, l, det.abs() < 1e-10)
+        s.arrow(stitch(l, 1.0, 0.0, 14.0), stitch(l, 2.0, 0.0, 14.0), 3.6, red)
+        s.arrow(stitch(l, 2.0, 0.0, 14.0), end, 3.6, green)
+        star(mut s, end, if phone { 13.0 } else { 20.0 }, win)
+    }
+    let pin = stitch(l, 0.0, 0.0, 18.0)
+    let right = pin.add(a)
+    let up = pin.add(b)
+    s.arrow(pin, right, 4.5, red)
+    s.arrow(pin, up, 4.5, green)
+    s.disc(pin, 6.0, 12.0, stage.plain(.Brass))
+    s.disc(right, 13.0, 14.0, red)
+    s.block(up, stage.at(21.0, 21.0, 14.0), green, stage.spin(stage.TAU / 8.0), 2.0)
+    if input[8] > 0.0 {
+        let p = stitch(old, input[9], input[10], 30.0)
+        s.hoop(p, 18.0 + win * 4.0, 3.0, gold.lit(win))
+        s.hoop(p, 22.0 + win * 6.0, 1.6, gold.lit(win))
+        if win > 0.0 {
+            for i in 0..60 {
+                let a = i.to_f64() * stage.TAU / 60.0
+                let r = (32.0 + stage.chance(6, i) * 65.0) * win
+                let q = p.add(stage.at(r * a.cos(), r * a.sin(), 2.0))
+                s.grain(q, stage.chance(4, i) * 3.5, gold.lit(1.1).faded(win))
+            }
+        }
+    }
+    s.mark(o, u)
+    s.mark(right, ax)
+    s.mark(up, by)
+    s.mark(stitch(l, 2.0, 0.0, 14.0), det)
+    s.mark(end, open)
+    s.finish(mut world, mut ink)
+}

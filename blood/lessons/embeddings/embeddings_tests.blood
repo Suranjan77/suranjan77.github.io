@@ -1,0 +1,11 @@
+namespace embeddings
+
+test "the link turns end on and keeps its length" {
+    let link = stage.at(0.0,0.0,2.0)
+    for i in 0u64..91 {
+        let ray = turn(link,i.to_f64()*stage.TAU/360.0)
+        assert (ray.long()-2.0).abs()<1e-8
+        if i==0 { assert ray.x==0.0 }
+        if i==90 { assert (ray.x-2.0).abs()<1e-8 }
+    }
+}

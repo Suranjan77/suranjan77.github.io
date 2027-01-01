@@ -1,0 +1,402 @@
+namespace vast
+
+extern service Land {
+    fn ground(x:f64,y:f64) -> u32 = "ground"
+    fn solid(x:f64,y:f64,r:f64) -> u32 = "solid"
+}
+
+const TWO_PI:f64 = 6.283185307179586
+const CHUNK:f64 = 960.0
+const WIDTH:f64 = 48000.0
+const HEIGHT:f64 = 30000.0
+const SLOTS:u64 = 9
+const BODIES:u64 = 8
+const STRIDE:u64 = 16
+const FIRST:u64 = 48
+
+fn wrap(x:f64) -> f64 { x-x.floor() }
+fn clamp(x:f64,lo:f64,hi:f64) -> f64 { std.f64.clamp(x,lo,hi) }
+fn sign(x:f64) -> f64 { if x<0.0 { -1.0 } else { 1.0 } }
+fn gap(x:f64,y:f64) -> f64 { (x*x+y*y).sqrt() }
+fn chance(seed:f64) -> f64 { wrap((seed*12.9898).sin()*43758.5453) }
+fn at(slot:u64,body:u64) -> u64 { FIRST+(slot*BODIES+body)*STRIDE }
+fn grown(x:f64,y:f64,pad:f64) -> bool { x>=pad && x<WIDTH-pad && y>=pad && y<HEIGHT-pad }
+fn road(g:u32) -> bool { g==11 || g==12 }
+fn meadow(g:u32) -> bool { g<=3 }
+
+@derive(Copy)
+struct Box { x:f64,y:f64,w:f64,h:f64 }
+fn rect(x:f64,y:f64,w:f64,h:f64) -> Box { Box {x,y,w,h} }
+fn hit(a:Box,b:Box) -> bool {
+    (a.x-b.x).abs()<(a.w+b.w)*0.5+3.0 && (a.y-b.y).abs()<(a.h+b.h)*0.5+3.0
+}
+fn outline(kind:f64,x:f64,y:f64) -> Box {
+    if kind==1.0 { return rect(x,y-28.0,46.0,56.0) }
+    if kind==2.0 { return rect(x,y-24.0,61.0,48.0) }
+    if kind==3.0 { return rect(x,y-31.0,67.0,62.0) }
+    if kind==5.0 { return rect(x,y,324.0,133.0) }
+    if kind==6.0 { return rect(x,y,41.0,21.0) }
+    rect(x,y-110.0,47.0,32.0)
+}
+fn radius(kind:f64) -> f64 { if kind==3.0 { 21.0 } else { 17.0 } }
+fn clear_body(w:[f64],i:u64,kind:f64,x:f64,y:f64,player:Box,walking:bool) -> bool {
+    let b=outline(kind,x,y)
+    if walking && hit(b,player) { return false }
+    for slot in 0u64..SLOTS {
+        for n in 0u64..BODIES {
+            let j=at(slot,n)
+            let k=w[j]
+            if i==j || k==0.0 { continue }
+            if hit(b,outline(k,w[j+1],w[j+2])) { return false }
+            if kind<4.0 && k<4.0 && gap(x-w[j+1],(y-w[j+2])*1.35)<radius(kind)+radius(k) { return false }
+        }
+    }
+    true
+}
+
+fn clear_land(kind:f64,x:f64,y:f64) -> bool needs { Land } {
+    if !grown(x,y,22.0) { return false }
+    if kind==4.0 { return true }
+    let g=Land.ground(x,y)
+    if kind>=5.0 {
+        if g!=4 && g!=5 { return false }
+        if kind==5.0 {
+            for dx in [-164.0f64,0.0,164.0] {
+                for dy in [-68.0f64,0.0,68.0] {
+                    let wet=Land.ground(x+dx,y+dy)
+                    if wet!=4 && wet!=5 { return false }
+                }
+            }
+        }
+        return true
+    }
+    if kind==1.0 && !road(g) { return false }
+    if kind!=1.0 && !meadow(g) { return false }
+    Land.solid(x,y,radius(kind))==0
+}
+
+// Where a person may set a foot while making way: on the road, or on the grass beside it.
+fn clear_verge(x:f64,y:f64) -> bool needs { Land } {
+    if !grown(x,y,22.0) { return false }
+    let g=Land.ground(x,y)
+    (road(g) || meadow(g)) && Land.solid(x,y,12.0)==0
+}
+
+// People start well apart, and never on top of somebody who has just arrived.
+fn roomy(w:[f64],x:f64,y:f64,player:Box) -> bool {
+    if gap(x-player.x,y-player.y)<270.0 { return false }
+    for slot in 0u64..SLOTS {
+        for n in 0u64..BODIES {
+            let j=at(slot,n)
+            if w[j]==1.0 && gap(x-w[j+1],y-w[j+2])<210.0 { return false }
+        }
+    }
+    true
+}
+
+// Nobody is a wall. Each person leans away from whoever comes close, a little to their own right, so that two
+// who meet pass each other. Thopa counts for more, and everyone makes way for him.
+fn stroll(mut w:[f64],i:u64,dt:f64,px:f64,py:f64,walking:bool) needs { Land } {
+    let x=w[i+1]
+    let y=w[i+2]
+    let seed=w[i+11]
+    if gap(x-w[i+7],y-w[i+8])<15.0 {
+        let ax=w[i+7]
+        let ay=w[i+8]
+        let dir=next_road(ax,ay,seed+ax*0.12+ay*0.07,ax-w[i+9],ay-w[i+10],w[i+3],w[i+4])
+        w[i+9]=ax; w[i+10]=ay; w[i+7]=ax+dir.0; w[i+8]=ay+dir.1; w[i+13]=0.0
+    }
+    let pace=46.0+17.0*chance(seed)
+    let d=std.f64.max(gap(w[i+7]-x,w[i+8]-y),0.01)
+    let hx=(w[i+7]-x)/d
+    let hy=(w[i+8]-y)/d
+    let vx=hx*pace
+    let vy=hy*pace
+    for slot in 0u64..SLOTS {
+        for n in 0u64..BODIES {
+            let j=at(slot,n)
+            if j==i || w[j]==0.0 || w[j]>=4.0 { continue }
+            let ox=x-w[j+1]
+            let oy=(y-w[j+2])*1.35
+            let far=gap(ox,oy)
+            if far>=88.0 { continue }
+            let near=(88.0-far)/88.0
+            let u=if far<0.5 { (seed*2.4).cos() } else { ox/far }
+            let v=if far<0.5 { (seed*2.4).sin() } else { oy/far }
+            vx+=(u*1.9-hy*0.8)*near*pace
+            vy+=(v*1.9+hx*0.8)*near*pace
+        }
+    }
+    if walking {
+        let ox=x-px
+        let oy=(y-py)*1.35
+        let far=gap(ox,oy)
+        if far<112.0 {
+            let near=(112.0-far)/112.0
+            let u=if far<0.5 { 1.0 } else { ox/far }
+            let v=if far<0.5 { 0.0 } else { oy/far }
+            vx=vx*(1.0-near)+(u-hy*0.35)*near*330.0
+            vy=vy*(1.0-near)+(v+hx*0.35)*near*330.0
+        }
+    }
+    let speed=gap(vx,vy)
+    let most=if walking && gap(x-px,(y-py)*1.35)<112.0 { 250.0 } else { pace*1.5 }
+    if speed>most { vx*=most/speed; vy*=most/speed }
+    // A body has weight: it takes a moment to start, turn and stop.
+    let keep=(-dt*7.0).exp()
+    w[i+14]=vx+(w[i+14]-vx)*keep
+    w[i+15]=vy+(w[i+15]-vy)*keep
+    let mx=w[i+14]*dt
+    let my=w[i+15]*dt
+    let moved:f64=0.0
+    for turn in [0.0f64,0.7,-0.7,1.4,-1.4,2.2,-2.2] {
+        let nx=x+mx*turn.cos()-my*turn.sin()
+        let ny=y+mx*turn.sin()+my*turn.cos()
+        if !clear_verge(nx,ny) { continue }
+        w[i+1]=nx; w[i+2]=ny
+        moved=gap(nx-x,(ny-y)*1.35)
+        w[i+5]+=moved
+        if (nx-x).abs()>0.04 { w[i+6]=sign(nx-x) }
+        break
+    }
+    if moved>9.0*dt { w[i+12]=1.0 }
+    // Somebody who gets no nearer to the next stretch of road turns round and goes back.
+    w[i+13]+=dt
+    if w[i+13]>2.6+1.5*chance(seed) {
+        let u=w[i+7]
+        let v=w[i+8]
+        w[i+7]=w[i+9]; w[i+8]=w[i+10]
+        w[i+9]=u; w[i+10]=v; w[i+13]=0.0
+    }
+}
+
+// Each cache address is unique within the nine chunks surrounding the walker.
+// Replacing a slot retires its whole population before any new body is placed.
+fn populate(mut w:[f64],px:f64,py:f64,player:Box,walking:bool) needs { Land } {
+    let cx=clamp((px/CHUNK).floor(),0.0,49.0).to_u64()
+    let cy=clamp((py/CHUNK).floor(),0.0,31.0).to_u64()
+    for j in cy..cy+3 {
+        for k in cx..cx+3 {
+            let slot=k%3+j%3*3
+            let key=(k+j*53+1).to_f64()
+            if w[16+slot]!=key {
+                for n in 0u64..BODIES { w[at(slot,n)]=0.0 }
+                w[16+slot]=0.0
+            }
+        }
+    }
+    for j in cy..cy+3 {
+        for k in cx..cx+3 {
+            if k==0 || j==0 || k>50 || j>32 { continue }
+            let slot=k%3+j%3*3
+            if w[16+slot]!=0.0 { continue }
+            let seed=(k+j*53+1).to_f64()
+            w[16+slot]=seed
+            let left=(k-1).to_f64()*CHUNK
+            let top=(j-1).to_f64()*CHUNK
+            let n=0u64
+            // Survey the chunk in a deterministic permutation. A porter only
+            // starts when a continuous route leads away from the spawn point.
+            for probe in 0u64..256 {
+                let index=(probe*113+(k*73+j*31))%256
+                let x=left+(index%16).to_f64()*60.0+30.0
+                let y=top+(index/16).to_f64()*60.0+30.0
+                if !grown(x,y,22.0) || !road(Land.ground(x,y)) || !roomy(w,x,y,player) { continue }
+                let dir=next_road(x,y,seed,0.0,0.0,x,y)
+                if dir.0==0.0 && dir.1==0.0 { continue }
+                if spawn(mut w,at(slot,n),1.0,x,y,seed*3.0+n.to_f64(),player,walking) {
+                    let i=at(slot,n)
+                    w[i+7]=x+dir.0; w[i+8]=y+dir.1
+                    w[i+9]=x; w[i+10]=y
+                    n+=1
+                }
+                if n==3 { break }
+            }
+            let hx=left+170.0+620.0*chance(seed+2.51)
+            let hy=top+170.0+620.0*chance(seed+7.13)
+            let herded=0u64
+            let homeX=hx
+            let homeY=hy
+            if chance(seed+0.21)<0.34 {
+                let family=seed+15.31
+                for probe in 0u64..34 {
+                    let a=(probe.to_f64()*2.39996+seed)
+                    let r=if probe==0 { 0.0 } else { 62.0+17.0*(probe%8).to_f64() }
+                    let x=homeX+r*a.cos()
+                    let y=homeY+r*a.sin()
+                    let kind=if herded==0 { 3.0 } else { 2.0 }
+                    if spawn(mut w,at(slot,n),kind,x,y,family,player,walking) {
+                        if herded==0 { homeX=x; homeY=y }
+                        n+=1; herded+=1
+                    }
+                    if herded==3+(chance(seed+3.1)*2.0).floor().to_u64() { break }
+                }
+            }
+            // Rays need a broad shelf. Small carp also visit the narrows.
+            if n<4 && chance(seed+6.83)<0.08 {
+                if spawn(mut w,at(slot,n),5.0,hx,hy,seed+10.0,player,walking) { n+=1 }
+            }
+            if n<4 && chance(seed+5.77)<0.23 {
+                let fish=n+3
+                for f in 0u64..14 {
+                    let a=f.to_f64()*2.39996+seed
+                    let r=if f==0 { 0.0 } else { 47.0+12.0*(f%6).to_f64() }
+                    if spawn(mut w,at(slot,n),6.0,hx+r*a.cos(),hy+r*a.sin(),seed+13.0,player,walking) { n+=1 }
+                    if n==fish { break }
+                }
+            }
+            if chance(seed+7.82)<0.23 {
+                let bx=left+150.0+660.0*chance(seed+11.27)
+                let by=top+150.0+660.0*chance(seed+14.52)
+                let flock=n+2+(chance(seed+17.22)*3.0).floor().to_u64()
+                for q in 0u64..16 {
+                    if n>=BODIES || n>=flock { break }
+                    let a=q.to_f64()*2.39996+seed
+                    let r=if q==0 { 0.0 } else { 52.0+13.0*(q%7).to_f64() }
+                    if spawn(mut w,at(slot,n),4.0,bx+r*a.cos(),by+r*a.sin(),seed+19.0,player,walking) { n+=1 }
+                }
+            }
+        }
+    }
+}
+
+fn spawn(mut w:[f64],i:u64,kind:f64,x:f64,y:f64,seed:f64,player:Box,walking:bool) -> bool needs { Land } {
+    if !clear_land(kind,x,y) || !clear_body(w,i,kind,x,y,player,walking) { return false }
+    w[i]=kind; w[i+1]=x; w[i+2]=y; w[i+3]=x; w[i+4]=y
+    w[i+5]=0.0; w[i+6]=sign(chance(seed)-0.5); w[i+7]=x; w[i+8]=y
+    w[i+9]=0.0; w[i+10]=0.0; w[i+11]=seed; w[i+12]=0.0; w[i+13]=0.0; w[i+14]=0.0; w[i+15]=0.0
+    true
+}
+
+fn next_road(x:f64,y:f64,seed:f64,dx:f64,dy:f64,hx:f64,hy:f64) -> (f64,f64) needs { Land } {
+    let best=-4.0
+    let bx=0.0
+    let by=0.0
+    let heading=if dx==0.0 && dy==0.0 { 0.0 } else { std.f64.atan2(dy,dx) }
+    let distance=42.0
+    for bearing in 0u64..16 {
+        let turn=bearing.to_f64()*TWO_PI/16.0
+        let a=distance*(heading+turn).cos()
+        let b=distance*(heading+turn).sin()
+        let nx=x+a
+        let ny=y+b
+        if gap(nx-hx,ny-hy)>720.0 || !clear_land(1.0,nx,ny) { continue }
+        let connected=true
+        for t in [0.25f64,0.5,0.75] {
+            if !clear_land(1.0,x+a*t,y+b*t) { connected=false; break }
+        }
+        if !connected { continue }
+        // Measure the road on both sides of the next footfall so a curve
+        // guides the next route segment inward before the verge stops it.
+        let margin=0.0f64
+        for offset in [13.0f64,22.0] {
+            let u=b*offset/distance
+            let v=a*offset/distance
+            if road(Land.ground(nx+u,ny-v)) && road(Land.ground(nx-u,ny+v)) { margin+=0.43 }
+        }
+        let forward=if dx==0.0 && dy==0.0 { 0.0 } else { turn.cos()*0.9 }
+        let score=forward+margin+chance(seed+bearing.to_f64()*0.37)*0.12
+        if score>best { best=score; bx=a; by=b }
+    }
+    (bx,by)
+}
+
+fn advance(mut w:[f64],dt:f64,px:f64,py:f64,player:Box,walking:bool) needs { Land } {
+    for slot in 0u64..SLOTS {
+        for n in 0u64..BODIES {
+            let i=at(slot,n)
+            let kind=w[i]
+            if kind==0.0 { continue }
+            w[i+12]=0.0
+            if kind==1.0 { stroll(mut w,i,dt,px,py,walking); continue }
+            let x=w[i+1]
+            let y=w[i+2]
+            let seed=w[i+11]
+            let phase=w[0]*(0.29+0.06*chance(seed))+seed
+            let tx=w[i+3]+(phase*0.74).cos()*104.0
+            let ty=w[i+4]+phase.sin()*88.0
+            let pace:f64=if kind==4.0 { 94.0 } else { 30.0 }
+            let away=gap(x-px,(y-py)*1.15)
+            if kind>=4.0 {
+                if kind==5.0 { pace=52.0 }
+                if kind==6.0 { pace=77.0 }
+                tx=w[i+3]+(phase*0.59).cos()*170.0
+                ty=w[i+4]+(phase*0.59).sin()*108.0
+            } else if walking && away<142.0 && gap(x-w[i+3],y-w[i+4])<170.0 {
+                tx=x+(x-px); ty=y+(y-py); pace=127.0
+                if away<84.0 { pace=260.0 }
+            } else if (phase*0.64).sin()<0.0 { pace=0.0 }
+            let d=gap(tx-x,ty-y)
+            if d<0.01 || pace==0.0 { continue }
+            let stride=clamp(pace*dt,0.0,d)
+            // An animal that Thopa has walked into may always get out from under him.
+            let minds=walking && !hit(outline(kind,x,y),player)
+            let vx=(tx-x)*stride/d
+            let vy=(ty-y)*stride/d
+            for turn in [0.0f64,0.82,-0.82,1.55,-1.55] {
+                let nx=x+vx*turn.cos()-vy*turn.sin()
+                let ny=y+vx*turn.sin()+vy*turn.cos()
+                if !clear_land(kind,nx,ny) || !clear_body(w,i,kind,nx,ny,player,minds) { continue }
+                w[i+1]=nx; w[i+2]=ny; w[i+5]+=gap(nx-x,(ny-y)*1.35)
+                w[i+12]=1.0; w[i+13]=0.0
+                if (nx-x).abs()>0.04 { w[i+6]=sign(nx-x) }
+                break
+            }
+        }
+    }
+}
+
+fn mark(mut out:[f32],i:u64,id:f64,b:Box,angle:f64,z:f64) {
+    let values=[id,b.x,b.y,b.w,b.h,angle,z]
+    for n in 0u64..7 { out[i+n]=values[n].to_f32() }
+}
+
+@export("blocked")
+pub fn blocked(w:[f64],x:f64,y:f64,wide:f64,high:f64,foot:f64) -> u32 {
+    let player=rect(x,y-foot,wide,high)
+    for slot in 0u64..SLOTS {
+        for n in 0u64..BODIES {
+            let i=at(slot,n)
+            if w[i]>0.0 && w[i]<4.0 {
+                if hit(player,outline(w[i],w[i+1],w[i+2])) || gap(x-w[i+1],(y-w[i+2])*1.35)<25.0+radius(w[i]) { return 1 }
+            }
+        }
+    }
+    0
+}
+
+@export("frame")
+pub fn frame(input:[f64],mut w:[f64],mut out:[f32],dt:f64) -> u32 needs { Land } {
+    let x=input[0]
+    let y=input[1]
+    let flying=input[4]>0.0
+    let still=input[5]>0.0
+    let elapsed=clamp(dt,0.0,0.075)
+    let player=rect(x,y-input[8],input[6],input[7])
+    w[1]=0.0; w[5]=0.0
+    out[0]=x.to_f32(); out[1]=y.to_f32(); out[2]=(w[5]/1000.0).to_f32()
+    populate(mut w,x,y,player,!flying)
+    let active=if still { 0.0 } else { elapsed }
+    w[0]+=active
+    if active>0.0 { advance(mut w,active,x,y,player,!flying) }
+    let offset=3u64
+    for slot in 0u64..SLOTS {
+        for n in 0u64..BODIES {
+            let i=at(slot,n)
+            let kind=w[i]
+            if kind==0.0 { continue }
+            let b=outline(kind,w[i+1],w[i+2])
+            let stride=w[i+5]
+            let moving=!still && w[i+12]>0.0
+            let id=if kind==1.0 { 17.0+(wrap(stride/58.0)*6.0).floor() }
+                else if kind==2.0 { 5.0+(wrap(stride/55.0)*4.0).floor() }
+                else if kind==3.0 { if moving { 71.0+(wrap(stride/72.0)*4.0).floor() } else { 9.0 } }
+                else if kind==5.0 { 0.0 }
+                else if kind==6.0 { 15.0 }
+                else { 11.0+(wrap(w[0]*2.25+w[i+11]+w[i+3]*0.021)*4.0).floor() }
+            mark(mut out,offset,id,rect(b.x,b.y,b.w*w[i+6],b.h),0.0,if kind==4.0 { 30010.0 } else { w[i+2] })
+            offset+=7
+        }
+    }
+    offset.to_u32()
+}

@@ -1,0 +1,3 @@
+References — forum.png
+
+Outpaint a NEW square adjoining ground plate directly to the right of the supplied painting. Keep the last narrow 8% strip along its right edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with pure open dark turquoise lake water with delicate ripples in the sun, long broken vertical streaks of brilliant golden white sun glitter on the surface at the right. Underwater patches of pale sand and tiny scattered pebbles at the far right only. No buildings, columns or ruins or land . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

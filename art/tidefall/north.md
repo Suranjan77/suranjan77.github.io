@@ -1,0 +1,3 @@
+References — shore.png
+
+Outpaint a NEW square adjoining ground plate directly to the top of the supplied painting. Keep the last narrow 8% strip along its top edge as the matching opposite edge of the new frame, continue the same texture and light seamlessly. Fill the rest with curving shoreline, entirely yellow green grass with red poppies on left 40% and pure translucent turquoise water deepening on right with sunken stone columns underwater at top right. End the shore at x=40% on bottom . Identical tiny brushwork, steep top-down orthographic camera at the same scale, finely inked sunlit shapes, no horizon, absolutely no animals people trees boats shadows text interface or split panels.

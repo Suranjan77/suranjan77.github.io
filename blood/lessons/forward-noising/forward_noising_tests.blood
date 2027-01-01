@@ -1,0 +1,10 @@
+namespace forward_noising
+
+test "equal and opposite strokes bring the bead home" {
+    for x in [-1.0f64, 0.35, 1.0] {
+        let p = mix(0.5,x,-x)
+        assert p.0 + p.1 == 0.0
+        assert mix(1.0,x,2.5).0 == x
+        assert mix(0.0,x,2.5).1 == 2.5
+    }
+}

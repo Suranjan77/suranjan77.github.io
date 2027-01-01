@@ -1,5 +1,8 @@
 "use client";
 
+import { useTidefall } from "@/viz/kit/Tide";
+import Tidefall from "./Tidefall";
+
 import { useRef, useState, type CSSProperties, type PointerEvent, type PointerEventHandler, type ReactNode } from "react";
 import { useExperiment } from "@/viz/kit/Notebook";
 import { Ask } from "@/viz/kit/Tips";
@@ -8,7 +11,7 @@ import { conv2d, type Kernel } from "./model";
 import { drawGlyph, edgeStencil, inspectPatch, sampled, togglePixel } from "./stencil";
 import styles from "./explorer.module.css";
 
-const spec = {
+export const spec = {
   r: [0, -1, 5, 1], c: [1, -1, 5, 1], stride: [1, 1, 2, 1], pad: [0, 0, 1, 1],
   relu: [1, 0, 1, 1], rotation: [0, 0, 3, 1], product: [2, 0, 8, 1], brush: [0, 0, 2 ** 49 - 1, 1],
 } as const;
@@ -83,10 +86,7 @@ function PixelGrid({ label, instructions, side, cells, active, onPick, onNavigat
                   grid.current?.querySelector<HTMLButtonElement>("[data-index='" + (y * side + x) + "']")?.focus({ preventScroll: true });
                   onNavigate?.(y, x);
                 }}>
-                <svg data-tf-only="" aria-hidden="true" viewBox="0 0 24 24" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-                  <g data-tf={290} data-values={[cell.value, Number(Boolean(cell.padding)), Number(Boolean(cell.edited)), Number(Boolean(cell.twin)), Number(Boolean(cell.selected))].join(" ")} />
-                </svg>
-                {cell.showValue && <span style={{ position: "relative", zIndex: 1 }}>{cell.value < 0 ? signed(cell.value) : cell.value}</span>}
+                {cell.showValue && (cell.value < 0 ? signed(cell.value) : cell.value)}
               </button>
             );
           })}
@@ -107,12 +107,14 @@ type Drag = {
 };
 
 export default function Explorer() {
+  const tide = useTidefall();
   const { state, set, reset } = useExperiment(spec, presets);
   const hydrated = useHydrated();
   const [brushMode, setBrushMode] = useState(false);
   const [beforeEdit, setBeforeEdit] = useState<{ mask: number; pixel: number } | null>(null);
   const dragState = useRef<Drag | null>(null);
   const skipClick = useRef(false);
+  if (tide) return <Tidefall state={state} set={set} reset={reset} />;
   const { r, c, stride, pad, relu, rotation, product, brush } = state;
   const kernel = Array.from({ length: rotation }).reduce<Kernel>(result => turn(result), edgeStencil);
   const image = drawGlyph(brush);
@@ -253,10 +255,7 @@ export default function Explorer() {
         Slide the outlined stencil over the picture. It scores the nine pixels under it. A yellow ring marks another spot with the same score.
       </Ask>
 
-      <div className={styles.plates} style={{ isolation: "isolate", position: "relative" }}>
-        <svg data-tf-only="" aria-hidden="true" viewBox="0 0 600 340" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: -1, borderRadius: 6 }}>
-          <g data-tf={292} data-values="600 340" />
-        </svg>
+      <div className={styles.plates}>
         <div className={styles.source}>
           <h2>Picture <small className={styles.dimensions}>7 × 7 pixels</small>
             <small className={styles.mobileScore} aria-hidden="true">{live ? "Result " + activate(sum) : "Skipped patch"}</small>
@@ -264,15 +263,12 @@ export default function Explorer() {
           <PixelGrid label="Source pixels" instructions="stencil-source-help" side={sourceSide} cells={sourceCells}
             active={centre(r) * sourceSide + centre(c)} onPick={pickSource}
             onNavigate={brushMode ? undefined : centreOn} drag={drag}
-            overlay={<><svg data-tf-only="" aria-hidden="true" viewBox={`0 0 ${sourceSide * 24} ${sourceSide * 24}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 2, pointerEvents: "none" }}>
-              <g data-tf={291} data-values={[(c + pad) * 24, (r + pad) * 24, Number(live), rotation, product, activate(sum)].join(" ")} />
-            </svg>
-            <span aria-hidden="true" className={styles.frame} data-skipped={!live} style={{
+            overlay={<span aria-hidden="true" className={styles.frame} data-skipped={!live} style={{
               top: (r + pad) * 100 / sourceSide + "%",
               left: (c + pad) * 100 / sourceSide + "%",
               width: 300 / sourceSide + "%",
               height: 300 / sourceSide + "%",
-            }} /></>}
+            }} />}
           />
           <p id="stencil-source-help" className={styles.hint}>
             {brushMode ? "Tap a pixel or press Enter to switch it between 0 and 1."

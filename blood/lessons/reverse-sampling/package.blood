@@ -1,0 +1,5 @@
+Package {
+    name: "reverse_sampling"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

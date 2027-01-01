@@ -1,0 +1,11 @@
+namespace pixels
+
+test "a vertical walk evicts every row, horizontal neighbours share one fetch" {
+    for i in 0u64..16 {
+        assert address(address(i,true),true)==i
+        assert trips(i+1,true)==i+1
+        assert trips(i+1,false)==i/4+1
+    }
+    assert trips(5,false)==2
+    assert trips(5,true)==5
+}

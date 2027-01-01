@@ -1,0 +1,126 @@
+namespace rnn_lstm
+
+pub fn levels(before: f64, keep: f64, open: f64) -> (f64,f64) {
+    let oil = before*keep
+    (oil,open*oil.tanh())
+}
+
+fn dusk(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, base: f64) {
+    let left = see.0-30.0
+    let wide = see.2+60.0
+    s.back = -440.0
+    s.front = 140.0
+    s.sheet(2,2,stage.dyed(.Paint,0x324568)) { u,v => stage.at(left+wide*u,see.1-30.0+(see.3+260.0)*v,-430.0) }
+    s.disc(stage.at(mid-0.61*mid,155.0,-398.0),84.0,3.0,stage.dyed(.Paper,0xffe1a3).lit(0.5))
+    for i in 0u64..100 {
+        let x = left+wide*stage.chance(9,i)
+        let y = see.1+stage.chance(7,i)*410.0
+        s.grain(stage.at(x,y,-370.0),0.7+stage.chance(8,i)*1.6,stage.plain(.Paper).lit(0.9))
+    }
+    for j in 0u64..3 {
+        let k = j.to_f64()
+        s.sheet(96,4,stage.dyed(.Paint,[0x69638au32,0x3c5069,0x173e48][j])) { u,v =>
+            let x = left+wide*u
+            let ridge = 105.0+53.0*(x*0.014+k*1.9).cos()+31.0*(x*0.035+k).sin()
+            stage.at(x,base+10.0-(ridge+88.0-48.0*k)*(1.0-v),-320.0+56.0*k+54.0*v)
+        }
+    }
+    s.sheet(1,1,stage.dyed(.Water,0x236378)) { u,v => stage.at(left+wide*u,base-10.0+v*(see.3+140.0),-170.0+285.0*v) }
+    for i in 0u64..150 {
+        let x = left+wide*stage.chance(14,i)
+        let y = base-27.0+stage.chance(12,i)*(see.3+see.1-base+80.0)
+        s.pebble(stage.at(x,y,-99.0),stage.at(2.0+stage.chance(4,i)*18.0,1.1,1.0),stage.dyed(.Paint,0xfac78e).faded(0.48),stage.STRAIGHT)
+    }
+}
+fn flame(mut s: stage.Stage, p: stage.V, tall: f64, r: f64) {
+    if tall<=0.001 { return }
+    for j in 0u64..2 {
+        let k = j.to_f64()
+        let h = tall*(1.0-0.45*k)
+        let a = r*(0.74-0.34*k)*std.f64.min(1.0,h/30.0)
+        let tint = if j==0 {0xff7022u32} else {0xffe570u32}
+        s.lathe(p.add(stage.at(0.0,-k*a*0.24,k*a)),[(0.0,-h),(a*0.25,-h*0.68),(a*0.84,-h*0.42),(a,-h*0.25),(a*0.86,-h*0.10),(0.0,0.0)],stage.dyed(.Paint,tint).lit(0.73),stage.STRAIGHT)
+    }
+}
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut out: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.14
+    let small = input[0]>0.0
+    let gap = if small {45.0} else {121.0}
+    let mid = if small {180.0} else {500.0}
+    let r = gap*0.36
+    let unit = if small {87.0} else {129.0}
+    let base = if small {340.0} else {449.0}
+    dusk(mut s,stage.view(input),mid,base)
+    let gold = stage.dyed(.Brass,0xf6b039)
+    let iron = stage.dyed(.Iron,0x15363b)
+    let red = stage.dyed(.Paint,0xc84325)
+    let win = s.glide(mut world,1,input[5],0.58,dt)
+    let path: Vec<stage.V> = []
+    for i in 0u64..41 {
+        let a = (i.to_f64()-20.0)/4.0
+        path.push(stage.at(mid+a*gap,47.0-a*a*3.0,-8.0))
+    }
+    s.cord(path,4.2,stage.plain(.Walnut))
+    let c = 1.0f64
+    let plain = 1.0f64
+    let run = input[4]>0.0
+    if !run { world[3]=0.0 } else { world[3]+=dt }
+    for i in 0u64..8 {
+        let n = i.to_f64()
+        let x = mid+(n-3.5)*gap
+        let hook = 47.0-(n-3.5)*(n-3.5)*3.0
+        let y = hook+unit+if small {52.0} else {65.0}
+        let wick = stage.at(x,y,0.0)
+        let bottom = stage.at(x,y+unit+33.0,0.0)
+        let here = i>0 && n==input[2]
+        let keep = if i==0 || (here && input[3]==3.0) {1.0} else if here && input[3]==2.0 {0.0} else {input[1]}
+        let open = s.glide(mut world,5+4*i,if here && input[3]==1.0 {0.0} else {1.0},0.29,dt)
+        let active = !run || world[3]>=n*0.14
+        if !active { s.moving=true }
+        let factor = s.glide(mut world,7+4*i,if active {keep} else {0.0},0.34,dt)
+        let level = levels(c,factor,open)
+        c = level.0
+        if i>0 { plain*=input[1] }
+        let h = level.1
+        let cap = if here {red} else {iron}
+        let roof = y-unit-9.0
+        s.rod(stage.at(x,hook,-8.0),stage.at(x,roof-9.0,0.0),2.2,gold)
+        s.hoop(stage.at(x,roof-14.0,0.0),7.5,2.0,gold)
+        s.cone(stage.at(x,roof-5.0,0.0),r*1.25,18.0,cap,stage.STRAIGHT)
+        for side in [-1.0f64,1.0] {
+            let edge = x+side*r
+            s.rod(stage.at(edge,roof,0.0),stage.at(edge,bottom.y,0.0),if small {1.6} else {3.3},gold)
+        }
+        for a in [roof,y+5.0,bottom.y+6.0] {
+            s.drum(stage.at(x,a,0.0),r*1.12,12.0,cap,stage.STRAIGHT,2.0)
+            s.ring(stage.at(x,a-4.0,0.0),r*1.15,2.0,gold,stage.STRAIGHT)
+        }
+        s.block(stage.at(x,y-unit*0.5,-r*0.52),stage.at(r*1.86,unit,4.0),stage.dyed(.Paint,0x422840),stage.STRAIGHT,2.0)
+        flame(mut s,wick,unit*h,r)
+        if open<1.0 {
+            let height = (1.0-open)*unit
+            s.drum(stage.at(x,y-height*0.5,0.0),r*0.99,height,iron,stage.STRAIGHT,1.0)
+            for j in 0u64..6 { s.ring(stage.at(x,y-height*j.to_f64()/6.0,0.0),r*1.01,1.5,gold,stage.STRAIGHT) }
+        }
+        s.block(bottom.add(stage.at(0.0,-unit*0.5,-r)),stage.at(r*1.9,unit,3.0),stage.dyed(.Iron,0x163447),stage.STRAIGHT,1.0)
+        s.ticks(bottom.add(stage.at(-r*0.94,-unit,0.0)),bottom.add(stage.at(-r*0.94,0.0,0.0)),10,5,stage.at(r*0.4,0.0,0.0),gold)
+        if c>0.00001 {
+            s.drum(bottom.add(stage.at(0.0,-unit*c*0.5,0.0)),r*0.90,unit*c,stage.dyed(.Paint,0x00bda9).lit(0.18),stage.STRAIGHT,0.0)
+        }
+        if (plain-c).abs()>0.001 && !run { s.ring(bottom.add(stage.at(0.0,-unit*plain,0.0)),r*0.94,1.7,stage.plain(.Paper).lit(0.25),stage.STRAIGHT) }
+        if i==7 && input[6]>0.0 {
+            for band in [input[6],input[7]] { s.ring(bottom.add(stage.at(0.0,-unit*band,0.0)),r*1.06,2.0,gold.lit(win),stage.STRAIGHT) }
+        }
+        let tail = bottom.add(stage.at(0.0,24.0,0.0))
+        s.rod(bottom,tail,1.8,gold)
+        s.ball(tail,7.0,gold.lit(win))
+        for k in 0u64..5 { s.rod(tail,tail.add(stage.at((k.to_f64()-2.0)*(1.6+win*3.0),16.0,0.0)),1.6,red.lit(win)) }
+        s.mark(wick,h)
+        s.mark(bottom,c)
+        s.mark(wick.add(stage.at(0.0,-h*unit,0.0)),open)
+        s.mark(bottom.add(stage.at(0.0,-c*unit,0.0)),factor)
+    }
+    s.finish(mut world,mut out)
+}

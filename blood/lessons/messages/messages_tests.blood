@@ -1,0 +1,12 @@
+namespace messages
+
+test "synchronous machines advance in pairs or not at all" {
+    for a in [0.0f64,1.0] {
+        for t in [0.0f64,1.0,2.0] {
+            assert delivered(a,a,t)==0.0
+            assert delivered(a,1.0-a,t)==t
+        }
+    }
+    assert between(0.68,0.0,0.68)==1.0
+    assert between(0.68,0.68,1.0)==0.0
+}

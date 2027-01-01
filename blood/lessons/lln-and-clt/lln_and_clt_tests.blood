@@ -1,0 +1,13 @@
+namespace lln_and_clt
+
+test "four equal threads exert zero net pull at their average" {
+    let a = [0.0f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 2.3, 1.7, 0.3]
+    let x = balance(a, 4)
+    assert (x - 1.1).abs() < 1e-9
+    assert ((0.1 - x) + (2.3 - x) + (1.7 - x) + (0.3 - x)).abs() < 1e-9
+}
+
+test "a bead touches the pile without changing its average" {
+    assert settle([1.0], [0.0], 4.0, 5.0) == 4.0
+    assert settle([1.0], [0.0], 9.0, 5.0) == 0.0
+}

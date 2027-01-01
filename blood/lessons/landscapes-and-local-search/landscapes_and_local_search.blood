@@ -1,0 +1,125 @@
+namespace landscapes_and_local_search
+
+fn lake(mut s: stage.Stage, see: (f64, f64, f64, f64), floor: f64, horizon: f64) {
+    let left = see.0 - 80.0
+    let span = see.2 + 160.0
+    let far = (horizon - floor) / s.tilt
+    s.back = far - 240.0
+    s.front = (see.1 + see.3 + 80.0 - floor) / s.tilt
+    let x = left
+    let i: u64 = 0
+    while x < left + span + 120.0 {
+        let h = 65.0 + 126.0 * stage.chance(93, i)
+        let q = stage.at(x, floor + 10.0, far - 110.0 + 40.0 * stage.chance(75, i))
+        s.cone(q.add(stage.at(0.0,-h*0.5,0.0)), h*0.91, h, stage.dyed(.Stone,0x7392ac), stage.STRAIGHT)
+        s.cone(q.add(stage.at(0.0,-h*0.81,0.0)), h*0.36, h*0.40, stage.dyed(.Marble,0xe9f7ff), stage.STRAIGHT)
+        x += 92.0
+        i += 1
+    }
+    let near = s.front
+    s.sheet(54,22,stage.dyed(.Water,0x298aa4)) { u, v =>
+        let xx = left + span*u
+        let z = far + (near - far)*v
+        stage.at(xx, floor + 1.3*(0.09*z+xx*0.018).sin(), z)
+    }
+    for k in 0u64..96 {
+        let q = stage.at(left + span*stage.chance(27,k),floor-1.5,far + (near-far)*stage.chance(54,k))
+        s.pebble(q,stage.at(4.0 + 17.0*stage.chance(17,k),0.7,1.8),stage.dyed(.Paint,0xade7ef),stage.STRAIGHT)
+    }
+}
+
+fn puffin(mut s: stage.Stage, foot: stage.V, r: f64, wings: f64) {
+    let dark = stage.dyed(.Paint,0x192b41)
+    let white = stage.dyed(.Paint,0xfff8df)
+    let orange = stage.dyed(.Paint,0xf6811c)
+    let belly = foot.add(stage.at(0.0,-1.27*r,0.0))
+    s.pebble(belly,stage.at(r,1.25*r,r),dark,stage.STRAIGHT)
+    s.pebble(belly.add(stage.at(0.0,0.1*r,0.42*r)),stage.at(0.86*r,r,0.72*r),white,stage.STRAIGHT)
+    let head = belly.add(stage.at(0.0,-1.48*r,0.0))
+    s.ball(head,r,dark)
+    for side in [-1.0f64,1.0] {
+        s.pebble(foot.add(stage.at(side*0.5*r,-0.14*r,0.33*r)),stage.at(0.44*r,0.15*r,0.62*r),orange,stage.STRAIGHT)
+        let face = head.add(stage.at(side*0.39*r,-0.03*r,0.64*r))
+        s.ball(face,0.53*r,white)
+        s.ball(face.add(stage.at(side*0.04*r,-0.03*r,0.47*r)),0.155*r,dark)
+        let q = stage.spin(-side*(0.33 + wings*1.78))
+        s.pebble(belly.add(stage.at(side*0.85*r,-0.6*r,0.0)).add(q.of(stage.at(0.0,0.67*r,0.0))),stage.at(0.29*r,0.94*r,0.52*r),dark,q)
+    }
+    s.cone(head.add(stage.at(0.0,0.39*r,1.05*r)),0.46*r,0.81*r,orange,stage.spin(3.14159))
+    s.ring(belly.add(stage.at(0.0,-0.69*r,0.0)),0.99*r,0.17*r,stage.dyed(.Linen,0xc13023),stage.STRAIGHT)
+}
+
+fn height(cost: f64, unit: f64) -> f64 { cost*unit }
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let phone = input[0] > 0.0
+    let cols = input[1].to_u64()
+    let count = input[2].to_u64()
+    let field = count > cols
+    let lane = if phone { 350.0 } else { 960.0 }
+    let gap = lane/cols.to_f64()
+    let r = if field { if phone { 33.0 } else { 50.0 } } else { gap*0.435 }
+    let unit = if field { 11.0 } else if phone { 39.0 } else { 48.0 }
+    let floor = if field { 423.0 } else if phone { 350.0 } else { 384.0 }
+    s.tilt = if field { if phone { 0.54 } else { 0.31 } } else { 0.39 }
+    lake(mut s,stage.view(input),floor,if field { 95.0 } else { floor-117.0 })
+    let win = s.glide(mut world,1,input[5],0.46,dt)
+    let dest = stage.at(0.0,0.0,0.0)
+    for k in 0..count {
+        let x = (if phone { 5.0 } else { 20.0 }) + (0.5+(k%cols).to_f64())*gap
+        let z = if field { ((k/cols).to_f64()-2.0)*139.0/s.tilt } else { 0.0 }
+        let data = 6 + k*4
+        let known = input[data+1] > 0.0
+        let visible = known || input[4] > 0.0
+        let legal = input[data+2] > 0.0
+        let cost = input[data]
+        let open = s.glide(mut world,10+k*2,if visible { 1.0 } else { 0.0 },0.39,dt)
+        let base = stage.at(x,floor-6.0,z)
+        let top = base.sub(stage.at(0.0,height(cost,unit),0.0))
+        if k.to_f64() == input[3] { dest = top }
+        let gold = stage.dyed(.Brass,0xffbd39)
+        let ice = stage.dyed(.Marble,if known { 0x8bdced } else { 0xb6c9d1 })
+        if open > 0.0 {
+            for j in 0..cost.to_u64() {
+                let q = base.sub(stage.at(0.0,(j.to_f64()+0.5)*unit,0.0))
+                s.drum(q,r*0.84,unit,ice,stage.STRAIGHT,unit*0.12)
+                s.ring(q.add(stage.at(0.0,unit*0.39,0.0)),r*0.85,unit*0.05,stage.dyed(.Paint,0x397995),stage.STRAIGHT)
+            }
+            s.drum(base.add(stage.at(0.0,7.0,0.0)),r*0.86,14.0,ice,stage.STRAIGHT,2.0)
+            s.drum(top.add(stage.at(0.0,3.0,0.0)),r*0.88,6.0,stage.dyed(.Marble,0xf1fbff),stage.STRAIGHT,2.0)
+            if known { s.ring(top,r*0.82,r*0.052,gold,stage.STRAIGHT) }
+            if input[data+3] > 0.0 {
+                for side in [-1.0f64,1.0] { s.pebble(top.add(stage.at(side*r*0.16,-1.0,0.0)),stage.at(r*0.10,1.2,r*0.24),stage.dyed(.Paint,0x244056),stage.STRAIGHT) }
+            }
+        }
+        if open < 0.97 {
+            let h = unit*(if cols == 4 && !field { 4.1 } else { 5.1 }) + r*(if field { 0.09 } else { 0.32 })
+            let rim = base.sub(stage.at(0.0,h*(1.0-open)-9.0*open,0.0))
+            let body = stage.dyed(.Paint,if legal { 0x11746e } else { 0x425873 })
+            let trim = if legal { gold } else { stage.plain(.Steel) }
+            s.drum(rim.add(stage.at(0.0,h*(1.0-open)*0.5,0.0)),r,h*(1.0-open)+8.0,body,stage.STRAIGHT,5.0)
+            if open < 0.03 { s.pebble(rim,stage.at(r,r*0.39,r),body,stage.STRAIGHT) }
+            s.ring(rim,r*1.02,r*0.048,trim,stage.STRAIGHT)
+            if open < 0.03 { s.hoop(rim.sub(stage.at(0.0,r*0.49,0.0)),r*0.22,r*0.056,trim) }
+            for j in 0u64..9 {
+                let a = stage.TAU*j.to_f64()/9.0
+                let p = rim.add(stage.at(a.sin()*r,0.0,a.cos()*r))
+                s.rod(p,p.add(stage.at(0.0,h*(1.0-open),0.0)),r*0.021,trim)
+            }
+            if open < 0.35 { s.disc(rim.add(stage.at(0.0,0.45*h,r)),r*0.31,r*0.08,trim) }
+        }
+        if legal { s.ring(base.add(stage.at(0.0,2.0,0.0)),1.08*r,2.5,gold,stage.STRAIGHT) }
+        s.mark(base,if visible { cost } else { -1.0 })
+        s.mark(if visible { top } else { base },if known { 1.0 } else { 0.0 })
+    }
+    let px = s.glide(mut world,3,dest.x,0.56,dt)
+    let py = s.glide(mut world,5,dest.y,0.56,dt)
+    let pz = s.glide(mut world,7,dest.z,0.56,dt)
+    let hop = std.f64.min(1.0,(world[4].abs()+world[8].abs()*s.tilt)/gap*0.23)
+    let feet = stage.at(px,py-hop*unit*1.5,pz)
+    puffin(mut s,feet,if field { 10.0 } else if phone { 16.0 } else { 32.0 },std.f64.max(win,hop))
+    s.mark(feet,unit)
+    s.finish(mut world,mut ink)
+}

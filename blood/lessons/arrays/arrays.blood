@@ -1,0 +1,248 @@
+namespace arrays
+
+const GOLD: u32 = 0xf6b539
+const LACQUER: u32 = 0xa23d21
+
+fn offset(x: f64, y: f64, z: f64) -> stage.V { stage.at(x,y,z) }
+
+fn forest(mut s: stage.Stage, mid: f64, see: (f64,f64,f64,f64)) {
+    s.front = 360.0
+    s.back = -690.0
+    let wide = see.2 + 200.0
+    let roof = see.1 - 250.0
+    let floor = see.1 + see.3 + 320.0
+    let wood = stage.dyed(.Walnut,0x673b29)
+    s.block(stage.at(mid,(floor+roof)*0.5,-623.0),stage.at(wide,floor-roof,22.0),stage.dyed(.Paint,0x93c5ab),stage.STRAIGHT,0.0)
+    for j in 0..22 {
+        let x = see.0-90.0+wide*stage.chance(473,j)
+        let z = -550.0+stage.chance(2,j)*160.0
+        let trunk = stage.at(x,240.0,z)
+        let tint = if j%2 == 0 { 0x567458 } else { 0x729275 }
+        s.drum(trunk,14.0+stage.chance(44,j)*33.0,2.0*(floor-roof),stage.dyed(.Paint,tint),stage.STRAIGHT,2.0)
+        for sign in [-1.0f64,1.0] {
+            let limb = trunk.add(offset(0.0,stage.chance(89,j)*500.0,0.0))
+            s.rod(limb,limb.add(offset(sign*200.0,-185.0,0.0)),14.0,stage.dyed(.Paint,tint))
+        }
+    }
+    for j in 0..136 {
+        let x = see.0-90.0+wide*stage.chance(41,j)
+        let z = -320.0+stage.chance(52,j)*140.0
+        let y = if j%3 == 0 { 55.0+stage.chance(47,j)*78.0 } else { 520.0+stage.chance(71,j)*230.0 }
+        let r = 45.0+stage.chance(62,j)*68.0
+        let tint = [0x38704bu32,0x2e6651,0x59884c,0x7caa49,0x4e8b64][j%5]
+        s.pebble(stage.at(x,y,z),stage.at(r*1.31,r,r*0.65),stage.dyed(.Grass,tint),stage.STRAIGHT)
+    }
+    for side in [-1.0f64,1.0] {
+        let c = stage.at(mid+side*(mid+104.0),270.0,-45.0)
+        for i in 0..6 {
+            let a = stage.TAU*i.to_f64()/6.0
+            s.drum(c.add(offset(70.0*a.cos(),0.0,70.0*a.sin())),68.0,(floor-roof)*2.0,wood,stage.STRAIGHT,5.0)
+        }
+        let branch = c.add(offset(-side*(mid*0.65),-200.0,-50.0))
+        s.rod(c.add(offset(0.0,4.0,-30.0)),branch,42.0,wood)
+        for j in 0..7 {
+            let x = c.x-side*(78.0+24.0*j.to_f64())
+            let z = -128.0+stage.chance(17,j)*56.0
+            let y = 15.0+stage.chance(11,j)*52.0
+            let vine = stage.at(x,y,z)
+            let h = 30.0+stage.chance(61,j)*101.0
+            s.rod(vine.add(offset(0.0,-91.0,0.0)),vine.add(offset(0.0,h,0.0)),2.7,stage.dyed(.Paint,0x315529))
+            for i in 0..6 {
+                let d = if i%2 == 0 { -1.0 } else { 1.0 }
+                let p = vine.add(offset(d*11.0,h*i.to_f64()/6.0,1.0))
+                s.pebble(p,offset(12.0,21.0,5.0),stage.dyed(.Paint,if i%2 == 0 { 0x609534 } else { 0x92b942 }),stage.spin(-d*0.84))
+            }
+        }
+        for j in 0..8 {
+            let p = c.add(offset(-side*(83.0+stage.chance(61,j)*47.0),40.0* j.to_f64()-111.0,111.0))
+            let r = 19.0+stage.chance(28,j)*22.0
+            s.pebble(p,offset(r,r*0.34,r),stage.dyed(.Paint,0xf0c77c),stage.STRAIGHT)
+            s.pebble(p.add(offset(0.0,-7.0,0.0)),offset(r,r*0.38,r),stage.dyed(.Clay,0xc25f28),stage.STRAIGHT)
+        }
+    }
+}
+fn squirrel(mut s: stage.Stage, paw: stage.V, k: f64, lift: f64, cheer: f64) {
+    let fur = stage.dyed(.Clay,0xc05a25)
+    let tip = stage.dyed(.Clay,0x85331d)
+    let bib = stage.dyed(.Linen,0xffdd9d)
+    let black = stage.dyed(.Paint,0x291919)
+    let c = paw.add(offset(0.0,-44.0,-28.0).by(k))
+    let head = c.add(offset(0.0,-58.0+lift*6.0,8.0).by(k))
+    for j in 0..19 {
+        let a = j.to_f64()*0.209
+        let d = offset(-50.0-50.0*a.sin(),-56.0+65.0*a.cos()-cheer*11.0,-25.0)
+        let r = (22.0+19.0*(a*0.77).sin())*k
+        s.ball(c.add(d.by(k)),r,if j>15 { bib } else { tip })
+    }
+    s.pebble(c,offset(46.0,55.0,37.0).by(k),fur,stage.STRAIGHT)
+    s.pebble(c.add(offset(0.0,9.0,19.0).by(k)),offset(34.0,43.0,23.0).by(k),bib,stage.STRAIGHT)
+    s.pebble(head,offset(48.0,43.0,38.0).by(k),fur,stage.STRAIGHT)
+    for side in [-1.0f64,1.0] {
+        let ear = head.add(offset(side*32.0,-38.0,-9.0).by(k))
+        s.pebble(ear,offset(15.0,27.0,10.0).by(k),tip,stage.spin(side*0.36))
+        s.pebble(ear.add(offset(0.0,0.0,8.0).by(k)),offset(8.0,17.0,6.0).by(k),stage.dyed(.Paint,0xed9877),stage.spin(side*0.36))
+        let eye = head.add(offset(side*23.0,-8.0,31.0).by(k))
+        s.ball(eye,9.0*k,black)
+        s.ball(eye.add(offset(-3.0,-3.0,7.0).by(k)),2.9*k,stage.plain(.Paper).lit(0.7))
+        s.pebble(head.add(offset(side*11.0,11.0,32.0).by(k)),offset(16.0,12.0,11.0).by(k),bib,stage.STRAIGHT)
+        let hand = paw.add(offset(side*(25.0+cheer*42.0),-9.0-cheer*75.0,11.0).by(k))
+        s.rod(c.add(offset(side*36.0,-13.0,10.0).by(k)),hand,10.0*k,fur)
+        s.ball(hand,12.0*k,tip)
+    }
+    s.ball(head.add(offset(0.0,1.0,44.0).by(k)),7.0*k,black)
+    s.drum(c.add(offset(0.0,-27.0,8.0).by(k)),39.0*k,14.0*k,stage.dyed(.Paint,0x116e71),stage.STRAIGHT,3.0)
+}
+
+fn nut(mut s: stage.Stage, c: stage.V, k: f64, tint: u32, fade: f64) {
+    let cap = stage.dyed(.Paint,0x703421).faded(fade)
+    s.pebble(c,offset(34.0,43.0,30.0).by(k),stage.dyed(.Paint,tint).faded(fade),stage.STRAIGHT)
+    s.drum(c.add(offset(0.0,-27.0,0.0).by(k)),37.0*k,15.0*k,cap,stage.STRAIGHT,k*4.0)
+    s.pebble(c.add(offset(0.0,-36.0,0.0).by(k)),offset(33.0,14.0,26.0).by(k),cap,stage.STRAIGHT)
+    s.rod(c.add(offset(0.0,-42.0,0.0).by(k)),c.add(offset(8.0,-59.0,0.0).by(k)),4.0*k,cap)
+}
+
+fn x_at(mid: f64, step: f64, count: f64, i: f64) -> f64 { mid+(i+0.5-count/2.0)*step }
+fn shelf(mut s: stage.Stage, base: stage.V, step: f64, k: f64, n: f64, accent: u32, selected: f64, phone: bool) {
+    let width = step*n
+    let wood = stage.plain(.Oak)
+    let dark = stage.plain(.Walnut)
+    let h = 114.0*k
+    let d = 80.0*k
+    s.block(base.add(offset(0.0,-h/2.0,-d/2.0)),offset(width,h,10.0),dark,stage.STRAIGHT,3.0)
+    s.block(base,offset(width+10.0,16.0,d+12.0),wood,stage.STRAIGHT,4.0)
+    let top = base.add(offset(0.0,-h,-d*0.25))
+    s.block(top,offset(width+12.0,12.0,d*0.7),stage.dyed(.Paint,accent),stage.STRAIGHT,3.0)
+    for side in [-1.0f64,1.0] {
+        let c = top.add(offset(side*width/2.0,0.0,0.0))
+        let branch = stage.at(base.x+side*(base.x+24.0),-20.0,-35.0)
+        s.rod(c,branch,4.0,stage.dyed(.Linen,0xc89e51))
+        s.hoop(c,9.0,3.5,stage.plain(.Brass))
+    }
+    for j in 0..n.to_u64()+1 {
+        let x = step*j.to_f64()-width/2.0
+        s.block(base.add(offset(x,-h/2.0,0.0)),offset(8.0*k,h,d),wood,stage.STRAIGHT,2.0)
+    }
+    for i in 0..n.to_u64() {
+        let c = base.add(offset(x_at(0.0,step,n,i.to_f64()),2.0,d/2.0+6.0))
+        let bright = selected == i.to_f64()
+        let colour = if bright { GOLD } else { 0xffedc3 }
+        s.block(c,offset(step-1.5,if phone { 26.0 } else { 34.0 },9.0),stage.dyed(.Paint,colour).lit(if bright { 0.55 } else { 0.0 }),stage.STRAIGHT,2.0)
+        if bright {
+            s.block(top.add(offset(c.x-base.x,0.0,d*0.35)),offset(step-3.0,11.0,8.0),stage.dyed(.Paint,GOLD).lit(0.6),stage.STRAIGHT,2.0)
+        }
+    }
+}
+
+fn place(base: stage.V, step: f64, k: f64, n: f64, index: f64) -> stage.V {
+    stage.at(x_at(base.x,step,n,index),base.y-48.0*k,base.z+3.0)
+}
+fn row(mut s: stage.Stage, base: stage.V, step: f64, k: f64, cap: f64, full: f64, select: f64, input: [f64], second: bool, flight: f64, source: stage.V) {
+    let phone = input[0] != 0.0
+    let mode = input[1]
+    let accent = if second { 0x256457 } else { LACQUER }
+    if cap > 0.0 { shelf(mut s,base,step,k,cap,accent,select,phone) }
+    for j in 0..8 {
+        let i = j.to_f64()
+        let foot = place(base,step,k,cap,i)
+        let v = if i >= cap { -1.0 } else if i >= full { 0.0 } else if mode == 0.0 { input[8+j] }
+            else if mode == 2.0 { if j == 1 { 7.0 } else if input[4] > 0.0 && (second || input[3] == 0.0) { 9.0 } else { 4.0 } }
+            else { 101.0+i }
+        let edit = if v == 9.0 { flight } else { 0.0 }
+        let c = if edit > 0.0 { foot.add(offset(0.0,-65.0*(1.0-edit),45.0*(1.0-edit))) } else if mode == 1.0 && i+1.0 == full && flight > 0.0 {
+            source.toward(foot,flight).add(offset(0.0,-67.0*4.0*flight*(1.0-flight),60.0*(1.0-flight)))
+        } else { foot }
+        if v > 0.0 {
+            let shade = if i == select || v == 9.0 { 0xffcf46 } else { 0xebb05b }
+            nut(mut s,c,k,shade,if input[5] > 0.0 && !second { 0.3 } else { 1.0 })
+        }
+        s.mark(c,v)
+        s.mark(foot.add(offset(0.0,48.0*k+2.0,40.0*k+3.0)),i)
+    }
+}
+
+// Phone, mode, cursor, separate lists, edit, premature switch, win, paid trips,
+// readings, number of states, then (capacity, size, copied or -1, total copies).
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.36
+    let phone = input[0] != 0.0
+    let mid = if phone { 180.0 } else { 500.0 }
+    forest(mut s,mid,stage.view(input))
+    let mode = input[1]
+    let grow = mode == 1.0
+    let step = if grow { if phone { 44.0 } else { 113.0 } } else if phone { 78.0 } else { 194.0 }
+    let k = if grow { if phone { 0.49 } else { 0.85 } } else if phone { 0.83 } else { 1.3 }
+    let goal = input[12]-1.0
+    if world[0] == 0.0 || world[1] > goal { world[1] = goal }
+    if world[2] != goal {
+        world[3] = std.f64.max(2.3,(goal-world[1])/3.1)
+        world[2] = goal
+    }
+    world[1] = std.f64.min(goal,world[1]+dt*world[3])
+    if world[1] < goal { s.moving = true }
+    let at = 13+world[1].ceil().to_u64()*4
+    let t = world[1]-world[1].floor()
+    let cap = input[at]
+    let size = input[at+1]
+    let copied = input[at+2]
+    let extra = if grow && copied >= 0.0 { cap*2.0 } else if mode == 2.0 && input[3] > 0.0 { 2.0 } else { 0.0 }
+    let split = s.glide(mut world,4,if extra > 0.0 { 1.0 } else { 0.0 },0.31,dt)
+    let y = if grow { 293.0 } else { 334.0 }
+    let switching = grow && t > 0.0 && copied < 0.0 && input[at-4] < cap
+    let base = if switching { stage.at(mid,345.0,106.0).toward(stage.at(mid,y,0.0),t) } else { stage.at(mid,y-split*83.0,-split*42.0) }
+    let lower = stage.at(mid,345.0+(1.0-split)*285.0,106.0)
+    let picked = if grow { if copied >= 0.0 { copied } else { size } } else { input[2] }
+    let cursor = s.glide(mut world,6,x_at(mid,step,cap,std.f64.min(cap-1.0,picked)),0.33,dt)
+    let carrying = grow && t > 0.0 && copied > 0.0
+    let adding = grow && t > 0.0 && copied < 0.0 && size > 0.0 && input[at-4] == cap
+    let from = place(base,step,k,cap,copied-1.0)
+    let to = place(lower,step,k,extra,copied-1.0)
+    let incoming = place(base,step,k,cap,size-1.0).add(offset(0.0,-88.0,-2.0))
+    let arc = 4.0*t*(1.0-t)
+    let won = s.glide(mut world,8,input[6],0.44,dt)
+    let perch = stage.at(cursor,base.y-114.0*k-5.0-18.0*arc,base.z)
+    let paw = if carrying {
+        let hold = from.toward(to,t).add(offset(0.0,-67.0*arc-30.0*k,45.0))
+        perch.toward(hold,std.f64.min(1.0,arc*1.6))
+    } else { perch }
+    let scale = if phone { 0.55-0.04*split } else if grow { 0.76-0.35*split } else { 0.88-0.48*split }
+    squirrel(mut s,paw,scale,arc,won)
+    let edit = s.glide(mut world,10,if mode == 2.0 { input[4] } else { 0.0 },0.34,dt)
+    row(mut s,base,step,k,cap,size,if mode == 2.0 && extra > 0.0 { -1.0 } else { picked },input,false,if adding { t } else { edit },incoming)
+    row(mut s,lower,step,k,extra,if grow { copied } else { size },if grow && input[2] < 0.0 { -1.0 } else { picked },input,true,if carrying { t } else { edit },from)
+    s.mark(paw,input[2])
+    let sign = if phone { 118.0 } else { 210.0 }
+    s.rod(stage.at(-120.0,397.0,156.0),stage.at(mid*2.0+120.0,397.0,156.0),5.0,stage.dyed(.Linen,0xb48c49))
+    for side in [-1.0f64,1.0] {
+        let anchor = if mode == 2.0 && side > 0.0 && extra > 0.0 { lower } else { base }
+        let label = stage.at(mid+side*sign,397.0,173.0)
+        let d = if mode == 2.0 { stage.at(anchor.x+side*step,anchor.y,anchor.z) } else { label.add(offset(0.0,-15.0,0.0)) }
+        if mode == 2.0 {
+            let bend = label.add(offset(side*step*0.46,-55.0,0.0))
+            s.cord([d,bend,label],4.0,stage.dyed(.Paint,if side < 0.0 { 0xb5412c } else { 0x2873a0 }))
+        }
+        let w = if phone { 114.0 } else { 212.0 }
+        s.block(label,offset(w,38.0,10.0),stage.dyed(.Paint,0x204939),stage.STRAIGHT,5.0)
+        for e in [-1.0f64,1.0] { s.ball(label.add(offset((w/2.0-6.0)*e,0.0,6.0)),3.8,stage.plain(.Brass)) }
+        let count = if side < 0.0 { size } else { input[at+3] }
+        s.mark(label,if grow { count } else if mode == 0.0 { input[2]+0.5-side*0.5 } else { if extra > 0.0 && side > 0.0 { 1.0 } else { 0.0 } })
+    }
+    let total = input[at+3]
+    let pitch = if phone { 13.5 } else { 24.0 }
+    if grow {
+        let cord = stage.at(mid,399.0,164.0)
+        s.rod(cord.add(offset(-sign,0.0,0.0)),cord.add(offset(sign,0.0,0.0)),2.3,stage.plain(.Brass))
+        for j in 0..8 {
+            let i = j.to_f64()
+            if i < total || i < input[7] {
+                let bead = cord.add(offset((i-3.5)*pitch,0.0,0.0))
+                s.ball(bead,pitch*0.44,stage.dyed(.Paint,if i >= total { 0x5283b8 } else if input[7] >= 0.0 && i >= input[7] { LACQUER } else { GOLD }))
+            }
+        }
+    }
+    s.mark(base,cap)
+    s.mark(lower,extra)
+    s.mark(paw,won)
+    s.finish(mut world,mut ink)
+}

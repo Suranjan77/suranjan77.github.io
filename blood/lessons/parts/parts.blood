@@ -1,0 +1,47 @@
+// Every part and every surface on one board, for whoever builds the next lesson. The site does not use it.
+namespace parts
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.4
+    s.back = -90.0
+    s.front = 130.0
+    let t = input[0]
+    let _ = dt
+    let row: [stage.Stuff; 15] = [.Oak, .Walnut, .Brass, .Iron, .Steel, .Stone, .Paper, .Clay, .Linen, .Grass, .Earth, .Sand, .Marble, .Leather, .Paint]
+    for i in 0..15 { s.block(stage.at(50.0 + 64.0 * i.to_f64(), 50.0, 0.0), stage.at(52.0, 52.0, 52.0), stage.plain(row[i]), stage.STRAIGHT, 5.0) }
+    let tints: [u32; 5] = [0xb8432f, 0x2f7a62, 0xe8a72c, 0x3d6ea5, 0x7b4f8f]
+    for i in 0..5 {
+        let x = 60.0 + 82.0 * i.to_f64()
+        s.ball(stage.at(x, 130.0, 0.0), 25.0, stage.dyed(.Paint, tints[i]))
+        s.block(stage.at(x, 196.0, 0.0), stage.at(66.0, 24.0, 40.0), stage.dyed(.Oak, tints[i]), stage.STRAIGHT, 4.0)
+    }
+    s.gear(stage.at(520.0, 170.0, 0.0), 48.0, 20, 14.0, t, stage.plain(.Brass))
+    s.gear(stage.at(592.0, 170.0, 0.0), 24.0, 10, 14.0, -2.0 * t + stage.TAU / 20.0, stage.plain(.Steel))
+    s.pulley(stage.at(670.0, 160.0, 0.0), 26.0, t, stage.plain(.Brass))
+    s.coil(stage.at(730.0, 115.0, 0.0), stage.at(730.0, 220.0, 0.0), 14.0, 2.6, 8.0, stage.plain(.Steel))
+    s.arrow(stage.at(770.0, 215.0, 0.0), stage.at(850.0, 125.0, 0.0), 4.0, stage.dyed(.Paint, 0xb8432f))
+    s.cone(stage.at(895.0, 180.0, 0.0), 26.0, 70.0, stage.plain(.Clay), stage.STRAIGHT)
+    s.wedge(stage.at(955.0, 180.0, 0.0), stage.at(50.0, 70.0, 40.0), stage.plain(.Walnut), stage.STRAIGHT)
+    // a hill of grass, a pool with a ripple, and a heap of grains
+    s.sheet(60, 40, stage.plain(.Grass)) { u, v =>
+        let x = (u - 0.5) * 2.0
+        let z = (v - 0.5) * 2.0
+        stage.at(40.0 + 270.0 * u, 400.0 - 95.0 * (-3.0 * (x * x + z * z)).exp() - 22.0 * (x * 5.0).sin() * (z * 4.0).cos() * (1.0 - x * x), -80.0 + 200.0 * v)
+    }
+    s.sheet(1, 1, stage.plain(.Sand)) { u, v => stage.at(350.0 + 270.0 * u, 408.0, -80.0 + 200.0 * v) }
+    s.sheet(70, 50, stage.plain(.Water)) { u, v =>
+        let far = ((u - 0.4) * 270.0).hypot((v - 0.5) * 200.0)
+        stage.at(350.0 + 270.0 * u, 380.0 + 7.0 * (far * 0.16 - t * 3.0).cos() * (-far / 90.0).exp(), -80.0 + 200.0 * v)
+    }
+    s.table(410.0)
+    for i in 0..1500 {
+        let r = 92.0 * stage.chance(1, i).sqrt()
+        let a = stage.TAU * stage.chance(2, i)
+        s.grain(stage.at(790.0 + r * a.cos(), 408.0 - (92.0 - r) * 0.75 * stage.chance(3, i).cbrt(), 10.0 + r * a.sin()), 3.6, stage.dyed(.Paint, tints[(i % 3)]))
+    }
+    s.block(stage.at(940.0, 360.0, 0.0), stage.at(70.0, 96.0, 70.0), stage.dyed(.Glass, 0x9ccfcf), stage.STRAIGHT, 3.0)
+    s.ball(stage.at(940.0, 385.0, 0.0), 20.0, stage.dyed(.Paint, 0xe8a72c).lit(1.2))
+    s.finish(mut world, mut ink)
+}

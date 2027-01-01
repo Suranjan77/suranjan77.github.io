@@ -1,0 +1,5 @@
+Package {
+    name: "self_attention"
+    deps: [Dep { name: "stage", source: .Path { path: "../stage" } }]
+    ffi: Ffi { symbols: ["frame"] }
+}

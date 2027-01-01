@@ -13,20 +13,37 @@ Then run `npx vitest run src/features/depot`, which tests the built file.
 
 ## Tidefall
 
-Use **Tidefall** in the site header to open the illustrated view for this tab.
-**Notebook** switches back in place. The switch leaves the URL and the running
-experiment alone. Embeds always use the notebook.
+**Tidefall** in the site header changes this tab into a painted game world. **Notebook** changes it back. The address and
+the running experiment stay as they are, and embeds always use the notebook. Drawing is done in WebGL by the browser. What
+moves is worked out by Blood programs, each built to a small file that is kept in the repository:
 
-The five links on the map use the subject order in `src/content/library.ts`.
-The Blood world places them in the landscape and portrait paintings, projects
-the birds and their shadows, draws the water, and calculates the relief of
-interactive marks. The browser adapter in `src/features/tidefall/` supplies
-Canvas and SVG drawing operations, the clock, input, storage and DOM bindings.
+| Program | What it moves | Built file |
+| --- | --- | --- |
+| [vast/life](vast/life.blood) | Villagers, deer, birds and fish round the walker. People make way for him | public/tidefall/vast/life.wasm |
+| [ride](ride/ride.blood) | The boat and the dragon | public/tidefall/vast/ride.wasm |
+| [paint](paint/) | The title page and the lake | public/tidefall/slice/paint.wasm |
+| lessons/<slug> | One lesson scene each, from that lesson’s own numbers | public/tidefall/lessons/<slug>.wasm |
+| [tidefall](tidefall/) | Marks on small figures in the notebook layout | public/tidefall/tidefall.wasm |
 
-The 61 lessons use the same numerical models and accessible controls in both
-modes. A figure supplies numeric positions, measurements and state to an empty
-SVG group. The role in `data-tf` selects a Blood drawing function. The scene
-uses the same coordinates as the labels and the keyboard and pointer targets.
+Build a lesson with `node scripts/build-lessons.mjs --test <slug>`. Build the villagers with
+
+```sh
+cd blood/vast
+blood build vast --target wasm32-unknown-unknown --emit cdylib --release --opt z -o ../../public/tidefall/vast/life.wasm
+```
+
+A lesson program receives its input and a time step and writes `ink`: twelve numbers of head (number of marks at 2, whether
+anything moves at 3), then its own cells, then the marks as x, y, v. The page places words, handles and pictures at the marks.
+A lesson whose picture is one whole painting uses `Painted` from `src/viz/kit/paint/Painted.tsx`. Its painting and movable
+parts are in `public/tidefall/scenes/<name>/`, and its `draw.ts` lays them out. `k-nearest-neighbours`,
+`simulated-annealing` and `embeddings` are made this way. [The list of scenes](../art/tidefall/lessons.md) names a place for
+each of the 61.
+
+The world in `src/features/tidefall/`: `vast.ts` draws and steers, `vastChunks.ts` plants the country, `whole.ts` and
+`wholePlans.ts` hold places painted in one piece, `wholeLay.ts` leads roads and rivers to them and lists their doors. Every
+building is the door to a lesson.
+
+## Figures in the notebook layout
 
 | Roles | Blood source | Lessons |
 | --- | --- | --- |

@@ -1,0 +1,7 @@
+namespace transformer_block
+
+test "permission alone cannot open a flower" {
+    let a = [1.0f64,0.0,0.0,0.0, 0.0,0.0,0.0,0.0, 1.0,0.0,0.0,0.0, 0.0,0.0,0.0,0.01]
+    assert !changed(a,0)
+    assert changed(a,4)
+}

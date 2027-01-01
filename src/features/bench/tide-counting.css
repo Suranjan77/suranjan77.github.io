@@ -1,0 +1,125 @@
+.tc-trace .ls-figure { max-width: 440px; margin-inline: auto; }
+.tc-pack, .tc-rack { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.tc-pack { width: 100%; max-width: 26rem; margin-inline: auto; }
+.tc-pack[data-size="4"] { gap: 4%; max-width: 28rem; }
+.tc-pack > * { display: grid; grid-template-rows: 1fr auto; min-width: 0; justify-items: stretch; text-align: center; line-height: 1.15; }
+.tc-pack b { font-size: 1rem; }
+.tc-face {
+  display: grid;
+  position: relative;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 5px;
+  border: 2px solid #533d24;
+  background: #fbf1d9;
+  box-shadow: inset 0 2px #fff8e3, 0 2px #8a5f34;
+  font: 650 1.1rem var(--face-roman);
+  margin-bottom: 4px;
+}
+.tc-pack[data-size="4"] .tc-face { width: 100%; aspect-ratio: .82; font-size: clamp(1.35rem, 3vw, 2rem); }
+.tc-pack[data-closed] :not([data-match]) > .tc-face {
+  color: #fff5d8;
+  background: linear-gradient(#15483ede, #153c35f5), url(/tidefall/paint/64.webp) center / cover, #25594e;
+  box-shadow: inset 0 0 0 2px #f2d799, inset 0 0 0 5px #25594e, inset 0 0 0 6px #d7b681, 0 2px #8a5f34;
+}
+.tc-pack[data-size="4"] :not([data-match]) > .tc-face::before {
+  content: ""; position: absolute; inset: 17% 14%; border: 1px solid #efcc8c; border-radius: 50%;
+}
+.tc-pack > [data-match] .tc-face, .tc-rack [data-match] { background: #ffdc85; border: 2px solid #9f3e2b; }
+.tc-pack > [data-lit] .tc-face, .tc-pack button:hover .tc-face, .tc-rack > [data-lit], .tc-rack button:hover {
+  outline: 3px solid #9f3e2b; outline-offset: 1px;
+}
+.tc-pack [data-lit] b { color: #9f3e2b; text-decoration: underline 3px; }
+.tc-pack > [data-lit] .tc-face { transform: translateY(-5px); }
+.tc-trace { display: grid; gap: .8rem; font-variant-numeric: lining-nums tabular-nums; }
+.tc-sheets { display: flex; flex-wrap: wrap; gap: .75rem; }
+.tc-sheets .ls-figure { flex: 1 1 295px; min-width: 0; }
+.tc-rack { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem .45rem; }
+.tc-rack > * {
+  display: grid; grid-template-rows: 1fr auto; min-width: 0; min-height: 76px;
+  background: #6a4728; border: 2px solid #563a22; border-radius: 3px;
+  box-shadow: inset 0 5px 6px #39281488, 0 2px #533517;
+  text-align: center; line-height: 1.2;
+}
+.tc-rack > * > span { display: grid; align-content: end; padding: 2px 3px 0; gap: 1px; }
+.tc-rack small { color: #fbf1d9; font-size: .88rem; }
+.tc-rack ~ details { overflow-wrap: anywhere; }
+.tc-rack > * > span > span { background: #fbf1d9; font-size: .94rem; border-radius: 2px 2px 0 0; }
+.tc-rack b { background: linear-gradient(#dfb474ab,#cf9e61de),url(/tidefall/paint/64.webp) center / cover,#c99b5f; border-top: 2px solid #ffe4ae; padding: .12rem; }
+.tc-hashes { display: grid; grid-template-columns: repeat(8,1fr); text-align: center; }
+.tc-hashes strong { grid-column: 1 / -1; }
+.tc-rule { position: relative; display: block; height: 1.12rem; background: #e5d1ab; box-shadow: inset 0 1px 2px #67452566; }
+.tc-rule i:first-child { display: block; height: 100%; background: #25594e; box-shadow: inset 0 2px #588b76, inset 0 -2px #163a33; }
+.tc-rule[data-space] i:first-child { background: #9f3e2b; box-shadow: inset 0 2px #ca7055, inset 0 -2px #672718; }
+.tc-rule i + i { position: absolute; inset-block: 0; border-left: 2px solid #fbf1d9; }
+.tc-rule i[data-short] { position: relative; }
+.tc-rule i[data-short]::after { content: ""; position: absolute; inset: -2px -1px -2px auto; width: 2px; background: #252a23; }
+.tc-rule i[data-before] { border-left: 2px dashed #252a23; box-shadow: -1px 0 #fbf1d9; }
+.tc-trials, .tc-growth { margin-block: 1rem; font-variant-numeric: lining-nums tabular-nums; }
+.tc-trials > div { display: grid; grid-template-columns: 9rem 1fr 12rem; gap: .4rem 1rem; align-items: center; padding-block: .28rem; }
+.tc-trials > div[data-pair] { font-weight: 650; }
+.tc-trials [data-pair] .tc-rule { height: 1.85rem; }
+.tc-trials figcaption { margin-top: .5rem; }
+.tc-growth > div { margin-block: .6rem; }
+.tc-growth > div > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .1rem .6rem; }
+.tc-growth .tc-rule { grid-column: 1 / -1; }
+.bn-ways:has(.tc-rule) label { grid-template-columns: auto minmax(0,1fr); align-content: start; }
+@media (min-width: 48rem) {
+  .bn-ways:has(.tc-rule) label { grid-row: span 3; grid-template-rows: subgrid; }
+  .bn-ways:has(.tc-rule) label > span { align-self: start; }
+}
+.bn-ways .tc-rule { margin-block: .25rem; }
+.bn-part:has(.tc-trace) .bn-guess label { min-height: 44px; }
+.bn-part:has(.tc-trials) .bn-feed input { min-height: 44px; }
+@media (max-width: 760px) {
+  .tc-trials > div { grid-template-columns: 1fr auto; gap: .15rem; }
+  .tc-trials .tc-rule { grid-area: 2 / 1 / 3 / 3; }
+}
+.tc-hashes b { display: block; min-height: 1.6rem; color: #25594e; border-bottom: 2px solid #8a5f34; }
+@media (min-width: 1100px) {
+  .tc-pack[data-size="16"], .tc-trace .tc-pack { grid-template-columns: repeat(8, 1fr); max-width: none; }
+}
+@media (max-width: 950px) {
+  .tc-rack { gap: .45rem; }
+  .tc-rack > * { min-height: 60px; }
+}
+
+
+/* Keep the workshop navigation in reach above the library desk. */
+[data-tidefall] .computing-lesson:has(.tc-library) .lesson-trail { margin: 0 auto; min-height: 38px; padding-block: 0; }
+[data-tidefall] .bn-page:has(.tc-library) { max-width: none; width: 100%; padding-inline: 0; }
+.bn-page:has(.tc-library) > :is(.bn-title,.bn-purpose), .bn-page:has(.tc-library) .bn-path i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bn-page:has(.tc-library) :is(.bn-path,.bn-steps) { margin: 0; background: #113834; color: #fff5dc; }
+.bn-page:has(.tc-library) :is(.bn-path,.bn-steps) ol { display: flex; justify-content: center; flex-wrap: wrap; gap: 0; }
+[data-tidefall] .bn-page:has(.tc-library) :is(.bn-path,.bn-steps) button { border: 0; border-radius: 0; padding: 4px 14px; background: none; color: inherit; font-size: 16px; min-height: 44px; box-shadow: none; }
+[data-tidefall] .bn-page:has(.tc-library) :is(.bn-path,.bn-steps) button:is([aria-current],:hover) { background: #27574c; color: #ffda8a; box-shadow: inset 0 -3px #efa741; }
+.bn-page:has(.tc-library) .bn-steps li::before, .bn-page:has(.tc-library) .bn-path p { display: none; }
+.bn-page:has(.tc-library) :is(.bn-next,.bn-foot,.bn-name) { width: min(1100px,92%); margin-inline: auto; }
+[data-tidefall] .nb-page.tc-library { padding-bottom: 0; }
+.tc-library .ls-stage { --head: 190px; min-height: 555px; }
+.tc-library .ls-stage .ls-below { grid-template-columns: auto minmax(0,1fr); }
+.tc-library .ls-row button { font-size: 16px; padding-inline: 10px; }
+.tc-library .ls-press:is(:hover,:focus-visible) > rect { stroke: #ffea88; stroke-width: 3px; }
+.tc-library .ls-press:focus-visible > rect { stroke: #fff; filter: drop-shadow(0 0 2px #122421); }
+@media (max-width: 900px) {
+  .tc-library .ls-stage .ls-below { grid-template-columns: 1fr; }
+  .bn-page:has(.tc-library) .bn-path span { display: inline; }
+  [data-tidefall] .bn-page:has(.tc-library) :is(.bn-path,.bn-steps) button { font-size: 14px; padding-inline: 6px; }
+}
+
+
+[data-tidefall] .bn-page:has(.tc-library) :is(.bn-path,.bn-steps) button:focus-visible { outline-color: #ffdf8c; outline-offset: -3px; }
+[data-tidefall] .computing-lesson:has(.tc-library) .lesson-trail .to-topic { display: none; }
+@media (max-width: 700px) {
+  [data-tidefall] .bn-page:has(.tc-library) .bn-path li { flex: 1; min-width: 0; }
+  [data-tidefall] .bn-page:has(.tc-library) :is(.bn-path,.bn-steps) button { font-size: 13px; padding: 4px; text-align: center; justify-content: center; }
+  .tc-library .ls-ask { flex-wrap: wrap; }
+  .tc-library .ls-stage .ls-row { gap: 6px; }
+  .tc-library .ls-stage .ls-row button { font-size: 15px; padding-inline: 8px; }
+}
+
+
+@media (min-width: 760px) {
+  [data-tidefall] .bn-page:has(.tc-library) > .bn-title { clip-path: none; width: max-content; height: 40px; left: 50%; translate: -50% -42px; padding: 0; }
+  .bn-page:has(.tc-library) .bn-title h1 { font-size: 21px; line-height: 40px; margin: 0; }
+}

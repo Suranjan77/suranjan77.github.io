@@ -1,0 +1,5 @@
+.controls.controls > button { min-width: 44px; min-height: 44px; }
+@media (max-width: 390px) {
+  .controls.controls { gap: 8px; }
+  .controls.controls > button { padding-inline: 6px; }
+}

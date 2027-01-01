@@ -1,0 +1,16 @@
+namespace matrices_as_transformations
+
+test "the stitch moves twice with red and once with green" (seed: u64, mut t: std.Tape) {
+    let x = t.pick(61).to_f64() / 20.0 - 1.5
+    let y = t.pick(61).to_f64() / 20.0 - 1.5
+    let l = Loom { o: stage.at(0.0, 0.0, 0.0), a: stage.at(x, y, 0.0), b: stage.at(-y, 1.0, 0.0), wave: 0.0 }
+    let p = stitch(l, 2.0, 1.0, 0.0)
+    assert (p.x - 2.0 * x + y).abs() < 1e-9
+    assert (p.y - 2.0 * y - 1.0).abs() < 1e-9
+}
+
+test "depth of embroidery never shifts the projected design" {
+    let l = Loom { o: stage.at(0.0, 0.0, 0.0), a: stage.at(1.0, 0.0, 0.0), b: stage.at(0.0, 1.0, 0.0), wave: 4.0 }
+    let p = stitch(l, 0.6, 0.8, 9.0)
+    assert (p.y + 0.22 * p.z - 0.8).abs() < 1e-10
+}

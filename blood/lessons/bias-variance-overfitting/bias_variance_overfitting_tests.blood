@@ -1,0 +1,8 @@
+namespace bias_variance_overfitting
+test "two equal vessels conserve volume throughout the exchange" {
+    for t in [0.0f64,0.1,0.5,1.0] {
+        assert (level(1.0,2.0,t)+level(3.0,2.0,t)-4.0).abs()<1e-10
+    }
+    assert level(1.0,2.0,1.0)==2.0
+    assert height(1.0,true)-height(2.0,true)==height(2.0,true)-height(3.0,true)
+}

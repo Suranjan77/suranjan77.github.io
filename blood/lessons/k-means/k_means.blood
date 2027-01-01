@@ -1,0 +1,189 @@
+namespace k_means
+
+// Floor coordinates are red and blue. The equal springs pull in proportion
+// to displacement, so the unloaded position is the arithmetic mean.
+pub fn balance(total: f64, n: f64, here: f64) -> f64 {
+    if n==0.0 {here} else {(10.0*total/n).round()/10.0}
+}
+pub fn inked(r: f64,b: f64) -> u32 {
+    let rgb = r.round().to_u32()*65536+((r+b)*0.5).round().to_u32()*256+b.round().to_u32()
+    if rgb==0 {1} else {rgb}
+}
+fn thread(i: u64) -> stage.Look {
+    stage.dyed(.Paint,[0xb8432fu32,0x256957,0x5b419a,0xcd8428,0x28689c,0x923c66][i])
+}
+fn frame_loom(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, span: f64, back: f64, floor: f64, lift: f64) {
+    let small = mid<200.0
+    let wood = stage.dyed(.Oak,0x842e24)
+    let jade = stage.dyed(.Paint,0x18585c)
+    let gold = stage.plain(.Brass)
+    let across = stage.along(stage.at(1.0,0.0,0.0))
+    let far = (see.1-floor-100.0)/s.tilt
+    let near = (see.1+see.3-floor+100.0)/s.tilt
+    let left = see.0-40.0
+    let wide = see.2+80.0
+    s.back=std.f64.min(far,back-240.0)
+    s.front=std.f64.max(near,-back+230.0)
+    s.sheet(1,1,stage.dyed(.Walnut,0x785036)) {u,v => stage.at(left+u*wide,floor+38.0,far+v*(near-far))}
+    // The frame stands in front of paper screens on the back wall.
+    let wall = back-156.0
+    let ceiling = see.1-s.tilt*wall-60.0
+    let tall = floor+38.0-ceiling
+    s.block(stage.at(mid,ceiling+tall*0.5,wall),stage.at(wide,tall,12.0),stage.dyed(.Paper,0xdacba6),stage.STRAIGHT,0.5)
+    for j in 0u64..2 {
+        let side = if j==0 {-1.0} else {1.0}
+        let x = mid+side*(if small {159.0} else {403.0})
+        s.drum(stage.at(x,ceiling+tall*0.5,wall+24.0),22.0,tall,wood,stage.STRAIGHT,2.0)
+        s.drum(stage.at(x,floor+5.0,wall+24.0),26.0,37.0,jade,stage.STRAIGHT,3.0)
+        for h in [0.0f64,20.0] { s.drum(stage.at(x,floor-h,wall+24.0),27.0,5.0,gold,stage.STRAIGHT,1.0) }
+        let x_rail = mid+side*48.0
+        while (x_rail-mid).abs()<wide*0.5 {
+            s.block(stage.at(x_rail,ceiling+tall*0.5,wall+8.0),stage.at(4.0,tall,6.0),stage.plain(.Walnut),stage.STRAIGHT,0.5)
+            x_rail+=side*94.0
+        }
+    }
+    for i in 0u64..6 {
+        let h = floor+31.0-i.to_f64()*67.0
+        s.block(stage.at(mid,h,wall+8.0),stage.at(wide,if i==0 {14.0} else {4.0},6.0),stage.plain(.Walnut),stage.STRAIGHT,0.5)
+    }
+    let beam = stage.at(mid,floor-6.0,back-36.0)
+    s.block(stage.at(mid,floor+22.0,0.0),stage.at(span+78.0,40.0,span+98.0),jade,stage.STRAIGHT,8.0)
+    s.block(stage.at(mid,floor+5.0,0.0),stage.at(span+29.0,10.0,span+28.0),stage.dyed(.Linen,0xe4c897),stage.STRAIGHT,4.0)
+    for d in [-1.0f64,1.0] {
+        let rail = stage.at(mid+d*(span*0.5+24.0),floor-6.0,0.0)
+        s.block(rail,stage.at(18.0,28.0,span+92.0),wood,stage.STRAIGHT,4.0)
+        let post = beam.add(stage.at(d*(if small {151.0} else {204.0}),0.0,0.0))
+        s.rod(post,post.add(stage.at(0.0,-183.0,0.0)),10.0,wood)
+        for h in [0.0f64,164.0] {
+            s.drum(post.add(stage.at(0.0,-h,0.0)),14.0,12.0,gold,stage.STRAIGHT,2.0)
+        }
+        let ball = post.add(stage.at(0.0,-183.0,0.0))
+        s.ball(ball,13.0,stage.dyed(.Brass,0xffb82d).lit(lift))
+        // Pearl tassels hang from the top roller when the cloth is ready.
+        for j in 0u64..3 {
+            let top = post.add(stage.at(-d*(18.0+9.0*j.to_f64()),-161.0,0.0))
+            let tail = top.add(stage.at(0.0,14.0+lift*(65.0+18.0*j.to_f64()),0.0))
+            s.rod(top,tail,1.4,gold)
+            s.ball(tail,4.4,stage.dyed(.Paint,0xef4842).lit(lift*0.5))
+        }
+    }
+    for h in [0.0f64,166.0] {
+        let axis = beam.add(stage.at(0.0,-h,-2.0))
+        s.drum(axis,11.0,if small {334.0} else {464.0},wood,across,2.5)
+        for d in [-1.0f64,1.0] { s.drum(axis.add(stage.at(d*(if small {161.0} else {221.0}),0.0,0.0)),14.0,9.0,gold,across,1.5) }
+    }
+    s.drum(stage.at(mid,floor+5.0,-back+26.0),14.0,span+100.0,wood,across,3.0)
+    if small { return }
+    for i in 0u64..6 {
+        let x = mid+(if i<3 {-1.0} else {1.0})*(span*0.5+113.0+46.0*(i%2).to_f64())
+        let z = -194.0+(i%3).to_f64()*245.0
+        let p = stage.at(x,floor+12.0,z)
+        let r = 21.0
+        s.drum(p,r,44.0,thread(i%6),stage.STRAIGHT,3.0)
+        for d in [-23.0f64,23.0] {s.drum(p.add(stage.at(0.0,d,0.0)),r+4.0,6.0,stage.plain(.Oak),stage.STRAIGHT,1.0)}
+        s.drum(p.add(stage.at(0.0,-27.0,0.0)),6.0,10.0,gold,stage.STRAIGHT,2.0)
+    }
+}
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = input[0]>0.0
+    let k = input[1].to_u64()
+    let lift = s.glide(mut world,1,input[2],0.6,dt)
+    let source = input[3]>0.0
+    let steps = input[4].to_u64()
+    let mid = if small {180.0} else {500.0}
+    let span = if small {288.0} else {798.0}
+    let floor = if small {376.0} else {345.0}
+    let u = span/255.0
+    let back = -span*0.5
+    s.tilt = if small {1.0} else {0.306}
+    frame_loom(mut s,stage.view(input),mid,span,back,floor,lift)
+
+    // Each pass supplies the exact nearest-reel choices, including ties.
+    // Keep those choices until all reels land, then read the next pass.
+    let photos: u64 = 6
+    let begin = photos+320
+    let stride = k*2+160
+    if world[0]==0.0 || world[3]!=input[5] || world[4]!=input[4] {world[5]=0.0}
+    world[3]=input[5]
+    world[4]=input[4]
+    let duration = std.f64.min(3.0,0.78+0.23*steps.to_f64())
+    world[5]=std.f64.min(steps.to_f64(),world[5]+dt*steps.to_f64()/duration)
+    let turn = world[5].floor().to_u64()
+    let base = begin+turn*stride
+    let moving = turn<steps
+    if moving {s.moving=true}
+    let t = std.f64.clamp((world[5]-turn.to_f64()-0.1)/0.85,0.0,1.0)
+    let pull = std.f64.min(1.0,t*1.7)
+    let f = pull*pull*(3.0-2.0*pull)
+    let reels: Vec<stage.V> = []
+    let shades: Vec<u32> = []
+    for j in 0..k {
+        let r = input[base+2*j]
+        let b = input[base+2*j+1]
+        let total_r: f64 = 0.0
+        let total_b: f64 = 0.0
+        let count: f64 = 0.0
+        for i in 0u64..160 {
+            if input[base+2*k+i]==j.to_f64() {
+                total_r+=input[photos+2*i]
+                total_b+=input[photos+2*i+1]
+                count+=1.0
+            }
+        }
+        let old_count = count
+        if moving && pull==1.0 {
+            count=0.0
+            for i in 0u64..160 { if input[base+stride+2*k+i]==j.to_f64() { count+=1.0 } }
+        }
+        let red = r+(balance(total_r,old_count,r)-r)*f
+        let blue = b+(balance(total_b,old_count,b)-b)*f
+        let p = stage.at(mid+back+u*red,floor-9.0,-back-u*blue)
+        reels.push(p)
+        shades.push(inked(red,blue))
+        s.mark(p,count)
+        if steps>0 {
+            let old = stage.at(mid+back+u*input[begin+2*j],floor-3.0,-back-u*input[begin+2*j+1])
+            s.ring(old,if small {10.0} else {16.0},2.2,thread(j).faded(0.55),stage.STRAIGHT)
+            if old.sub(p).long()>10.0 {s.rod(old,p,1.8,thread(j).faded(0.55))}
+        }
+    }
+    let cell = if small {15.0} else {16.0}
+    let sheet = stage.at(mid,floor-89.0,back-23.0)
+    for i in 0u64..160 {
+        let r = input[photos+2*i]
+        let b = input[photos+2*i+1]
+        let j = input[base+2*k+i].to_u64()
+        let pin = stage.at(mid+back+r*u,floor-9.0,-back-b*u)
+        let colour = inked(r,b)
+        let tile = sheet.add(stage.at(((i%16).to_f64()-7.5)*cell,((i/16).to_f64()-4.5)*cell,0.0))
+        let next = if moving && pull==1.0 {input[base+stride+2*k+i].to_u64()} else {j}
+        let flight = std.f64.clamp((t-0.59-0.013*(i/16).to_f64())*3.5,0.0,1.0)
+        let dye = if source {colour} else if flight>=1.0 {shades[next]} else if moving {
+            inked(input[base+2*j],input[base+2*j+1])
+        } else {shades[j]}
+        if flight>0.0 && flight<1.0 && !source {
+            let progress = reels[next].toward(tile,flight)
+            s.grain(progress.add(stage.at(0.0,-85.0*flight*(1.0-flight),0.0)),3.4,stage.dyed(.Paint,shades[next]))
+        }
+        s.block(tile,stage.at(cell-0.4,cell-0.4,4.0),stage.dyed(.Paint,dye),stage.STRAIGHT,0.7)
+        s.rod(pin,reels[next],if small {0.48} else {0.84},thread(next))
+        s.rod(pin,pin.add(stage.at(0.0,9.0,0.0)),if small {0.82} else {1.1},stage.plain(.Brass))
+        s.ball(pin,if small {3.2} else {5.4},stage.dyed(.Paint,colour))
+        s.mark(pin,next.to_f64())
+        s.mark(tile,dye.to_f64())
+    }
+    for j in 0..k {
+        let p = reels[j]
+        let r = if small {13.0} else {23.0}
+        let rim = thread(j)
+        s.drum(p,r,14.0,rim,stage.STRAIGHT,2.0)
+        s.ring(p,r+2.0,2.0,stage.plain(.Brass),stage.STRAIGHT)
+        let top = p.add(stage.at(0.0,-6.0,0.0))
+        s.drum(top,r*0.82,8.0,stage.dyed(.Paint,shades[j]),stage.STRAIGHT,1.0)
+        s.ring(top,r*0.86,1.7,stage.plain(.Paper),stage.STRAIGHT)
+    }
+    s.mark(sheet,turn.to_f64())
+    s.finish(mut world,mut ink)
+}

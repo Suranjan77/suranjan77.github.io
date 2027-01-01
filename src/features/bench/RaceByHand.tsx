@@ -1,5 +1,7 @@
 "use client";
 
+import { Mill } from "./tide-threads-mill";
+import { useTidefall } from "@/viz/kit/Tide";
 import { useState } from "react";
 import { Figure, Press, useNarrow } from "@/viz/kit/Lesson";
 import { NameIt, Says, Sizes } from "./parts";
@@ -33,16 +35,27 @@ export function RaceByHand({ work, change, go }: { work: ThreadWork; change: Thr
     return { who, read: hand !== null, value: hand ?? after.board, lost };
   });
 
+  const sizes = <div className="bn-sizes" role="group" aria-label="How many people">{[1, 3].map((t) => <button key={t} type="button" aria-pressed={t === times} onClick={() => start(t)}>{t === 1 ? "1 person per door" : "3 people per door"}</button>)}</div>;
+  const controls = <>{over && <button type="button" className="bk-btn is-small is-main" onClick={() => missing && times === 3 ? go("count-code") : start(missing ? 3 : times)}>{missing ? times === 1 ? "Now 3 people per door" : "Fix it in Python" : "Try another order"}</button>}
+        {over && missing > 0 && <button type="button" className="bk-btn is-small" onClick={() => start()}>Try another order</button>}
+        {order.length > 0 && !over && <><button type="button" className="bk-btn is-small" onClick={() => setOrder((o) => o.slice(0, -1))}>Undo</button>
+          <button type="button" className="bk-btn is-small" onClick={() => start()}>Start again</button></>}</>;
+  const report = <>{!over ? raceRemark(order, times)
+        : missing ? <><strong>{missing} {missing === 1 ? "person is" : "people are"} missing from the count.</strong> {all} came in, and the board says {now.board}. One door wrote a number it had worked out from an old reading.
+          {times === 3 && (low > 2 ? ` Your lowest board so far is ${low}. Can you get it lower?` : " Two is the lowest it can go.")}</>
+          : <><strong>All {all} people were counted.</strong> Each door wrote before the other one read. Now try to let both doors read before either writes.</>}</>;
+  const tide = useTidefall();
   return <>
+    {tide ? <Mill hand={{kind:"race", times, order, pick:move, reset:()=>start(), report,
+      controls:<>{sizes}{controls}</>}}/> : <>
     <header className="bn-job">
       <h2>Two doors, one board</h2>
       <p>A helper at each door counts people in. For every person they <strong>read</strong> the board, add one in their head, then <strong>write</strong> the new number. You decide who acts next.</p>
     </header>
-    <div className="bn-bar"><div className="bn-sizes" role="group" aria-label="How many people">{[1, 3].map((t) => <button key={t} type="button" aria-pressed={t === times} onClick={() => start(t)}>{t === 1 ? "1 person per door" : "3 people per door"}</button>)}</div></div>
+    <div className="bn-bar">{sizes}</div>
     <div className="bn-race">
       {now.racers.map((r, t) => <section key={t} className="bn-door" data-who={t} data-on={t === last || undefined} aria-label={DOORS[t]}>
         <h3>{DOORS[t]}</h3>
-        <svg viewBox="0 0 184 76" data-tf-only="" aria-hidden="true"><g data-tf={720} data-values={[times, r.done, +(r.hand !== null), t].join(" ")} /></svg>
         <p className="bn-people" aria-label={`${r.done} of ${times} people let in`}>{Array.from({ length: times }, (_, i) => <i key={i} data-done={i < r.done || undefined} />)}</p>
         <p className="bn-mind">{r.hand !== null ? <>Has read <b>{r.hand}</b></> : r.done === times ? "Everybody is in" : r.done ? "Next person waiting" : "Person waiting"}</p>
         <button type="button" className="bk-btn is-small is-main" disabled={r.done === times} onClick={() => move(t)} aria-label={`${DOORS[t]}: ${r.done === times ? "finished" : r.hand === null ? "read the board" : `write ${r.hand + 1}`}`}>
@@ -63,16 +76,11 @@ export function RaceByHand({ work, change, go }: { work: ThreadWork; change: Thr
     </ol>
     <div className="ls-below">
       <div className="ls-row">
-        {over && <button type="button" className="bk-btn is-small is-main" onClick={() => missing && times === 3 ? go("count-code") : start(missing ? 3 : times)}>{missing ? times === 1 ? "Now 3 people per door" : "Fix it in Python" : "Try another order"}</button>}
-        {over && missing > 0 && <button type="button" className="bk-btn is-small" onClick={() => start()}>Try another order</button>}
-        {order.length > 0 && !over && <><button type="button" className="bk-btn is-small" onClick={() => setOrder((o) => o.slice(0, -1))}>Undo</button>
-          <button type="button" className="bk-btn is-small" onClick={() => start()}>Start again</button></>}
+        {controls}
       </div>
-      <Says>{!over ? raceRemark(order, times)
-        : missing ? <><strong>{missing} {missing === 1 ? "person is" : "people are"} missing from the count.</strong> {all} came in, and the board says {now.board}. One door wrote a number it had worked out from an old reading.
-          {times === 3 && (low > 2 ? ` Your lowest board so far is ${low}. Can you get it lower?` : " Two is the lowest it can go.")}</>
-          : <><strong>All {all} people were counted.</strong> Each door wrote before the other one read. Now try to let both doors read before either writes.</>}</Says>
+      <Says>{report}</Says>
     </div>
+    </>}
     {boards.length > 0 && <NameIt title="Every order for one person per door">
       <ol className="bn-six">{small.map(({ order: o, board }) => <li key={o.join("")}>
         <span aria-label={o.map((t) => DOORS[t]).join(", ")}>{o.map((t, i) => <i key={i} data-t={t}>{t ? "B" : "A"}</i>)}</span> <b data-low={board < 2 || undefined}>{board}</b></li>)}</ol>
@@ -128,27 +136,36 @@ export function SumByHand({ work, change, go }: { work: ThreadWork; change: Thre
   const x = (at: number) => side + col * (at + .5), y = (round: number) => r + 8 + round * gap;
   const newest = sums.at(-1)!;
 
+  const sizes = <Sizes n={n} sizes={SIZES} unit="numbers" onChange={(to) => { setN(to); setHeld(null); }} />;
+  const controls = <>{!finished ? <button type="button" className="bk-btn is-small is-main" onClick={() => save(finish(numbers, adds))}>{adds.length ? "Add the rest for me" : "Add them all for me"}</button>
+          : rounds > best ? <button type="button" className="bk-btn is-small is-main" onClick={() => save([])}>Try with fewer rounds</button>
+            : next ? <button type="button" className="bk-btn is-small is-main" onClick={() => { setN(next); setHeld(null); }}>Now try {next} numbers</button>
+              : <button type="button" className="bk-btn is-small is-main" onClick={() => go("sum-code")}>Write this in Python</button>}
+        {adds.length > 0 && !finished && <button type="button" className="bk-btn is-small" onClick={() => save(adds.slice(0, -1))}>Undo</button>}
+        {adds.length > 0 && !(finished && rounds > best) && <button type="button" className="bk-btn is-small" onClick={() => save([])}>Start again</button>}</>;
+  const report = <>{finished ? <><strong>{newest.value}, after {rounds} rounds.</strong> {rounds === best ? `One helper alone needs ${n - 1} rounds for the same ${n - 1} additions.` : `It can be done in ${best}. Pair the numbers that are ready at the same time, instead of adding to one long total.`}</>
+        : held !== null ? `Now press a number to add to ${sums[held].value}.`
+          : newest.from ? `${sums[newest.from[0]].value} + ${sums[newest.from[1]].value} = ${newest.value}, in round ${newest.round}. ${newest.round > 1 ? `It had to wait for round ${newest.round - 1}.` : left.filter((i) => !sums[i].round).length > 1 ? "Another pair can be added in the same round." : "Now add the sums."}`
+            : "Press 5 and then 2 to start."}</>;
+  const tide = useTidefall();
   return <>
+    {tide ? <Mill hand={{kind:"lift", numbers, adds, held, pick, reset:()=>save([]), report,
+      controls:<>{sizes}{controls}</>}}/> : <>
     <header className="bn-job">
       <h2>Add these numbers with many helpers</h2>
       <p>Each number is a ticket count from one door. Press two numbers to add them. Sums on the same row can be worked out <strong>at the same time</strong>, because no helper waits for another one’s result.</p>
     </header>
-    <div className="bn-bar"><Sizes n={n} sizes={SIZES} unit="numbers" onChange={(to) => { setN(to); setHeld(null); }} />
+    <div className="bn-bar">{sizes}
       <span className="bn-count">Rounds <b>{rounds}</b></span></div>
     <Figure size={[W, y(rows) + r + 8]} className="bn-tree" label={`${n} numbers. ${sum(adds.length)} made, in ${rounds} rounds.`}>
-        <g data-tf={724} data-values={[W, y(rows) + r + 8, side, col, r, n].join(" ")} />
-      {Array.from({ length: rows + 1 }, (_, i) => <g key={i} data-tf={723} data-values={[side, y(i), W, r, +(i <= rounds)].join(" ")} />)}
       {Array.from({ length: rows }, (_, i) => <g key={i} aria-hidden="true" data-off={i >= rounds || undefined} className="bn-row">
         <path d={`M${side} ${y(i + 1)}H${W}`} />{!narrow && <text x="0" y={y(i + 1) + 6} className="is-quiet">Round {i + 1}</text>}</g>)}
       {sums.map((s, i) => s.from && <g key={i}>
-        <g data-tf={725} data-values={[x(s.x), y(s.round) - r, r, ...s.from.flatMap(p => [x(sums[p].x), y(sums[p].round) + r])].join(" ")} />
-        <path data-paper="" className="bn-branch" d={s.from.map((p) => `M${x(sums[p].x)} ${y(sums[p].round) + r}L${x(s.x)} ${y(s.round) - r}`).join("")} /></g>)}
-      <g data-tf={722} data-values={[r, adds.length, x(newest.x), y(newest.round), ...(newest.from ?? [0, 0]).flatMap(i => [x(sums[i].x), y(sums[i].round)])].join(" ")} />
+        <path className="bn-branch" d={s.from.map((p) => `M${x(sums[p].x)} ${y(sums[p].round) + r}L${x(s.x)} ${y(s.round) - r}`).join("")} /></g>)}
       {sums.map((s, i) => {
         const done = finished && !s.used;
         const face = <>
           {!s.used && !finished && <rect x={-col / 2} y={-Math.max(r, 22)} width={col} height={Math.max(r, 22) * 2} fill="transparent" />}
-          <g data-tf={721} data-values={[r, +s.used, +(held === i), +done].join(" ")} />
           <circle data-paper="" r={r} /><text textAnchor="middle" dominantBaseline="central" style={{ fontSize: Math.min(r * .95, 27) }}>{s.value}</text></>;
         return <g key={i} className="bn-sum" data-used={s.used || undefined} data-held={held === i || undefined} data-done={done || undefined}>
           {s.used || finished ? <g transform={`translate(${x(s.x)} ${y(s.round)})`}>{face}</g>
@@ -158,18 +175,11 @@ export function SumByHand({ work, change, go }: { work: ThreadWork; change: Thre
     </Figure>
     <div className="ls-below">
       <div className="ls-row">
-        {!finished ? <button type="button" className="bk-btn is-small is-main" onClick={() => save(finish(numbers, adds))}>{adds.length ? "Add the rest for me" : "Add them all for me"}</button>
-          : rounds > best ? <button type="button" className="bk-btn is-small is-main" onClick={() => save([])}>Try with fewer rounds</button>
-            : next ? <button type="button" className="bk-btn is-small is-main" onClick={() => { setN(next); setHeld(null); }}>Now try {next} numbers</button>
-              : <button type="button" className="bk-btn is-small is-main" onClick={() => go("sum-code")}>Write this in Python</button>}
-        {adds.length > 0 && !finished && <button type="button" className="bk-btn is-small" onClick={() => save(adds.slice(0, -1))}>Undo</button>}
-        {adds.length > 0 && !(finished && rounds > best) && <button type="button" className="bk-btn is-small" onClick={() => save([])}>Start again</button>}
+        {controls}
       </div>
-      <Says>{finished ? <><strong>{newest.value}, after {rounds} rounds.</strong> {rounds === best ? `One helper alone needs ${n - 1} rounds for the same ${n - 1} additions.` : `It can be done in ${best}. Pair the numbers that are ready at the same time, instead of adding to one long total.`}</>
-        : held !== null ? `Now press a number to add to ${sums[held].value}.`
-          : newest.from ? `${sums[newest.from[0]].value} + ${sums[newest.from[1]].value} = ${newest.value}, in round ${newest.round}. ${newest.round > 1 ? `It had to wait for round ${newest.round - 1}.` : left.filter((i) => !sums[i].round).length > 1 ? "Another pair can be added in the same round." : "Now add the sums."}`
-            : "Press 5 and then 2 to start."}</Says>
+      <Says>{report}</Says>
     </div>
+    </>}
     {known.length > 0 && <div className="bn-grows">
       <h3>Twice the numbers, one more round</h3>
       <ul>{SIZES.map((size) => {

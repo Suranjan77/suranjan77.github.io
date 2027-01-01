@@ -36,7 +36,7 @@ test.describe("standalone matrix transformations", () => {
     await expect(page.locator(".site-header .bk-head-site")).toHaveText("How Computers Work");
     await expect(page.locator(".site-header nav")).toBeHidden();
     await expect(page.locator(".site-footer")).toBeHidden();
-    await page.locator(".nb-nav a").click();
+    await page.locator(".nb-nav a:visible").click();
     await expect(page.locator(".site-header nav")).toBeVisible();
     await page.goBack();
     await expect(page.locator(".ls-figure")).toBeVisible();

@@ -1,0 +1,155 @@
+namespace sorting
+
+fn deck_x(phone: bool, index: f64) -> f64 {
+    if phone { 22.5+45.0*index } else { 211.0+82.0*index }
+}
+
+fn bay(phone: bool, index: f64) -> f64 {
+    if phone { 44.0+39.0*index } else { 211.0+82.0*index }
+}
+
+fn height(phone: bool, lane: u64) -> f64 {
+    if phone { 167.0+154.0*lane.to_f64() } else { 163.0+127.0*lane.to_f64() }
+}
+
+fn shed(mut s: stage.Stage, phone: bool, view: (f64,f64,f64,f64)) {
+    let mid = if phone { 180.0 } else { 500.0 }
+    let h = if phone { 550.0 } else { 492.0 }
+    let wood = stage.plain(.Walnut)
+    let iron = stage.dyed(.Iron,0x253e3c)
+    s.meadow(view,h,-185.0,mid,mid*0.85,37)
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(mid+68.0)
+        let c = stage.at(x,h,-103.0)
+        s.drum(c.add(stage.at(0.0,-375.0,0.0)),85.0,800.0,wood,stage.STRAIGHT,5.0)
+        for i in 0u64..18 {
+            let dx = stage.bell(81,i)*185.0
+            let p = c.add(stage.at(dx,-405.0-stage.chance(45,i)*213.0,-37.0))
+            s.rod(c.add(stage.at(0.0,-312.0,0.0)),p,17.0,wood)
+            s.pebble(p,stage.at(121.0,98.0,89.0),stage.dyed(.Grass,[0x527b38u32,0x7e9d48,0x175644][i%3]),stage.STRAIGHT)
+        }
+        s.block(stage.at(mid+side*(mid-17.0),h/2.0,-15.0),stage.at(33.0,h+11.0,64.0),wood,stage.STRAIGHT,6.0)
+    }
+    s.block(stage.at(mid,h*0.5,-43.0),stage.at(mid*1.92,h,36.0),iron,stage.STRAIGHT,7.0)
+    for y in [7.0f64,h-6.0] { s.block(stage.at(mid,y,0.0),stage.at(2.0*mid,16.0,44.0),wood,stage.STRAIGHT,4.0) }
+    for side in [-1.0f64,1.0] {
+        let x = mid+side*(mid-(if phone { 9.0 } else { 85.0 }))
+        s.rod(stage.at(x,81.0,-12.0),stage.at(x,h-19.0,-12.0),if phone { 5.0 } else { 10.0 },stage.plain(.Steel))
+    }
+}
+
+fn card(mut s: stage.Stage, c: stage.V, w: f64, h: f64, key: u64, picked: bool, grip: bool) {
+    let top = stage.dyed(.Paper,if grip { 0xffcd55 } else { 0xffedc2 })
+    let side = stage.dyed(.Leather,[0xbb4231u32,0x17715f,0x3a6ea7,0x86498a,0xc97420,0x246561,0x964334,0x304476][key])
+    s.block(c,stage.at(w,h,16.0),side,stage.STRAIGHT,3.0)
+    s.block(c.add(stage.at(1.0,0.0,8.0)),stage.at(w-7.0,h-9.0,3.0),top,stage.STRAIGHT,1.0)
+    s.block(c.add(stage.at(-w*0.5+2.0,0.0,6.0)),stage.at(5.0,h,8.0),side,stage.STRAIGHT,2.0)
+    if picked {
+        s.block(c.add(stage.at(0.0,h/2.0+2.0,6.0)),stage.at(w,5.0,11.0),stage.dyed(.Paint,0xffc037).lit(0.5),stage.STRAIGHT,1.5)
+    }
+    s.mark(c.add(stage.at(0.0,0.0,10.0)),key.to_f64()+1.0)
+}
+
+// One notch per comparison, including the one that stops insertion.
+fn rack(mut s: stage.Stage, phone: bool, y: f64, total: f64, used: f64, start: f64, paint: stage.Look) {
+    let pitch = if phone { 11.0 } else { 23.0 }
+    let mid = if phone { 180.0 } else { 498.0 }
+    let dark = stage.dyed(.Iron,0x192b2c)
+    s.block(stage.at(mid,y,18.0),stage.at(pitch*28.0+8.0,17.0,14.0),stage.plain(.Oak),stage.STRAIGHT,2.0)
+    for i in 0u64..28 {
+        let x = mid+pitch*(i.to_f64()-13.5)
+        let c = stage.at(x,y,27.0)
+        let r = if phone { 4.3 } else { 6.8 }
+        s.disc(c,r,3.0,dark)
+        if i.to_f64()<total {
+            let k = std.f64.clamp(used.floor()-i.to_f64(),0.0,1.0)
+            let cap = if k<0.5 { stage.plain(.Paper) } else if i.to_f64()<start { paint } else { stage.dyed(.Paint,0xffbb2e).lit(0.3) }
+            s.disc(c.add(stage.at(0.0,-(1.0-k)*3.5,3.0)),r-0.6,6.0,cap)
+        }
+    }
+}
+
+fn clamp_x(a: f64, b: f64, t: f64) -> f64 { a+(b-a)*t*t*(3.0-2.0*t) }
+
+fn drive(mut s: stage.Stage, input: [f64], mut world: [f64], lane: u64, elapsed: f64, win: f64, dt: f64) {
+    let phone = input[0]>0.0
+    let offset = 13+lane*294
+    let total = input[offset]
+    let goal = input[offset+1]
+    let from = input[offset+2]
+    let prior = input[offset+3]
+    let y = height(phone,lane)
+    let paint = stage.dyed(.Paint,[0x2f8266u32,0x3d6ea5,0xbb482b][lane])
+    let brass = stage.plain(.Brass)
+    let mid = if phone { 180.0 } else { 498.0 }
+    let w = if phone { 326.0 } else { 670.0 }
+    let dur = if input[1]==7.0 && from==0.0 { 0.112 } else { 0.245 }
+    let work = std.f64.min(goal,from+elapsed/dur)
+    let n = work.floor().to_u64()
+    let frac = work-work.floor()
+    let row = offset+4+n*10
+    let next = if work<goal { row+10 } else { row }
+    let current = work<goal || work>prior
+    let a = if current { input[next+8] } else { 0.0 }
+    let b = if current { input[next+9] } else { 0.0 }
+    let running = work<goal
+    if running { s.moving=true }
+    let rail = y-42.0
+    s.block(stage.at(mid,y+31.0,0.0),stage.at(w+12.0,10.0,60.0),stage.plain(.Walnut),stage.STRAIGHT,2.0)
+    s.block(stage.at(mid,rail,0.0),stage.at(w+12.0,11.0,14.0),paint,stage.STRAIGHT,2.0)
+    s.rod(stage.at(mid-w/2.0,rail,11.0),stage.at(mid+w/2.0,rail,11.0),2.8,stage.plain(.Steel))
+    rack(mut s,phone,y+45.0,total,work,prior,paint)
+    let hud = if phone { stage.at(mid,y-63.0,0.0) } else { stage.at(95.0,y,0.0) }
+    s.block(hud,if phone { stage.at(262.0,30.0,14.0) } else { stage.at(139.0,81.0,18.0) },paint,stage.STRAIGHT,6.0)
+    s.mark(hud,total)
+    let turn = s.glide(mut world,60+lane*2,work,0.2,dt)
+    for side in [-1.0f64,1.0] {
+        let bulb = stage.at(mid+side*w/2.0,rail,17.0)
+        s.disc(bulb,7.0,6.0,brass)
+        s.disc(bulb.add(stage.at(0.0,0.0,4.0)),5.0,3.0,stage.dyed(.Paint,if win>0.01 { 0xffcb3f } else { 0x463421 }).lit(win))
+    }
+    if !phone {
+        let shaft = stage.at(915.0,y,34.0)
+        s.gear(shaft,43.0,18,16.0,turn*stage.TAU/18.0,brass)
+        s.disc(shaft.add(stage.at(0.0,0.0,12.0)),22.0,9.0,paint.lit(win))
+        s.mark(shaft,work.floor())
+    } else { s.mark(hud,work.floor()) }
+    for i in 0u64..8 {
+        let key = i.to_f64()+1.0
+        let base = input[row+i]
+        let dest = input[next+i]
+        let progress = std.f64.clamp((frac-0.24)/0.76,0.0,1.0)
+        let slot = clamp_x(base,dest,progress)
+        let pos = s.glide(mut world,10+lane*16+i*2,slot,if running { 0.018 } else { 0.24 },dt)
+        let lift = if dest<base { (progress*stage.TAU/2.0).sin() } else { 0.0 }
+        let x = bay(phone,pos)
+        let p = stage.at(x,y-lift*29.0,11.0+lift*28.0)
+        let grip = key==a || key==b
+        card(mut s,p,if phone { 36.0 } else { 64.0 },49.0,i,input[4]==key,grip)
+        if grip {
+            let jaw = stage.at(x,rail,19.0)
+            s.block(jaw,stage.at(if phone { 19.0 } else { 29.0 },14.0,13.0),brass,stage.STRAIGHT,2.0)
+            s.rod(jaw,p.add(stage.at(0.0,-24.0,11.0)),3.0,brass)
+        }
+    }
+}
+
+@export("frame")
+pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt = 0.15
+    let phone = input[0]>0.0
+    let win = s.glide(mut world,1,input[3],0.45,dt)
+    if world[0]==0.0 || input[2]==0.0 { world[4]=10.0 } else if world[3]!=input[2] { world[4]=0.0 }
+    world[3]=input[2]
+    world[4]+=dt
+    shed(mut s,phone,stage.view(input))
+    for i in 0u64..8 {
+        let slot = s.glide(mut world,68+i*2,input[5+i],0.13,dt)
+        let picked = input[4]==i.to_f64()+1.0
+        let c = stage.at(deck_x(phone,slot),if picked { 40.0 } else { 46.0 },if picked { 57.0 } else { 34.0 })
+        card(mut s,c,if phone { 40.0 } else { 72.0 },62.0,i,picked,false)
+    }
+    for lane in 0u64..3 { drive(mut s,input,mut world,lane,world[4],win,dt) }
+    s.finish(mut world,mut ink)
+}

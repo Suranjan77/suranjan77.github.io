@@ -1,7 +1,11 @@
 import { number } from "./parts";
 import type { Case } from "./Choose";
+import { TillMeasure } from "./tide-counting-measures";
 
-const about = (n: number, what: string) => n ? <>about <strong>{number(Math.round(n))}</strong> {what}</> : <><strong>no</strong> {what}</>;
+const costs = (n: number, steps: (size: number) => number, places: (size: number) => number) => [
+  <TillMeasure key="steps" value={steps(n)} before={steps(5000)} unit="steps" />,
+  <TillMeasure key="places" value={places(n)} before={places(5000)} unit="extra places" />,
+];
 
 /** The shop's till. */
 export const till: Case = {
@@ -9,15 +13,15 @@ export const till: Case = {
   job: "A shop’s till must notice when the same barcode is scanned twice in one day. Compare the number of checks and the space each method needs at 5,000 and 20,000 scans.",
   sizes: [{ n: 5000, name: "5,000 codes" }, { n: 20000, name: "20,000 codes" }],
   ways: [
-    { id: "pairs", name: "Compare every pair", facts: (n) => [about((n * (n - 1)) / 2, "steps"), about(0, "extra places")], against: [
+    { id: "pairs", name: "Compare every pair", facts: n => costs(n, size => size * (size - 1) / 2, () => 0), against: [
       "With 20,000 codes I make nearly 200 million pair checks. Why not spend the memory on a set?",
       "Four times as many codes means four times as many pairs. Does that fit the two totals?",
     ] },
-    { id: "trays", name: "Ten trays by last digit", facts: (n) => [about((n * (n - 1)) / 20, "steps"), about(n + 10, "extra places")], against: [
+    { id: "trays", name: "Ten trays by last digit", facts: n => costs(n, size => size * (size - 1) / 20, size => size + 10), against: [
       "Ten trays, a tenth of the work. Fine. And when the shop doubles again?",
       "Why ten? I would take 20,000 trays. What would that cost you?",
     ] },
-    { id: "set", name: "A set", facts: (n) => [about(2 * n, "steps"), about(2 * n, "extra places")], against: [
+    { id: "set", name: "A set", facts: n => costs(n, size => 2 * size, size => 2 * size), against: [
       "Memory costs money. Comparing every pair needs no extra storage. What do we gain by paying for a set?",
       "One look on average, you say. What about a bad day, when many codes land in the same place?",
       "The old way is already written, and it works. Why touch it?",

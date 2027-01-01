@@ -1,0 +1,141 @@
+namespace multi_head_positional
+
+// One key pin runs in a cross slot. Only its component along the sun rail moves the catch.
+fn ray(angle: f64) -> stage.V {
+    let a = -angle * stage.TAU / 360.0
+    stage.at(a.cos(), a.sin(), 0.0)
+}
+
+fn lock(mut s: stage.Stage, c: stage.V, r: f64, query: f64, angle: f64, length: f64, paint: stage.Look, lit: f64, ghost: f64) {
+    let brass = stage.dyed(.Brass, 0xeab04b)
+    let dark = stage.dyed(.Iron, 0x283448)
+    let ivory = stage.dyed(.Marble, 0xffebbd)
+    let axis = ray(query)
+    let side = ray(query + 90.0)
+    let key = ray(angle).by(length)
+    let dot = 2.0 * key.dot(axis)
+    let unit = r * 0.35
+    s.disc(c, r, 16.0, dark)
+    s.disc(c.add(stage.at(0.0,0.0,9.0)), r * 0.91, 4.0, ivory)
+    s.hoop(c.add(stage.at(0.0,0.0,10.0)), r, r * 0.034, brass)
+    let bed = c.add(stage.at(0.0,0.0,15.0))
+    for j in 0..32 {
+        let d = ray(j.to_f64() * 11.25)
+        s.rod(bed.add(d.by(r * 0.83)), bed.add(d.by(r * (if j % 4 == 0 { 0.96 } else { 0.88 }))), r * 0.009, dark)
+    }
+    let a = bed.sub(axis.by(2.22 * unit))
+    let b = bed.add(axis.by(2.22 * unit))
+    s.rod(a, b, r * 0.065, dark)
+    s.rod(a, b, r * 0.04, brass)
+    for j in 0..9 {
+        let p = bed.add(axis.by((j.to_f64() - 4.0) * unit / 2.0))
+        s.rod(p.add(side.by(r * 0.06)), p.add(side.by(r * (if j % 2 == 0 { 0.14 } else { 0.10 }))), r * 0.011, dark)
+    }
+    let sun = bed.add(axis.by(r * 0.91))
+    let fire = stage.dyed(.Paint,0xffad0e).lit(0.22 + lit * 0.78)
+    for j in 0..8 {
+        let d = ray(j.to_f64()*45.0)
+        s.rod(sun.add(d.by(r*0.07)),sun.add(d.by(r*0.13)),r*0.013,fire)
+    }
+    s.ball(sun,r*0.08,fire)
+    let hub = bed.add(stage.at(0.0,0.0,8.0))
+    let pin = hub.add(key.by(unit))
+    let shoe = hub.add(axis.by(dot * unit / 2.0))
+    if (ghost - dot).abs() > 0.001 {
+        s.hoop(hub.add(axis.by(ghost * unit / 2.0)),r * 0.109,2.1,dark.faded(0.42))
+    }
+    s.rod(hub, pin, r * 0.063, paint)
+    s.disc(hub,r*0.088,10.0,dark)
+    // Telescoping guide remains perpendicular even when the pin crosses the rail.
+    let z = stage.at(0.0,0.0,7.0)
+    for sign in [-1.0f64,1.0] {
+        let edge = axis.by(sign*r*0.054).add(z)
+        s.rod(shoe.add(edge),pin.add(edge),r*0.014,dark)
+    }
+    s.disc(shoe.add(z), r*0.088, 6.0, brass)
+    s.hoop(shoe.add(z),r*0.113,r*0.027,dark)
+    s.ball(pin.add(z),r*0.065,paint.lit(lit*0.4))
+    s.mark(shoe.add(z),dot)
+    s.mark(pin.add(z),length)
+    s.mark(sun,query)
+    s.mark(c,angle)
+}
+
+@export("frame")
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    let small = a[0] > 0.0
+    let mid = if small { 180.0 } else { 500.0 }
+    let r = if small { 76.0 } else { 138.0 }
+    let y = if small { 138.0 } else { 179.0 }
+    let floor = if small { 403.0 } else { 466.0 }
+    let span = if small { 87.0 } else { 193.0 }
+    let gold = stage.dyed(.Brass,0xe8a72c)
+    let jade = stage.dyed(.Paint,0x165155)
+    let red = stage.dyed(.Paint,0xa33326)
+    let lit = s.glide(mut world,1,a[1],0.64,dt)
+    let gap = s.glide(mut world,3,a[2],0.18,dt)
+    s.tilt = 0.16
+    s.meadow(stage.view(a),floor+26.0,-360.0,mid,span*2.1,71)
+    // Steps and upswept tiled lintel, with a crystal sealed behind the leaves.
+    for j in 0..3 {
+        let k = j.to_f64()
+        s.block(stage.at(mid,floor+10.0*k,0.0),stage.at(4.8*span+30.0*k,16.0,172.0+48.0*k),stage.dyed(.Marble,0xdec39c),stage.STRAIGHT,3.0)
+    }
+    let roof = y-r-5.0
+    s.block(stage.at(mid,roof-11.0,-46.0),stage.at(5.0*span,24.0,98.0),red,stage.STRAIGHT,4.0)
+    s.block(stage.at(mid,roof-26.0,-46.0),stage.at(5.3*span,13.0,126.0),jade,stage.STRAIGHT,4.0)
+    for sign in [-1.0f64,1.0] {
+        let x = mid+sign*(2.22*span)
+        s.drum(stage.at(x,(roof+floor)/2.0,-53.0),span*0.128,floor-roof,red,stage.STRAIGHT,2.0)
+        for h in [roof+7.0,floor-21.0] { s.drum(stage.at(x,h,-53.0),span*0.16,15.0,gold,stage.STRAIGHT,2.0) }
+        for k in 0..3 {
+            let p = stage.at(mid+sign*2.51*span,roof-25.0-k.to_f64()*6.0,-46.0)
+            s.block(p,stage.at(span*0.74,12.0,126.0),jade,stage.spin(-sign*0.33),3.0)
+        }
+        s.cone(stage.at(mid,y+sign*49.0,-86.0),span*0.28,100.0,stage.dyed(.Paint,0x90e7f5).lit(lit),stage.spin((1.0+sign)*stage.TAU/4.0))
+    }
+    for i in 0..2 {
+        let sign = 2.0*i.to_f64()-1.0
+        let x = mid+sign*span*(1.0+(if small { 0.12 } else { 0.28 })*lit)
+        let paint = stage.dyed(.Paint,if i==0 { 0xc13e23 } else { 0x117960 })
+        s.block(stage.at(x,(floor+roof)/2.0,-33.0),stage.at(span*2.0,floor-roof,44.0),jade,stage.STRAIGHT,3.0)
+        for side in [-1.0f64,1.0] {
+            s.block(stage.at(x+side*(span-6.0),(floor+roof)/2.0,-8.0),stage.at(5.0,floor-roof,6.0),gold,stage.STRAIGHT,1.0)
+        }
+        for dx in [-1.0f64,1.0] {
+            for dy in [-1.0f64,1.0] {
+                let p = stage.at(x+dx*span*0.85,y+dy*r*0.8,-4.0)
+                let w = span*0.10
+                s.block(p,stage.at(w,w,5.0),gold,stage.spin(stage.TAU/8.0),1.0)
+                s.ball(p.add(stage.at(0.0,0.0,4.0)),w*0.32,paint.lit(lit))
+            }
+        }
+        let j = 4+i*4
+        let q = s.glide(mut world,5+i*6,a[j],0.52,dt)
+        let rel = s.glide(mut world,7+i*6,a[j+1]-a[j],0.52,dt)
+        let len = s.glide(mut world,9+i*6,a[j+2],0.52,dt)
+        lock(mut s,stage.at(x,y,-3.0),r,q,q+rel,len,paint,lit,a[j+3])
+    }
+    let pitch = if small { 47.5 } else { 116.0 }
+    let start = if small { 37.0 } else { 218.0 }
+    let rail = stage.at(start,floor-33.0,47.0)
+    s.block(stage.at(mid,floor-57.0,20.0),stage.at(2.0*mid,104.0,50.0),stage.dyed(.Walnut,0x61352c),stage.STRAIGHT,6.0)
+    for i in 0..4 {
+        let p = stage.at(mid+(i.to_f64()-1.5)*(if small { 86.0 } else { 215.0 }),floor-87.0,48.0)
+        let selected = a[3] == i.to_f64()
+        s.block(p,stage.at(if small { 80.0 } else { 196.0 },44.0,12.0),if selected { gold } else { stage.plain(.Paper) },stage.STRAIGHT,5.0)
+        s.mark(p,i.to_f64())
+    }
+    s.rod(rail,rail.add(stage.at(6.0*pitch,0.0,0.0)),5.0,gold)
+    for j in 0..7 {
+        let p = rail.add(stage.at(j.to_f64()*pitch,0.0,0.0))
+        s.ball(p,7.0,stage.plain(.Brass))
+        s.mark(p,j.to_f64())
+    }
+    let grip = rail.add(stage.at(gap*pitch,0.0,9.0))
+    s.disc(grip,20.0,13.0,red)
+    s.hoop(grip.add(stage.at(0.0,0.0,6.0)),20.0,2.3,gold)
+    s.mark(grip,gap)
+    s.finish(mut world,mut ink)
+}
