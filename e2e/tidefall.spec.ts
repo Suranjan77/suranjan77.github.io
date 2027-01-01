@@ -48,10 +48,10 @@ test("switching keeps the computed shelf, share URL and controls, and embeds sta
   await expect(page).toHaveURL(/\?step=1$/);
   // The painted picture words the same reading differently.
   const painted = page.getByRole("group", { name: /^Look for 5410/ });
-  await expect(painted).toHaveAccessibleName(/8 labels on shelf 0\..*fullest shelf holds 8/);
+  await expect(painted).toHaveAccessibleName(/Bay 0\. Found 5410 after 8 labels\. Largest stack 8/);
   const multiplier = page.getByRole("slider", { name: /multiply by/ });
-  await multiplier.press("ArrowRight");
-  await expect(painted).toHaveAccessibleName(/on shelf 8\..*fullest shelf holds 2/);
+  await page.getByRole("slider", { name: "Multiplier", exact: true }).press("ArrowRight");
+  await expect(painted).toHaveAccessibleName(/Bay 8\..*Largest stack 2/);
   await expect(page).toHaveURL(/v.times=2/);
   const address = page.url();
   await page.getByRole("button", { name: "Switch to Notebook" }).click();
@@ -122,7 +122,7 @@ for (const topic of topics) {
         const scene = page.locator(".scene").first();
         await expect(scene).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
         // Blood's marks reached the page as real places inside the picture
-        expect(await scene.locator("svg").evaluate(svg => svg.childElementCount > 0 && !/NaN|Infinity|undefined/.test(svg.innerHTML))).toBe(true);
+        expect(await scene.locator("svg.tide").evaluate(svg => svg.childElementCount > 0 && !/NaN|Infinity|undefined/.test(svg.innerHTML))).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         expect(failures).toEqual([]);
       });

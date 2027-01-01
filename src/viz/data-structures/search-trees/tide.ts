@@ -12,7 +12,17 @@ export function chimes(order: number[], look: number) {
     const route = nodePath(root, k);
     return [route.length, Math.max(0, ...route.filter(v => v < k)) + 1, Math.min(8, ...route.filter(v => v > k)) - 1];
   });
-  return { path, gates, deep: levels(root) };
+  // The shared prefix ends at the comparison that rules this bell out.
+  // If we reach the target, neither of its children needs a visit.
+  const lanes = keys.flatMap(k => {
+    if (!order.includes(k)) return [0, 0, 0, 0];
+    const route = nodePath(root, k);
+    const split = route.findIndex((v, i) => v !== path[i]);
+    return [route.length, route.at(-2) ?? 0, split < 0 ? 0 : split, order.indexOf(k)];
+  });
+  const input = (phone: boolean, strike: number, wins = 0) =>
+    [+phone, look, strike, encode(order), ...lanes, ...keys.map((_, i) => path[i] ?? 0), wins];
+  return { path, gates, deep: levels(root), input };
 }
 
 export function call(replay: number, round: number) {

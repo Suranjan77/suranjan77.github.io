@@ -1,0 +1,2 @@
+﻿Reference perches.png
+Precise restoration edit. Reproduce this same 1248 x 640 double-panel painting pixel for pixel including exact edges and scale, except REMOVE all THREE black birds and the crumb in the beak. Continue the winter scene and wall behind them. Keep EXACT framing and positions of every other object especially the diagonal snowy ledge and the tabletop. No new objects. Crisp woodcut ink details, same saturation. No birds left.

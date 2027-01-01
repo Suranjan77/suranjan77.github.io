@@ -1,17 +1,22 @@
 namespace hash_tables
 
-test "the last tooth puts the right shelf at the foot" {
-    let hub = stage.at(180.0,335.0,0.0)
+test "the last tooth puts the right bay at the front" {
+    let hub = stage.at(180.0,171.0,0.0)
     for i in 0..10 {
-        let p = berth(hub,138.0,i.to_f64(),i.to_f64()+10.0)
+        let p = berth(hub,140.0,92.0,i.to_f64(),i.to_f64()+10.0)
         assert (p.x-180.0).abs()<0.0001
-        assert (p.y-473.0).abs()<0.0001
+        assert (p.y-263.0).abs()<0.0001
     }
 }
-test "multiplying before adding changes every later drum" {
-    assert total(5410,1,4)==10
-    assert total(5410,2,2)==14
-    assert total(5410,2,3)==29
-    assert total(5410,2,4)==58
-    assert total(19,10,4)==19
+test "the stop catches after a small overshoot" {
+    assert ratchet(0.0)==0.0
+    assert ratchet(0.75)>1.0
+    assert ratchet(1.0)==1.0
+}
+test "a parcel in flight gains height and lands on its shelf" {
+    let a = stage.at(120.0,160.0,0.0)
+    let b = stage.at(240.0,200.0,0.0)
+    let p = toss(a,b,0.5,100.0)
+    assert p.x==180.0 && p.y==80.0
+    assert toss(a,b,1.0,100.0).y==200.0
 }

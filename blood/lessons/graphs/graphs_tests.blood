@@ -1,8 +1,9 @@
 namespace graphs
-test "the two rolls clear one another and four tickets fit" {
-    for phone in [false,true] {
-        assert slot(phone,1.0)-slot(phone,-1.0)>width(phone)
-        assert level(phone,4.0)+pitch(phone)/2.0<490.0
-        assert level(phone,3.0)-level(phone,2.0)==pitch(phone)
-    }
+test "the messenger brakes at each square and the cord settles under load" {
+    assert travel(-0.1)==0.0
+    assert travel(0.5)==0.5
+    assert travel(1.1)==1.0
+    assert drop(0.0)==12.0
+    assert drop(0.16)<3.0
+    assert drop(0.72)==3.0
 }

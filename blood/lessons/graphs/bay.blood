@@ -1,0 +1,125 @@
+namespace graphs
+
+// Each sample covers 9 by 11.57 table units. The open sea drives three
+// boundaries. Two wave trains arrive obliquely from the south and west.
+// Semi-implicit Euler, Courant number below .67 even at 50 ms.
+const HEIGHT: u64 = 1000
+const SPEED: u64 = 12200
+
+fn offshore(i: f64, j: f64, t: f64) -> f64 {
+    0.85*(0.31*i-0.61*j-5.8*t).sin()+0.48*(0.63*i+0.36*j-7.2*t).sin()
+}
+
+fn swell(mut w: [f64], t: f64, h: f64) {
+    if w[0]==0.0 {
+        for j in 0u64..70 {
+            for i in 0u64..160 {
+                let p=160*j+i
+                let z=offshore(i.to_f64(),j.to_f64(),0.0)
+                w[HEIGHT+p]=z
+                // Only interior cells integrate velocity. The outer ring has
+                // prescribed displacement, including the fixed northern edge.
+                if i>0 && i<159 && j>0 && j<69 {
+                    w[SPEED+p]=(z-offshore(i.to_f64(),j.to_f64(),-0.02))*50.0
+                }
+            }
+        }
+    }
+    if h<=0.0 { return }
+    for i in 0u64..160 {
+        w[HEIGHT+11040+i]=offshore(i.to_f64(),69.0,t)
+    }
+    let decay=(-0.4*h).exp()
+    for j in 1u64..69 {
+        let row=HEIGHT+j*160
+        w[row]=offshore(0.0,j.to_f64(),t)
+        w[row+159]=offshore(159.0,j.to_f64(),t)
+        for i in 1u64..159 {
+            let p=row+i
+            let z=w[p]
+            let pull=109.0*(w[p-1]+w[p+1]-2.0*z)+66.0*(w[p-160]+w[p+160]-2.0*z)
+            w[p+11200]=(w[p+11200]+h*pull)*decay
+        }
+    }
+    for p in HEIGHT..SPEED { w[p]+=h*w[p+11200] }
+}
+
+// Spring and viscous drag. Pairs of cells store position and velocity.
+fn spring(mut w: [f64], i: u64, goal: f64, k: f64, drag: f64, h: f64) -> f64 {
+    w[i+1]+=h*(k*(goal-w[i])-drag*w[i+1])
+    w[i]+=h*w[i+1]
+    w[i]
+}
+
+fn pendulum(mut w: [f64], i: u64, push: f64, gravity: f64, h: f64) -> f64 {
+    w[i+1]+=h*(push*w[i].cos()-gravity*w[i].sin()-1.32*w[i+1])
+    w[i]+=h*w[i+1]
+    w[i]
+}
+
+fn boat(mut s: stage.Stage, mut w: [f64], i: u64, x: f64, y: f64, h: f64) {
+    let p=HEIGHT+((x+220.0)/9.0).to_u64()+160*((y+155.0)/11.57143).to_u64()
+    let heave=spring(mut w,i,w[p]*2.2,55.0,5.5,h)
+    let roll=spring(mut w,i+2,(w[p+2]-w[p-2])*0.032,29.0,4.7,h)
+    s.mark(stage.at(x,y-heave,0.0),roll)
+}
+
+fn gust(t: f64) -> f64 {
+    0.45+0.49*(t*2.4).sin()+0.32*(t*5.1).sin()+0.18*(t*9.6).sin()
+}
+
+pub fn harbour(mut s: stage.Stage, mut w: [f64], a: [f64], h: f64) {
+    w[80]+=h
+    let t=w[80]
+    swell(mut w,t,h)
+    s.field(w[HEIGHT..SPEED])
+    let wind=gust(t)
+
+    // Marks 23-32. The two little sails tack in the lee of the headland.
+    w[81]+=h*(0.12+0.04*wind)
+    let leg=w[81]
+    boat(mut s,mut w,100,-117.5,566.0,h)
+    boat(mut s,mut w,104,1087.5,332.0,h)
+    boat(mut s,mut w,108,-4.0+47.0*leg.sin(),105.0-9.0*leg.cos(),h)
+    boat(mut s,mut w,112,31.0+46.0*(leg+0.6).sin(),367.0+16.0*(leg+0.6).cos(),h)
+    boat(mut s,mut w,116,1154.0,73.5,h)
+    boat(mut s,mut w,120,843.0,393.0,h)
+    boat(mut s,mut w,124,1115.0,547.5,h)
+    boat(mut s,mut w,128,20.5,-21.5,h)
+    boat(mut s,mut w,132,58.0,-38.0,h)
+    boat(mut s,mut w,136,437.0,531.0,h)
+
+    // The trolley brakes before each station. Reaction torque on the
+    // suspended carriage reverses with the acceleration of the wheel.
+    let cycle=t+5.0
+    let lap=(cycle/12.0).to_u64()
+    let u=(cycle-12.0*lap.to_f64())/10.0
+    let dir=if lap%2==0 {1.0} else {-1.0}
+    let x=48.0+dir*208.0*(travel(u)-0.5)
+    let accel=if u<0.2 {13.0*dir} else if u>=0.8 && u<1.0 {-13.0*dir} else {0.0}
+    let cab=pendulum(mut w,140,accel/18.0-0.33*wind,9.0,h)
+    s.mark(stage.at(x,196.15-x*0.535,0.0),cab)
+    let dock=gust(t-407.0/220.0)
+    let swing=pendulum(mut w,142,-1.65*dock,13.0,h)
+    let twist=spring(mut w,144,dock*0.44,8.0,2.1,h)
+    s.mark(stage.at(swing,twist,0.0),leg)
+    s.mark(stage.at(t,wind,0.0),0.0)
+
+    // Marks 36-65. Wind travels along each line of flags. Each strip
+    // hangs from its predecessor and the free end has least stiffness.
+    for i in 0u64..30 {
+        let b=160+i*6
+        let stop=3+7*(1+i/5)
+        let parent=3+7*a[stop+3].to_u64()
+        let steep=(a[stop+1]-a[parent+1]).abs()>(a[stop]-a[parent]).abs()
+        let slot=(i%5).to_f64()
+        let f=if steep {0.34+0.17*slot} else {0.24+0.13*slot}
+        let along=a[parent]+f*(a[stop]-a[parent])
+        let air=gust(t-along/220.0)
+        let root=spring(mut w,b,-0.24*air,96.0,9.0,h)
+        let body=spring(mut w,b+2,root-0.19*air,80.0,7.8,h)
+        let tip=spring(mut w,b+4,body-0.18*air,65.0,6.8,h)
+        s.mark(stage.at(root,body,0.0),tip)
+    }
+}
+

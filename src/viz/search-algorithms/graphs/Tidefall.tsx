@@ -1,84 +1,88 @@
 "use client";
 
+import { useState } from "react";
 import { Lesson, More, Press, Says, useNarrow } from "@/viz/kit/Lesson";
 import { useGame } from "@/viz/kit/scene/Game";
-import { Scene } from "@/viz/kit/scene/Scene";
+import { Painted } from "@/viz/kit/paint/Painted";
 import { shortestPath, visitStop, type Stop, type Visits } from "./model";
-import { dispatch, encode, follow, length, nearestFirst, punches, rolls } from "./tide";
+import { dispatch, encode, follow, itinerary, length, nearestFirst, stops } from "./tide";
+import { board, draw, project } from "./draw";
 
 const tips = [
-  { title: "Two departures", prompt: "Check Market or Park by pressing its ticket.", observe: "Both have one punch. The new ticket copies that punch and gets one more." },
-  { title: "Along one roll", prompt: "Count the holes on the Harbour ticket above Quay.", observe: "It took four links. Park still had one punch when you chose to press on." },
-  { title: "Fewest punches first", prompt: "Read the gold roll from the bottom up.", observe: "Both one-link stops were checked before a two-link stop. The first Harbour ticket needs only three punches." },
-  { title: "A lucky choice", prompt: "Count the stops checked after College.", observe: "Only Park and North. It worked this time, but the Park ticket gave no clue about Harbour." },
+  { title: "Two lanterns", prompt: "Check Market or Park.", observe: "Each has one peg. The next square gets two because it takes one more link to reach it." },
+  { title: "The market road", prompt: "Count the pegs at Harbour. Look back at Park.", observe: "It took four links. Park was still waiting with just one peg." },
+  { title: "Nearest first", prompt: "Trace the gold flags back from Harbour.", observe: "Both one-link squares were checked before either two-link square. The first route to Harbour takes three links." },
+  { title: "A lucky choice", prompt: "Which square was waiting when the messenger checked North?", observe: "Market was nearer. This time following one road happened to work." },
 ];
 const best = shortestPath("College", "Harbour");
 type Props = { journey: Visits; set: (patch: { order: number }) => void; reset: () => void };
 
 export default function Tidefall({ journey: j, set, reset }: Props) {
-  const phone = useNarrow(), route = j.paths.Harbour, rows = rolls(j), total = punches(j);
+  const phone = useNarrow(), route = j.paths.Harbour, total = length(j, "Harbour");
   const near = nearestFirst(j), checked = j.visited.slice(1), last = j.visited.at(-1)!;
-  const game = useGame("graphs", replay => ["Issue", "Save a fare", "Last bus"].map((name, i) => {
+  const order = encode(checked);
+  const [settled, setSettled] = useState(order);
+  const travelling = order !== settled;
+  const game = useGame("graphs", replay => ["Light", "Nearest", "Delivery"].map((name, i) => {
     const { seed, first, target, viaQuay, won } = dispatch(replay, i);
     return { name, start: () => set({ order: encode(seed) }), won: won(j),
-      goal: i === 0 ? `Issue a ticket to ${target}. Open the timetable for ${first} by pressing its ticket.`
-        : i === 1 ? `Reach Harbour for three punches. Always check a ticket with the fewest holes left on offer.`
-        : viaQuay ? "Deliver a parcel via Quay, one link before Harbour. Commit to the roll that will issue a four-fare ticket."
-        : "Choose one roll and run it all the way to Harbour. You have three fares. North and Quay are each one link from Harbour.",
-      lost: i === 0 && route && !won(j) ? `Harbour arrived in ${total} fares. Try the ${first} ticket first.`
-        : i === 1 && !near ? "A two-link ticket went through while a one-link ticket was still waiting. Check both one-link stops first."
-        : i > 0 && !!route && !won(j) && `${total} fares paid. ${route.at(-2)} already had ${total - 1} punches, then Harbour added one.`,
-      why: i === 0 ? `${first} cost one fare. The new ${target} ticket carries that punch and one more.`
-        : viaQuay ? `Quay cost ${total - 1} fares. The fourth punch covers Quay to Harbour.`
-        : `${route?.join(" → ")} costs ${total} fares. ${near ? "Checking nearer tickets first rules out a shorter route." : "The other roll reaches Quay in three fares before the final link."}` };
+      goal: i === 0 ? `Light the lantern at ${target}. Check ${first} to find its neighbours.`
+        : i === 1 ? "Find Harbour in three links. Always check a waiting square with the fewest pegs."
+        : viaQuay ? "Deliver via Quay. Pick a bright lantern to follow that road all the way to Harbour."
+        : "Reach Harbour in three links. Pick a bright lantern to follow that road all the way.",
+      lost: i === 0 && route && !won(j) ? `You found Harbour first. Try ${first} to reach ${target}.`
+        : i === 1 && !near ? "A one-peg lantern was still waiting when you checked a two-peg square. Check both nearer squares first."
+        : i > 0 && !!route && !won(j) && `${route.at(-2)} had ${total - 1} pegs. One more made ${total}. Try the road through ${viaQuay ? "Market" : "Park"}.`,
+      why: i === 0 ? `${first} is one link from College. ${target} is one link further, so it gets two pegs.`
+        : viaQuay ? "Three links to Quay and one more to Harbour make four."
+        : `${route?.join(" → ")} takes ${total} links. ${near ? "A shorter route would have appeared earlier." : "The road through Quay takes four."}` };
   }));
-  const locked = !!route || game.won || game.lost || (game.at === 1 && !near);
+  const locked = !!route || game.won || game.lost || (game.at === 1 && !near)
+    || (game.at === 0 && dispatch(game.replay, 0).won(j));
   function check(stop: Stop) {
     if (locked || !j.waiting.includes(stop)) return;
     const next = (game.at === 2 ? follow : visitStop)(j, stop);
     set({ order: encode(next.visited.slice(1)) });
   }
+  const fresh = j.waiting.filter(k => j.paths[k]?.at(-2) === last);
   const outcome = route ? `${route.join(" → ")}. ${total} links.` : j.waiting.map(k => `${k}, ${length(j, k)} from College`).join(". ");
-  const label = (stop: Stop) => (game.at === 2 ? "Run from " : "Check ") + stop;
-  return <Lesson game={game} tips={tips} reset={reset}
-    ask="Find Harbour from College. Press a ticket to open that stop’s timetable. A new ticket copies the last one on its roll and adds a punch."
+  const label = (stop: Stop) => (game.at === 2 ? "Via " : "Check ") + stop;
+  return <Lesson className="tf-paper" game={game} tips={tips} reset={reset}
+    ask="Find Harbour. Press a bright lantern to send the messenger. Each peg counts one link from College."
     working={<>
-      <p>Checks are enquiries at the depot. The passenger travels only the route on the ticket. Both rolls start at College. Read each from the bottom up.</p>
-      <p>Checked in order: {j.visited.join(", ")}. When a stop first turns up, save the stop that found it and add one link to its fare.</p>
-      <table><thead><tr><th>Ticket</th><th>Found from</th><th>Links</th></tr></thead><tbody>
-        {rows.flat().map(stop => <tr key={stop}><th scope="row">{stop}</th><td>{j.paths[stop]!.at(-2)}</td><td>{length(j, stop)}</td></tr>)}
+      <p>Each lane, stair or bridge costs one link. A bright lantern means waiting. A dim one means checked. A dark one means the messenger has yet to find it.</p>
+      <p>Checked in order: {j.visited.join(", ")}. The messenger may double back to check another road. Count only the links on the first route saved for each square.</p>
+      <table><thead><tr><th>Square</th><th>Found from</th><th>Links from College</th></tr></thead><tbody>
+        {(Object.keys(j.paths) as Stop[]).map(stop => <tr key={stop}><th scope="row">{stop}</th><td>{j.paths[stop]!.at(-2) ?? "Start"}</td><td>{length(j, stop)}</td></tr>)}
       </tbody></table>
-      <p>Checking the nearest waiting stops first is breadth-first search. With equal fares, a cheaper ticket would have turned up earlier. Following one roll to the end first can miss that saving. The shortest route here is {best.join(" → ")}.</p>
+      <p>Checking the nearest waiting squares first is breadth-first search. When every link costs the same, it finds a shortest route. By the time you check a square two links away, every one-link square has already revealed its neighbours. Any route of two links or fewer would have turned up.</p>
+      <p>{best.join(" → ")} takes three links. Following Market through Museum and Quay takes four.</p>
     </>}>
-    <Scene lesson="graphs" size={phone ? [360, 510] : [1000, 490]} onRest={game.rest}
-      input={[+phone, ...rows.map(row => row.length), route ? route[1] === "Market" ? -1 : 1 : 0, +game.won]}
-      label={`College ticket press. Checked ${j.visited.join(", ")}. ${outcome}`}>
-      {(marks, moving) => <>
-        <text x={marks[0].x} y={marks[0].y + 6} textAnchor="middle" className="is-strong" style={{ fontSize: phone ? 16 : 22 }}>From College</text>
-        {rows.map((row, side) => row.map((stop, i) => {
-          const m = marks[1 + side * 5 + i];
-          if (!m.v || moving && i === row.length - 1) return null;
-          const active = !locked && j.waiting.includes(stop);
-          const words = <text textAnchor="middle" className="is-strong" y={phone ? 5 : 7} style={{ fontSize: phone ? 17 : 23 }}>{stop}</text>;
-          return active ? <Press key={stop} x={m.x} y={m.y} label={label(stop)} onPress={() => check(stop)}>
-            <rect x={phone ? -70 : -87} y={phone ? -28 : -37} width={phone ? 140 : 303} height={74} fill="transparent" />
-            {words}
-          </Press> : <g key={stop} transform={`translate(${m.x} ${m.y})`}>{words}</g>;
-        }))}
-        {!moving && rows.map((row, i) => {
-          const head = marks[5 + i * 5], stop = row.at(-1)!;
-          const cap = <text y={5} textAnchor="middle" className="is-light is-strong" style={{ fontSize: phone ? 14 : 18 }}>{stop === "Harbour" ? `${total} fares` : locked ? "Waiting" : game.at === 2 ? "Run roll" : "Check ↓"}</text>;
-          return locked ? <g key={i} transform={`translate(${head.x} ${head.y})`}>{cap}</g> : <Press key={i} x={head.x} y={head.y} label={`Press for ${stop}`} onPress={() => check(stop)}><rect x={phone ? -54 : -115} y="-22" width={phone ? 108 : 230} height="44" fill="transparent" />{cap}</Press>;
-        })}
-      </>}
-    </Scene>
-    <div className="ls-below">
+    <Painted scene="graphs" lesson="graphs" draw={draw} cells={23400} size={phone ? [360, 416] : [1000, 544]}
+      onRest={() => { setSettled(order); game.rest(); }}
+      input={[+phone, ...itinerary(j)]} label={`Checked ${j.visited.join(", ")}. ${outcome}`}>
+      {marks => stops.map((stop, i) => {
+        const site = marks[3*i], { x, y } = project(site, phone);
+        const active = !locked && j.waiting.includes(stop) && marks[3*i+1].y === 2;
+        const { dx, dy, font } = board(i, phone);
+        const words = <text x={dx} y={dy+font*.32} textAnchor="middle" className="paint-name"
+          data-on={active || undefined} style={{ fontSize: font, stroke: "none" }}>{stop}{site.v >= 0 ? " " + site.v : ""}</text>;
+        return active ? <Press key={stop} x={x} y={y} label={`${label(stop)}, ${site.v} from College`} onPress={() => check(stop)}>
+          <path d={phone ? "M-33 -37h62v62h-62Z" : "M-43 -48h79v78h-79Z"} fill="transparent" />
+          {words}
+        </Press> : <g key={stop} transform={`translate(${x} ${y})`}>{words}</g>;
+      })}
+    </Painted>
+    <div className="ls-below" style={{ minHeight: 60 }}>
       <div className="ls-row">
-        {!locked && j.waiting.map(k => <button type="button" className="is-main" key={k} onClick={() => check(k)}>{label(k)}</button>)}
+        {!locked && j.waiting.filter(k => !travelling || j.paths[k]?.at(-2) !== last).map(k =>
+          <button type="button" className="is-main" key={k} onClick={() => check(k)}>{label(k)}</button>)}
         {game.at === null && <button type="button" disabled={!checked.length} onClick={reset}>Start again</button>}
       </div>
-      <Says><p>{route ? <><strong>{total} fares</strong> · {route.join(" → ")}. {total > 3 ? "The Park roll costs one less." : near ? "No cheaper route remains." : "A lucky choice. A nearer stop was still waiting."}</>
-        : <>{last} issued {j.waiting.filter(k => j.paths[k]?.at(-2) === last).join(" and ")}. <strong>One hole per link.</strong></>}</p></Says>
+      <Says><p>{travelling && route ? "Follow the gold flags home to College." : travelling ? `Checking ${last}…` :
+        route ? <><strong>{total} links</strong> · {route.join(" → ")}. {total > 3 ? "Via Park takes three." : near ? "No shorter route remains." : "You skipped a nearer square."}</>
+        : last === "College" ? "Market and Park are each one link away."
+        : `${last} found ${fresh.join(" and ")}. ${length(j, last)} + 1 = ${length(j, last)+1} links from College.`}</p></Says>
     </div>
     <More label="Compare routes">
       <p>Checked after College: {checked.join(", ") || "none"}.</p>
@@ -87,3 +91,4 @@ export default function Tidefall({ journey: j, set, reset }: Props) {
     </More>
   </Lesson>;
 }
+

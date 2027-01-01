@@ -1,0 +1,221 @@
+namespace linked_lists
+
+// A 160 x 70 sheet. One row represents 16 units in depth, shortened to
+// 9.6 by the high eye. Heights and velocities describe disturbances; the
+// incoming swell is added by superposition before the hulls sample it.
+const Z: u64 = 512
+const VEL: u64 = 11712
+const LEE: u64 = 22912
+const SHEET: u64 = 34112
+const LIFE: u64 = 45312
+const CURRENT: f64 = 27.0
+const C: f64 = 81.0
+fn col(x: f64) -> u64 { std.f64.clamp((x+140.0)/8.0,1.0,158.0).to_u64() }
+fn row(y: f64) -> u64 { std.f64.clamp((y+86.0)/9.6,1.0,68.0).to_u64() }
+
+// A displacement with a raised rim, so an impact doesn't fill the basin.
+fn impulse(mut w: [f64], x: f64, y: f64, radius: f64, strength: f64) {
+    for j in row(y-2.0*radius)..=row(y+2.0*radius) {
+        let dy = (9.6*j.to_f64()-81.2-y)/(0.6*radius)
+        for i in col(x-3.0*radius)..=col(x+3.0*radius) {
+            let dx = (8.0*i.to_f64()-136.0-x)/radius
+            let q = dx*dx+dy*dy
+            w[VEL+160*j+i] -= strength*(1.0-q)*(-q).exp()
+        }
+    }
+}
+
+// Shallow-water wave equation in a moving stream. Kick, drift, then
+// transport both quantities downriver with upwind interpolation. Marching
+// right to left keeps the upstream sample at the previous transport time.
+fn propagate(mut w: [f64], dt: f64) {
+    let n = (dt*32.0).ceil()
+    let h = dt/n
+    let drag = (-1.36*h).exp()
+    let flow = CURRENT*h/8.0
+    for _ in 0u64..n.to_u64() {
+        for j in 1u64..69 {
+            for i in 1u64..159 {
+                let p = 160*j+i
+                let z = w[Z+p]
+                let lap = w[Z+p-1]+w[Z+p+1]+0.25*(w[Z+p-160]+w[Z+p+160])-2.5*z
+                w[VEL+p] = drag*(w[VEL+p]+h*(C*C/64.0*lap-0.45*z))
+            }
+        }
+        for j in 1u64..69 {
+            for i in 1u64..159 {
+                let p = 160*j+159-i
+                let v = w[VEL+p]+flow*(w[VEL+p-1]-w[VEL+p])
+                w[Z+p] += flow*(w[Z+p-1]-w[Z+p])+v*h
+                w[VEL+p] = v
+            }
+        }
+    }
+}
+
+// Shield the surface under a hull and taper the calm patch downstream.
+fn shelter(mut w: [f64], x: f64, y: f64, wide: f64, deep: f64) {
+    for j in row(y-deep)..=row(y+deep) {
+        let dy = (9.6*j.to_f64()-81.2-y)/deep
+        for i in col(x-wide)..=col(x+wide+64.0) {
+            let dx = (8.0*i.to_f64()-136.0-x)/(if 8.0*i.to_f64()-136.0>x { wide+64.0 } else { wide })
+            let p = LEE+160*j+i
+            w[p]=std.f64.max(w[p],0.78*clamp(1.0-dx*dx-dy*dy))
+        }
+    }
+}
+
+// Incident long waves. For wave vector k, omega = U*kx + c*|k|.
+// Cache each phase diagonal so there are no trig calls in the sheet loop.
+fn swell(mut w: [f64], t: f64) {
+    for i in 0u64..300 {
+        let x = i.to_f64()*8.0
+        w[45440+i]=1.43*((x-(CURRENT+C*1.118034)*t)*stage.TAU/177.0).sin()
+        w[45740+i]=1.02*((x-(CURRENT+C*1.118034)*t)*stage.TAU/119.0).sin()
+        w[46040+i]=0.29*((x-(CURRENT+C*1.414214)*t)*stage.TAU/89.0).sin()
+        w[46340+i]=0.37*((x-(CURRENT+C*1.414214)*t)*stage.TAU/82.0).sin()
+        w[46640+i]=0.69*((x-(CURRENT+C)*t)*stage.TAU/135.0).sin()
+    }
+    for j in 0u64..70 {
+        for i in 0u64..160 {
+            let p = 160*j+i
+            let sea = w[45440+i+j]+w[45740+i+70-j]+w[46040+i+2*j]+w[46340+i+140-2*j]+w[46640+i]
+            w[SHEET+p] = (sea+w[Z+p])*(1.0-w[LEE+p])
+            w[LEE+p]=0.0
+        }
+    }
+}
+
+// A heavy hull responds to the average waterline and to the difference
+// between bow and stern. Neither spring participates in game settlement.
+fn float_hull(mut w: [f64], i: u64, phone: bool, dt: f64) {
+    let x = w[200+2*i]
+    let p = SHEET+160*row(w[201+2*i])+col(x)
+    let r = if phone { 3u64 } else { 5u64 }
+    let l = w[p-r]
+    let b = w[p+r]
+    let heave = -0.28*(l+2.0*w[p]+b)
+    let roll = (l-b)/(16.0*r.to_f64())
+    let base = 280+4*i
+    for d in 0u64..2 {
+        let a = base+2*d
+        let aim = if d==0 { std.f64.clamp(heave,-2.2,2.2) } else { std.f64.clamp(roll,-0.044,0.044) }
+        w[a+1] += (25.0*(aim-w[a])-7.6*w[a+1])*dt
+        w[a] += w[a+1]*dt
+        w[LIFE+2*i+d]=w[a]
+    }
+}
+
+// Launch, loose end, and a fish breaking the surface. Store the ring's
+// centre and age separately so its crest can outlive the move.
+fn impact(mut w: [f64], slot: u64, x: f64, y: f64, strength: f64) {
+    let k = LIFE+32+3*slot
+    w[k]=x
+    w[k+1]=y
+    w[k+2]=0.0
+    impulse(mut w,x,y,17.0,strength)
+}
+
+fn life(mut w: [f64], phone: bool, dt: f64) {
+    let t = w[180]
+    let end = if phone { 295.0 } else { 1000.0 }
+    let eddy = if phone { 253.0 } else { 785.0 }
+    for i in 0u64..3 {
+        let k = LIFE+32+i*3
+        if w[k+2]<1.3 {
+            w[k]+=CURRENT*dt
+            w[k+2]+=dt
+        }
+    }
+    if t>=w[188] {
+        let x = if phone { 201.0 } else { 150.0+stage.chance(73,w[189].to_u64())*695.0 }
+        impact(mut w,2,x,104.0+stage.chance(91,w[189].to_u64())*240.0,44.0)
+        w[189]+=1.0
+        w[188]=t+7.0+stage.chance(38,w[189].to_u64())*8.0
+    }
+    // Leaves follow the current plus a local vortex just off the jetty.
+    for j in 0u64..7 {
+        let k = LIFE+44+j*3
+        if w[180]==dt || w[k]>end {
+            w[k]=if w[180]==dt { end*(j.to_f64()+0.27)/7.0 } else { -18.0 }
+            w[k+1]=if j==5 { 357.0 } else { 80.0+stage.chance(107,j)*286.0 }
+            w[k+2]=stage.chance(57,j)*stage.TAU
+        }
+        let x=w[k]-eddy
+        let y=(w[k+1]-369.0)/0.6
+        let spin=1.45/(1.0+(x*x+y*y)/1350.0)
+        let p=SHEET+160*row(w[k+1])+col(w[k])
+        w[k]+=(CURRENT-y*spin+1.7*(w[p-1]-w[p+1]))*dt
+        w[k+1]+=(0.6*x*spin+1.4*(w[p-160]-w[p+160]))*dt
+        w[k+2]+=(spin+0.13*(w[p-1]-w[p+1]))*dt
+    }
+}
+
+// 200..229 contain the fifteen measured positions. The first is the ferry.
+fn river(mut w: [f64], phone: bool, dt: f64, launch: bool, slap: bool, place: f64, centre: f64) {
+    if dt<=0.0 {
+        for i in 180u64..45440 { w[i]=0.0 }
+        return
+    }
+    let x=w[200]
+    let y=w[201]
+    if w[180]==0.0 {
+        w[181]=x
+        w[182]=y
+        w[183]=1.0
+        w[188]=3.7
+        for i in 0u64..3 { w[LIFE+34+i*3]=3.0 }
+    }
+    w[180]+=dt
+    let dx=x-w[181]
+    let dy=y-w[182]
+    let travelled=(dx*dx+dy*dy).sqrt()
+    // Track the short-lived foam breaking off the two sides of the stern.
+    for i in 0u64..12 {
+        let k=LIFE+68+5*i
+        if w[k+4]>0.0 {
+            w[k]+=CURRENT*dt
+            w[k+4]=std.f64.max(0.0,w[k+4]-dt)
+        }
+    }
+    if travelled>9.0*dt {
+        let wake=std.f64.min(1.0,travelled/(dt*305.0))
+        impulse(mut w,w[181],w[182]+7.0,18.0,wake*dt*2380.0)
+        // Seed foam by distance so a fast display leaves the same trail.
+        let spacing=if phone { 5.0 } else { 9.0 }
+        w[186]+=travelled
+        if w[186]>=spacing {
+            w[186]=w[186]%spacing
+            let k=LIFE+68+5*w[185].to_u64()
+            w[185]=((w[185].to_u64()+1)%12).to_f64()
+            w[k]=w[181]
+            w[k+1]=w[182]+(if phone { 7.0 } else { 15.0 })
+            w[k+2]=wake*dx/travelled
+            w[k+3]=wake*dy/travelled
+            w[k+4]=0.68
+        }
+        if w[183]>=0.54 {
+            w[183]=0.0
+            w[184]=if (if phone { dy } else { dx })>0.0 { 1.0 } else { -1.0 }
+        }
+    }
+    w[181]=x
+    w[182]=y
+    // Power stroke and feathered recovery about the top hand.
+    w[183]=std.f64.min(0.54,w[183]+dt)
+    let phase=clamp(w[183]/0.54)
+    w[LIFE+30]=if phase>=1.0 { 0.0 } else { w[184]*4.0*phase*(1.0-phase) }
+    if launch { impact(mut w,0,w[200+2*(place.to_u64()+1)],if phone { 414.0 } else { 394.0 },83.0) }
+    if slap {
+        let p=berth(phone,place-0.5,centre)
+        impact(mut w,1,p.x,p.y+16.0,66.0)
+    }
+    life(mut w,phone,dt)
+    propagate(mut w,dt)
+    shelter(mut w,if phone { 180.0 } else { 500.0 },453.0,if phone { 214.0 } else { 380.0 },82.0)
+    for i in 0u64..15 {
+        if w[230+i]>0.0 { shelter(mut w,w[200+2*i],w[201+2*i],if phone { 39.0 } else { 63.0 },29.0) }
+    }
+    swell(mut w,w[180])
+    for i in 0u64..15 { float_hull(mut w,i,phone,dt) }
+}

@@ -1,136 +1,103 @@
 namespace graphs
 
-fn centre(phone: bool) -> f64 { if phone { 180.0 } else { 500.0 } }
-fn width(phone: bool) -> f64 { if phone { 142.0 } else { 312.0 } }
-fn pitch(phone: bool) -> f64 { if phone { 76.0 } else { 78.0 } }
-fn slot(phone: bool, side: f64) -> f64 { centre(phone)+side*width(phone)*0.56 }
-fn level(phone: bool, n: f64) -> f64 { 192.0+(n-1.0)*pitch(phone) }
+// The first three numbers are the viewport choice, route length and leg count.
+// Each square has x, y, depth, parent, discovery leg, check leg, reverse route index.
+// The rest is a walk over known streets: destination, whether to pause and ask.
+const WALK: u64 = 52
+const ASK: f64 = 0.56
+const LIGHT: f64 = 0.44
 
-fn wood(mut s: stage.Stage, view: (f64,f64,f64,f64), mid: f64, span: f64) {
-    let left = view.0-30.0
-    let w = view.2+60.0
-    s.meadow(view,492.0,-390.0,mid,span,24)
-    for i in 0u64..18 {
-        let x = left+w*stage.chance(8,i)
-        let z = -330.0+120.0*stage.chance(4,i)
-        let r = 8.0+stage.chance(5,i)*21.0
-        let bark = stage.dyed(.Walnut,0x714333)
-        s.drum(stage.at(x,180.0,z),r,657.0,bark,stage.STRAIGHT,3.0)
-        for j in 0u64..6 {
-            let dx = 89.0*stage.bell(i,j)
-            let p = stage.at(x+dx,95.0+stage.bell(120+i,j)*74.0,z+48.0)
-            s.rod(stage.at(x,272.0,z),p,r*0.42,bark)
-            s.pebble(p,stage.at(119.0,78.0,87.0),stage.dyed(.Grass,[0x578b3cu32,0x255d44,0x95a940,0x3d7545][(i+j)%4]),stage.STRAIGHT)
-        }
-    }
+// Constant acceleration off the mark, coast, equal braking distance at the far end.
+fn travel(t: f64) -> f64 {
+    let u = std.f64.clamp(t,0.0,1.0)
+    if u<0.2 { 3.125*u*u }
+    else if u>0.8 { 1.0-3.125*(1.0-u)*(1.0-u) }
+    else { (u-0.1)*1.25 }
 }
 
-// A sheet between two brass rollers. The four strips around each cut leave real holes.
-fn ticket(mut s: stage.Stage, x: f64, y: f64, phone: bool, n: u64, live: bool, route: bool, z: f64) {
-    let w = width(phone)
-    let h = pitch(phone)-4.0
-    let r = if phone { 5.2 } else { 7.6 }
-    let step = if phone { 18.0 } else { 27.0 }
-    let paper = stage.dyed(.Paper,if route { 0xffdc7c } else if live { 0xfff4d9 } else { 0xcdc5ac })
-    let band = stage.dyed(.Paint,if route { 0xc04b2e } else if live { 0x176b51 } else { 0x71604a })
-    let py = y+17.0
-    let cut = step*n.to_f64()
-    let start = (if phone { x } else { x+58.0 }) - (4.0-n.to_f64())*step/2.0
-    let a = start-cut*0.5
-    let b = a+cut
-    let l = x-w/2.0
-    let d = x+w/2.0
-    for ends in [(l,a),(b,d)] {
-        s.block(stage.at((ends.0+ends.1)/2.0,y,z),stage.at(ends.1-ends.0,h,2.0),paper,stage.STRAIGHT,0.5)
-    }
-    let row = if phone { py } else { y }
-    for ends in [(y-h/2.0,row-step/2.0),(row+step/2.0,y+h/2.0)] {
-        s.block(stage.at(start,(ends.0+ends.1)/2.0,z),stage.at(cut,ends.1-ends.0,2.0),paper,stage.STRAIGHT,0.2)
-    }
-    for k in 0u64..n {
-        let cx = a+(k.to_f64()+0.5)*step
-        let p = stage.at(cx,row,z+1.0)
-        for j in 0u64..20 {
-            let t = stage.TAU*(j.to_f64()+2.5)/20.0
-            let u = t+stage.TAU/20.0
-            let v = stage.at(t.cos(),t.sin(),0.0)
-            let q = stage.at(u.cos(),u.sin(),0.0)
-            let c1 = p.add(v.by(step*0.5/std.f64.max(v.x.abs(),v.y.abs())))
-            let c2 = p.add(q.by(step*0.5/std.f64.max(q.x.abs(),q.y.abs())))
-            s.facet(c1,c2,p.add(v.by(r)),paper)
-            s.facet(c2,p.add(q.by(r)),p.add(v.by(r)),paper)
-        }
-        s.hoop(p,r+1.0,1.0,stage.dyed(.Brass,0x896033))
-    }
-    for side in [-1.0f64,1.0] {
-        s.block(stage.at(x+side*(w/2.0-6.0),y,z+1.0),stage.at(9.0,h,1.0),band,stage.STRAIGHT,0.3)
-    }
-    if live { s.block(stage.at(x,y+h/2.0-2.0,z+1.0),stage.at(w,4.0,1.0),band,stage.STRAIGHT,0.4) }
+// Vertical displacement of the loaded cord after the end catches on the hook.
+// Free decay with damping 8/s and damped natural frequency 19 rad/s.
+fn drop(age: f64) -> f64 {
+    if age<0.0 { return 12.0 }
+    if age>=0.72 { return 3.0 }
+    3.0+9.0*(-8.0*age).exp()*((19.0*age).cos()+8.0/19.0*(19.0*age).sin())
 }
 
-fn coach(mut s: stage.Stage, phone: bool, win: f64) {
-    let m = centre(phone)
-    let w = width(phone)*2.12
-    let body = stage.dyed(.Paint,0xba3c25)
-    let steel = stage.plain(.Steel)
-    let dark = stage.dyed(.Iron,0x1d363a)
-    s.block(stage.at(m,252.0,-42.0),stage.at(w+22.0,445.0,108.0),body,stage.STRAIGHT,19.0)
-    s.block(stage.at(m,280.0,12.0),stage.at(w,371.0,12.0),dark,stage.STRAIGHT,5.0)
-    for i in 0u64..10 {
-        let y = 260.0+i.to_f64()*20.0
-        s.block(stage.at(m,y,21.0),stage.at(w-32.0,8.0,7.0),stage.dyed(.Iron,0x385053),stage.STRAIGHT,3.0)
-    }
-    s.block(stage.at(m,23.0,-42.0),stage.at(w+28.0,29.0,115.0),stage.plain(.Paper),stage.STRAIGHT,12.0)
-    s.block(stage.at(m,64.0,16.0),stage.at(w*0.49,46.0,8.0),stage.plain(.Paper),stage.STRAIGHT,4.0)
-    s.mark(stage.at(m,64.0,21.0),0.0)
-    for side in [-1.0f64,1.0] {
-        let x = m+side*w*0.39
-        s.block(stage.at(x,450.0,-45.0),stage.at(w*0.14,90.0,75.0),dark,stage.STRAIGHT,9.0)
-        s.disc(stage.at(x,64.0,17.0),20.0,10.0,steel)
-        s.disc(stage.at(x,64.0,22.0),15.0,9.0,stage.dyed(.Paint,0xffc650).lit(0.1+win*0.85))
-        let mirror = m+side*(w/2.0+29.0)
-        s.rod(stage.at(mirror,111.0,-8.0),stage.at(x,91.0,-11.0),5.0,steel)
-        s.block(stage.at(mirror,111.0,1.0),stage.at(23.0,49.0,16.0),body,stage.STRAIGHT,7.0)
-        s.block(stage.at(mirror,111.0,10.0),stage.at(17.0,42.0,3.0),steel,stage.STRAIGHT,2.0)
-    }
-    s.block(stage.at(m,472.0,7.0),stage.at(w+24.0,22.0,39.0),steel,stage.STRAIGHT,6.0)
-    s.rod(stage.at(m-w/2.0,123.0,24.0),stage.at(m+w/2.0,123.0,24.0),15.0,stage.plain(.Brass))
-}
-
-// Each roll starts with one ticket. A new stop copies its predecessor and receives one more punch.
 @export("frame")
-pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
-    let phone = input[0]>0.0
+pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
     let s = stage.new()
-    s.tilt = 0.15
-    let win = s.glide(mut world,1,input[4],0.55,dt)
-    wood(mut s,stage.view(input),centre(phone),width(phone))
-    coach(mut s,phone,win)
-    for lane in 0u64..2 {
-        let side = lane.to_f64()*2.0-1.0
-        let x = slot(phone,side)
-        let goal = input[lane+1]
-        let route = input[3]==side
-        let count = s.glide(mut world,3+lane*2,goal,0.72,dt)
-        let top = level(phone,1.0)
-        for i in 1u64..5 {
-            let n = i.to_f64()
-            let y = top+pitch(phone)*(count-n)
-            let p = stage.at(if phone { x } else { x-66.0 },y-(if phone { 11.0 } else { 0.0 }),40.0)
-            let visible = n<=goal && y>=top-32.0
-            s.mark(p,if visible { n } else { 0.0 })
-            if !visible { continue }
-            ticket(mut s,x,y,phone,i,n==goal && input[3]==0.0,route,39.0)
-        }
-        let down = std.f64.clamp(1.0-(goal-count).abs()*5.0,0.0,1.0).sin() * std.f64.min(1.0,(goal-count).abs()*26.0)
-        let head = stage.at(x,122.0+down*(if phone { 56.0 } else { 40.0 }),53.0)
-        s.block(head,stage.at(width(phone)*0.76,31.0,29.0),stage.dyed(.Paint,0x246b58),stage.STRAIGHT,5.0)
-        let step = if phone { 18.0 } else { 27.0 }
-        for k in 0u64..goal.to_u64() {
-            let dx = (k.to_f64()-1.5)*step
-            s.drum(head.add(stage.at(dx+(if phone { 0.0 } else { 58.0 }),18.0,0.0)),5.0,20.0,stage.plain(.Steel),stage.STRAIGHT,1.0)
-        }
-        s.mark(head,goal)
+    let n = a[2].to_u64()
+    let old = world[2].to_u64()
+    let same = old<=n
+    // A rapid second press appends to the current trip. A reset or different
+    // example discards that trip. Cell 40+i remembers arrival time on leg i.
+    let end = 0.0
+    let from = 3u64
+    world[40] = -2.0
+    for i in 0u64..n {
+        let b = WALK+2*i
+        if i<old && world[3+i]!=a[b] { same=false }
+        world[3+i]=a[b]
+        let to = 3+7*a[b].to_u64()
+        let dx = a[to]-a[from]
+        let dy = a[to+1]-a[from+1]
+        end += (dx*dx+dy*dy).sqrt()/400.0
+        world[41+i]=end
+        if a[b+1]>0.0 { end+=ASK }
+        from=to
     }
+    // Deliver the message, then run home by the first parent of each square.
+    // These extra legs are never checks and cannot discover another stop.
+    let home=if a[1]>0.0 { 1+a[1].to_u64() } else { 0u64 }
+    let finish = if n==0 { 0.0 } else { end+home.to_f64()*LIGHT+0.58 }
+    let elapsed = if n>old && old>0 { std.f64.min(world[1],world[40+old]+ASK) } else { world[1] }
+    let t = if dt<=0.0 || world[0]==0.0 { finish } else if same { std.f64.min(finish,elapsed+dt) } else { 0.0 }
+    world[1]=t
+    world[2]=a[2]
+    s.moving=t<finish
+
+    let x=a[3]
+    let y=a[4]
+    let pose=11.0
+    let start=0.0
+    let via=6u64
+    for i in 0u64..n+home {
+        if t<start { break }
+        let b=WALK+2*i
+        let to=3+7*(if i<n {a[b].to_u64()} else {via})
+        let arrive=if i<n {world[41+i]} else {start+LIGHT}
+        let dx=a[to]-x
+        let dy=a[to+1]-y
+        if t<arrive {
+            let f=travel((t-start)/(arrive-start))
+            let face=if dx.abs()>dy.abs() { if dx>0.0 {0.0} else {4.0} } else if dy>0.0 {8.0} else {12.0}
+            let step=(f*(dx*dx+dy*dy).sqrt()/19.0).to_u64()%4
+            pose=face+step.to_f64()
+            x+=dx*f
+            y+=dy*f
+            break
+        }
+        x=a[to]
+        y=a[to+1]
+        if i>=n { via=a[to+3].to_u64() }
+        start=if i<n {arrive+ASK*a[b+1]} else {arrive}
+    }
+    for i in 0u64..7 {
+        let b=3+7*i
+        let age=t-world[40+a[b+4].to_u64()]
+        let pull=if a[b+2]<0.0 {0.0} else {travel((age-0.08)/0.31)}
+        let known=pull>=1.0
+        let checked=a[b+5]>=0.0 && t>=world[40+std.f64.max(0.0,a[b+5]).to_u64()]
+        let status=if !known {0.0} else if checked {1.0} else {2.0}
+        let light=if a[b+6]<0.0 {0.0} else {travel((t-end)/LIGHT-1.0-a[b+6])}
+        s.mark(stage.at(a[b],a[b+1],0.0),if known {a[b+2]} else {-1.0})
+        s.mark(stage.at(a[b+3],status,0.0),light)
+        s.mark(stage.at(pull,drop(age-0.39),0.0),0.0)
+    }
+    s.mark(stage.at(x,y,0.0),pose)
+    let sail=if a[1]>0.0 { travel((t-finish+0.58)/0.58) } else { 0.0 }
+    s.mark(stage.at(437.0,531.0,0.0),sail)
+    harbour(mut s,mut world,a,std.f64.clamp(dt,0.0,0.05))
     s.finish(mut world,mut ink)
 }
+

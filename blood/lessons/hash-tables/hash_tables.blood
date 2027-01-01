@@ -1,197 +1,155 @@
 namespace hash_tables
 
-const INK: u32 = 0x183d40
-const RED: u32 = 0xb94329
-const JADE: u32 = 0x176956
-const GOLD: u32 = 0xe8aa3a
+fn unit(t: f64) -> f64 { std.f64.clamp(t,0.0,1.0) }
 
-fn total(code: u64, multiplier: u64, digits: u64) -> u64 {
-    let sum: u64 = 0
-    for i in 0..digits { sum = sum*multiplier+(code/[1000u64,100,10,1][i])%10 }
-    sum
+// The drive accelerates under constant torque. At half travel the spring
+// takes up the load with matching velocity. The pawl catches on return.
+fn ratchet(t: f64) -> f64 {
+    if t<=0.0 { return 0.0 }
+    if t>=1.0 { return 1.0 }
+    if t<0.5 { return 2.0*t*t }
+    let a = (t-0.5)*12.0
+    1.0-(-a).exp()*(0.5*a.cos()+a.sin()/3.0)
 }
 
-fn forest(mut s: stage.Stage, see: (f64,f64,f64,f64), mid: f64, floor: f64) {
-    let l = see.0-90.0
-    let wide = see.2+180.0
-    s.back = -920.0
-    s.front = 215.0
-    let wood = stage.plain(.Walnut)
-    s.block(stage.at(mid,floor+354.0,0.0),stage.at(wide+500.0,708.0,390.0),wood,stage.STRAIGHT,4.0)
-    s.block(stage.at(mid,floor+4.0,0.0),stage.at(wide+500.0,25.0,342.0),stage.dyed(.Oak,0xd29550),stage.STRAIGHT,3.0)
-    s.block(stage.at(mid,245.0,-900.0),stage.at(wide+500.0,1000.0,10.0),stage.dyed(.Paint,0xa9c79c),stage.STRAIGHT,0.0)
-    s.sheet(40,8,stage.dyed(.Grass,0x65923c)) { u,v =>
-        stage.at(l+wide*u,floor+45.0+15.0*(u*32.0+v*3.0).sin(),-900.0+v*800.0)
-    }
-    for i in 0u64..22 {
-        let x = l+wide*i.to_f64()/21.0
-        let z = -825.0+stage.chance(43,i)*370.0
-        let h = 198.0+stage.chance(12,i)*115.0
-        s.rod(stage.at(x,floor+40.0,z),stage.at(x+20.0,floor-h,z),11.0,stage.dyed(.Paint,0x536953))
-        s.pebble(stage.at(x+20.0,floor-h,z),stage.at(118.0,96.0,80.0),stage.dyed(.Paint,if i%2==0 { 0x598c64 } else { 0x86a758 }),stage.STRAIGHT)
-    }
-    for side in [-1.0f64,1.0] {
-        let x = mid+side*(mid+97.0)
-        s.drum(stage.at(x,156.0,-209.0),109.0,817.0,wood,stage.STRAIGHT,2.0)
-        s.rod(stage.at(x,190.0,-211.0),stage.at(x-side*291.0,18.0,-204.0),40.0,wood)
-        for j in 0u64..16 {
-            let p = stage.at(x-side*j.to_f64()*33.0,38.0+stage.chance(41,j)*50.0,-319.0)
-            s.pebble(p,stage.at(93.0,66.0,75.0),stage.dyed(.Grass,if j%2==0 { 0x286647 } else { 0x4a873f }),stage.STRAIGHT)
-        }
-        for j in 0u64..5 {
-            let y = 97.0+j.to_f64()*85.0
-            s.ring(stage.at(x,y,-209.0),118.0,6.0,stage.plain(.Oak),stage.STRAIGHT)
-            for i in 0u64..9 {
-                let a = i.to_f64()*0.25+0.6
-                let p = stage.at(x+102.0*a.cos(),y-25.0,-209.0+102.0*a.sin())
-                let q = stage.turn(stage.at(0.0,1.0,0.0),stage.TAU*0.25-a)
-                let tint = [RED,JADE,0xffb739,0x2b5380][(i+j)%4]
-                s.block(p,stage.at(18.0,46.0,21.0),stage.dyed(.Leather,tint),q,2.0)
-                s.block(p.add(stage.at(0.0,11.0,0.0)),stage.at(19.0,4.0,22.0),stage.plain(.Brass),q,0.5)
-            }
-        }
-    }
-}
-
-fn register(mut s: stage.Stage, phone: bool, times: f64, roll: f64, code: u64, phase: u64, lit: f64) {
-    let k = if phone { 0.64 } else { 1.0 }
-    let y = if phone { 46.0 } else { 121.0 }
-    let x = if phone { 148.0 } else { 222.0 }
-    let width = if phone { 264.0 } else { 408.0 }
-    let dark = stage.dyed(.Paint,INK)
-    let gold = stage.dyed(.Brass,GOLD)
-    let gear = if phone { stage.at(319.0,59.0,15.0) } else { stage.at(166.0,340.0,24.0) }
-    if !phone {
-        for side in [-1.0f64,1.0] {
-            s.block(stage.at(x+side*148.0,313.0,-53.0),stage.at(35.0,312.0,48.0),stage.plain(.Walnut),stage.STRAIGHT,5.0)
-            s.block(stage.at(x+side*148.0,445.0,-53.0),stage.at(61.0,51.0,74.0),dark,stage.STRAIGHT,4.0)
-        }
-        s.rod(stage.at(55.0,340.0,-41.0),stage.at(389.0,340.0,-41.0),17.0,stage.plain(.Walnut))
-        s.rod(stage.at(gear.x,gear.y,-42.0),gear,13.0,stage.plain(.Steel))
-        for d in [-1.0f64,1.0] { s.rod(gear.add(stage.at(d*58.0,0.0,-8.0)),stage.at(gear.x+d*58.0,y,9.0),4.0,gold) }
-    }
-    s.block(stage.at(x,y+24.0*k,-19.0),stage.at(width,169.0*k,50.0),dark,stage.STRAIGHT,10.0)
-    for d in [-1.0f64,1.0] {
-        s.block(stage.at(x,y+(24.0+d*80.0)*k,-14.0),stage.at(width+17.0*k,10.0*k,52.0),gold,stage.STRAIGHT,3.0)
-    }
-    s.gear(gear,if phone { 33.0 } else { 67.0 },20,14.0,roll*stage.TAU/10.0,gold)
-    s.disc(gear.add(stage.at(0.0,0.0,11.0)),if phone { 24.0 } else { 47.0 },12.0,stage.dyed(.Paint,RED))
-    s.mark(gear,times)
-    for j in 0u64..4 {
-        let px = x+(j.to_f64()-1.5)*width*0.235
-        let bright = phase==j+1
-        let p = stage.at(px,y,21.0)
-        s.block(p,stage.at(74.0*k,76.0*k,25.0),stage.plain(.Paper),stage.STRAIGHT,7.0)
-        s.block(p.add(stage.at(0.0,71.0*k,0.0)),stage.at(84.0*k,39.0*k,12.0),if bright { gold.lit(lit) } else { stage.dyed(.Paint,JADE) },stage.STRAIGHT,5.0)
-        if j<3 { s.rod(p.add(stage.at(40.0*k,71.0*k,0.0)),p.add(stage.at(57.0*k,71.0*k,0.0)),2.0,gold) }
-        s.mark(p,total(code,times.to_u64(),j+1).to_f64())
-        s.mark(p.add(stage.at(0.0,71.0*k,0.0)),if bright { 1.0 } else { 0.0 })
-    }
-}
-
-fn berth(c: stage.V, r: f64, shelf: f64, turn: f64) -> stage.V {
+fn berth(c: stage.V, rx: f64, ry: f64, shelf: f64, turn: f64) -> stage.V {
     let angle = (shelf-turn)*stage.TAU/10.0
-    c.add(stage.at(r*angle.sin(),r*angle.cos(),0.0))
+    stage.at(c.x+rx*angle.sin(),c.y+ry*angle.cos(),0.5+0.5*angle.cos())
 }
 
-fn parcel(mut s: stage.Stage, p: stage.V, k: f64, i: u64, selected: bool, lit: f64) {
-    let tint = [0xffba52u32,0xe27339,0xd8a265,0xe8c686][i%4]
-    let paper = stage.dyed(.Paper,if selected { 0xffd132 } else { tint }).lit(if selected { lit } else { 0.0 })
-    s.block(p,stage.at(56.0,8.0,29.0).by(k),paper,stage.STRAIGHT,1.5*k)
-    for d in [-1.0f64,1.0] {
-        s.block(p.add(stage.at(17.0*d*k,0.0,0.0)),stage.at(3.0,8.6,30.0).by(k),stage.dyed(.Linen,if selected { RED } else { 0x8b4833 }),stage.STRAIGHT,0.6)
-    }
+fn size(depth: f64, phone: bool) -> f64 {
+    if phone { 0.34+0.41*depth*depth } else { 0.4+0.6*depth*depth }
 }
 
-// phone, code, multiplier, labels inspected, lit, shelf chosen before release (-1 for automatic), run number, 12 codes in arrival order
+// A launch and a catch at two known heights. Between them the horizontal
+// velocity is constant and the vertical acceleration is gravity.
+fn toss(from: stage.V, to: stage.V, u: f64, rise: f64) -> stage.V {
+    if u>=1.0 { return to }
+    from.add(to.sub(from).by(u)).add(stage.at(0.0,-4.0*rise*u*(1.0-u),0.0))
+}
+
+// Input: narrow, code, multiplier, labels requested, won, manual stop, run,
+// twelve codes, four totals, stop, twelve (10 * bay + level) from stock().
 @export("frame")
 pub fn frame(a: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
     let s = stage.new()
-    s.tilt = 0.23
+    s.tilt = 0.0
     let phone = a[0]>0.0
-    let k = if phone { 0.71 } else { 1.0 }
-    let c = if phone { stage.at(180.0,337.0,0.0) } else { stage.at(703.0,260.0,0.0) }
-    let r = if phone { 138.0 } else { 171.0 }
-    let floor = if phone { 515.0 } else { 475.0 }
-    forest(mut s,stage.view(a),if phone { 180.0 } else { 500.0 },floor)
-    let code = a[1].to_u64()
-    let times = a[2].to_u64()
+    let c = if phone { stage.at(180.0,171.0,0.0) } else { stage.at(684.0,249.0,0.0) }
+    let rx = if phone { 140.0 } else { 252.0 }
+    let ry = if phone { 92.0 } else { 148.0 }
+    let step = 0.39
+    let transfer = 0.38
     let aim = a[5]>=0.0
-    if world[0]==0.0 || a[1]!=world[7] || a[2]!=world[8] || aim { world[6]=5.0 }
-    if world[0]!=0.0 && world[9]!=a[6] { world[6]=0.0 }
-    world[7]=a[1]
-    world[8]=a[2]
-    world[9]=a[6]
-    world[6]+=dt
-    let phase = std.f64.min(4.0,(world[6]/0.43).floor()+1.0).to_u64()
-    let stop = if aim { a[5] } else { (total(code,times,phase)%10).to_f64() }
-    let read = if aim { 0.0 } else { std.f64.min(a[3],std.f64.max(0.0,((world[6]-1.43)/0.2).floor())) }
-    if phase<4 || (!aim && read<a[3]) { s.moving=true }
-    // Carry the short way round, including across the join from nine to zero.
-    let turns = stop+10.0*((world[1]-stop)/10.0).round()
-    let angle = s.glide(mut world,1,turns,0.26,dt)
-    let lit = s.glide(mut world,3,a[4],0.55,dt)
-    let roll = s.glide(mut world,10,a[2],0.35,dt)
-    let dark = stage.dyed(.Paint,INK)
-    let brass = stage.dyed(.Brass,GOLD)
-    let wood = stage.plain(.Walnut)
-    let rim = c.add(stage.at(0.0,0.0,-52.0))
-    for side in [-1.0f64,1.0] {
-        let foot = stage.at(c.x+side*106.0*k,floor-11.0,-96.0)
-        s.rod(foot,c.add(stage.at(0.0,0.0,-94.0)),18.0*k,wood)
-        s.block(foot,stage.at(83.0*k,25.0,91.0),dark,stage.STRAIGHT,3.0)
+    let stop = if aim { a[5] } else { a[23] }
+    let fresh = world[0]==0.0 || dt<=0.0
+    let run = !fresh && a[6]!=world[7]
+    let rehash = !fresh && a[2]!=world[5]
+    let changed = fresh || run || rehash || a[1]!=world[6] || world[8]!=a[5]
+    // world 1..4 angle, release angle, destination, elapsed time.
+    // 5..9 previous inputs. 10..12 flight time, drum time and run flag.
+    if fresh {
+        world[0]=0.0
+        world[1]=stop
+        world[10]=5.0
     }
-    let start = if phone { stage.at(246.0,98.0,-48.0) } else { stage.at(364.0,189.0,-48.0) }
-    for d in [-1.0f64,1.0] {
-        let shift = stage.at(0.0,d*23.0,0.0)
-        if phone { shift=stage.at(d*18.0,0.0,0.0) }
-        s.rod(start.add(shift),rim.add(shift),5.0,dark)
+    if rehash {
+        world[10]=0.0
+        for j in 0u64..36 { world[64+j]=world[24+j] }
     }
-    register(mut s,phone,a[2],roll,code,if aim { 0 } else { phase },lit)
-    s.hoop(rim,r+9.0*k,14.0*k,wood)
-    s.hoop(rim.add(stage.at(0.0,0.0,12.0)),r+3.0*k,3.5*k,brass)
-    s.hoop(rim,r*0.66,6.0*k,dark)
-    s.disc(c,67.0*k,119.0,wood)
-    s.disc(c.add(stage.at(0.0,0.0,61.0)),62.0*k,8.0,dark)
-    s.hoop(c.add(stage.at(0.0,0.0,66.0)),63.0*k,5.0*k,brass.lit(lit))
-    s.mark(c.add(stage.at(0.0,0.0,65.0)),phase.to_f64())
+    if changed {
+        world[2]=world[1]
+        world[3]=stop+10.0*((world[1]-stop)/10.0).round()
+        // On a repeat run the same bay makes a full circuit.
+        if run && (world[3]-world[1]).abs()<0.01 { world[3]+=10.0 }
+        world[4]=if fresh { 8.0 } else { 0.0 }
+        world[11]=if run { 0.0 } else { 5.0 }
+        world[12]=if run { 1.0 } else { 0.0 }
+        world[18]=if run { 4.0*step+transfer } else { std.f64.max(0.0,0.81-world[10]) }
+        world[19]=if (world[3]-world[2]).abs()<0.001 { 0.0 } else { 0.54+0.034*(world[3]-world[2]).abs() }
+    }
+    world[5]=a[2]
+    world[6]=a[1]
+    world[7]=a[6]
+    world[8]=a[5]
+    if world[9]!=a[3] && !changed { world[12]=0.0 }
+    world[9]=a[3]
+    world[4]=std.f64.min(8.0,world[4]+dt)
+    world[10]=std.f64.min(5.0,world[10]+dt)
+    world[11]=std.f64.min(5.0,world[11]+dt)
+    let old = world[1]
+    let t = world[4]-world[18]
+    let travel = world[19]
+    let moving = t<travel
+    if moving { s.moving=true }
+    world[1]=if moving { world[2]+(world[3]-world[2])*ratchet(t/std.f64.max(0.01,travel)) } else { stop }
+    let phase = std.f64.min(4.0,(world[11]/step).floor()+1.0)
+    // The grip drives the shaft directly until release, then the
+    // detent pulls the wheel into the nearest whole tooth.
+    let held = !fresh && a.len()>36 && a[36]>=1.0
+    if held { world[13]=a[36]; world[14]=0.0 }
+    let wheel = if held { a[36] } else { s.glide(mut world,13,a[2],0.21,dt) }
+    let gear = if phone { stage.at(317.0,424.0,0.0) } else { stage.at(157.0,396.0,0.0) }
+    let mill = if phone { stage.at(145.0,405.0,0.0) } else { stage.at(177.0,263.0,0.0) }
+    let scale = if phone { 0.72 } else { 0.94 }
+    s.mark(gear,wheel)
+    for j in 0u64..4 {
+        let p = mill.add(stage.at((j.to_f64()-1.5)*79.6*scale,0.0,0.0))
+        let spin = unit((world[11]-step*j.to_f64())/0.24)
+        s.mark(p,a[19+j])
+        s.mark(p.add(stage.at(0.0,41.5*scale,0.0)),spin*spin*(3.0-2.0*spin))
+    }
+    s.mark(c,phase)
+    let bays: Vec<stage.V> = []
     for j in 0u64..10 {
-        let here = berth(c,r,j.to_f64(),angle)
-        let back = here.add(stage.at(0.0,0.0,-51.0))
-        let active = stop==j.to_f64()
-        s.rod(rim,back,8.0*k,stage.dyed(.Oak,0x9c5027))
-        s.rod(back,here,7.0*k,brass)
-        s.block(here,stage.at(78.0,28.0,45.0).by(k),if active { stage.dyed(.Paint,RED).lit(lit) } else { dark },stage.STRAIGHT,4.0*k)
-        s.block(here.add(stage.at(0.0,12.0*k,0.0)),stage.at(82.0,5.0,48.0).by(k),brass,stage.STRAIGHT,1.0)
-        s.mark(here.add(stage.at(0.0,0.0,23.0*k)),j.to_f64())
+        let p = berth(c,rx,ry,j.to_f64(),world[1])
+        bays.push(p)
+        s.mark(p,p.z)
     }
-    let counts: [u64;10] = [0,0,0,0,0,0,0,0,0,0]
-    let active = stop.to_u64()
-    let picked: f64 = -1.0
-    let where = c
+    let flights: Vec<stage.V> = []
+    let elapsed = t-travel
+    let read = if moving || aim { 0.0 } else if world[12]>0.0 { std.f64.min(a[3],1.0+(elapsed/0.32).floor()) } else { a[3] }
+    if !aim && read<a[3] { s.moving=true }
+    let pick = -1.0
+    let height = c.y+ry
     for i in 0u64..12 {
-        let shelf = total(a[7+i].to_u64(),times,4)%10
-        let order = counts[shelf]
-        counts[shelf]+=1
-        let chosen = shelf==active && order.to_f64()+1.0==read
-        let lift = 18.5+order.to_f64()*8.5
-        let offset = s.glide(mut world,14+4*i,shelf.to_f64(),0.44,dt)
-        let level = s.glide(mut world,16+4*i,lift,0.36,dt)
-        let reach = s.glide(mut world,70+2*i,if chosen { 18.0*k } else { 0.0 },0.12,dt)
-        let p = berth(c,r,offset,angle).add(stage.at(0.0,-level*k,reach))
-        parcel(mut s,p,k,i,chosen,lit)
-        s.mark(p,(shelf*10+order).to_f64())
-        if chosen { picked=a[7+i]; where=p }
+        let slot = a[24+i].to_u64()
+        let bay = bays[slot/10]
+        let k = size(bay.z,phone)
+        let goal = stage.at(bay.x,bay.y-(21.0+20.0*(slot%10).to_f64())*k,k)
+        let b = 24+3*i
+        let from = stage.at(world[64+3*i],world[65+3*i],world[66+3*i])
+        let u = unit((world[10]-i.to_f64()*0.022)/0.56)
+        let rise = std.f64.min(if phone { 68.0 } else { 111.0 },0.67*std.f64.min(from.y,goal.y))
+        let p = toss(from,goal,u,rise)
+        world[b]=p.x
+        world[b+1]=p.y
+        world[b+2]=p.z
+        s.mark(p,a[24+i])
+        flights.push(stage.at(p.z,4.0*u*(1.0-u),bay.z))
+        if (slot/10).to_f64()==stop && (slot%10+1).to_f64()==read {
+            pick=a[7+i]
+            height=p.y
+        }
     }
-    let tip = stage.at(c.x,c.y+r+27.0*k,12.0)
-    s.wedge(tip,stage.at(28.0,20.0,14.0).by(k),brass.lit(lit),stage.STRAIGHT)
-    s.rod(tip,stage.at(c.x,floor,12.0),5.0*k,brass)
-    if picked>=0.0 {
-        let eye = where.add(stage.at(0.0,0.0,19.0*k))
-        s.rod(c.add(stage.at(0.0,0.0,40.0)),eye,3.0*k,brass)
-        s.block(eye,stage.at(66.0,5.0,4.0).by(k),stage.dyed(.Paint,RED).lit(lit),stage.STRAIGHT,1.0)
-    }
-    s.mark(where,picked)
-    s.mark(tip,read)
+    let arm = s.glide(mut world,15,height,0.12,dt)
+    s.mark(stage.at(c.x+if phone { 43.0 } else { 59.0 },arm,0.0),pick)
+    s.mark(stage.at(c.x,c.y+ry,0.0),read)
+    for p in flights { s.mark(p,p.z) }
+    let belt = unit((world[11]-4.0*step)/transfer)
+    let start = if phone { stage.at(275.0,389.0,0.0) } else { stage.at(357.0,318.0,0.0) }
+    let end = stage.at(c.x,c.y+ry+if phone { 30.0 } else { 45.0 },0.0)
+    s.mark(start,scale)
+    s.mark(end,belt)
+    let elbow = if phone { stage.at(275.0,end.y,0.0) } else { stage.at(452.0,end.y,0.0) }
+    let split = if phone { 0.5 } else { 0.4 }
+    let ticket = if belt<split { start.add(elbow.sub(start).by(belt/split)) } else { elbow.add(end.sub(elbow).by((belt-split)/(1.0-split))) }
+    s.mark(ticket,if moving { -1.0 } else { stop })
+    s.mark(elbow,0.0)
+    let angle = world[1]*stage.TAU/10.0
+    let delta = (world[1]-old)*stage.TAU/10.0
+    let speed = if fresh { 0.0 } else { (delta-stage.TAU*(delta/stage.TAU).round())/std.f64.max(dt,0.001) }
+    s.mark(c,angle)
+    yard(mut s,mut world,c,angle,speed,phone,fresh,rehash,dt)
     s.finish(mut world,mut ink)
 }

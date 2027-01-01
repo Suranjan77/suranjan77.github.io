@@ -1,123 +1,171 @@
 namespace linked_lists
 
-// The current carries loose books towards the reader (right across the stream on a phone).
-fn berth(phone: bool, i: f64, loose: f64) -> stage.V {
-    if phone { stage.at(116.0 + 18.0 * i.sin() + loose * 148.0, 0.0, 102.0 + i * 128.0) }
-    else { stage.at(83.0 + i * 166.0, 0.0, 305.0 + 58.0 * (i * 1.32).sin() + loose * 198.0) }
+fn clamp(t: f64) -> f64 { std.f64.clamp(t,0.0,1.0) }
+
+// Step response of a damped mooring. The current first pulls the freed bow,
+// then the following hulls as the slack between them runs out.
+fn pull(t: f64, rate: f64) -> f64 {
+    if t<=0.0 { return 0.0 }
+    let u = t*rate
+    if u>10.0 { return 1.0 }
+    1.0-(1.0+u)*(-u).exp()
 }
 
-fn river(mut s: stage.Stage, view: (f64,f64,f64,f64), phone: bool) {
-    let left = view.0 - 60.0
-    let w = view.2 + 120.0
-    let far = if phone { -5.0 } else { 45.0 }
-    let front = (view.1 + view.3) / s.tilt + 150.0
-    s.front = front
-    s.back = -500.0
-    s.sheet(52,24,stage.dyed(.Water,0x36969b)) { u,v =>
-        let x = left + u*w
-        let z = far - 70.0 + v*(front-far+70.0)
-        stage.at(x, 1.5*(0.045*z + 0.029*x).sin() + (x*0.07-z*0.048).cos(), z)
-    }
-    for i in 0u64..11 {
-        let x = left + w*i.to_f64()/10.0
-        let c = stage.at(x,8.0,far-94.0+stage.chance(1,i)*24.0)
-        s.pebble(c,stage.at(w/9.0,25.0,108.0),stage.dyed(.Grass,0x638444),stage.STRAIGHT)
-        let trunk = stage.plain(.Walnut)
-        s.drum(c.add(stage.at(0.0,-240.0,-37.0)),13.0+stage.chance(3,i)*33.0,480.0,trunk,stage.STRAIGHT,3.0)
-        for side in [-1.0f64,1.0] {
-            s.rod(c.add(stage.at(0.0,-93.0,-41.0)),c.add(stage.at(48.0*side,-21.0,59.0)),11.0,trunk)
+fn berth(phone: bool, i: f64, centre: f64) -> stage.V {
+    let d = i-2.5
+    if phone { stage.at(137.0-3.2*d*d,36.0+58.0*i,0.0) }
+    else { stage.at(95.0+152.0*i+centre,185.0+7.0*d*d,0.0) }
+}
+fn reeds(phone: bool, i: f64) -> stage.V {
+    if phone { stage.at(256.0+2.0*(i-3.0)*(i-3.0),30.0+i*60.0,0.0) }
+    else { stage.at(206.0+131.0*i,61.0+4.0*(i-3.0)*(i-3.0),0.0) }
+}
+fn dock(phone: bool, slot: f64) -> stage.V {
+    if phone { stage.at(180.0+106.0*(slot-2.0),414.0,0.0) }
+    else { stage.at(500.0+173.0*(slot-2.0),394.0,0.0) }
+}
+
+// Five masses between two fixed cleats, in coordinates relative to the chord.
+// Under uniform load g the static solution is g*j*(6-j)/(2*T).
+// Drawing the line tight increases T. Solve in short semi-implicit steps.
+fn rope(mut s: stage.Stage, mut w: [f64], base: u64, phone: bool, taut: f64, dt: f64) {
+    let load = if phone { 1450.0 } else { 2180.0 }
+    let tension = 415.0+420.0*taut
+    let steps = std.f64.max(1.0,(dt*140.0).ceil())
+    let h = dt/steps
+    for _ in 0u64..steps.to_u64() {
+        for j in 1u64..6 {
+            let p = base+j
+            let force = tension*(w[p-1]+w[p+1]-2.0*w[p])+load
+            w[p+6] += h*(force-17.0*w[p+6])
         }
-        for j in 0u64..4 {
-            s.ball(c.add(stage.at(stage.bell(i,j)*26.0,-104.0-stage.chance(i,j)*144.0,15.0)),52.0+30.0*stage.chance(i,j),stage.dyed(.Grass,[0x285f49u32,0x548741,0x78973a][(i+j)%3]))
-        }
+        for j in 1u64..6 { w[base+j] += h*w[base+j+6] }
     }
-    for i in 0u64..155 {
-        let x = left + w*stage.chance(65,i)
-        let z = far + (front-far)*stage.chance(66,i)
-        let c = stage.at(x,-3.0,z)
-        if i%4 == 0 && (z<125.0 || z>639.0 || x<35.0 || x>960.0) {
-            s.drum(c,9.0+stage.chance(6,i)*16.0,3.0,stage.dyed(.Grass,0x62993e),stage.STRAIGHT,1.0)
-            for j in 0u64..7 {
-                let t = j.to_f64()*stage.TAU/7.0
-                s.pebble(c.add(stage.at(5.0*t.cos(),-5.0,5.0*t.sin())),stage.at(3.5,5.0,3.5),stage.dyed(.Paint,0xffacc5),stage.spin(t.cos()))
-            }
-            s.ball(c.add(stage.at(0.0,-9.0,0.0)),3.6,stage.dyed(.Paint,0xffbf2c))
-        } else { s.pebble(c, stage.at(12.0*stage.chance(2,i)+2.0,0.65,1.1),stage.dyed(.Paint,0xb7ede5).faded(0.55),stage.STRAIGHT) }
+    let still = true
+    for j in 1u64..6 {
+        let rest = load*j.to_f64()*(6.0-j.to_f64())/(2.0*tension)
+        if (w[base+j]-rest).abs()>0.025 || w[base+j+6].abs()>0.25 { still=false }
+    }
+    for j in 1u64..6 {
+        let rest = load*j.to_f64()*(6.0-j.to_f64())/(2.0*tension)
+        if w[0]==0.0 || still {
+            w[base+j]=rest
+            w[base+j+6]=0.0
+        } else { s.moving=true }
+        s.mark(stage.at(j.to_f64()/6.0,w[base+j],0.0),taut)
     }
 }
 
-fn book(mut s: stage.Stage, c: stage.V, phone: bool, paint: stage.Look) {
-    let r = if phone { 46.0 } else { 60.0 }
-    let d = if phone { 30.0 } else { 55.0 }
-    for y in [-3.0f64,-23.0] { s.block(c.add(stage.at(0.0,y,0.0)),stage.at(2.0*r,6.0,2.0*d),paint,stage.STRAIGHT,3.0) }
-    s.block(c.add(stage.at(0.0,-13.0,0.0)),stage.at(2.0*r-7.0,16.0,2.0*d-6.0),stage.plain(.Paper),stage.STRAIGHT,2.0)
-    s.rod(c.add(stage.at(-r+7.0,-13.0,-d+4.0)),c.add(stage.at(-r+7.0,-13.0,d-4.0)),13.0,paint)
-    for z in [-0.71f64,0.71] {
-        s.block(c.add(stage.at(0.0,-26.0,z*d)),stage.at(1.76*r,1.5,2.5),stage.plain(.Brass),stage.STRAIGHT,0.3)
-    }
-    s.block(c.add(stage.at(0.0,-26.0,0.0)),stage.at(1.74*r,2.0,1.21*d),stage.plain(.Paper),stage.STRAIGHT,0.8)
-}
-
-fn ties(mut s: stage.Stage, a: stage.V, b: stage.V, phone: bool) {
-    for side in [-1.0f64,1.0] {
-        let off = if phone { stage.at(side*22.0,-14.0,28.0) } else { stage.at(57.0,-13.0,side*28.0) }
-        let p = a.add(off)
-        let q = b.add(if phone { stage.at(off.x,off.y,-off.z) } else { stage.at(-off.x,off.y,off.z) })
-        let paint = stage.dyed(.Paint,if side<0.0 { 0x147450 } else { 0xb73922 })
-        for end in [p,q] { s.ball(end,6.0,stage.plain(.Brass)) }
-        s.rod(p,q,3.8,paint)
-        s.arrow(p.toward(q,if side<0.0 { 0.16 } else { 0.84 }),p.toward(q,if side<0.0 { 0.7 } else { 0.3 }),4.5,paint)
-    }
-}
-
+// Input: phone, cursor, win, five linked choices, five lost choices, three dock slots.
+// World: previous history 1..16, launch age / place / slot / old centre 17..20,
+// cursor spring 21, centre spring 23, rope masses and velocities from 40.
 @export("frame")
-pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
+pub fn frame(a: [f64], mut w: [f64], mut ink: [f32], dt: f64) -> u32 {
     let s = stage.new()
-    let phone = input[0]>0.0
-    s.tilt = 0.72
-    river(mut s,stage.view(input),phone)
-    let pos = s.glide(mut world,1,input[1],0.41,dt)
-    let win = s.glide(mut world,3,input[2],0.52,dt)
+    s.tilt=0.0
+    if dt<=0.0 { w[0]=0.0 }
+    let phone = a[0]>0.0
     let length = 0.0f64
-    for n in 0u64..5 { if input[n+3]>0.0 || input[n+8]>0.0 { length = n.to_f64()+1.0 } }
-    let shift = s.glide(mut world,29,(5.0-length)*83.0,0.48,dt)
-    let centre = stage.at(if phone { 0.0 } else { shift },0.0,0.0)
-    let lamp = berth(phone,pos,0.0).add(centre).add(if phone { stage.at(-45.0,-28.0,0.0) } else { stage.at(0.0,-28.0,-43.0) })
+    let cut = 6u64
+    let changed = false
+    for j in 1u64..6 {
+        if a[j+2]>0.0 || a[j+7]>0.0 { length=j.to_f64() }
+        if a[j+7]>0.0 && cut==6 { cut=j }
+        if a[j+2]!=w[j+2] || a[j+7]!=w[j+7] { changed=true }
+    }
+    if w[0]==0.0 || changed {
+        w[17]=4.0
+        w[18]=0.0
+        // A new word is the boat that was offered at the old cursor.
+        if w[0]>0.0 && a[1]==w[1]+1.0 && a[1]>0.0 {
+            let i = a[1].to_u64()
+            if w[i+2]!=a[i+2] && (i==5 || a[i+3]==0.0) {
+                w[17]=0.0
+                w[18]=a[1]
+                w[19]=a[i+2]
+                w[20]=w[23]
+            }
+        }
+    }
+    for j in 1u64..16 { w[j]=a[j] }
+    let age = w[17]
+    w[17]=std.f64.min(4.0,age+dt)
+    let launch = w[18].to_u64()
+    let casting = launch>0 && age<1.9
+    if casting { s.moving=true }
+    let centre = s.glide(mut w,23,(5.0-length)*76.0,0.52,dt)
+    let wait = casting && age<0.36 && a[1]==w[18]
+    let pos = s.glide(mut w,21,if wait { a[1]-1.0 } else { a[1] },0.49,dt)
+    let offset = if phone { stage.at(-86.0,1.0,0.0) } else { stage.at(27.0,67.0,0.0) }
+    let lamp=berth(phone,pos,centre).add(offset)
     s.mark(lamp,pos)
-    let brass = stage.plain(.Brass)
-    let lamp_h = if phone { 27.0 } else { 52.0 }
-    let light = lamp.add(stage.at(0.0,-lamp_h*0.5,0.0))
-    s.drum(lamp,18.0,7.0,brass,stage.STRAIGHT,2.0)
-    s.drum(light,13.0,lamp_h,stage.dyed(.Paint,0xffb62c).lit(0.29+win*0.6),stage.STRAIGHT,2.0)
-    for d in [-1.0f64,1.0] { s.drum(light.add(stage.at(d*13.0,0.0,0.0)),2.0,lamp_h,brass,stage.STRAIGHT,1.0) }
-    s.cone(lamp.add(stage.at(0.0,-lamp_h-8.0,0.0)),22.0,19.0,stage.dyed(.Paint,0xc13d25),stage.STRAIGHT)
-    s.hoop(lamp.add(stage.at(0.0,-lamp_h-20.0,0.0)),7.0,2.0,brass)
+    w[200]=lamp.x
+    w[201]=lamp.y
+    w[230]=1.0
+
+    let ways: Vec<stage.V> = []
     for i in 0u64..11 {
         let loose = i>5
         let j = if loose { i-5 } else { i }
-        let v = if i==0 { 0.0 } else { input[i+2] }
-        let drift = s.glide(mut world,5+i*2,if loose && v>0.0 { 1.0 } else { 0.0 },0.86,dt)
-        let c = berth(phone,j.to_f64(),drift).add(centre)
-        s.mark(c.add(stage.at(0.0,-27.0,0.0)),v)
-        if i>0 && v==0.0 { continue }
-        let on = !loose && input[1]>=j.to_f64()
-        let paint = stage.dyed(.Leather,if loose { 0x675467 } else if on { 0xba4528 } else { 0x244f82 })
-        book(mut s,c,phone,paint)
-        if j>0 && (!loose || (i>6 && input[i+1]>0.0)) { ties(mut s,berth(phone,j.to_f64()-1.0,drift).add(centre),c,phone) }
-        if on && win>0.01 { s.ring(c,if phone { 53.0 } else { 74.0 },3.0,stage.dyed(.Paint,0xffdb59).lit(0.5).faded(win),stage.STRAIGHT) }
-    }
-    if !phone && input[1]<5.0 && input[8]+input[9]+input[10]+input[11]+input[12]==0.0 {
-        let next = input[3+input[1].to_u64()]
-        for n in 0u64..9 {
-            s.block(stage.at(500.0,1.0,502.0+n.to_f64()*22.0),stage.at(572.0,17.0,21.0),stage.plain(.Oak),stage.STRAIGHT,2.0)
+        let value = if i==0 { 0.0 } else { a[i+2] }
+        let place = j.to_f64()
+        let p = berth(phone,place,centre)
+        let turn = 0.0f64
+        let progress = 1.0f64
+        if loose {
+            let dest = reeds(phone,place)
+            if casting && value>0.0 {
+                let t = age-0.065*(place-cut.to_f64())
+                let start = berth(phone,place,w[20])
+                progress=pull(t,6.4)
+                let swing = 4.0*progress*(1.0-progress)
+                p=start.toward(dest,progress).add(if phone { stage.at(0.0,-13.0*swing,0.0) } else { stage.at(16.0*swing,0.0,0.0) })
+                turn = -0.19*swing
+            } else { p=dest }
+        } else if casting && i==launch {
+            let from = dock(phone,w[19])
+            progress=pull(age-0.09,9.0)
+            p=stage.at(from.x+(p.x-from.x)*pull(age,13.0),from.y+(p.y-from.y)*progress,0.0)
+            turn=0.16*4.0*progress*(1.0-progress)
         }
-        for side in [-1.0f64,1.0] { s.drum(stage.at(500.0+side*269.0,-3.0,535.0),16.0,57.0,stage.plain(.Walnut),stage.STRAIGHT,2.0) }
-        for n in 1u64..4 {
-            if n.to_f64()==next { continue }
-            let p = stage.at(500.0+(n.to_f64()-2.0)*162.0,-8.0,587.0)
-            book(mut s,p,false,stage.dyed(.Leather,0x167257))
-            s.mark(p.add(stage.at(0.0,-27.0,0.0)),n.to_f64())
-        }
+        s.mark(p,value)
+        w[202+2*i]=p.x
+        w[203+2*i]=p.y
+        w[231+i]=if i==0 { 1.0 } else { value }
+        let light = if loose { 0.0 } else { clamp(pos-place+1.0)*progress }
+        ways.push(stage.at(turn,light,progress))
     }
-    s.finish(mut world,mut ink)
+    for j in 1u64..4 {
+        let p=dock(phone,j.to_f64())
+        let v=if casting && age<0.27 { 0.0 } else { a[12+j] }
+        w[222+2*j]=p.x
+        w[223+2*j]=p.y
+        w[241+j]=v
+        s.mark(p,v)
+    }
+    for way in ways { s.mark(way,way.z) }
+
+    // Each rope reports its two ends as fractions of the span, the source hull
+    // (-1 if absent), then five interior offsets. Only the cut link lets go.
+    for i in 1u64..11 {
+        let start = 0.0f64
+        let end = 1.0f64
+        let source = (i-1).to_f64()
+        let taut = 0.0f64
+        if a[i+2]==0.0 { source= -1.0 }
+        else if i>5 && (i==6 || a[i+1]==0.0) {
+            if casting && i==cut+5 && age<0.27 {
+                source=cut.to_f64()-1.0
+                start=pull(age,23.0)
+            } else { source= -1.0 }
+        } else if casting && i==launch {
+            end=clamp((age-0.31)/0.25)
+            taut=clamp(1.0-(age-0.6)*3.0)
+        } else if i>5 { taut=4.0*ways[i].z*(1.0-ways[i].z) }
+        s.mark(stage.at(start,end,0.0),source)
+        rope(mut s,mut w,40+i*12,phone,taut,dt)
+    }
+    river(mut w,phone,dt,casting && age==0.0,casting && cut==launch && age<0.2 && age+dt>=0.2,w[18],centre)
+    s.field(w[SHEET..LIFE+128])
+    s.finish(mut w,mut ink)
 }

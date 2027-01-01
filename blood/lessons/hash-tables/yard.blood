@@ -1,0 +1,108 @@
+namespace hash_tables
+
+// Linked pendulums, with a small-angle restoring torque, viscous drag,
+// and tension from both neighbours. Never set Stage.moving for the yard.
+fn links(mut s: stage.Stage, mut w: [f64], start: u64, n: u64, force: f64, stiffness: f64, dt: f64) {
+    let steps = (dt*120.0).floor().to_u64()+1
+    let h = dt/steps.to_f64()
+    for sub in 0u64..steps {
+        for i in 0u64..n {
+            let b = start+2*i
+            let a = w[b]
+            let before = if i>0 { w[b-2] } else { a }
+            let after = if i+1<n { w[b+2] } else { a }
+            // The upper links support the weight below. The weighted
+            // tip has more inertia and lags when the force reverses.
+            let along = i.to_f64()/(n-1).to_f64()
+            let inertia = 0.76+0.68*along
+            let load = force*(0.68+0.64*along)
+            let torque = (stiffness*(load-a+1.6*(after+before-2.0*a))-0.63*stiffness.sqrt()*w[b+1])/inertia
+            w[b+1]+=h*torque
+        }
+        for i in 0u64..n {
+            let b = start+2*i
+            w[b]=std.f64.clamp(w[b]+h*w[b+1],-0.94,0.94)
+        }
+    }
+    for i in 0u64..n {
+        let a = w[start+2*i]
+        s.mark(stage.at(-a.sin(),a.cos(),0.0),a)
+    }
+}
+
+// Wind is driven by successive gusts. The branches respond slowly,
+// the flame quickly. The wheel's acceleration pulls on the fringe.
+fn yard(mut s: stage.Stage, mut w: [f64], c: stage.V, angle: f64, speed: f64, phone: bool, fresh: bool, crank: bool, seconds: f64) {
+    let dt = std.f64.clamp(seconds,0.0,0.05)
+    if fresh {
+        for j in 100u64..360 { w[j]=0.0 }
+        w[104]=9.0
+    }
+    w[100]+=dt
+    if w[100]>256.0 { w[100]-=256.0 }
+    let gust = 2.0*stage.chance(514,(w[100]*1.5).floor().to_u64())-1.0
+    w[101]+=(gust-w[101])*(1.0-(-dt*2.8).exp())
+    w[102]+=dt*(6.0*(w[101]-w[103])-2.5*w[102])
+    w[103]+=dt*w[102]
+    let noise = stage.chance(112,(w[100]*13.0).floor().to_u64())
+    w[105]+=(noise-w[105])*(1.0-(-dt*17.0).exp())
+    if (speed.abs()>0.6 && w[106].abs()<=0.6) || crank { w[104]=0.0 }
+    w[104]=std.f64.min(9.0,w[104]+dt)
+    let t = w[104]
+    let cat = if t<0.16 { 1.0 } else if t<1.42 { 2.0 } else if t<2.14 { 3.0 } else if t<2.72 { 2.0 } else if t<3.0 { 1.0 } else { 0.0 }
+    s.mark(stage.at(w[103],w[105],0.0),cat)
+    links(mut s,mut w,110,7,-w[101]*0.16,14.0,dt)
+    let accel = (speed-w[106])/std.f64.max(0.001,dt)
+    w[106]=speed
+    for j in 0u64..10 {
+        let a = (j.to_f64()+0.5)*stage.TAU/10.0-angle
+        let pull = -w[101]*(0.21+0.09*a.cos())-0.012*(accel*a.cos()+speed*speed*a.sin())
+        links(mut s,mut w,130+j*4,2,std.f64.clamp(pull,-0.85,0.85),116.0,dt)
+    }
+    leaves(mut s,mut w,c,speed,phone,fresh,dt)
+}
+
+// Each leaf has a short flight through the air, then static contact.
+// A fast turn breaks friction and throws it off with the rim velocity.
+fn leaves(mut s: stage.Stage, mut w: [f64], c: stage.V, speed: f64, phone: bool, fresh: bool, dt: f64) {
+    let k = if phone { 0.565 } else { 1.0 }
+    let roof = if phone { 49.0 } else { 66.0 }
+    for j in 0u64..14 {
+        let b = 180+j*10
+        let kind = j%4
+        // x, y, vx, vy, spin, floor, time on floor, layer, cycle, launch x
+        if fresh || w[b+6]>7.0 {
+            let seed = 31+j+17*w[b+8].to_u64()
+            w[b+8]=(w[b+8]+1.0)%64.0
+            let rx = stage.chance(seed,1)*2.0-1.0
+            let rz = stage.chance(seed,2)
+            w[b+7]=if kind==0 { 2.0 } else if kind==1 { 1.0 } else { 0.0 }
+            w[b+9]=if kind<2 { c.x+rx*186.0*k } else if phone { 180.0+rx*184.0 } else { 438.0+rx*562.0 }
+            w[b+5]=if kind==0 { roof-(32.0+rz*22.0)*k } else if kind==1 { c.y+(rz-0.45)*200.0*k } else { 430.0+rz*114.0 }
+            w[b]=w[b+9]
+            w[b+1]=if fresh { w[b+5]-(j%5).to_f64()*108.0 } else { -137.0 }
+            w[b+2]=0.0
+            w[b+3]=0.0
+            w[b+4]=rx*3.0
+            w[b+6]=0.0
+        }
+        if w[b+1]>=w[b+5] && w[b+7]>0.0 && speed.abs()>0.35 {
+            w[b+2]=-std.f64.clamp(speed*165.0*k,-330.0,330.0)
+            w[b+3]=-88.0*k
+            w[b+7]=3.0
+            w[b+5]=467.0+stage.chance(j,57)*75.0
+        }
+        if w[b+1]<w[b+5] {
+            let drag = if w[b+7]==3.0 { 0.64 } else { 2.4 }
+            let wind = w[101]*41.0+18.0*(w[b+4]*2.0).sin()
+            w[b+2]+=dt*drag*(wind-w[b+2])
+            w[b+3]+=dt*(164.0-(1.45+stage.chance(j,6))*w[b+3])
+            w[b+4]+=dt*(0.02*w[b+3]+w[b+2]*0.012)
+            w[b]+=dt*w[b+2]
+            w[b+1]=std.f64.min(w[b+5],w[b+1]+dt*w[b+3])
+            if w[b+7]==1.0 || w[b+7]==2.0 { w[b]=std.f64.clamp(w[b],c.x-191.0*k,c.x+191.0*k) }
+        } else { w[b+6]+=dt }
+        s.mark(stage.at(w[b],w[b+1],0.0),w[b+4])
+        s.mark(stage.at(w[b+5]-w[b+1],unit(7.0-w[b+6]),0.0),w[b+7])
+    }
+}

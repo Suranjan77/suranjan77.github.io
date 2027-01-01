@@ -1,120 +1,292 @@
 namespace search_trees
 
-fn lane(phone: bool) -> f64 { if phone { 46.0 } else { 124.0 } }
+fn lane(phone: bool) -> f64 { if phone { 52.2 } else { 116.0 } }
 fn axis(phone: bool, k: f64) -> f64 { (if phone { 180.0 } else { 500.0 }) + (k-4.0)*lane(phone) }
-fn stop_at(depth: f64) -> f64 { 60.0 + 54.0*depth }
+fn floor_y(n: f64) -> f64 { 391.0-43.0*n }
+fn clip(t: f64) -> f64 { std.f64.clamp(t,0.0,1.0) }
 
-fn library(mut s: stage.Stage, view: (f64,f64,f64,f64), phone: bool) {
-    let mid = axis(phone,4.0)
-    let wide = lane(phone)*7.0
-    let wood = stage.plain(.Walnut)
-    let left = view.0-20.0
-    let w = view.2+40.0
-    let dark = stage.dyed(.Paint,0x193f3c)
-    s.sheet(1,1,wood) { u,v => stage.at(left+w*u,view.1-80.0+(view.3+180.0)*v,-130.0) }
-    for i in 0u64..8 {
-        let y = i.to_f64()*115.0-160.0
-        s.block(stage.at(mid,y,-89.0),stage.at(2.0*w,12.0,60.0),stage.plain(.Oak),stage.STRAIGHT,2.0)
-        for j in 0u64..68 {
-            let x = left+w*j.to_f64()/67.0
-            if (x-mid).abs()<wide*0.5 && y>0.0 && y<557.0 { continue }
-            let h = 54.0+44.0*stage.chance(i,j)
-            let tint = [0x6e3025u32,0x1d4740,0x47405a,0x93452f,0x956428][(stage.chance(6+i,j)*4.99).to_u64()]
-            s.block(stage.at(x,y-h/2.0-6.0,-96.0),stage.at(w/68.0,h,43.0),stage.dyed(.Leather,tint),stage.STRAIGHT,2.0)
-            s.block(stage.at(x,y-h-1.0,-74.0),stage.at(w/72.0,2.0,2.0),stage.plain(.Brass),stage.STRAIGHT,0.5)
+// The windlass takes up slack against a critically damped spring. A hard stop
+// catches the load. The same solution closes the hinge on each tread.
+fn take_up(t: f64) -> f64 {
+    if t>=1.0 { return 1.0 }
+    let u = 8.0*clip(t)
+    1.0-(1.0+u)*(-u).exp()
+}
+
+fn direction(k: f64, parent: f64) -> f64 {
+    if parent==0.0 { if k<4.0 { -1.0 } else { 1.0 } }
+    else if k>parent { 1.0 } else { -1.0 }
+}
+fn foot(phone: bool, k: f64) -> f64 {
+    axis(phone,k)-direction(k,0.0)*lane(phone)*0.85
+}
+fn steps(span: f64) -> f64 { 5.0+2.0*span.floor() }
+
+// An impulse at the pull, then gravity and bearing friction. The lighter
+// clapper lags the shell, bouncing off the inside of the lip.
+fn strike(mut w: [f64], i: u64, age: f64, dt: f64, match_key: bool, side: f64) {
+    if age<0.0 || age>=2.45 || dt<=0.0 {
+        for j in 0u64..4 { w[i+j]=0.0 }
+        return
+    }
+    if age<dt {
+        if match_key { w[i+1]=side*5.7 }
+        w[i+3]=side*(if match_key { -4.0 } else { 5.2 })
+    }
+    let n = std.f64.max(1.0,(dt*180.0).ceil())
+    let h = dt/n
+    for _ in 0u64..n.to_u64() {
+        w[i+1]+=(-97.0*w[i].sin()-4.1*w[i+1])*h
+        w[i]+=w[i+1]*h
+        w[i+3]+=(-315.0*w[i+2].sin()-9.0*w[i+3])*h
+        w[i+2]+=w[i+3]*h
+        let offset = w[i+2]-w[i]
+        if offset.abs()>0.54 {
+            w[i+2]=w[i]+std.f64.clamp(offset,-0.54,0.54)
+            w[i+3]=w[i+1]-0.38*(w[i+3]-w[i+1])
         }
     }
-    s.block(stage.at(mid,246.0,-44.0),stage.at(wide+26.0,498.0,30.0),dark,stage.STRAIGHT,6.0)
-    for side in [-1.0f64,1.0] {
-        let x = mid+side*(wide/2.0+7.0)
-        s.drum(stage.at(x,245.0,-14.0),if phone { 9.0 } else { 19.0 },477.0,wood,stage.STRAIGHT,3.0)
-        for y in [12.0f64,73.0,457.0,484.0] { s.drum(stage.at(x,y,-14.0),if phone { 11.0 } else { 23.0 },9.0,stage.plain(.Brass),stage.STRAIGHT,1.5) }
+}
+
+// Weather occupies its own field in front of the search marks. Nothing here
+// writes to the clock, to Stage.moving, or to the result of a comparison.
+fn fraction(v: f64) -> f64 { v-v.floor() }
+fn air(mut w: [f64], dt: f64, first: bool, ring: bool, wins: f64) {
+    if first {
+        for i in 0u64..512 { w[i]=0.0 }
+        w[0]=0.319
+        w[1]=wins
     }
-    for y in [4.0f64,480.0] { s.block(stage.at(mid,y,-6.0),stage.at(wide+55.0,17.0,72.0),wood,stage.STRAIGHT,3.0) }
-    for i in 0u64..8 {
-        let x = axis(phone,i.to_f64()+0.5)
-        s.rod(stage.at(x,20.0,-23.0),stage.at(x,473.0,-23.0),2.2,stage.dyed(.Brass,0x947546))
+    // Slow cross-draught and fast fluctuations in the fuel at the wicks.
+    if dt>0.0 {
+        w[0]=fraction(w[0]*16807.0)
+        w[1]+=(wins-w[1])*dt*1.65
+        w[2]+=(w[0]-0.5)*dt*14.0-w[2]*dt*1.4
+        for i in 3u64..6 {
+            w[i]+=(fraction(w[0]*(i.to_f64()+9.0))-0.5-w[i])*dt*19.0
+        }
     }
-}
-
-// Each half shutter covers all the earlier or later slots still possible at this check.
-fn shutter(mut s: stage.Stage, x: f64, y: f64, edge: f64, gap: f64, open: f64, side: f64) {
-    let start = x + side*gap
-    let end = edge + (start-edge)*open*0.96
-    let w = (end-start).abs()
-    if open>0.0 { s.rod(stage.at(start,y,-17.0),stage.at(edge,y,-17.0),4.0,stage.plain(.Paper).faded(open*0.2)) }
-    if w<4.0 { return }
-    let z = -4.0
-    let paint = stage.dyed(.Paint,if side<0.0 { 0x327ea2 } else { 0xc55c34 })
-    s.block(stage.at((end+start)/2.0,y,z),stage.at(w,12.0,21.0),paint,stage.STRAIGHT,2.5)
-    s.block(stage.at((end+start)/2.0,y-5.0,z+10.0),stage.at(w,2.0,2.0),stage.plain(.Brass),stage.STRAIGHT,0.5)
-    s.disc(stage.at(end,y,z+10.0),6.0,4.0,stage.plain(.Brass))
-}
-
-fn fall(t: f64, depth: f64) -> f64 {
-    let whole = t.floor()
-    let f = t-whole
-    stop_at(std.f64.min(depth,whole+f*f))-23.0
-}
-
-// phone, selected slot, win, release number, then depth, first and last slot for each alarm.
-@export("frame")
-pub fn frame(input: [f64], mut world: [f64], mut ink: [f32], dt: f64) -> u32 {
-    let s = stage.new()
-    s.tilt = 0.22
-    let phone = input[0]>0.0
-    let key = input[1]
-    let unit = lane(phone)
-    let r = if phone { 15.5 } else { 25.0 }
-    let depth = if key==0.0 { 0.0 } else { input[1+key.to_u64()*3] }
-    let changed = world[1]!=key || world[2]!=input[3] || world[3]!=depth
-    if world[0]==0.0 { world[4]=8.0 } else if changed { world[4]=0.0 }
-    world[1]=key
-    world[2]=input[3]
-    world[3]=depth
-    world[4]+=dt*4.4
-    let t = world[4]
-    if t<depth+0.6 { s.moving=true }
-    let win = s.glide(mut world,5,input[2],0.45,dt)
-    library(mut s,stage.view(input),phone)
-    let gold = stage.dyed(.Brass,0xffb623)
+    // A rook hops between two spots on its sill. A strike interrupts the
+    // perch cycle with a climbing bank and a glide back to the same spot.
+    for i in 0u64..3 {
+        let b=16+i*8
+        let id=i.to_f64()
+        if first { w[b+3]=id*1.83 }
+        if ring && w[b+4]<=0.0 { w[b+4]=0.001 }
+        let t=w[b+3]
+        let hop=clip((t-2.4)/0.38)
+        let back=clip((t-5.7)/0.38)
+        let offset=(hop-back)*18.0
+        w[b]=offset
+        w[b+1]=offset*(if i==2 { -0.07 } else { 0.23 })-58.0*(hop*(1.0-hop)+back*(1.0-back))
+        w[b+2]=if t>0.9 && t<2.23 { 1.0 } else if t>4.7 && t<5.1 { 2.0 } else { 0.0 }
+        if w[b+4]>0.0 {
+            let elapsed=w[b+4]-id*0.08
+            let f=clip(elapsed/(1.48+id*0.18))
+            if f>0.0 && f<1.0 {
+                let arch=4.0*f*(1.0-f)
+                let sign=if i==2 { -1.0 } else { 1.0 }
+                w[b]+=sign*arch*(55.0+id*22.0-67.0*f)
+                w[b+1]-=arch*(170.0+id*37.0)
+                let beat=fraction(elapsed*4.4)
+                w[b+2]=if f>0.82 || (beat>0.22 && beat<0.45) || beat>0.77 { 4.0 } else if beat<0.22 { 3.0 } else { 5.0 }
+            }
+            w[b+4]+=dt
+            if f>=1.0 { w[b+4]=0.0 }
+        } else {
+            w[b+3]+=dt
+            if w[b+3]>7.1+id*0.43 { w[b+3]=0.0 }
+        }
+    }
+    // Two fixed ends, six free transverse masses per hoist. The last pair
+    // carries the short pendulous tail on the return side of the sheave.
+    let n=std.f64.max(1.0,(dt*100.0).ceil())
+    let h=dt/n
     for i in 0u64..7 {
-        let k = i.to_f64()+1.0
-        let x = axis(phone,k)
-        let n = input[4+i*3]
-        let a = input[5+i*3]
-        let b = input[6+i*3]
-        let on = n>0.0 && key>=a && key<=b
-        let checked = on && t>=n
-        let face = stage.at(x,38.0,17.0)
-        let w = if phone { 42.0 } else { 98.0 }
-        s.block(face,stage.at(w,39.0,19.0),if key==k { gold } else if n>0.0 { stage.plain(.Paper) } else { stage.dyed(.Paint,0x20765e) },stage.STRAIGHT,5.0)
-        s.mark(face,k)
-        let y = s.glide(mut world,10+i*2,stop_at(n),0.37,dt)
-        let c = stage.at(x,y,8.0)
-        s.mark(c,n)
-        if n==0.0 { continue }
-        let open = if on { std.f64.clamp((t-n)*4.0,0.0,1.0) } else { 0.0 }
-        for side in [-1.0f64,1.0] {
-            let edge = axis(phone,if side<0.0 { a } else { b }) + side*(unit*0.5-3.0)
-            let pass = (key-k)*side>0.0
-            shutter(mut s,x,y,edge,r,if pass { open } else { 0.0 },side)
-            if checked && pass { s.arrow(c.add(stage.at(side*r,0.0,13.0)),stage.at(axis(phone,key),y,21.0),2.4,gold) }
+        let b=40+i*16
+        for _ in 0u64..n.to_u64() {
+            for j in 1u64..7 {
+                let p=b+j
+                let bend=w[p-1]+w[p+1]-2.0*w[p]
+                w[p+7]+=(130.0*bend-2.6*w[p+7]+(12.0+i.to_f64())*w[2])*h
+            }
+            for j in 1u64..7 { w[b+j]+=w[b+j+7]*h }
+            w[b+15]+=h*(w[2]*2.8-(20.0+i.to_f64())*w[b+14].sin()-1.5*w[b+15])
+            w[b+14]+=h*w[b+15]
         }
-        let shell = if checked { gold.lit(win*0.65) } else { stage.dyed(.Brass,0xca8531) }
-        s.drum(c.add(stage.at(0.0,-15.0,0.0)),r*0.31,10.0,shell,stage.STRAIGHT,1.0)
-        s.lathe(c,[(0.0,-14.0),(r*0.55,-13.0),(r*0.8,-8.0),(r*0.85,4.0),(r,10.0),(r,13.0),(0.0,13.0)],shell,stage.STRAIGHT)
-        s.ball(c.add(stage.at(0.0,16.0,0.0)),4.5,stage.plain(.Iron))
-        if checked { s.disc(c.add(stage.at(0.0,0.0,-9.0)),r+4.0,6.0,stage.dyed(.Paint,0xffdd8a).lit(0.3)) }
     }
-    if key>0.0 {
-        let x = axis(phone,key)
-        let h = fall(t,depth)
-        let p = stage.at(x,h,34.0)
-        s.rod(stage.at(x,56.0,34.0),stage.at(x,std.f64.max(56.0,h),34.0),2.0,stage.dyed(.Paint,0xffea90).lit(0.35))
-        s.ball(p,9.0,stage.dyed(.Paint,0xf35331).lit(win))
-        s.mark(p,depth)
+    // Normalised window and light-shaft coordinates. Snow has reached
+    // terminal velocity. Dust follows the draught with greater drag.
+    for i in 0u64..120 {
+        let b=152+i*3
+        let id=i.to_f64()+1.0
+        if first {
+            w[b]=fraction(id*0.61803)
+            w[b+1]=fraction(id*id*0.37113)
+            w[b+2]=fraction(id*0.7589)
+        }
+        let snow=i<70
+        let vx=if snow { 0.039+0.18*w[2] } else { -0.017+0.025*w[2] }
+        let vy=if snow { 0.092+0.16*w[b+2] } else { 0.038*w[b+2]+0.055*w[2]-0.014 }
+        w[b]=fraction(w[b]+dt*vx)
+        w[b+1]=fraction(w[b+1]+dt*vy)
     }
-    
-    s.finish(mut world,mut ink)
+}
+
+// phone, target, action, order, seven (depth, parent, excluded at, insertion),
+// then the model's route padded with zeroes. No search decisions in the clock.
+@export("frame")
+pub fn frame(a: [f64], mut w: [f64], mut ink: [f32], dt: f64) -> u32 {
+    let s = stage.new()
+    s.tilt=0.0
+    let phone=a[0]>0.0
+    let key=a[1]
+    let fresh=w[0]==0.0 || dt<=0.0
+    let change=fresh || w[1]!=key || w[2]!=a[2] || w[3]!=a[3]
+    if change {
+        w[1]=key
+        w[2]=a[2]
+        w[3]=a[3]
+        w[4]=if fresh { 30.0 } else { 0.0 }
+        w[5]=0.0
+        for i in 0u64..7 {
+            let b=10+i*9
+            let n=a[4+4*i]
+            let parent=a[5+4*i]
+            let lift=n>0.0 && (w[b]!=n || w[b+3]!=floor_y(n) || w[b+1]!=parent)
+            w[b+2]=if w[b]==0.0 { 458.0 } else { w[b+3] }
+            w[b]=n
+            w[b+1]=parent
+            w[b+4]=if lift { 1.0 } else { 0.0 }
+            if lift { w[5]=std.f64.max(w[5],0.63+0.045*a[7+4*i]) }
+            for j in 5u64..9 { w[b+j]=0.0 }
+        }
+    }
+    w[4]=std.f64.min(30.0,w[4]+dt)
+    let time=w[4]-w[5]
+    let first=a[32]
+    let x=if first>0.0 { foot(phone,first) } else { axis(phone,4.0) }
+    let y=floor_y(0.0)
+    let stance=if phone { 19.0 } else { 42.0 }
+    let pose=direction(first,0.0)
+    let checks=0.0
+    let finish=0.0
+    let progress=0.0
+    let previous=0.0
+    // The traveller crosses the landing, climbs in discrete strides, then
+    // stands still for a comparison. Long flights take longer to cross.
+    for j in 0u64..7 {
+        let k=a[32+j]
+        if k==0.0 { break }
+        let level=j.to_f64()+1.0
+        let side=direction(k,previous)
+        let span=if previous==0.0 { 0.85 } else { (k-previous).abs() }
+        let from=if previous==0.0 { foot(phone,k) } else { axis(phone,previous) }
+        let walk=if (from-x)*side>0.0 { 0.15 } else { 0.0 }
+        let duration=walk+0.32+span*0.15
+        let f=clip((time-finish)/duration)
+        let to=axis(phone,k)-side*stance
+        let top=floor_y(level)
+        if f>=1.0 {
+            x=to
+            y=top
+            checks=level
+            pose=side
+            if time-finish-duration<0.32 { pose=side*7.0 }
+        } else if f>0.0 {
+            // Cross the flat boards before lifting a boot. Use the actual
+            // tread under the leading foot, including on a change of direction.
+            let count=steps(span)
+            let climb=clip((time-finish-walk)/(duration-walk))
+            let stride=climb*count
+            let step=stride.floor()
+            let reach=if walk>0.0 { from+side*stance*0.5 } else { x }
+            if f*duration<walk {
+                x+=(reach-x)*f*duration/walk
+            } else {
+                let run=lane(phone)*span
+                let start_pad=(reach-from).abs()
+                // Shorten the stride at both landings, keeping its midpoint
+                // over the middle tread even on the longest flights.
+                let distance=run*climb
+                let first_pad=std.f64.min(start_pad*2.0,run*0.5)
+                let last_pad=std.f64.min(stance*2.0,run*0.5)
+                if distance<first_pad {
+                    x=reach+side*distance*(first_pad-start_pad)/first_pad
+                } else if distance>run-last_pad {
+                    x=to-side*(run-distance)*(last_pad-stance)/last_pad
+                } else { x=from+side*distance }
+                let rise=step+take_up(stride-step)
+                y+=(top-y)*rise/count
+            }
+            let pace=(duration*f*11.0).floor().to_u64()
+            pose=side*(if f*duration<walk { 2.0+2.0*(pace%2).to_f64() } else { 2.0+(pace%4).to_f64() })
+        }
+        finish+=duration
+        w[80+j]=finish
+        if f>0.0 { progress=level-1.0+f }
+        if k!=key { finish+=0.32 }
+        previous=k
+    }
+    // The grasp precedes the impulse. Keep the check visible before pulling.
+    let age=time-finish-0.48
+    if key>0.0 && age<2.45 { s.moving=true }
+    if key>0.0 && age>=-0.16 && age<0.54 {
+        pose=direction(key,w[11+9*(key.to_u64()-1)])*(if age<0.0 { 6.0 } else if age<0.20 { 8.0 } else { 9.0 })
+    }
+
+    for i in 0u64..7 {
+        let b=10+i*9
+        let k=i.to_f64()+1.0
+        let cx=axis(phone,k)
+        let depth=w[b]
+        let parent=w[b+1]
+        let excluded=a[6+i*4]
+        let start=w[4]-0.045*a[7+i*4]
+        let u=if w[b+4]>0.0 { take_up(start/0.63) } else { 1.0 }
+        let deployed=if w[b+4]>0.0 { clip((start-0.14)/0.49) } else { 1.0 }
+        let cy=if u>=1.0 { floor_y(depth) } else { w[b+2]+(floor_y(depth)-w[b+2])*u }
+        w[b+3]=cy
+        let checked=depth>0.0 && excluded==0.0 && checks>=depth
+        let state=if checked { depth } else if excluded>0.0 && checks>=excluded {
+            -clip((time-w[79+excluded.to_u64()])/0.16)
+        } else { 0.0 }
+        let elapsed=if checked { time-w[79+depth.to_u64()] } else { -1.0 }
+        strike(mut w,b+5,if key==k { age } else { elapsed },dt,key==k,direction(k,parent))
+        let span=if parent>0.0 { (k-parent).abs() } else { 0.85 }
+        s.mark(stage.at(cx,416.0,0.0),k)
+        s.mark(stage.at(cx,cy,0.0),depth)
+        s.mark(stage.at(w[b+5],w[b+7],0.0),state)
+        s.mark(stage.at(parent,steps(span),0.0),deployed)
+    }
+    s.mark(stage.at(x,y,0.0),pose)
+    s.mark(stage.at(checks,progress,0.0),if key>0.0 { std.f64.clamp(age,-1.0,1.65) } else { -1.0 })
+    // A separate rigid tread at each subdivision of the actual parent edge.
+    for i in 0u64..7 {
+        let b=10+i*9
+        if w[b]==0.0 { continue }
+        let k=i.to_f64()+1.0
+        let p=w[b+1]
+        let x0=if p==0.0 { foot(phone,k) } else { axis(phone,p) }
+        let y0=if p==0.0 { floor_y(0.0) } else { w[13+9*(p.to_u64()-1)] }
+        let dx=axis(phone,k)-x0
+        let count=steps(dx.abs()/lane(phone)+0.001)
+        let start=w[4]-0.045*a[7+i*4]
+        for j in 0u64..count.to_u64() {
+            let f=(j.to_f64()+0.5)/count
+            let turn=if w[b+4]>0.0 { 1.0-take_up((start-0.14-0.36*f)/0.13) } else { 0.0 }
+            s.mark(stage.at(x0+f*dx,y0+f*(w[b+3]-y0),0.0),turn)
+        }
+    }
+    // The tug sends a transverse pulse up the loaded line and kicks the tail.
+    let sounding=key>0.0 && age>=0.06 && age<0.06+dt
+    if sounding {
+        let cord=140+(key.to_u64()-1)*16
+        let side=direction(key,w[11+9*(key.to_u64()-1)])
+        w[cord+13]-=side*57.0
+        w[cord+15]+=side*1.65
+    }
+    air(mut w[100..612],dt,fresh,sounding,a[39])
+    s.field(w[100..612])
+    s.finish(mut w,mut ink)
 }

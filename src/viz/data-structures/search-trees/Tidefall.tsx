@@ -1,24 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lesson, More, Press, Says, useNarrow } from "@/viz/kit/Lesson";
+import { roundsWon, useWon } from "@/features/tidefall/progress";
 import { useGame } from "@/viz/kit/scene/Game";
-import { Scene } from "@/viz/kit/scene/Scene";
+import { Painted } from "@/viz/kit/paint/Painted";
+import { draw } from "./draw";
 import { balanced, call, chimes, clock, encode, keys } from "./tide";
 
 const tips = [
-  { title: "Seven shutters", prompt: "Tap 18:00 to drop the striker again.", observe: "Each alarm was added later than the last. The striker has to pass every shutter." },
-  { title: "Middle first", prompt: "Follow the gold path down to 18:00.", observe: "09:00 rules out the three earlier alarms at once. The same search takes three checks." },
-  { title: "First strike", prompt: "Find 09:00 in the cabinet.", observe: "It went in first. Its bell catches the striker before any shutter opens." },
-  { title: "Reverse order", prompt: "Drop the striker at 05:00.", observe: "Every check sends it through the earlier side. There are still seven checks." },
-  { title: "Three spaces left", prompt: "Fit the remaining alarms with the green keys.", observe: "Each bell fits under the shutter for its own range. Those already in place stay put." },
+  { title: "Seven landings", prompt: "Press 18:00 to repeat the climb.", observe: "Each new alarm was later than the last. Every flight goes right. The ringer checks all seven bells." },
+  { title: "Middle first", prompt: "Press 18:00 and watch the earlier bells.", observe: "At 09:00 the ringer can rule out all three earlier alarms. Now 18:00 takes three checks." },
+  { title: "First bell", prompt: "Find 09:00.", observe: "It went in first. The search ends at the lowest bell." },
+  { title: "Reverse order", prompt: "Press 05:00.", observe: "Every turn goes left. The climb still takes seven checks." },
+  { title: "Three spaces left", prompt: "Press a green + key to add a bell.", observe: "The ringer follows the earlier or later flight at each fork. The old bells keep their places." },
 ];
+
+const count = (n: number) => n + (n === 1 ? " check" : " checks");
+
+// A single struck bronze sound. Only a deliberate key press starts audio.
+function Ring({ audio, alarm }: { audio: AudioContext | null; alarm: number }) {
+  useEffect(() => {
+    if (!audio || audio.state !== "running") return;
+    const t = audio.currentTime;
+    for (const [ratio, strength, decay] of [[1,.042,1.3],[2.01,.033,1],[2.69,.017,.68],[4.13,.012,.32],[5.45,.01,.14]]) {
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      tone.frequency.value = (205 + alarm*19)*ratio;
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(strength,t+.006);
+      gain.gain.exponentialRampToValueAtTime(.00001,t+decay);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(t);
+      tone.stop(t+decay);
+    }
+  }, [audio,alarm]);
+  return null;
+}
 
 type Props = { order: number[]; look: number; set: (state: { order: number; look: number }) => void; reset: () => void };
 export default function Tidefall({ order, look, set, reset }: Props) {
+  const wins = roundsWon(useWon()["search-trees"]);
   const phone = useNarrow(), [strike, release] = useState(0);
-  const { path, gates, deep } = chimes(order, look);
-  function load(next: number[], key: number) {
+  const [audio, sound] = useState<AudioContext | null>(null), [muted, mute] = useState(false);
+  const context = useRef<AudioContext | null>(null);
+  useEffect(() => () => { void context.current?.close(); }, []);
+  const { path, gates, deep, input } = chimes(order, look);
+  const trace = path.map(clock).join(" → ");
+  function load(next: number[], key: number, ring = false) {
+    if (ring && !muted && typeof AudioContext !== "undefined") {
+      context.current ??= new AudioContext();
+      void context.current.resume().catch(() => {});
+      sound(context.current);
+    } else sound(null);
     release(n => n + 1);
     set({ order: encode(next), look: key });
   }
@@ -26,62 +59,81 @@ export default function Tidefall({ order, look, set, reset }: Props) {
     const { start, target, won, queue } = call(replay, round);
     const hit = won(order, look);
     return { name, start: () => load(start, start.at(-1) ?? 0), won: hit,
-      goal: round === 0 ? `Press the key for ${clock(target)} to ring its bell. Watch which shutters let the striker through.`
-        : round === 1 ? `Ring ${clock(target)} again. Rebuild the cabinet so every bell rings within three checks.`
-        : `Ring ${clock(target)} on the second check. Choose the first bell. The rest load automatically, ${queue[0] === 1 ? "earliest" : "latest"} first.`,
-      lost: round === 2 && order.length === 7 && !hit && `The striker took ${path.length} checks through ${path.map(clock).join(" → ")}. The first bell on the target’s side is checked second.`,
-      why: round === 1 ? `With ${clock(order[0])} first, three alarms fit on each side. Even the deepest bell takes only ${deep} checks.`
-        : `${path.map(clock).join(" → ")}. The striker passed ${path.length - 1} ${path.length === 2 ? "shutter" : "shutters"} before it struck ${clock(target)}.` };
+      goal: round === 0 ? `Press ${clock(target)}. Watch the ringer turn left for earlier times or right for later ones.`
+        : round === 1 ? `Ring ${clock(target)}. Change the order so every bell takes at most three checks.`
+        : `Ring ${clock(target)} on check 2. Pick the first bell. The others go up automatically, ${queue[0] === 1 ? "earliest" : "latest"} first.`,
+      lost: round === 2 && order.length === 7 && !hit && (path.length === 1
+        ? `${clock(target)} went in first. Pick a different first bell so the ringer needs a second check.`
+        : `${trace} took ${count(path.length)}. The first bell added on the target’s side gets checked second.`),
+      why: round === 1 ? `With ${clock(order[0])} first, three fit on each side. The longest climb takes ${count(deep)}.`
+        : `${trace}. The ringer reached ${clock(target)} in ${count(path.length)}.` };
   }));
   const last = game.at === 2, locked = (last && order.length > 0) || game.won;
   function press(k: number) {
     if (locked) return;
     const trial = call(game.replay, 2);
-    if (last) load(trial.load(k), trial.target);
-    else load(order.includes(k) ? order : [...order, k], k);
+    if (last) load(trial.load(k), trial.target, true);
+    else load(order.includes(k) ? order : [...order, k], k, true);
   }
   const target = game.at === 1 ? call(game.replay, 1).target : 7;
-  const trace = path.map(clock).join(" → ");
-  return <Lesson game={game} tips={tips} reset={reset}
-    ask="Tap an alarm key. Each shutter checks one time and opens on the earlier or later side. Try the middle alarm first to shorten the fall."
+  const action = (k: number) => (order.includes(k) ? "Find " : "Add ") + clock(k);
+  const face = (k: number) => phone ? clock(k).slice(0,2) : clock(k);
+  const empty = "Press a green + key. The first bell goes on the lowest landing.";
+  return <Lesson game={game} tips={tips} reset={reset} className="tf-paper"
+    ask={look ? "Press an alarm key. Earlier times go left, later times go right. Try Middle first to shorten the climb." : empty}
     working={<>
-      <p>The first alarm becomes the root of a binary search tree. Every earlier alarm goes left, every later one right. Repeat at the next shutter. An exact match stops the search.</p>
-      <p>The seven lanes show rank, with equal spacing between consecutive alarms. A shutter spans all possible ranks on its side. One storey is one comparison, regardless of how many hours separate the alarms.</p>
-      <p>Insertion order: {order.map(clock).join(", ") || "empty"}. A tree of height h holds at most 2ʰ − 1 alarms. Three levels can hold seven.</p>
-      <table><thead><tr><th>Alarm</th><th>Comparisons</th><th>Possible range</th></tr></thead><tbody>{order.map(k => {
+      <p>The first alarm is the root of a binary search tree. The ringer starts there. A match ends the search. For an earlier alarm, go left and skip the whole right branch. For a later one, go right and skip the left branch.</p>
+      <p>To add an alarm, follow the same rule until a flight is missing. Put the new bell there. Each landing adds one comparison, however long the flight. The lanes show the order of the times, not the hours between them.</p>
+      <p>Added in this order — {order.map(clock).join(", ") || "none yet"}. A tree with h levels holds at most 2ʰ − 1 bells. Three levels can hold 1 + 2 + 4 = 7.</p>
+      <table><thead><tr><th>Alarm</th><th>Checks</th><th>Possible range</th></tr></thead><tbody>{order.map(k => {
         const [n, a, b] = gates[k - 1];
         return <tr key={k}><th scope="row">{clock(k)}</th><td>{n}</td><td>{clock(a)} to {clock(b)}</td></tr>;
       })}</tbody></table>
     </>}>
-    <Scene lesson="search-trees" size={phone ? [360, 500] : [1000, 500]} onRest={game.rest}
-      input={[+phone, look, +game.won, strike, ...gates.flat()]} label={look ? `${clock(look)} rings after ${path.length} ${path.length === 1 ? "check" : "checks"}. ${trace}. Deepest bell takes ${deep}.` : "Empty cabinet. The first alarm you fit will be checked first."}>
-      {(marks, moving) => keys.map((k, i) => {
-        const key = marks[i * 2], bell = marks[i * 2 + 1], fitted = order.includes(k);
-        const face = phone ? clock(k).slice(0, 2) : clock(k);
-        const cap = <text y={6} className={fitted ? "is-strong" : "is-strong is-light"} textAnchor="middle" style={{ fontSize: phone ? 15 : 19 }}>{fitted ? "" : "+"}{face}</text>;
-        return <g key={k}>
-          {locked ? <g transform={`translate(${key.x} ${key.y})`}>{cap}</g> : <Press x={key.x} y={key.y} label={`${fitted ? "Find" : "Add"} ${clock(k)}`} onPress={() => press(k)} pressed={look === k}>
-            <rect x={phone ? -22 : -52} width={phone ? 44 : 104} y={-22} height={44} fill="transparent" />{cap}
-          </Press>}
-          {bell.v > 0 && fitted && <g transform={`translate(${bell.x} ${bell.y})`}>
-            <text y={6} textAnchor="middle" className="is-strong" style={{ fontSize: phone ? 14 : 16 }}>{clock(k).slice(0, 2)}</text>
-            {!moving && path.includes(k) && !phone && <text x={k === 7 ? -44 : 44} y={-16} textAnchor="middle" className="ls-halo is-strong" style={{ fontSize: 15 }}>#{path.indexOf(k) + 1}</text>}
-          </g>}
-        </g>;
-      })}
-    </Scene>
-    <div className="ls-below">
-      <div className="ls-row">
-        {!last && <>
-          <button type="button" className="is-main" disabled={locked} onClick={() => load(balanced, target)}>Middle one first</button>
-          <button type="button" disabled={locked || !order.length} onClick={() => load([], 0)}>Empty the tree</button>
-          <button type="button" disabled={locked} onClick={() => load(keys, target)}>Add in time order</button>
-        </>}
-      </div>
-      <Says><p>{look ? <><strong>{path.length} {path.length === 1 ? "check" : "checks"}</strong> · {trace}. {order.length < 7 ? "Tap + to fit another bell." : `Deepest bell takes ${deep}.`}</> : "Tap a green key. The first bell catches its striker in one check."}</p></Says>
+    <Painted scene="search-trees" lesson="search-trees" draw={draw} size={[phone ? 360 : 1000,500]} onRest={game.rest}
+      input={input(phone,strike,wins)} label={look ? `${clock(look)} rings after ${count(path.length)}. ${trace}. Longest climb takes ${count(deep)}.` : empty}>
+      {marks => <g textAnchor="middle">
+        {marks[29].v>=.06 && marks[29].v<.5 && !muted && <Ring audio={audio} alarm={look} />}
+        {keys.map((k,i) => {
+          const [key, floor, swing] = marks.slice(i*4,i*4+3), fitted = order.includes(k);
+          const cap = <text y={6} className="paint-name" data-on={look===k || undefined} style={{fontSize:phone?16:19}}>{fitted ? "" : "+"}{face(k)}</text>;
+          const ringer = marks[28], tag = floor.y+(phone?22:27);
+          const near = Math.abs(ringer.x-floor.x)<(phone?31:56) && ringer.y>tag-14 && ringer.y<tag+(phone?51:73);
+          const summit = floor.v===7 && !phone;
+          const checkX = floor.x+(summit?Math.sign(ringer.v)*38:0);
+          const checkY = floor.y-(phone?57:summit?54:74);
+          const passing = Math.abs(ringer.x-checkX)<(phone?31:39) && ringer.y>checkY-12 && ringer.y<checkY+(phone?55:80);
+          return <g key={k}>
+            {locked ? <g transform={`translate(${key.x} ${key.y})`}>{cap}</g> :
+              <Press x={key.x} y={key.y} label={action(k)} onPress={() => press(k)} pressed={look===k}>
+                <path d={phone ? "M-26.1 -27h52.2v54h-52.2Z" : "M-56 -23h112v46h-112Z"} fill="transparent" />{cap}
+              </Press>}
+            {!!floor.v && tag<387 && !near && <text x={floor.x} y={tag} className="paint-name" style={{fontSize:phone?14:16}}>{face(k)}</text>}
+            {swing.v>0 && !passing && <text x={checkX} y={checkY} className="paint-name" data-on="" style={{fontSize:phone?15:18}}>#{swing.v}</text>}
+          </g>;
+        })}
+      </g>}
+    </Painted>
+    <div className="ls-below" style={{ minHeight: 60 }}>
+      {!last && <div className="ls-row">
+        <button type="button" className="is-main" disabled={locked} onClick={() => load(balanced,target,true)}>Middle first</button>
+        <button type="button" disabled={locked || !order.length} onClick={() => load([],0)}>Empty</button>
+        <button type="button" disabled={locked} onClick={() => load(keys,target,true)}>Time order</button>
+      </div>}
+      <Says><p>{look ? <><strong>{count(path.length)}</strong> · {trace}. {order.length<7 ? "Press + to add a bell." : `Longest climb takes ${count(deep)}.`}</> : last ? "The first bell sets the fork." : "The ringer starts at the first bell you add. Each landing adds one check."}</p></Says>
     </div>
-    <More label="Check each bell"><p>Every search starts at {order.length ? clock(order[0]) : "the first alarm you add"}.</p>
-      {order.map(k => <button key={k} type="button" disabled={locked} onClick={() => press(k)}>{clock(k)} · {gates[k - 1][0]}</button>)}
+    <More label="Alarm keys">
+      <p>{order.length ? `Start at ${clock(order[0])}. The numbers count checks.` : "Choose the first alarm."}</p>
+      {keys.map(k => <button key={k} type="button" disabled={locked} onClick={event => {
+        // The drawer covers the later times on a laptop. Clear it for the climb.
+        const drawer = event.currentTarget.closest("details");
+        if (drawer) {
+          drawer.open = false;
+          drawer.querySelector("summary")?.focus();
+        }
+        press(k);
+      }}>{action(k)}{order.includes(k) && " · "+count(gates[k-1][0])}</button>)}
+      <button type="button" aria-pressed={muted} onClick={() => mute(!muted)}>Mute bell</button>
     </More>
   </Lesson>;
 }

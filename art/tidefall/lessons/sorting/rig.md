@@ -1,0 +1,5 @@
+ne, goods
+
+Paint a transparent game prop sheet, a few pieces of naval hardware for exactly these ferries, match saturated hand-painted gouache, fine dark contour and sun from upper left. No actual boats, scenery, sky, water, shadows on ground, writing, text, numbers or designs at all. Beautifully varied tapered ink line, bright golden edge lights, indigo violet shadows in old wood. Three entirely separate objects against TRANSPARENT. 
+LEFT HALF: One large freestanding rectangular blackboard, seen straight on, twice as wide as tall, entirely empty very dark midnight teal chalk slate centre surrounded by very thin elegant rich carved wooden border and fine gold corner brackets with rivets. Tiny stub feet at corners. No accessories. 
+RIGHT SIDE: a single tall narrow stout standing wooden crane tower for lifting freight with brass bindings, bolted iron base and small bronze winch wheel, a single rope guide at the very top. Front elevation, strictly vertical, like a mast, no long boom, NO ropes extending away from it. One detached brass pulley wheel face on separately below. No objects touching or overlap.

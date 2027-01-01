@@ -1,0 +1,3 @@
+crest-guide
+
+Fill in the two magenta horizontal bands by extending upwards each of the TWO separate panoramic paintings underneath them. Same 4:3 format. Keep absolutely everything else identical and in place and original size. Continue the same blue sea and hilltown tiled roofs, olive groves, cypress, in this beautiful crisp vivid inked gouache. Bird's eye almost straight down, no horizon, no sky. No lettering, borders, labels or magenta remaining. Top band joins the top view. Middle band extends the bottom view up ONLY, with a sharp cut at exactly 50 percent height to separate the two completed strips.

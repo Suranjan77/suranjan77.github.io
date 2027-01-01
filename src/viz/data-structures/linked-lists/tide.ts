@@ -1,4 +1,7 @@
-import { text, type History } from "./model";
+import { offers, text, type History } from "./model";
+
+// River solver, surface texture, and the phase tables in river.blood.
+export const cells = 46940;
 
 export function voyage(replay: number, round: number) {
   const line = Array.from({ length: round ? 5 : 3 }, (_, i) => 1 + (replay + i * (replay % 2)) % 3);
@@ -14,4 +17,5 @@ export function voyage(replay: number, round: number) {
 
 export const input = (phone: boolean, h: History, lit: boolean) => [
   +phone, h.at, +lit, ...[h.line, h.dropped].flatMap(row => Array.from({ length: 5 }, (_, i) => row[i] ?? 0)),
+  ...[1, 2, 3].map(c => offers(h).includes(c) ? c : 0),
 ];

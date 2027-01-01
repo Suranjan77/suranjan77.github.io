@@ -1,5 +1,7 @@
 import { bubble, insertion, moveCard, selection, total } from "./model";
 
+// 512 dynamics cells followed by the 160 × 70 wave heights.
+export const cells = 512 + 160 * 70;
 export const ordered = [1, 2, 3, 4, 5, 6, 7, 8];
 export const names = ["Insertion", "Selection", "Bubble"];
 export const sorts = (cards: number[]) => [insertion, selection, bubble].map(sort => sort(cards));
@@ -19,21 +21,29 @@ export function job(replay: number, round: number) {
   return { card, start, cap, budget, places, won };
 }
 
-// Each frame holds the eight card positions by identity, followed by the pair read at this check.
+// Each check records the permutation *after* it, the pair just read and
+// the length of the stretch certified by completed passes. Slot zero holds
+// the input. A stopped Bubble has no phantom checks on later passes.
 export function machine(cards: number[], pass: number, from: number, tick: number, phone: boolean, won: boolean, pick: number, hide = false, check = 0) {
   const positions = (deck: number[]) => ordered.map(card => deck.indexOf(card));
-  const input = [+phone, pass, tick, +won, pick, ...positions(cards)];
-  for (const rounds of sorts(cards)) {
-    const limit = input.length + 294;
-    const steps = rounds.flatMap(r => r.checks);
+  const input = [+phone, pass, tick, +won, pick, ...positions(cards), from];
+  sorts(cards).forEach((rounds, lane) => {
+    const limit = input.length + 4 + 29 * 11;
     const end = total(rounds.slice(0, pass)), prior = total(rounds.slice(0, Math.max(0, pass - 1)));
-    const goal = check ? Math.min(end, prior + check) : end;
-    input.push(hide ? 0 : steps.length, goal, total(rounds.slice(0, from)), prior);
-    for (let i = 0; i <= steps.length; i++) {
-      const deck = steps[i]?.before ?? rounds[6].cards;
-      input.push(...positions(deck), ...(steps[i - 1]?.pair ?? [0, 0]));
-    }
+    let sorted = lane === 0 ? 1 : 0;
+    input.push(hide ? 0 : total(rounds), check ? Math.min(end, prior + check) : end, total(rounds.slice(0, from)), prior,
+      ...positions(cards), 0, 0, sorted);
+    rounds.forEach(({ checks, cards: after }, p) => {
+      checks.forEach(({ pair }, i) => {
+        const next = checks[i + 1];
+        if (!next) {
+          const stopped = lane === 2 && checks[0].before.every((v, j) => v === after[j]);
+          sorted = p === 6 || stopped ? 8 : p + (lane === 0 ? 2 : 1);
+        }
+        input.push(...positions(next?.before ?? after), ...pair, sorted);
+      });
+    });
     while (input.length < limit) input.push(0);
-  }
+  });
   return input;
 }

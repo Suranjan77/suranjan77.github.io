@@ -1,0 +1,3 @@
+hash-tables/key3 | transparent false
+
+Render this EXACT crop in high definition, landscape 3:2 1536x1024 full bleed. It is part of a larger painting, so copy the exact layout to the very edges and keep every shape, colour and light patch where it is. No extension, no zoom, no pan, no additions. Repaint all the details cleanly with fresh fine confident linework and vivid small strokes visible at native size. Keep warm golden afternoon sun on the library courtyard, blue violet shade and radiant saturated colours. Storybook fantasy game background, hand inked with dark tapered contours, varied line weight, gouache. Keep book cart, wrapped books, brass lamp, steps, gutter full of leaves and paving. Absolutely no words, numbers, signs or border.

@@ -1,109 +1,111 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Handle, Lesson, More, Range, Says, useNarrow } from "@/viz/kit/Lesson";
+import { Painted } from "@/viz/kit/paint/Painted";
 import { useGame } from "@/viz/kit/scene/Game";
-import { Scene } from "@/viz/kit/scene/Scene";
+import { cargo, draw, ferry } from "./draw";
 import { moveCard, slowest, total } from "./model";
-import { job, machine, names, ordered, sorts } from "./tide";
+import { cells, job, machine, names, ordered, sorts } from "./tide";
 
 const tips = [
-  { title: "Three copies", prompt: "Run one pass. Watch the brass fingers pick out pairs of cards.", observe: "Insertion grows a sorted stretch on the left. Selection puts the smallest remaining card on the left. Bubble pushes a large card to the right." },
-  { title: "Already sorted", prompt: "Read the three totals. Look at the dark sockets.", observe: "Insertion and Bubble use seven comparisons each. Selection still uses all 28." },
-  { title: "One at the back", prompt: "Run another pass and follow 1 on all three shelves.", observe: "Bubble can move 1 left just once per pass. Insertion moves it all the way in the last pass." },
-  { title: "Eight at the front", prompt: "Look for 8 on the Bubble shelf after one pass.", observe: "It travelled all the way right. The next pass confirms the order, so Bubble stops at 13 comparisons." },
-  { title: "Back to front", prompt: "Look for a spare socket on any shelf.", observe: "All three use 28 comparisons. Each new card in Insertion passes every card before it." },
+  { title: "Three ferries", prompt: "Run one pass. Watch which crates tip together.", observe: "Insertion fits the next crate into the left end. Selection brings the smallest remaining crate left. Bubble sends a large crate right." },
+  { title: "Already sorted", prompt: "Count the chalk marks on each ferry.", observe: "Insertion and Bubble need seven checks each. Selection still uses all 28." },
+  { title: "One at the back", prompt: "Run another pass. Follow crate 1 on each ferry.", observe: "Bubble moves 1 left once per pass. Insertion moves it all the way in the last pass." },
+  { title: "Eight at the front", prompt: "Find crate 8 on Bubble after one pass.", observe: "It travelled all the way right. The next pass finds no swaps, so Bubble stops at 13 checks." },
+  { title: "Back to front", prompt: "Look for an empty spot on any tally board.", observe: "All three use 28 checks. Each new crate in Insertion passes every crate before it." },
 ];
-const encode = (cards: number[]) => Number(cards.join(""));
+
+const larger = (n: number) => n === 1 ? "1 larger crate" : `${n} larger crates`;
+
 type Props = { cards: number[]; round: number; set: (state: { cards?: number; round?: number }) => void; reset: () => void; shuffle: () => number[] };
 
 export default function Tidefall({ cards, round, set, reset, shuffle }: Props) {
+  const labels = useRef<SVGGElement>(null);
   const phone = useNarrow(), [pick, select] = useState(1), [check, inspect] = useState(0);
   const [run, start] = useState({ id: 0, from: 0 });
   const rows = sorts(cards), totals = rows.map(total), [first, , last] = totals;
   const late = slowest(cards);
   function stop() { start({ id: 0, from: 0 }); inspect(0); }
-  function put(next: number[], pass = round) { stop(); set({ cards: encode(next), round: pass }); }
+  function put(next: number[], pass = round) { stop(); set({ cards: Number(next.join("")), round: pass }); }
   function play(from: number, to: number) {
     inspect(0);
     start(previous => ({ id: previous.id + 1, from }));
     set({ round: to });
   }
-  const game = useGame("sorting", replay => ["Unjam", "Wear", "One run"].map((name, i) => {
+  const game = useGame("sorting", replay => ["Unjam", "Tally", "One run"].map((name, i) => {
     const { start, card, cap, budget, places, won } = job(replay, i);
     return { name, start: () => { select(i ? 1 : card); put(start, i === 2 ? 0 : 7); }, won: won(cards, round),
-      goal: i === 0 ? `Card ${card} is at the wrong end. Slide it home so Insertion and Bubble need only seven pins each.`
-        : i === 1 ? `Use up all 28 pins on Bubble while spending at most ${cap} on Insertion. Try sending a small card towards the back.`
-        : `Slide 1 to the right. You get one run. Spend exactly ${6 + places} pins on Insertion and ${budget} on Bubble.`,
-      lost: i === 2 && round === 7 && !won(cards, round) && `Card 1 passed ${cards.indexOf(1)} cards. Insertion spent ${first} pins and Bubble ${last}. Each extra place costs Insertion one more after the first.`,
-      why: i === 0 ? `Insertion checked seven neighbours. Bubble needed one clean pass. Selection still spent ${totals[1]} pins.`
-        : `Card ${late.card} had ${late.larger} larger cards ahead. Bubble moves it left just once per pass, spending ${last} pins. Insertion spent ${first}.` };
+      goal: i === 0 ? `Drag crate ${card} home on the quay. Get Insertion and Bubble down to seven checks each.`
+        : i === 1 ? `Make Bubble use all 28 checks and Insertion at most ${cap}. Try moving a small crate right.`
+        : `Move crate 1 right. You get one run. Aim for exactly ${6 + places} checks on Insertion and ${budget} on Bubble.`,
+      lost: i === 2 && round === 7 && !won(cards, round) && `Crate 1 passed ${larger(cards.indexOf(1))}. Insertion used ${first} checks and Bubble ${last}. Each place after the first adds one Insertion check.`,
+      why: i === 0 ? "Insertion checked seven neighbours. Bubble finished in one pass. Selection still used 28 checks."
+        : `Crate ${late.card} had ${larger(late.larger)} ahead. Bubble moved it left once per pass and used ${last} checks. Insertion used ${first}.` };
   }));
   const final = game.at === 2, blind = final && !round, locked = game.won || game.lost || (final && round > 0);
   const movable = (card: number) => !locked && (!final || card === 1);
   const move = (card: number, at: number) => {
     if (!movable(card)) return;
     select(card);
-    const from = cards.indexOf(card);
-    if (at !== from) put(moveCard(cards, from, at));
+    if (at !== cards.indexOf(card)) put(moveCard(cards, cards.indexOf(card), at));
   };
   const place = cards.indexOf(pick);
-  const stride = phone ? 45 : 82;
-  const label = `Cards ${cards.join(", ")}. ${blind ? "Ready for one run." : names.map((name, i) => name + " needs " + totals[i] + " comparisons").join(". ")}`;
-  return <Lesson game={game} tips={tips} reset={() => { stop(); select(1); reset(); }}
-    ask="Drag a top card to change all three copies. Each comparison costs one pin. Run a pass to see which pair the brass fingers check."
+  const readout = rows.map((row, i) => {
+    const pass = row[round - 1], count = pass ? Math.min(check || pass.compares, pass.compares) : 0;
+    const deck = pass?.checks[count]?.before ?? pass?.cards ?? cards;
+    const pair = pass?.checks[count - 1]?.pair;
+    return `${names[i]} has ${deck.join(", ")}. ${pair ? "Checked " + pair.join(" and ") + ". " : ""}${total(row.slice(0, Math.max(0, round - 1))) + count} of ${totals[i]} checks.`;
+  });
+  const label = `Quay, ${cards.join(", ")}. ${blind ? "Ready for one run." : readout.join(" ")}`;
+  return <Lesson className="tf-paper" game={game} tips={tips} reset={() => { stop(); select(1); reset(); }}
+    ask="Drag a crate on the quay. Each ferry sorts that row. A pair tips for each check."
     working={<>
-      <p>Insertion slides one card left until it fits. It pays for the comparison that stops it. Selection scans every remaining card for the smallest, then swaps it into place. Bubble swaps neighbours from left to right and stops after a clean pass.</p>
-      <p>These machines count comparisons, whatever the cost of moving a card. Each has 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 sockets. Dark sockets are comparisons saved.</p>
+      <p>Each ferry sorts the same eight crates from smallest to largest. A check compares two numbers. For example, Bubble swaps 7 and 2. It leaves 2 and 7 alone. Either way the ferry gets one chalk mark.</p>
+      <p>Insertion slides the next crate left until it fits. The check that stops it counts too. Selection checks every remaining crate to find the smallest, then puts it at the left. Bubble checks neighbours from left to right and stops after a pass without a swap.</p>
+      <p>Each board has 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 places. The first number counts checks so far. The second gives the total for the full run. Moving a crate adds no checks.</p>
       {!blind && <><table><thead><tr><th>Pass</th>{ordered.slice(0, 7).map(k => <th key={k}>{k}</th>)}<th>Total</th></tr></thead><tbody>
         {rows.map((row, i) => <tr key={i}><th scope="row">{names[i]}</th>{row.map((r, k) => <td key={k}>{r.compares}</td>)}<td>{totals[i]}</td></tr>)}
       </tbody></table>
-      {round > 0 && <><p>Pairs checked in pass {round}, in order. A pair still costs one pin if the cards stay put.</p>
+      {round > 0 && <><p>Pairs checked in pass {round}, in order.</p>
         {rows.map((row, i) => <p key={i}><strong>{names[i]}</strong> · {row[round - 1].checks.map(c => c.pair.join(" and ")).join(", ") || "already stopped"}</p>)}</>}
       </>}
     </>}>
-    <Scene lesson="sorting" size={phone ? [360, 552] : [1000, 492]} onRest={game.rest}
+    <Painted cells={cells} lesson="sorting" scene="sorting" draw={look => draw(look, labels.current)} size={[phone ? 360 : 1000, 500]} onRest={game.rest}
       input={machine(cards, round, run.from, run.id, phone, game.won, pick, blind, check)} label={label}>
-      {(marks, moving) => <>
-        {ordered.map((card, i) => {
-          const m = marks[i], at = cards.indexOf(card);
-          const occluded = moving && card !== pick && marks.slice(0, 8).some((other, k) => (k + 1 === pick || k > i) && Math.abs(other.x - m.x) < (phone ? 17 : 26));
-          const number = !occluded && <text textAnchor="middle" y={phone ? 7 : 10} className="is-strong" style={{ fontSize: phone ? 21 : 29 }}>{card}</text>;
-          return movable(card) ? <Handle key={card} x={m.x} y={m.y} hit={phone ? 22 : 36} axis="x" label={`Card ${card}`} now={at + 1} min={1} max={8} text={`place ${at + 1} of 8`}
-            onPress={() => select(card)} onStep={dx => move(card, at + dx)}
-            onDrag={to => move(card, Math.round((to.x - (phone ? 22.5 : 211)) / stride))}>{number}</Handle>
-            : <g key={card} transform={`translate(${m.x} ${m.y})`}>{number}</g>;
-        })}
-        {names.map((name, j) => {
-          const base = 8 + j * 10, sign = marks[base], gear = marks[base + 1];
-          const count = sign.v ? `${sign.v} pins` : "Ready";
-          return <g key={name} textAnchor="middle">
-            <text x={sign.x} y={sign.y + (phone ? 6 : -7)} className="is-light is-strong" style={{ fontSize: phone ? 15 : 19 }}>{name}{phone && ` · ${count}${blind ? "" : " · " + gear.v + " used"}`}</text>
-            {!phone && <><text x={sign.x} y={sign.y + 20} className="is-light is-strong">{count}</text>
-              <text x={gear.x} y={gear.y + 5} className="is-light is-strong">{blind ? "?" : gear.v}</text></>}
-            {ordered.map((key, i) => {
-              const m = marks[base + 2 + i];
-              if (moving && marks.slice(base + 2, base + 10).some((other, k) => (other.y < m.y || (other.y === m.y && k > i)) && Math.abs(other.x - m.x) < 17 && Math.abs(other.y - m.y) < 20)) return null;
-              return <text key={key} x={m.x} y={m.y + 6} className="is-strong" style={{ fontSize: phone ? 17 : 21 }}>{key}</text>;
-            })}
+      {marks => <g ref={labels}>
+        {names.map((name, lane) => {
+          const j = ferry(lane), { x, y, v } = marks[j], count = marks[j + 1].v;
+          return <g key={name} data-deck={lane} textAnchor="middle" aria-hidden="true">
+            <text x={x - (phone ? 99 : 0)} y={y - (phone ? 16 : 58)} className="paint-name" style={{ fontSize: phone ? 17 : 21 }}>{name}</text>
+            <text x={x + (phone ? 110 : 50)} y={y - (phone ? 16 : 31)} className="paint-name" style={{ fontSize: phone ? 17 : 16 }}>{blind ? "?" : count + "/" + v}</text>
+            {cargo(marks, phone, lane, pick).sort((a, b) => a.id - b.id).map(c =>
+              <text key={c.id} data-crate={c.id} transform={`translate(${c.cx} ${c.cy})`} visibility={c.hidden ? "hidden" : "visible"} y={phone ? 5 : 7} className="paint-name" data-on={c.side || undefined} style={{ fontSize: phone ? 16 : 21 }}>{c.id}</text>)}
           </g>;
         })}
-        {!phone && !moving && <text x={95} y={56} textAnchor="middle" className="is-light is-strong">↔ Move</text>}
-        {!phone && <text x={913} y={56} textAnchor="middle" className="is-light is-strong">{blind ? "Ready" : `Pass ${round}`}</text>}
-      </>}
-    </Scene>
+        {cargo(marks, phone, -1, pick).sort((a,b) => a.id - b.id).map(({ id, x, cy, hidden }) => {
+          const at = cards.indexOf(id);
+          const number = <text data-crate={id} visibility={hidden ? "hidden" : "visible"} textAnchor="middle" y={phone ? 6 : 9} className="paint-name" data-on={id === pick || undefined} style={{ fontSize: phone ? 20 : 27 }}>{id}</text>;
+          return movable(id) ? <Handle key={id} x={x} y={cy} hit={phone ? 27 : 39} axis="x" label={`Crate ${id}`} now={at + 1} min={1} max={8} text={`place ${at + 1} of 8`}
+            onPress={() => select(id)} onStep={dx => move(id, at + dx)}
+            onDrag={to => move(id, Math.round((to.x - (phone ? 22.5 : 199)) / (phone ? 45 : 86)))}>{number}</Handle>
+            : <g key={id} transform={`translate(${x} ${cy})`}>{number}</g>;
+        })}
+        {!locked && <text x={phone ? 180 : 90} y={phone ? 373 : 421} textAnchor="middle" className="paint-name" style={{ fontSize: phone ? 18 : 21 }}>↔ Drag {final ? 1 : pick}</text>}
+      </g>}
+    </Painted>
     <div className="ls-below">
       <div className="ls-row">
         <button type="button" disabled={locked} className="is-main" onClick={() => final || round === 7 ? play(0, 7) : play(round, round + 1)}>{final ? "Commit and run" : round === 7 ? "Run again" : "Run one pass"}</button>
-        <button type="button" disabled={!movable(pick) || place === 0} onClick={() => move(pick, place - 1)}>← {pick}</button>
-        <button type="button" disabled={!movable(pick) || place === 7} onClick={() => move(pick, place + 1)}>{pick} →</button>
+        <button type="button" aria-label={`Move crate ${pick} left`} disabled={!movable(pick) || place === 0} onClick={() => move(pick, place - 1)}>← {pick}</button>
+        <button type="button" aria-label={`Move crate ${pick} right`} disabled={!movable(pick) || place === 7} onClick={() => move(pick, place + 1)}>{pick} →</button>
       </div>
-      <Says><p>{blind ? `Card 1 has ${place} larger cards ahead. Insertion spends at least one pin on each of the seven passes.`
-        : <>Pass {round}{check ? `, check ${check}` : ""}. {first === 7 ? "Already in order. Bubble stops after one pass." : first === 28 ? "Every socket is full. All three spend 28 pins." : `Card ${late.card} has ${late.larger} larger cards ahead. Bubble moves it left once per pass.`} <strong>{first} · 28 · {last} pins in total.</strong></>}</p></Says>
+      <Says><p>{blind ? `Crate 1 has ${larger(place)} ahead. Insertion needs at least one check per pass.`
+        : <>{run.id && !run.from && round === 7 ? "Full run" : round ? `Pass ${round}` : "Start"}{check ? `, check ${check}` : ""}. {!late.larger ? "Already sorted. Bubble stops after one pass." : first === 28 ? "Every larger crate starts ahead of every smaller one." : `Crate ${late.card} has ${larger(late.larger)} ahead. Bubble can move it left once per pass.`} <strong>Insertion {first}, Selection 28, Bubble {last}.</strong></>}</p></Says>
     </div>
     <More label="Inspect a pass">
       {!final && !locked && <>
-        <Range label="Show round" value={round} min={0} max={7} step={1} onChange={p => { stop(); set({ round: p }); }} />
+        <Range label="Show pass" value={round} min={0} max={7} step={1} onChange={p => { stop(); set({ round: p }); }} />
         {!!round && <Range label="Check within pass" min={0} max={Math.max(...rows.map(row => row[round - 1].compares))} value={check} step={1}
           format={v => v ? String(v) : "end"} onChange={v => { stop(); inspect(v); }} />}
         <button type="button" onClick={() => play(0, 7)}>Run all passes</button>
@@ -112,8 +114,9 @@ export default function Tidefall({ cards, round, set, reset, shuffle }: Props) {
           <button type="button" onClick={() => put(ordered)}>In order</button>
           <button type="button" onClick={() => put(ordered.toReversed())}>Back to front</button>
         </>}
+        <div className="ls-row" style={{ gap: 4 }}>{ordered.map(id => <button type="button" key={id} style={{ minWidth: 44, minHeight: 44 }} aria-pressed={id === pick} aria-label={`Select crate ${id}`} onClick={() => select(id)}>{id}</button>)}</div>
       </>}
-      <p>Tap a card to select it, then use the arrows. The brass fingers hold the last pair compared. Gold pins were used this pass, white pins come later and dark sockets stay empty.</p>
+      <p>Tap a crate on the quay, then use the arrows. A gold rope marks the sorted stretch. Gold strokes count this pass. White strokes count earlier passes. Each board shows checks so far and the full total.</p>
     </More>
   </Lesson>;
 }

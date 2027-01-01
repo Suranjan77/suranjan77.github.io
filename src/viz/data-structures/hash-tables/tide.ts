@@ -21,6 +21,17 @@ export function order(i: number, replay: number) {
   return { start, done, limit };
 }
 
-export function wheelInput(phone: boolean, code: number, times: number, read: number, won: boolean, aimed: number, run: number) {
-  return [+phone, code, times, read, +won, aimed, run, ...parcels.map(Number)];
+export function wheelInput(phone: boolean, code: number, times: number, read: number, won: boolean, aimed: number, run: number, grip = 0) {
+  const { all, shelf, sums } = search(digits(code), times);
+  const slots = parcels.map(p => {
+    const bay = shelfFor(p, times);
+    return 10 * bay + all[bay].indexOf(p);
+  });
+  return [+phone, code, times, read, +won, aimed, run, ...parcels.map(Number), ...sums, shelf, ...slots, grip];
+}
+
+/** Signed tooth travel across the angular seam, for a ten-tooth crank. */
+export function teeth(from: number, to: number) {
+  const delta = to - from;
+  return Math.atan2(Math.sin(delta), Math.cos(delta)) * 5 / Math.PI;
 }

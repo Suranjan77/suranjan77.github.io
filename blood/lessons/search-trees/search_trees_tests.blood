@@ -1,12 +1,13 @@
 namespace search_trees
-test "one impact at the end of each check, then a stop" {
-    for i in 1u64..8 {
-        let d = i.to_f64()
-        assert fall(d,7.0)==stop_at(d)-23.0
-        assert fall(d+2.0,d)==fall(d,d)
-        assert fall(d-0.5,d)<fall(d,d)
-    }
+
+test "the ground and seven landings are equally spaced" {
+    for n in 1u64..8 { assert floor_y(n.to_f64()-1.0)-floor_y(n.to_f64())==43.0 }
 }
-test "rank lanes are equally spaced on both cabinets" {
-    for phone in [true,false] { assert axis(phone,7.0)-axis(phone,1.0)==6.0*lane(phone) }
+test "rank lanes are equally spaced on both screens" {
+    for phone in [true,false] { assert (axis(phone,7.0)-axis(phone,1.0)-6.0*lane(phone)).abs()<0.001 }
+}
+test "the hoist takes up slack and comes to the stop" {
+    assert take_up(-0.5)==0.0
+    assert take_up(0.2)<take_up(0.8)
+    assert take_up(1.0)==1.0
 }
